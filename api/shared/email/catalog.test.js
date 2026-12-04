@@ -62,6 +62,20 @@ describe("email catalog", () => {
     }
   });
 
+  it.each(CATALOG.map((e) => [e.id, e]))("%s has the ocean header", (_id, e) => {
+    const { html } = e.render();
+    expect(html).toContain('bgcolor="#04333B"');
+    expect(html).toContain("images/email/header-tech.png");
+    expect(html).toContain("The prompt</strong>");
+  });
+
+  it("shows the booking's stored date in the header", () => {
+    const { html } = findEmail("bookingConfirmation").render();
+    expect(html).toMatch(
+      />Booking<\/span><span aria-hidden="true"> &middot; <\/span><span [^>]*>2026-10-15</,
+    );
+  });
+
   it.each(CATALOG.map((e) => [e.id, e]))("%s renders a subject, html and text", (_id, e) => {
     const mail = e.render();
     expect(mail.subject).toBeTruthy();

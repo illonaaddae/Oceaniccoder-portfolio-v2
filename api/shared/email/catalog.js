@@ -41,7 +41,8 @@ const bookingSample = {
   phone: "+233 24 123 4567",
   label: "Discovery call",
   duration: 30,
-  preferredDate: "Thursday, 15 October 2026",
+  // Production passes the stored YYYY-MM-DD (api/create-booking), so the preview does too.
+  preferredDate: "2026-10-15",
   preferredTime: "10:00 AM",
   timezone: "Africa/Accra",
   message: "I'd like to talk about an online store for my crafts business.",
