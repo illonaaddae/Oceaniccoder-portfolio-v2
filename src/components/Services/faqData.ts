@@ -7,41 +7,41 @@ export const faqItems: FAQItem[] = [
   {
     question: "What's included in the revision rounds?",
     answer:
-      "Each revision round covers feedback on design, functionality, or content changes. Major scope changes or new feature requests may require additional discussion and potentially an adjusted quote.",
+      "Each round covers your feedback on the design, content or how things work, within the agreed scope. Each package lists its number of rounds. New features or a change of scope are quoted separately before any work starts.",
   },
   {
     question: "How does the payment process work?",
     answer:
-      "I typically require a 50% deposit to begin work, with the remaining 50% due upon project completion before the final handover. For larger projects, we can discuss milestone-based payments.",
+      "Usually a 60% deposit to start and the remaining 40% on delivery, before the final files, source code and logins are handed over. Larger projects can be split into milestone payments. Each payment is invoiced separately and is due within 7 days, by card, mobile money or bank transfer.",
   },
   {
     question: "Do you offer ongoing maintenance?",
     answer:
-      "Yes! I offer monthly maintenance packages starting at $99/month which includes updates, backups, security monitoring, and minor content changes. Custom maintenance plans are also available.",
+      "Yes. After launch, any defect is fixed at no cost during your package's support period. After that there are two monthly plans: Care (GHS\u00a0400/month) covers security and dependency updates, uptime monitoring, a monthly backups check and up to 3 hours of changes a month. Care Plus (GHS\u00a0900/month) adds up to 8 hours of changes and small features, a response within 1 working day and a monthly performance report. Plans can be tailored to your project.",
   },
   {
     question: "Can I upgrade my package later?",
     answer:
-      "Absolutely! You can always add more features or upgrade to a higher tier. Any work already completed will be credited toward the upgrade cost.",
+      "Yes. You can add features or move to a bigger package at any point. Anything beyond the agreed scope gets its own quote, so you know the cost before work starts.",
   },
   {
     question: "What technologies do you work with?",
     answer:
-      "I specialize in React, TypeScript, Node.js, and modern web technologies. For mobile apps, I use React Native. Backend services include Express, PostgreSQL, MongoDB, and cloud services like AWS and Firebase.",
+      "React, Next.js, TypeScript and Tailwind CSS on the front end; Node.js and Python (FastAPI) on the server; PostgreSQL and MongoDB for data; and Azure, AWS, Google Cloud or Vercel for hosting. Mobile apps are built with React Native or Flutter.",
   },
   {
     question: "Do you provide source code?",
     answer:
-      "Yes, upon full payment, you receive complete ownership of all source code and assets created for your project.",
+      "Yes. Once the final payment is made, you receive the full source code, files and logins for everything built for your project. Third-party costs such as domains, hosting and paid services are billed to you directly unless your quote includes them.",
   },
   {
     question: "What if I need something custom?",
     answer:
-      "I love custom projects! If your needs don't fit these packages, let's chat. I'll provide a tailored quote based on your specific requirements.",
+      "If your needs don't fit these packages, book a call or send an inquiry. You'll get a tailored quote with the scope, timeline and payment stages laid out.",
   },
   {
     question: "How do we communicate during the project?",
     answer:
-      "I use a combination of email, video calls (Zoom/Google Meet), and project management tools like Notion or Trello. You'll have direct access to me throughout the project.",
+      "By email and video calls on Google Meet, which you can book straight from this site. Quotes, invoices and receipts come to you as secure links. You work with me directly throughout the project.",
   },
 ];

@@ -121,8 +121,8 @@ export const addonServices: AddonService[] = [
   },
   {
     name: "Website Maintenance",
-    description: "Monthly updates, backups, security patches, and monitoring",
-    price: "$99/month",
+    description: "Monthly security updates, monitoring, backups check and hours for changes",
+    price: "From GHS\u00a0400/month",
   },
   {
     name: "SEO Optimization Package",
