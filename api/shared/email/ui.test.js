@@ -123,8 +123,16 @@ describe("frame", () => {
     expect(html).toContain('<span aria-hidden="true"');
   });
 
-  it("colours the separator for the band, not the page", () => {
-    expect(html).toContain('<span aria-hidden="true" style="color:#7dd3e0"> &middot; </span>');
+  it("colours the separator for the band and keeps the spaces readable", () => {
+    // The spaces sit outside the hidden span, so a screen reader hears "Quote Q-…", not "QuoteQ-…".
+    expect(html).toContain(
+      '</span> <span aria-hidden="true" style="color:#7dd3e0">&middot;</span> <span',
+    );
+  });
+
+  it("keeps a long reference number on one line", () => {
+    const h = ui.shell({ body: "", meta: { label: "Receipt", number: "Q-2026-0007-1-K7Q2X9PL" } });
+    expect(h).toMatch(/<span style="[^"]*white-space:nowrap[^"]*">Q-2026-0007-1-K7Q2X9PL<\/span>/);
   });
 
   it("keeps the logo's alt text readable on the band with images off", () => {

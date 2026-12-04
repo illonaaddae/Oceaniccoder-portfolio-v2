@@ -102,7 +102,7 @@ get.
 
 - The reference is read as text; the `·` between label and number is `aria-hidden`.
 - The logo pattern and footer mark are decorative (`alt=""`).
-- `#7dd3e0` on `#04333B` passes AA for small text (about 8.6:1); on the dark-mode band
+- `#7dd3e0` on `#04333B` passes AA for small text (7.96:1); on the dark-mode band
   `#0b4f5c` it must still pass 4.5:1 (check it, lighten the text in the dark rules if not).
 
 ## Testing
