@@ -22,6 +22,7 @@ const turnstile = require("../shared/turnstile");
 const { createRateLimiter } = require("../shared/rateLimit");
 const { createCosmosLocks } = require("../shared/locks");
 const { validateBooking, Invalid } = require("./validate");
+const { bookingIdFor } = require("../shared/bookingSlots");
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -813,8 +814,20 @@ async function reserveSlot(context, booking) {
   if (!(await locks.take(key))) return null;
   try {
     if (await isSlotTaken(booking.preferredDate, booking.preferredTime)) return null;
-    const { resource } = await db.container("bookings").items.create(cosmos.newDocument(booking));
-    return resource;
+    // The id comes from the slot (api/shared/bookingSlots.js), the same id
+    // /api/submit uses, so Cosmos refuses a second row for this slot with 409
+    // even if a request gets past the lock and the check above.
+    const row = cosmos.newDocument({
+      ...booking,
+      id: bookingIdFor(booking.preferredDate, booking.preferredTime),
+    });
+    try {
+      const { resource } = await db.container("bookings").items.create(row);
+      return resource;
+    } catch (err) {
+      if (err && err.code === 409) return null;
+      throw err;
+    }
   } finally {
     await locks
       .release(key)

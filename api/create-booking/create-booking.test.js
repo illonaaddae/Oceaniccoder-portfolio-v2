@@ -24,6 +24,7 @@ const require = createRequire(import.meta.url);
 const cosmos = require("../shared/cosmos.js");
 const { createFakeCosmos } = require("../shared/fakeCosmos.js");
 const turnstile = require("../shared/turnstile.js");
+const { bookingIdFor } = require("../shared/bookingSlots.js");
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -340,6 +341,43 @@ describe("create-booking slot check on Cosmos", () => {
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
+  it("saves the booking under its slot id, the same id /api/submit uses", async () => {
+    const ctx = makeContext();
+    await handler(ctx, { method: "POST", body: validBody, query: {} });
+
+    expect(ctx.res.status).toBe(200);
+    expect([...bookings.docs.keys()]).toEqual([bookingIdFor("2099-06-15", "09:00 AM")]);
+  });
+
+  // The check above can't see a row it hasn't read yet; the id still can't repeat.
+  it("returns 409 when the slot's row already exists, even if the check missed it", async () => {
+    setGoogleEnv();
+    vi.spyOn(bookings.items, "query").mockReturnValue({
+      fetchAll: async () => ({ resources: [] }),
+    });
+    bookings.seed({ id: bookingIdFor("2099-06-15", "09:00 AM"), preferredDate: "2099-06-15" });
+
+    const ctx = makeContext();
+    await handler(ctx, { method: "POST", body: validBody, query: {} });
+
+    expect(ctx.res.status).toBe(409);
+    expect(JSON.parse(ctx.res.body).error).toBe("slot_taken");
+    expect(mockRequest).not.toHaveBeenCalled();
+    expect(locks.docs.size).toBe(0);
+  });
+
+  it("stores another spelling of an offered time as the offered label", async () => {
+    const ctx = makeContext();
+    await handler(ctx, {
+      method: "POST",
+      body: { ...validBody, preferredTime: "9:00 am" },
+      query: {},
+    });
+
+    expect(ctx.res.status).toBe(200);
+    expect(JSON.parse(ctx.res.body).booking.preferredTime).toBe("09:00 AM");
+  });
+
   it("queries with parameters, not values in the SQL", async () => {
     const ctx = makeContext();
     await handler(ctx, { method: "POST", body: validBody, query: {} });
@@ -628,6 +666,7 @@ describe("create-booking abuse protection", () => {
     ["an impossible date", { preferredDate: "2099-02-30" }],
     ["a date in the past", { preferredDate: "2099-05-01" }],
     ["a date years ahead", { preferredDate: "2101-06-15" }],
+    ["a date past the 90-day window", { preferredDate: "2099-09-01" }],
     ["an unknown timezone", { timezone: "Mars/Olympus" }],
     ["an unknown platform", { preferredPlatform: "teams" }],
     ["an over-long message", { message: "x".repeat(2001) }],
