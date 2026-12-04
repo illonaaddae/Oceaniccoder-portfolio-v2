@@ -2,9 +2,10 @@ import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
 // Small helper that disables browser scroll restoration (so mounts don't jump)
-// and performs a smooth scroll-to-top on every route change.
+// and scrolls to the top when the page (pathname) changes. A query-string-only
+// change, such as a blog category filter, keeps the reader where they are.
 const RouteChangeHandler = () => {
-  const location = useLocation();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     try {
@@ -24,7 +25,7 @@ const RouteChangeHandler = () => {
     } catch (e) {
       // ignore for non-browser environments
     }
-  }, [location]);
+  }, [pathname]);
 
   return null;
 };
