@@ -78,11 +78,11 @@ const LABEL = `font-family:${FONT};font-size:11px;font-weight:700;letter-spacing
 function letterhead(meta) {
   const ref = meta?.number
     ? `<div style="margin-top:12px">${onDark(
-        `<span style="${LABEL};color:${C.tealLight}">${esc(meta.label)}</span><span aria-hidden="true"> &middot; </span><span style="font-family:${FONT};font-size:14px;font-weight:700;color:${C.tealLight};font-variant-numeric:tabular-nums">${esc(meta.number)}</span>`,
+        `<span style="${LABEL};color:${C.tealLight}">${esc(meta.label)}</span><span aria-hidden="true" style="color:${C.tealLight}"> &middot; </span><span style="font-family:${FONT};font-size:14px;font-weight:700;color:${C.tealLight};font-variant-numeric:tabular-nums">${esc(meta.number)}</span>`,
       )}</div>`
     : "";
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td style="vertical-align:middle;width:180px"><img src="${LOGO}" width="140" height="40" alt="OceanicCoder" style="display:block;height:40px;width:auto;max-width:140px;border:0">${ref}</td>
+<td style="vertical-align:middle;width:180px"><img src="${LOGO}" width="140" height="40" alt="OceanicCoder" style="display:block;height:40px;width:auto;max-width:140px;border:0;color:#ffffff;font-family:${FONT};font-size:20px;font-weight:700">${ref}</td>
 <td align="right" style="padding:0;vertical-align:middle"><img src="${PATTERN}" width="320" height="150" alt="" style="display:block;border:0;width:100%;max-width:320px;height:auto"></td>
 </tr></table>`;
 }

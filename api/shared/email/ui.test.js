@@ -120,7 +120,15 @@ describe("frame", () => {
 
   it("shows the reference under the logo, kept light in Gmail", () => {
     expect(html).toMatch(/class="gmail-screen"[\s\S]*Quote[\s\S]*Q-2026-0007/);
-    expect(html).toContain('<span aria-hidden="true">');
+    expect(html).toContain('<span aria-hidden="true"');
+  });
+
+  it("colours the separator for the band, not the page", () => {
+    expect(html).toContain('<span aria-hidden="true" style="color:#7dd3e0"> &middot; </span>');
+  });
+
+  it("keeps the logo's alt text readable on the band with images off", () => {
+    expect(html).toMatch(/alt="OceanicCoder" style="[^"]*color:#ffffff[^"]*font-weight:700/);
   });
 
   it("escapes the reference", () => {
@@ -131,7 +139,7 @@ describe("frame", () => {
 
   it("leaves the reference out without a number", () => {
     for (const meta of [undefined, { label: "Quote" }]) {
-      expect(ui.shell({ body: "", meta })).not.toContain('<span aria-hidden="true">');
+      expect(ui.shell({ body: "", meta })).not.toContain('<span aria-hidden="true"');
     }
   });
 

@@ -72,7 +72,7 @@ describe("email catalog", () => {
   it("shows the booking's stored date in the header", () => {
     const { html } = findEmail("bookingConfirmation").render();
     expect(html).toMatch(
-      />Booking<\/span><span aria-hidden="true"> &middot; <\/span><span [^>]*>2026-10-15</,
+      />Booking<\/span><span aria-hidden="true" style="color:#7dd3e0"> &middot; <\/span><span [^>]*>2026-10-15</,
     );
   });
 
