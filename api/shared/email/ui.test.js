@@ -99,10 +99,45 @@ describe("dark mode", () => {
     expect(needles.length).toBeGreaterThan(10);
     for (const needle of needles) expect(sample, needle).toContain(needle);
   });
+});
 
-  it("pads the logo so it stays readable on the dark sheet", () => {
-    expect(html).toContain('class="oc-logo"');
-    expect(html).toContain(".oc-logo{background:#ffffff");
+describe("frame", () => {
+  const IMG = "https://oceaniccoder.dev/images/email/";
+  const html = ui.shell({
+    preview: "p",
+    body: "<p>x</p>",
+    reason: "r",
+    meta: { label: "Quote", number: "Q-2026-0007" },
+  });
+
+  it("puts the dark logo and the tech pattern on an ocean band", () => {
+    expect(html).toMatch(/<td bgcolor="#04333B"[^>]*border-radius:14px 14px 0 0/);
+    expect(html).toContain(`src="${IMG}logo-dark.png" width="140" height="40" alt="OceanicCoder"`);
+    expect(html).toContain(`src="${IMG}header-tech.png" width="320" height="150" alt=""`);
+    expect(html).not.toContain("Oceaniccoder-logo@3x.png");
+    expect(html).not.toContain("oc-logo");
+  });
+
+  it("shows the reference under the logo, kept light in Gmail", () => {
+    expect(html).toMatch(/class="gmail-screen"[\s\S]*Quote[\s\S]*Q-2026-0007/);
+    expect(html).toContain('<span aria-hidden="true">');
+  });
+
+  it("escapes the reference", () => {
+    const h = ui.shell({ body: "", meta: { label: "<l>", number: "<n>" } });
+    expect(h).not.toMatch(/<l>|<n>/);
+    expect(h).toContain("&lt;n&gt;");
+  });
+
+  it("leaves the reference out without a number", () => {
+    for (const meta of [undefined, { label: "Quote" }]) {
+      expect(ui.shell({ body: "", meta })).not.toContain('<span aria-hidden="true">');
+    }
+  });
+
+  it("ends with the prompt line", () => {
+    expect(html).toContain(`src="${IMG}footer-prompt.png" width="22" height="22" alt=""`);
+    expect(html).toContain("The prompt</strong>: ready for whatever you need next.");
   });
 });
 

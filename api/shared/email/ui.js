@@ -29,9 +29,13 @@ const FONT =
   "'Ysabeau Office',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const FONT_LINK =
   '<link href="https://fonts.googleapis.com/css2?family=Ysabeau+Office:wght@400;600;700&display=swap" rel="stylesheet">';
-// Full wordmark (336x97); it already spells the name, so no text beside it.
-const LOGO = "https://oceaniccoder.dev/images/logo/Oceaniccoder-logo@3x.png";
 const SITE = "https://oceaniccoder.dev";
+// Drawn by scripts/email/build-email-images.mjs. The logo is the navbar's
+// dark-theme wordmark (336x97; it spells the name, so no text beside it),
+// because the header is dark in every mode.
+const LOGO = `${SITE}/images/email/logo-dark.png`;
+const PATTERN = `${SITE}/images/email/header-tech.png`;
+const PROMPT_MARK = `${SITE}/images/email/footer-prompt.png`;
 const CONTACT = "hello@oceaniccoder.dev";
 const TONES = {
   ok: [C.ok, C.okBg],
@@ -67,16 +71,27 @@ function multiline(text) {
 // Small caps label used for eyebrows, card titles and the header reference.
 const LABEL = `font-family:${FONT};font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase`;
 
-// meta = { label: "Quote", number: "Q-2026-0007" } prints a document
-// reference opposite the logo, like a letterhead.
+// The ocean header: the logo, then meta = { label: "Quote", number:
+// "Q-2026-0007" } as the document reference under it, and the tech-logo
+// pattern on the right. The reference sits in the Gmail layers so it stays
+// light when Gmail inverts the email.
 function letterhead(meta) {
   const ref = meta?.number
-    ? `<td align="right" style="vertical-align:middle;padding-left:16px"><div style="${LABEL};color:${C.ink3}">${esc(meta.label)}</div><div style="font-family:${FONT};font-size:15px;font-weight:700;color:${C.ink};font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:2px">${esc(meta.number)}</div></td>`
+    ? `<div style="margin-top:12px">${onDark(
+        `<span style="${LABEL};color:${C.tealLight}">${esc(meta.label)}</span><span aria-hidden="true"> &middot; </span><span style="font-family:${FONT};font-size:14px;font-weight:700;color:${C.tealLight};font-variant-numeric:tabular-nums">${esc(meta.number)}</span>`,
+      )}</div>`
     : "";
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td style="vertical-align:middle"><img class="oc-logo" src="${LOGO}" width="140" height="40" alt="OceanicCoder" style="display:block;height:40px;width:auto;max-width:140px"></td>${ref}
+<td style="vertical-align:middle;width:180px"><img src="${LOGO}" width="140" height="40" alt="OceanicCoder" style="display:block;height:40px;width:auto;max-width:140px;border:0">${ref}</td>
+<td align="right" style="padding:0;vertical-align:middle"><img src="${PATTERN}" width="320" height="150" alt="" style="display:block;border:0;width:100%;max-width:320px;height:auto"></td>
 </tr></table>`;
 }
+
+// One line before the footer links, like a signature.
+const PROMPT_LINE = `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:10px"><tr>
+<td style="width:22px;padding-right:8px;vertical-align:middle"><img src="${PROMPT_MARK}" width="22" height="22" alt="" style="display:block;border:0"></td>
+<td style="font-size:12px;color:${C.ink3};vertical-align:middle"><strong style="color:${C.ink}">The prompt</strong>: ready for whatever you need next.</td>
+</tr></table>`;
 
 // Dark mode for the clients that honour it (Apple Mail, iOS Mail, Outlook for
 // Mac). Every colour lives inline, so the rules match the palette values in
@@ -114,7 +129,6 @@ body,[style*="background:${C.bg}"]{background:${DARK.page}!important}
 [style*="background:#ffffff"]{background:${DARK.sheet}!important}
 [style*="background:${C.footer}"]{background:${DARK.footer}!important}
 [bgcolor="#04333B"]{background:${DARK.ocean}!important}
-.oc-logo{background:#ffffff;border-radius:8px;padding:6px 10px!important}
 [style*="${C.line}"]{border-color:${DARK.line}!important}
 [style*="color:${C.ink}"]{color:${DARK.ink}!important}
 [style*="color:${C.ink2}"]{color:${DARK.ink2}!important}
@@ -137,12 +151,12 @@ function shell({ preview, body, reason, meta }) {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preview)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.bg}"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
-<tr><td style="background:#ffffff;border:1px solid ${C.line};border-radius:14px 14px 0 0;padding:24px 28px">
+<tr><td bgcolor="${OCEAN}" style="${keepDark(OCEAN)};border:1px solid ${OCEAN};border-radius:14px 14px 0 0;padding:18px 0 18px 28px">
 ${letterhead(meta)}
 </td></tr>
 <tr><td style="background:#ffffff;border-left:1px solid ${C.line};border-right:1px solid ${C.line};padding:32px 28px;font-family:${FONT};font-size:16px;line-height:1.6;color:${C.ink2}">${body}</td></tr>
 <tr><td style="background:${C.footer};border:1px solid ${C.line};border-top:0;border-radius:0 0 14px 14px;padding:20px 28px;font-size:12px;line-height:1.6;color:${C.ink3}">
-<a href="${SITE}" style="color:${C.tealDark};text-decoration:none">oceaniccoder.dev</a> &middot; <a href="mailto:${CONTACT}" style="color:${C.tealDark};text-decoration:none">${CONTACT}</a><br>${esc(reason)}
+${PROMPT_LINE}<a href="${SITE}" style="color:${C.tealDark};text-decoration:none">oceaniccoder.dev</a> &middot; <a href="mailto:${CONTACT}" style="color:${C.tealDark};text-decoration:none">${CONTACT}</a><br>${esc(reason)}
 </td></tr></table></td></tr></table></body></html>`;
 }
 
