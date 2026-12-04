@@ -284,7 +284,7 @@ describe("create-booking Azure Function", () => {
 
     for (const html of [host.html, booker.html]) {
       expect(html).toContain("Ysabeau Office");
-      expect(html).toContain("Oceaniccoder-logo@3x.png");
+      expect(html).toContain("images/email/logo-dark.png");
       expect(html).toContain('href="https://meet.google.com/abc-defg-hij"');
       expect(html).toContain('href="https://calendar.google.com/event?eid=evt9"');
       expect(html).toContain("2099-06-15 at 09:00 AM");

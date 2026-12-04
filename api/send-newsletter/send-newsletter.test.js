@@ -19,7 +19,7 @@ const post = {
 describe("newsletter email", () => {
   it("uses the branded kit", () => {
     const html = newsletterEmailHtml(post);
-    expect(html).toContain("Oceaniccoder-logo@3x.png");
+    expect(html).toContain("images/email/logo-dark.png");
     expect(html).toContain("Ysabeau Office");
   });
 

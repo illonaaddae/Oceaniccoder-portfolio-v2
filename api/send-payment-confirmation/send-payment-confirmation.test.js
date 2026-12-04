@@ -15,7 +15,7 @@ describe("renderPaymentConfirmation", () => {
   it("uses the branded kit shell with a receipt reference", () => {
     const html = renderPaymentConfirmation(base);
     expect(html).toContain("Ysabeau Office");
-    expect(html).toContain("Oceaniccoder-logo@3x.png");
+    expect(html).toContain("images/email/logo-dark.png");
     expect(html).toContain("Receipt");
     expect(html).toContain("INV-2026-0042");
   });

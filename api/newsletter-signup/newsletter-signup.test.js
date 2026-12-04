@@ -8,7 +8,7 @@ describe("welcome email", () => {
   const html = welcomeEmailHtml();
 
   it("uses the branded kit: wordmark, Ysabeau, no dark legacy shell", () => {
-    expect(html).toContain("Oceaniccoder-logo@3x.png");
+    expect(html).toContain("images/email/logo-dark.png");
     expect(html).toContain("Ysabeau Office");
     expect(html).not.toContain("#1e293b");
   });

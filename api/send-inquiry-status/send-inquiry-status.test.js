@@ -7,7 +7,7 @@ describe("send-inquiry-status email", () => {
   it("builds the reviewed email on the branded shell", () => {
     const e = buildStatusEmail({ status: "reviewed", clientName: "Ama", projectType: "Web App" });
     expect(e.subject).toBe("Your Web App Inquiry – I've Reviewed Your Project");
-    expect(e.html).toContain("Oceaniccoder-logo@3x.png");
+    expect(e.html).toContain("images/email/logo-dark.png");
     expect(e.html).toContain("Ysabeau Office");
     expect(e.html).toContain("Under review");
     expect(e.html).toContain("Thanks, Ama!");
@@ -32,7 +32,7 @@ describe("send-inquiry-status email", () => {
   it("confirms a won project on the branded shell", () => {
     const w = buildStatusEmail({ status: "won", clientName: "Ama", projectType: "Store" });
     expect(w.subject).toBe("Your Store Project – We're Going Ahead");
-    expect(w.html).toContain("Oceaniccoder-logo@3x.png");
+    expect(w.html).toContain("images/email/logo-dark.png");
     expect(w.html).toContain("Confirmed");
     expect(w.html).toContain("Hi Ama,");
     expect(w.html).toContain("choosing OceanicCoder for your Store project");
