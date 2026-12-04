@@ -17,7 +17,7 @@ export const faqItems: FAQItem[] = [
   {
     question: "Do you offer ongoing maintenance?",
     answer:
-      "Yes. After launch, any defect is fixed at no cost during your package's support period. After that there are two monthly plans: Care (GHS\u00a0400/month) covers security and dependency updates, uptime monitoring, a monthly backups check and up to 3 hours of changes a month. Care Plus (GHS\u00a0900/month) adds up to 8 hours of changes and small features, a response within 1 working day and a monthly performance report. Plans can be tailored to your project.",
+      "Yes. Any defect found after launch is fixed at no cost during the free period set out in your quote. After that there are two monthly plans: Care (GHS\u00a0400/month) covers security and dependency updates, uptime monitoring, a monthly backups check and up to 3 hours of changes a month. Care Plus (GHS\u00a0900/month) adds up to 8 hours of changes and small features, a response within 1 working day and a monthly performance report. Plans can be tailored to your project.",
   },
   {
     question: "Can I upgrade my package later?",
@@ -42,6 +42,6 @@ export const faqItems: FAQItem[] = [
   {
     question: "How do we communicate during the project?",
     answer:
-      "By email and video calls on Google Meet, which you can book straight from this site. Quotes, invoices and receipts come to you as secure links. You work with me directly throughout the project.",
+      "By email and video calls on Google Meet or Zoom, which you can book straight from this site. Quotes, invoices and receipts come to you as secure links. You work with me directly throughout the project.",
   },
 ];

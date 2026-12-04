@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SCHEDULE, standardMaintenancePlans } from "@/utils/quoteMath";
+import { DEFAULT_SCHEDULE, DEFAULT_TERMS, standardMaintenancePlans } from "@/utils/quoteMath";
 import { faqItems } from "./faqData";
 import { addonServices } from "./servicesData";
 
@@ -30,5 +30,10 @@ describe("services FAQ", () => {
   it("states the default deposit and balance split", () => {
     const text = answer(/payment/i);
     for (const stage of DEFAULT_SCHEDULE) expect(text).toContain(`${stage.percent}%`);
+  });
+
+  it("gives the same invoice due period as the quote terms", () => {
+    expect(DEFAULT_TERMS).toContain("within 7 days");
+    expect(answer(/payment/i)).toContain("due within 7 days");
   });
 });
