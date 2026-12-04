@@ -52,6 +52,36 @@ describe("POST /api/newsletter-signup", () => {
     return { call, verifyTurnstile, httpsPost, clock };
   }
 
+  describe("email validation", () => {
+    it("rejects a long run of dots quickly instead of backtracking", async () => {
+      const { call, httpsPost } = setup();
+      const started = Date.now();
+      const { status } = await call({
+        email: "a@" + ".".repeat(100000) + " ",
+        turnstileToken: "t",
+      });
+      expect(status).toBe(400);
+      expect(Date.now() - started).toBeLessThan(100);
+      expect(httpsPost).not.toHaveBeenCalled();
+    });
+
+    it("rejects addresses longer than 254 characters", async () => {
+      const { call } = setup();
+      const local = "a".repeat(64);
+      const email = `${local}@${"b".repeat(255 - local.length - 5)}.com`;
+      expect(email.length).toBe(255);
+      expect((await call({ email, turnstileToken: "t" })).status).toBe(400);
+    });
+
+    it("rejects non-string emails", async () => {
+      const { call } = setup();
+      expect((await call({ email: ["a@b.co"], turnstileToken: "t" })).status).toBe(400);
+      expect(
+        (await call({ email: { toString: () => "a@b.co" }, turnstileToken: "t" })).status,
+      ).toBe(400);
+    });
+  });
+
   it("subscribes and welcomes an address with a valid token", async () => {
     const { call, verifyTurnstile, httpsPost } = setup();
 
