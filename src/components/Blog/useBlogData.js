@@ -47,7 +47,8 @@ export const useBlogData = () => {
     const params = new URLSearchParams();
     if (searchQuery) params.set("q", searchQuery);
     if (selectedCategory !== "All") params.set("category", selectedCategory);
-    setSearchParams(params);
+    // Replace, not push: each keystroke or filter click shouldn't add a history entry.
+    setSearchParams(params, { replace: true });
   }, [searchQuery, selectedCategory, setSearchParams]);
 
   useEffect(() => {
