@@ -230,6 +230,7 @@ function priceOrNull(v) {
  * monthly only, a yearly one as yearly only.
  */
 function planPrices(p) {
+  if (!p || typeof p !== "object") p = {};
   if ("monthlyMinor" in p || "yearlyMinor" in p)
     return { monthlyMinor: priceOrNull(p.monthlyMinor), yearlyMinor: priceOrNull(p.yearlyMinor) };
   const price = priceOrNull(p.priceMinor);

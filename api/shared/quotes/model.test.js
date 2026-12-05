@@ -530,6 +530,24 @@ describe("maintenance plan prices", () => {
     }
   });
 
+  it("drops plan rows that aren't objects instead of throwing", () => {
+    const errors = {};
+    const value = M.parseMaintenance({ freeDays: 1, plans: ["x", 5, true, null] }, errors);
+    expect(errors).toEqual({});
+    expect(value.plans).toEqual([]);
+  });
+
+  it("gives the yearly error, not the twelve-month one, when the monthly price is missing", () => {
+    const { errors } = parse({ name: "Care", monthlyMinor: 0, yearlyMinor: 0 });
+    expect(errors["maintenance.plans.0.monthlyMinor"]).toBe("Enter a monthly price above zero.");
+    expect(errors["maintenance.plans.0.yearlyMinor"]).toBe(
+      "Enter a yearly price above zero, or untick yearly.",
+    );
+    expect(parse({ name: "Care", monthlyMinor: 0, yearlyMinor: 900000 }).errors).not.toHaveProperty(
+      "maintenance.plans.0.yearlyMinor",
+    );
+  });
+
   it("refuses a yearly price that isn't below twelve monthly payments", () => {
     for (const yearly of [480000, 500000]) {
       const { errors } = parse({ name: "Care", monthlyMinor: 40000, yearlyMinor: yearly });
