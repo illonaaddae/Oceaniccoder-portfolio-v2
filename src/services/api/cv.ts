@@ -11,6 +11,7 @@ import type {
   CvPreview,
   CvProfile,
   CvProfileInput,
+  CvPublishResult,
   CvSection,
 } from "@/types/cv";
 
@@ -77,4 +78,15 @@ export const cvApi = {
     call<{ entry: CvEntry }>("approveDraft", { id, ...text, version }),
   discardDraft: (id: string, version: Version) =>
     call<{ entry: CvEntry }>("discardDraft", { id, version }),
+  /** Builds the PDF and puts it at the public link; turns automatic updates on. */
+  publish: (version: Version) => call<CvPublishResult>("publish", { version }),
+  /** Puts an archived version back at the public link and pauses automatic updates. */
+  rollback: (number: number, version: Version) =>
+    call<{ version: number }>("rollback", { number, version }),
+  setAutoUpdate: (on: boolean, version: Version) =>
+    call<{ paused: boolean }>("setAutoUpdate", { on, version }),
+  /** "Update it now": puts the live version at the public link; a rollback stays. */
+  updatePublic: (version: Version) => call<CvPublishResult>("updatePublic", { version }),
+  /** A link to one archived version that works for ten minutes. */
+  openVersion: (number: number) => call<{ url: string }>("openVersion", { number }),
 };

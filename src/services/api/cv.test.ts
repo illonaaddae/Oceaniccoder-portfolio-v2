@@ -102,6 +102,25 @@ describe("cvApi", () => {
     ]);
   });
 
+  it("posts publish, rollback, automatic updates and opening a version", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => Response.json({ status: "published", version: 1 }));
+    await cvApi.publish('"v1"');
+    await cvApi.rollback(1, '"v2"');
+    await cvApi.setAutoUpdate(true, '"v3"');
+    await cvApi.openVersion(2);
+    await cvApi.updatePublic('"v4"');
+    const bodies = fetchSpy.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+    expect(bodies).toEqual([
+      { action: "publish", version: '"v1"' },
+      { action: "rollback", number: 1, version: '"v2"' },
+      { action: "setAutoUpdate", on: true, version: '"v3"' },
+      { action: "openVersion", number: 2 },
+      { action: "updatePublic", version: '"v4"' },
+    ]);
+  });
+
   it("surfaces the daily cap as a 429 with the server's words", async () => {
     respond(429, {
       error: "You've used today's 30 AI drafts. Write this one by hand or try tomorrow.",

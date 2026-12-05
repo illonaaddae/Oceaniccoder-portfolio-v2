@@ -8,6 +8,9 @@ const require = createRequire(import.meta.url);
 const cosmos = require("../shared/cosmos");
 let database;
 vi.spyOn(cosmos, "getDatabase").mockImplementation(() => database);
+const autoPublisher = require("../shared/cv/publish");
+// Every test here: no real Cosmos or Blob calls from the CV rebuild.
+const refresh = vi.spyOn(autoPublisher, "refreshAfterSiteChange").mockResolvedValue(undefined);
 const handler = require("./index.js");
 const { createFakeCosmos } = require("../shared/fakeCosmos");
 
@@ -323,6 +326,77 @@ describe("/api/manage", () => {
       expect(writes.deleted).toEqual([{ id: "p1", partitionKey: "p1" }]);
     });
   });
+  describe("public CV rebuild", () => {
+    const json = { "x-ms-client-principal": ADMIN, ...JSON_TYPE };
+    beforeEach(() => refresh.mockReset().mockResolvedValue(undefined));
+
+    it("runs after adding, editing and deleting a project, named by what changed", async () => {
+      useContainer([project]);
+      await call("POST", { collection: "projects", headers: json, body: { title: "New" } });
+      await call("PATCH", {
+        collection: "projects",
+        id: "p1",
+        headers: json,
+        body: { title: "R" },
+      });
+      await call("DELETE", { collection: "projects", id: "p1" });
+      expect(refresh.mock.calls.map((c) => c[0])).toEqual([
+        "Added a project",
+        "Edited a project",
+        "Deleted a project",
+      ]);
+    });
+
+    it("names jobs, degrees and certificates", async () => {
+      useContainer([project]);
+      for (const collection of ["journey", "education", "certifications"]) {
+        await call("PATCH", { collection, id: "p1", headers: json, body: { title: "R" } });
+      }
+      expect(refresh.mock.calls.map((c) => c[0])).toEqual([
+        "Edited a job",
+        "Edited a degree",
+        "Edited a certificate",
+      ]);
+    });
+
+    it("doesn't run for collections the CV doesn't show", async () => {
+      useContainer([{ id: "i1", invoiceNumber: "INV-1", _etag: "e" }]);
+      const r = await call("PATCH", {
+        collection: "invoices",
+        id: "i1",
+        headers: json,
+        body: { notes: "x" },
+      });
+      expect(r.status).toBe(200);
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("doesn't run when the write fails", async () => {
+      useContainer([project], {
+        replaceError: Object.assign(new Error("precondition"), { code: 412 }),
+      });
+      await call("PATCH", {
+        collection: "projects",
+        id: "p1",
+        headers: json,
+        body: { title: "R" },
+      });
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("keeps the save when the rebuild fails", async () => {
+      refresh.mockRejectedValueOnce(new Error("Blob down"));
+      useContainer([project]);
+      const r = await call("PATCH", {
+        collection: "projects",
+        id: "p1",
+        headers: json,
+        body: { title: "R" },
+      });
+      expect(r).toMatchObject({ status: 200, body: { title: "R" } });
+    });
+  });
+
   describe("invoice numbers", () => {
     const post = (body) =>
       call("POST", {

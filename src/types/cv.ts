@@ -172,11 +172,47 @@ export interface CvData {
    */
   sections: Record<CvSection, CvSectionItem[]>;
   warnings: CvWarning[];
+  /** Null until the first publish. */
+  publish: CvPublishSummary | null;
   /**
    * The store version this data was read at, sent back with every write so a
    * write from a screen that is behind is refused. Null before the first write.
    */
   version: string | null;
+}
+
+/** One published PDF, kept in the private archive (api/shared/cv/publish.js). */
+export interface CvVersion {
+  version: number;
+  file: string;
+  pages: number;
+  bytes: number;
+  hash: string;
+  /** What caused it, e.g. "Edited a project" or "You published". */
+  trigger: string;
+  publishedAt: string;
+}
+
+/** What `load` shows of publishing. */
+export interface CvPublishSummary {
+  /** The version the public link should serve. */
+  current: number;
+  /** The version the public file holds; behind when it differs from `current`. */
+  synced: number;
+  /** Automatic updates are off (after a rollback, or by hand). */
+  paused: boolean;
+  /** The last automatic update failed. */
+  behind: { at: string; message: string } | null;
+  /** The public file, without a cache-busting query. */
+  latestUrl: string;
+  /** Newest first. */
+  versions: CvVersion[];
+}
+
+export interface CvPublishResult {
+  status: "published" | "synced" | "unchanged" | "paused" | "off" | "empty" | "failed";
+  version?: number;
+  behind?: boolean;
 }
 
 /** A CV built as it would publish now, not stored anywhere. */

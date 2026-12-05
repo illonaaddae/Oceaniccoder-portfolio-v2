@@ -12,12 +12,14 @@ import { SectionsView } from "./SectionsView";
 import { ProfileView } from "./ProfileView";
 import { PreviewView } from "./PreviewView";
 import { ImportFlow } from "./ImportFlow";
+import { BehindBanner, PublishView } from "./PublishView";
 import { Checklist, CvNavContext, type OpenView } from "./Checklist";
 
 const VIEWS = [
   { key: "sections", label: "Sections" },
   { key: "profile", label: "Profile" },
   { key: "preview", label: "Preview" },
+  { key: "publish", label: "Publish" },
 ] as const;
 
 type View = (typeof VIEWS)[number]["key"];
@@ -122,6 +124,7 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
                   </Button>
                 </div>
               )}
+              <BehindBanner state={state} />
               {!importing && <Checklist state={state} open={open} />}
               {importKept && (
                 <div data-cv-import hidden={!importing}>
@@ -145,6 +148,9 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
               </div>
               <div data-view="preview" hidden={importing || view !== "preview"}>
                 <PreviewView state={state} />
+              </div>
+              <div data-view="publish" hidden={importing || view !== "publish"}>
+                <PublishView state={state} />
               </div>
             </div>
           )}

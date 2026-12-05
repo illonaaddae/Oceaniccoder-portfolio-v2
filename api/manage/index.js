@@ -32,8 +32,32 @@ const {
   isJsonRequest,
   refusedWrite,
 } = require("../shared/adminData");
+// Looked up at call time (autoPublisher.refreshAfterSiteChange) so tests can spy on it.
+const autoPublisher = require("../shared/cv/publish");
 
 const HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+
+// Collections the CV shows, and how its history names a change to each.
+const SITE_TRIGGER = {
+  projects: "a project",
+  journey: "a job",
+  education: "a degree",
+  certifications: "a certificate",
+};
+const VERB = { POST: "Added", PATCH: "Edited", DELETE: "Deleted" };
+
+/** After a successful write: rebuild the public CV. The save stands either way. */
+async function refreshCv(context, method, collection) {
+  if (!Object.hasOwn(SITE_TRIGGER, collection)) return;
+  try {
+    await autoPublisher.refreshAfterSiteChange(
+      `${VERB[method]} ${SITE_TRIGGER[collection]}`,
+      context.log,
+    );
+  } catch (err) {
+    context.log.error("cv.publish failed", err?.message ?? String(err));
+  }
+}
 
 function reply(context, status, body) {
   context.res = {
@@ -78,6 +102,7 @@ module.exports = async function (context, req) {
         collection === "invoices"
           ? await createStandaloneInvoice(container, createCosmosLocks(db), doc)
           : (await container.items.create(doc)).resource;
+      await refreshCv(context, "POST", collection);
       return reply(context, 201, fromCosmos(resource));
     }
 
@@ -105,11 +130,13 @@ module.exports = async function (context, req) {
       const { resource } = await item.replace(updated, {
         accessCondition: { type: "IfMatch", condition: existing._etag },
       });
+      await refreshCv(context, "PATCH", collection);
       return reply(context, 200, fromCosmos(resource));
     }
 
     if (req.method === "DELETE") {
       await item.delete();
+      await refreshCv(context, "DELETE", collection);
       return reply(context, 204);
     }
 

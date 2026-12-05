@@ -1,12 +1,12 @@
 // The CV tab's steps, in the order the owner takes them: header, CV text for
-// projects, preview, publish. Each open step takes her to where it is done.
+// projects, preview, publish. Each step opens the view where it is done.
 import { createContext, useContext, useId } from "react";
 import { FinanceThemeContext, focusRing, muted, strong } from "../Finance/ui";
 import { Badge } from "./fields";
 import { sectionRows } from "./cvItems";
 import type { CvState } from "./useCv";
 
-export type CvView = "sections" | "profile" | "preview";
+export type CvView = "sections" | "profile" | "preview" | "publish";
 
 /** Opens a view of the CV tab, and focuses what `focus` finds once it shows. */
 export type OpenView = (view: CvView, focus?: () => HTMLElement | null) => void;
@@ -64,7 +64,8 @@ export function Checklist({ state, open }: { state: CvState; open: OpenView }) {
       <h2 id={id} className="mb-2 text-sm font-semibold uppercase tracking-wide" style={muted}>
         Your CV, step by step
       </h2>
-      <ol aria-labelledby={id} className="grid gap-1 sm:grid-cols-2">
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+      <ol role="list" aria-labelledby={id} className="grid gap-1 sm:grid-cols-2">
         <Step
           n={1}
           label="Your header"
@@ -87,7 +88,12 @@ export function Checklist({ state, open }: { state: CvState; open: OpenView }) {
           <Step n={2} label="Projects have CV text" status="Done" />
         )}
         <Step n={3} label="Preview" onOpen={() => open("preview")} />
-        <Step n={4} label="Publish" status="Coming soon" />
+        <Step
+          n={4}
+          label="Publish"
+          status={state.data.publish ? "Done" : undefined}
+          onOpen={() => open("publish")}
+        />
       </ol>
     </section>
   );
