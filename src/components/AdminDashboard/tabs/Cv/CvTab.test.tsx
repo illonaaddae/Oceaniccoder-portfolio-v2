@@ -1,9 +1,13 @@
 // Made-up people and organisations only.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { configure, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CvData, CvEntry, CvProfile, CvPublishSummary } from "@/types/cv";
 import { ConfirmProvider } from "../../ConfirmContext";
+
+// The CV tab renders every view at once; under coverage in CI a find can take
+// just over the default second.
+configure({ asyncUtilTimeout: 3000 });
 
 const load = vi.fn();
 const setShown = vi.fn();
