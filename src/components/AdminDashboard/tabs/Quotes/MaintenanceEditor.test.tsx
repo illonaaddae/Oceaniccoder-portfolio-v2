@@ -177,6 +177,13 @@ describe("MaintenanceEditor", () => {
       expect(within(box).queryByLabelText("Yearly price for plan 1")).toBeNull();
     });
 
+    it("captions the monthly and yearly boxes on screen", async () => {
+      const box = await onePlan();
+      await userEvent.click(yearlyBox(box));
+      expect(within(box).getByText("Monthly price")).toBeVisible();
+      expect(within(box).getByText("Yearly price")).toBeVisible();
+    });
+
     it("ticking yearly fills 11 × the monthly price", async () => {
       const box = await onePlan();
       await userEvent.type(within(box).getByLabelText("Monthly price for plan 1"), "400");

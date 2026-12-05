@@ -18,6 +18,7 @@ export function PriceInput({
   onValidity,
   error,
   hint,
+  caption,
 }: {
   id: string;
   label: string;
@@ -27,6 +28,8 @@ export function PriceInput({
   error?: string;
   /** Help shown under the box and read with it. */
   hint?: string;
+  /** Short text shown above the box; the start of `label`, which screen readers hear. */
+  caption?: string;
 }) {
   const [text, setText] = useState(minor ? fromMinor(minor) : "");
   const [bad, setBad] = useState(false);
@@ -38,6 +41,11 @@ export function PriceInput({
   const describedBy = [hint ? hintId : "", shown ? errorId : ""].filter(Boolean).join(" ");
   return (
     <div>
+      {caption && (
+        <span aria-hidden className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
+          {caption}
+        </span>
+      )}
       <input
         aria-label={label}
         aria-invalid={bad || undefined}

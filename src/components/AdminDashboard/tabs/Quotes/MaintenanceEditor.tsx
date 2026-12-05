@@ -237,6 +237,9 @@ export function MaintenanceEditor({
                 </div>
                 <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem] items-start">
                   <div className="min-w-0">
+                    <span aria-hidden className="block text-xs mb-1" style={hint}>
+                      Name
+                    </span>
                     <input
                       aria-label={`Name for plan ${n}`}
                       className={inputCls}
@@ -250,6 +253,7 @@ export function MaintenanceEditor({
                   <PriceInput
                     id={`${p.id}-monthly`}
                     label={`Monthly price for plan ${n}`}
+                    caption="Monthly price"
                     minor={p.monthlyMinor ?? 0}
                     onValidity={onValidity}
                     onChange={(minor) => setPlan(i, { monthlyMinor: minor })}
@@ -280,6 +284,7 @@ export function MaintenanceEditor({
                     <PriceInput
                       id={`${p.id}-yearly`}
                       label={`Yearly price for plan ${n}`}
+                      caption="Yearly price"
                       minor={p.yearlyMinor}
                       onValidity={onValidity}
                       onChange={(minor) => setPlan(i, { yearlyMinor: minor })}
