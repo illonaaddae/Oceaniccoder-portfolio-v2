@@ -32,6 +32,7 @@ const {
   reserveDraft,
   usedToday,
   examplesFor,
+  writeProjectText,
 } = require("../shared/cv/autoText");
 const { splitContacts } = require("../shared/cv/importer");
 const { matchProposal } = require("../shared/cv/importMatch");
@@ -411,6 +412,45 @@ async function approveDraft({ repo }, input, now) {
   return { entry };
 }
 
+// The AI's own limit inside one request: under the 45 s SWA proxy limit.
+const WRITE_DEADLINE_MS = 25000;
+
+/**
+ * Writes a project's CV text with AI and puts it straight on the CV, marked
+ * `by: "ai"`. The owner's own text and hidden projects are left alone. The
+ * bulk button calls it once per project, one at a time, so it has its own
+ * per-instance limit; the daily cap is the durable one. It doesn't rebuild
+ * the published CV: the bulk run asks for one update at the end.
+ */
+async function writeWithAi({ repo, ai, drafter, projects, textLimiter, log }, input, now) {
+  if (!textLimiter("cv-auto-text", 1, now.getTime()))
+    throw new HttpError(429, "Wait a moment before writing more.");
+  if (!ai?.enabled) throw new HttpError(503, "The AI isn't set up. Add CV_AI_API_KEY in Azure.");
+  const id = projectId(input);
+  const result = await writeProjectText(
+    { repo, ai, drafter, projects, log },
+    { id, now, deadlineMs: WRITE_DEADLINE_MS },
+  );
+  if (result.status === "capped") throw new HttpError(429, result.message);
+  if (result.status === "failed") throw new HttpError(502, result.message);
+  if (result.status === "gone") throw SITE_ITEM_GONE;
+  return result;
+}
+
+/** Makes AI text the owner's: it stays as it is and the AI won't rewrite it. */
+async function confirmText({ repo }, input, now) {
+  const id = projectId(input);
+  const { docs, version } = await readForWrite(repo, input);
+  const existing = split(docs).entries.find((e) => e.id === id);
+  if (!existing) throw ENTRY_GONE;
+  if (existing.approved?.by !== "ai")
+    throw new HttpError(409, "There is no AI text to mark as checked. Refresh and try again.");
+  const { by: _by, factsHash: _hash, ...text } = existing.approved;
+  const entry = touch(existing, { approved: text }, now);
+  await repo.write({ replace: [entry] }, version);
+  return { entry };
+}
+
 /** Throws the draft away; approved text stays. */
 async function discardDraft({ repo }, input, now) {
   const id = textEntryId(input);
@@ -663,6 +703,8 @@ module.exports = {
   deleteEntry,
   preview,
   draft,
+  writeWithAi,
+  confirmText,
   approveDraft,
   discardDraft,
   importPreview,
