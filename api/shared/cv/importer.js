@@ -200,7 +200,10 @@ function item(section, raw) {
   if (!fields[REQUIRED[section]]) return null;
   if (!TEXT_SECTIONS.has(section)) return { fields, text: null };
   const bullets = bulletList(raw.bullets);
-  const roleLine = clip(tidy(str(raw.roleLine)), ROLE_LINE_MAX);
+  // The AI often files a project's "Client project | Web app" line as its
+  // subtitle; the role line is what the CV prints there, so it is used.
+  const given = str(raw.roleLine) || (section === "projects" ? (fields.subtitle ?? "") : "");
+  const roleLine = clip(tidy(given), ROLE_LINE_MAX);
   return { fields, text: bullets.length || roleLine ? { roleLine, bullets } : null };
 }
 
@@ -325,8 +328,84 @@ function nameFromFirstLine(text) {
     .join(" ");
 }
 
+// Bullet marks only: a line starting with "-" or "*" is too often a wrapped
+// line ("data-\ndriven") to read as a new point.
+const BULLET_START = /^\s*[•●▪◦‣∙]\s*/;
+const squash = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+// "AmaliTech (National Service) | Platform | Role" is a project's role line.
+const isRoleLine = (line) => line.includes("|");
+const ENDS_WITH_DATE = /(\b(19|20)\d{2}|present|current|now)$/i;
+const isAllCaps = (line) => /\p{L}{3}/u.test(line) && line === line.toUpperCase();
+
+/**
+ * The proposal with each experience and project item given the CV's own
+ * points, word for word, wherever its heading is found in the CV text. The AI
+ * is told to copy them but sometimes rewords, merges or drops some.
+ */
+function restoreBullets(proposal, text) {
+  const lines = text.split(/\r?\n/).map((l) => l.trim());
+  const name = { experience: "org", projects: "title" };
+  const keys = [];
+  for (const section of ["experience", "projects"])
+    for (const item of proposal[section] ?? []) {
+      const key = squash(item.fields[name[section]] ?? "");
+      if (key.length >= 3) keys.push(key);
+    }
+  // The heading of `key`, and not of a longer title that starts the same.
+  const headingOf = (line, key) => {
+    const flat = squash(line);
+    return (
+      !isRoleLine(line) &&
+      flat.startsWith(key) &&
+      !keys.some((k) => k.length > key.length && k.startsWith(key) && flat.startsWith(k))
+    );
+  };
+  const isBoundary = (line) =>
+    !isRoleLine(line) && (isAllCaps(line) || keys.some((k) => headingOf(line, k)));
+  const used = new Set();
+
+  const pointsUnder = (key) => {
+    const at = lines.findIndex((l, i) => !used.has(i) && headingOf(l, key));
+    if (at < 0) return [];
+    used.add(at);
+    const found = [];
+    for (let i = at + 1; i < lines.length; i++) {
+      const line = lines[i];
+      if (!line) continue;
+      if (BULLET_START.test(line)) {
+        found.push(line.replace(BULLET_START, ""));
+        continue;
+      }
+      if (isBoundary(line)) break;
+      const last = found.length - 1;
+      if (last < 0) {
+        // Up to two lines (dates, role line) between the heading and the first point.
+        if (i - at > 2) break;
+        continue;
+      }
+      // Any other line wraps the point, even a new sentence, unless it reads
+      // like the next item: a role line, or a heading ending in its dates.
+      if (isRoleLine(line) || ENDS_WITH_DATE.test(line)) break;
+      found[last] += ` ${line}`;
+    }
+    return found;
+  };
+
+  const out = { ...proposal };
+  for (const section of ["experience", "projects"]) {
+    out[section] = (proposal[section] ?? []).map((item) => {
+      const key = squash(item.fields[name[section]] ?? "");
+      const own = key.length >= 3 ? bulletList(pointsUnder(key)) : [];
+      if (!own.length) return item;
+      return { ...item, text: { roleLine: item.text?.roleLine ?? "", bullets: own } };
+    });
+  }
+  return out;
+}
+
 module.exports = {
   splitContacts,
+  restoreBullets,
   nameFromFirstLine,
   buildImportMessages,
   parseImport,

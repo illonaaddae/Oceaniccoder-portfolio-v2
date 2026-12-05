@@ -39,7 +39,11 @@ function DraftEditor({
   // From DraftPanel, which stays mounted after this editor goes with the draft.
   focusLater: FocusLater;
 }) {
-  const [roleLine, setRoleLine] = useState(draft.roleLine);
+  // An imported project keeps the line under its name as its subtitle; an
+  // empty role line starts with it, so the box shows what the CV prints.
+  const [roleLine, setRoleLine] = useState(
+    draft.roleLine || (row.section === "projects" ? (row.values.subtitle ?? "") : ""),
+  );
   const [bullets, setBullets] = useState(draft.bullets);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +136,11 @@ function DraftEditor({
             setFieldError(null);
           }}
           maxLength={160}
+          hint={
+            roleLineRequired
+              ? "The line printed under the project's name, such as Personal project | Web app."
+              : undefined
+          }
           error={errorFor("draft-role-line")}
         />
         {bullets.map((bullet, index) => (

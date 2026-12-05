@@ -271,7 +271,8 @@ export type CvImportApply = Omit<CvImportPreview, "items"> & {
 
 export interface CvImportResult {
   added: number;
-  drafted: number;
+  /** Items whose CV points went on as approved text. */
+  kept: number;
   profileFilled: string[];
 }
 

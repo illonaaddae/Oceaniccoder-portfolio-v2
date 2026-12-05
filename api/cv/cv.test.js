@@ -1215,6 +1215,20 @@ describe("CV import", () => {
     });
   });
 
+  it("puts back the CV's own points when the AI drops some", async () => {
+    const text = CV_TEXT.replace(
+      "Built the scheduling app for clinics across the region, with reminders and payments.",
+      "• Built the scheduling app for clinics across the region.\n• Added reminders and payments.",
+    );
+    const t = setup();
+    const res = await t.call({ action: "importPreview", text });
+    const job = res.body.items.find((i) => i.section === "experience");
+    expect(job.text.bullets).toEqual([
+      "Built the scheduling app for clinics across the region.",
+      "Added reminders and payments.",
+    ]);
+  });
+
   it("refuses at the cap without calling the AI", async () => {
     const t = setup({ ai: { enabled: true, cap: 1, model: "m" } });
     await preview(t.call);
@@ -1266,20 +1280,22 @@ describe("CV import", () => {
     expect(res.body.profileFilled).not.toContain("name");
   });
 
-  it("drafts matched and new experience and projects, adds new items, never drafts education", async () => {
+  it("puts the CV's own text on matched and new items as written, and adds new items", async () => {
     const t = setup();
     const res = await t.call(applyBody(await previewed(t)));
-    expect(res.body).toMatchObject({ added: 2, drafted: 3 });
+    expect(res.body).toMatchObject({ added: 2, kept: 3 });
     expect(t.repo.docs.get("entry.projects.p1")).toMatchObject({
       source: { collection: "projects", id: "p1" },
-      draft: {
+      approved: {
         roleLine: "Personal project | Web app",
         bullets: ["Built a booking flow."],
-        warnings: [],
-        createdAt: NOW.toISOString(),
+        approvedAt: NOW.toISOString(),
       },
+      draft: null,
     });
-    expect(t.repo.docs.get("entry.experience.j1").draft.bullets).toEqual([
+    // Her own words, so nothing marks them as the AI's.
+    expect(t.repo.docs.get("entry.projects.p1").approved).not.toHaveProperty("by");
+    expect(t.repo.docs.get("entry.experience.j1").approved.bullets).toEqual([
       "Built the scheduling app.",
     ]);
     const added = entries(t.repo).filter((e) => !e.source);
@@ -1289,26 +1305,47 @@ describe("CV import", () => {
         ["projects", { title: "Brand New Tool" }],
       ]),
     );
-    expect(added.find((e) => e.section === "education").draft).toBeNull();
+    expect(added.find((e) => e.section === "education").approved).toBeNull();
     expect(added.every((e) => /^entry\.(education|projects)\.cv-/.test(e.id))).toBe(true);
   });
 
-  it("approves an imported experience draft with no role line", async () => {
+  it("replaces automatic AI text with the CV's own, but not text she approved", async () => {
     const t = setup();
-    await t.call(applyBody(await previewed(t)));
-    expect(t.repo.docs.get("entry.experience.j1").draft).toBeTruthy();
-    const res = await t.call({
-      action: "approveDraft",
-      id: "entry.experience.j1",
-      roleLine: "",
-      bullets: ["Built the scheduling app.", "Ran the release."],
+    await t.call({ action: "writeWithAi", id: "entry.projects.p1" });
+    expect(t.repo.docs.get("entry.projects.p1").approved.by).toBe("ai");
+    const res = await t.call(applyBody(await previewed(t)));
+    expect(t.repo.docs.get("entry.projects.p1").approved).toMatchObject({
+      roleLine: "Personal project | Web app",
+      bullets: ["Built a booking flow."],
     });
-    expect(res.status).toBe(200);
-    expect(t.repo.docs.get("entry.experience.j1")).toMatchObject({
-      approved: { roleLine: "", bullets: ["Built the scheduling app.", "Ran the release."] },
+    expect(t.repo.docs.get("entry.projects.p1").approved).not.toHaveProperty("by");
+    expect(res.body.kept).toBe(3);
+  });
+
+  it("keeps a role line without points as a draft", async () => {
+    const importer = vi.fn(async () => {
+      const p = structuredClone(PROPOSAL);
+      p.projects = [
+        { fields: { title: "Brand New Tool" }, text: { roleLine: "Solo | CLI", bullets: [] } },
+      ];
+      return p;
+    });
+    const t = setup({ importer });
+    await t.call(applyBody(await previewed(t)));
+    const tool = entries(t.repo).find((e) => e.fields?.title === "Brand New Tool");
+    expect(tool.approved).toBeNull();
+    expect(tool.draft).toMatchObject({ roleLine: "Solo | CLI", bullets: [] });
+  });
+
+  it("replaces a draft waiting for approval with the CV's own text", async () => {
+    const t = setup();
+    await t.call({ action: "draft", id: "entry.projects.p1" });
+    expect(t.repo.docs.get("entry.projects.p1").draft).toBeTruthy();
+    await t.call(applyBody(await previewed(t)));
+    expect(t.repo.docs.get("entry.projects.p1")).toMatchObject({
+      approved: { roleLine: "Personal project | Web app", bullets: ["Built a booking flow."] },
       draft: null,
     });
-    expect((await t.call({ action: "discardDraft", id: "entry.experience.j1" })).status).toBe(200);
   });
 
   it("refuses to approve or discard a draft on a section without text", async () => {
@@ -1379,12 +1416,12 @@ describe("CV import", () => {
     const t = setup();
     const body = applyBody(await previewed(t));
     await t.call(body);
-    const first = entries(t.repo).map((e) => [e.id, e.draft?.createdAt ?? null]);
+    const first = entries(t.repo).map((e) => [e.id, e.approved?.approvedAt ?? null]);
     t.later();
     const res = await t.call(body);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ added: 0, drafted: 0 });
-    expect(entries(t.repo).map((e) => [e.id, e.draft?.createdAt ?? null])).toEqual(first);
+    expect(res.body).toMatchObject({ added: 0, kept: 0 });
+    expect(entries(t.repo).map((e) => [e.id, e.approved?.approvedAt ?? null])).toEqual(first);
   });
 
   it("apply from a stale screen writes nothing", async () => {

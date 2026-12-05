@@ -6,6 +6,7 @@ const {
   splitContacts,
   buildImportMessages,
   parseImport,
+  restoreBullets,
   createImporter,
   hasContact,
   ImportRejected,
@@ -192,6 +193,19 @@ describe("parseImport", () => {
     expect(kept[0].endsWith("…")).toBe(true);
   });
 
+  it("uses a project's subtitle as its role line when the AI gave none", () => {
+    const out = parseImport(
+      JSON.stringify({
+        projects: [
+          { title: "Craigtec", subtitle: "Client Project | Booking app", bullets: ["Built it."] },
+          { title: "Ferry", subtitle: "Old line", roleLine: "Personal project", bullets: ["B."] },
+        ],
+      }),
+    );
+    expect(out.projects[0].text.roleLine).toBe("Client Project | Booking app");
+    expect(out.projects[1].text.roleLine).toBe("Personal project");
+  });
+
   it("drops fields a section doesn't have", () => {
     const out = parseImport(JSON.stringify({ certifications: [{ title: "C", gpa: "4.0" }] }));
     expect(out.certifications[0].fields).toEqual({ title: "C" });
@@ -283,5 +297,169 @@ describe("createImporter", () => {
       status: 503,
     });
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("restoreBullets", () => {
+  const CV = [
+    "PROJECTS",
+    "Office Management System (OMS) November 2025 – October 2026",
+    "AmaliTech (National Service) | Enterprise Workplace Platform | Frontend Engineer",
+    "• Built attendance views for employees, managers, and HR, plus interactive floor plans with seat availability,",
+    "booking, and floor and zone configuration.",
+    "• Delivered remote-day and out-of-office request flows with recurring schedules, allowance tracking, overlap",
+    "validation, delegation, and manager approvals.",
+    "• Built an in-app notifications inbox and role-gated user management.",
+    "• Added German and French localization with CI checks for translation-key parity.",
+    "Craigtec Engineering 2026",
+    "• Built a booking app.",
+  ].join("\n");
+  const proposal = (bullets) => ({
+    experience: [],
+    projects: [
+      {
+        fields: { title: "Office Management System (OMS)" },
+        text: { roleLine: "AmaliTech", bullets },
+      },
+    ],
+  });
+
+  it("puts back the CV's own bullets when the AI dropped some, joining wrapped lines", () => {
+    const out = restoreBullets(proposal(["Built attendance views."]), CV);
+    expect(out.projects[0].text.bullets).toEqual([
+      "Built attendance views for employees, managers, and HR, plus interactive floor plans with seat availability, booking, and floor and zone configuration.",
+      "Delivered remote-day and out-of-office request flows with recurring schedules, allowance tracking, overlap validation, delegation, and manager approvals.",
+      "Built an in-app notifications inbox and role-gated user management.",
+      "Added German and French localization with CI checks for translation-key parity.",
+    ]);
+  });
+
+  it("prefers the CV's own wording even when the AI returned as many points", () => {
+    const four = ["A.", "B.", "C.", "D."];
+    const out = restoreBullets(proposal(four), CV).projects[0].text.bullets;
+    expect(out[2]).toBe("Built an in-app notifications inbox and role-gated user management.");
+  });
+
+  it("doesn't pull the next item's heading into a point without a full stop", () => {
+    const text = [
+      "Ferry Times 2025",
+      "• Built it with React and Node.js",
+      "Craigtec Engineering 2026",
+      "• Built a booking app.",
+    ].join("\n");
+    const p = {
+      experience: [],
+      projects: [
+        { fields: { title: "Ferry Times" }, text: null },
+        { fields: { title: "Craigtec Engineering" }, text: null },
+      ],
+    };
+    const out = restoreBullets(p, text);
+    expect(out.projects[0].text.bullets).toEqual(["Built it with React and Node.js"]);
+    expect(out.projects[1].text.bullets).toEqual(["Built a booking app."]);
+  });
+
+  it("joins a wrapped line that starts with a capital", () => {
+    const text = ["Ferry 2025", "• Built features with REST", "API integrations and tests."].join(
+      "\n",
+    );
+    const p = { experience: [], projects: [{ fields: { title: "Ferry" }, text: null }] };
+    expect(restoreBullets(p, text).projects[0].text.bullets).toEqual([
+      "Built features with REST API integrations and tests.",
+    ]);
+  });
+
+  it("keeps a sentence that wraps onto a new line, and stops at a dated heading", () => {
+    const text = [
+      "West Africa Wander 2026",
+      "• Building the booking flow with Next.js and Appwrite.",
+      "Implemented Paystack integration for staged payments.",
+      "Volunteer Tutor, Accra June – August 2023",
+      "• Taught maths.",
+    ].join("\n");
+    const p = {
+      experience: [],
+      projects: [{ fields: { title: "West Africa Wander" }, text: null }],
+    };
+    expect(restoreBullets(p, text).projects[0].text.bullets).toEqual([
+      "Building the booking flow with Next.js and Appwrite. Implemented Paystack integration for staged payments.",
+    ]);
+  });
+
+  it("matches the whole title, not a longer one that starts the same", () => {
+    const text = ["OMS Mobile 2026", "• Mobile point.", "OMS 2025", "• Web point."].join("\n");
+    const p = {
+      experience: [],
+      projects: [
+        { fields: { title: "OMS" }, text: null },
+        { fields: { title: "OMS Mobile" }, text: null },
+      ],
+    };
+    const out = restoreBullets(p, text);
+    expect(out.projects[0].text.bullets).toEqual(["Web point."]);
+    expect(out.projects[1].text.bullets).toEqual(["Mobile point."]);
+  });
+
+  it("gives two jobs at one company their own points, and skips a project's role line", () => {
+    const text = [
+      "PROJECTS",
+      "Office Management System 2025",
+      "AmaliTech (National Service) | Platform | Frontend Engineer",
+      "• Project point.",
+      "EXPERIENCE",
+      "AmaliTech – Accra 2025",
+      "• Second job point.",
+      "AmaliTech – Accra 2023",
+      "• First job point.",
+    ].join("\n");
+    const p = {
+      experience: [
+        { fields: { org: "AmaliTech" }, text: null },
+        { fields: { org: "AmaliTech" }, text: null },
+      ],
+      projects: [],
+    };
+    const out = restoreBullets(p, text);
+    expect(out.experience[0].text.bullets).toEqual(["Second job point."]);
+    expect(out.experience[1].text.bullets).toEqual(["First job point."]);
+  });
+
+  it("doesn't take the next item's points for an item with none", () => {
+    const text = ["Ferry 2025", "Craigtec Engineering 2026", "• Craigtec point."].join("\n");
+    const p = {
+      experience: [],
+      projects: [
+        { fields: { title: "Ferry" }, text: null },
+        { fields: { title: "Craigtec Engineering" }, text: null },
+      ],
+    };
+    const out = restoreBullets(p, text);
+    expect(out.projects[0].text).toBeNull();
+    expect(out.projects[1].text.bullets).toEqual(["Craigtec point."]);
+  });
+
+  it("reads only bullet marks as points, not a line starting with a dash", () => {
+    const text = ["Ferry 2025", "• Built a data", "- driven dashboard."].join("\n");
+    const p = { experience: [], projects: [{ fields: { title: "Ferry" }, text: null }] };
+    expect(restoreBullets(p, text).projects[0].text.bullets).toEqual([
+      "Built a data - driven dashboard.",
+    ]);
+  });
+
+  it("leaves an item alone when its title isn't in the text", () => {
+    const p = proposal(["Only one."]);
+    p.projects[0].fields.title = "Ferry Times";
+    expect(restoreBullets(p, CV).projects[0].text.bullets).toEqual(["Only one."]);
+  });
+
+  it("gives an item with no AI text the CV's bullets", () => {
+    const p = proposal([]);
+    p.projects[0].text = null;
+    expect(restoreBullets(p, CV).projects[0].text).toEqual({
+      roleLine: "",
+      bullets: expect.arrayContaining([
+        "Built an in-app notifications inbox and role-gated user management.",
+      ]),
+    });
   });
 });
