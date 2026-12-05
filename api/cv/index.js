@@ -27,6 +27,8 @@ const AUTO_TRIGGERS = {
 function createHandler(deps) {
   // Per instance: stops double clicks; the daily cap is the durable limit.
   const limiter = createRateLimiter({ limit: 3 });
+  // The bulk "write CV text" run calls one project at a time.
+  const textLimiter = createRateLimiter({ limit: 20 });
   return async function (context, req) {
     const auth = await deps.requireAdmin(context, req);
     if (!auth || !auth.user)
@@ -51,6 +53,7 @@ function createHandler(deps) {
           importer: deps.importer(),
           projects: deps.projects,
           limiter,
+          textLimiter,
           log: context.log,
         },
         input,

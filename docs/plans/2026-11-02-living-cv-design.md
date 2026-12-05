@@ -1144,3 +1144,105 @@ Built as the section above describes, with these details settled in the code:
   lasts ten minutes.
 - The public link carries `?v=<current>` in the admin so a cached older copy isn't shown; the
   file itself is cached for five minutes.
+
+## Automatic project text (PR 5b), owner approval 2026-12-05
+
+### Why
+
+The owner wants the CV to follow her site with no manual step. Jobs, degrees and certificates
+already do, but a project only goes on the CV once it has approved text (a role line and
+bullets). So every new project waited as "Needs CV text" until she drafted and approved it.
+
+### Decisions (owner, 2026-12-05)
+
+- When a project is saved, the AI writes its CV text from that project's own details, and the
+  text goes live with no approval step. She picked this over "use the site summary as is" and
+  over "AI writes it, I approve".
+- A project whose text she wrote or approved herself is never rewritten.
+- A one-time button writes the text for the projects she already has.
+- AI-written text is labelled "Written by AI" in the CV tab until she edits it or marks it
+  checked.
+
+### Approaches
+
+- **A. Write the text in the save that changed the project (chosen).** `/api/manage` already
+  rebuilds the CV after a project save, so the text is written just before that rebuild, and
+  the new project appears in the same save. Costs: the AI call is on the save path, so it gets
+  a short deadline; the save itself never fails because of it.
+- **B. Write the text during every rebuild for any project missing it.** One code path, but a
+  rebuild could make up to 16 AI calls, too slow for the 45 s limit.
+- **C. A scheduled job.** Nothing in this app runs on a schedule except the maintenance cron,
+  and a delay of minutes to hours is the opposite of what she asked for.
+
+### Design
+
+- A shared step, `writeProjectText`, drafts the text for one project with the existing prompt
+  and checks, and stores it as approved text marked `by: "ai"`, with a hash of the facts it was
+  written from (`factsHash`).
+  - It is skipped when:
+    - the AI isn't set up;
+    - the entry is hidden;
+    - the entry has approved text without `by: "ai"` (hers);
+    - the facts hash is unchanged.
+  - It counts against the daily AI cap like a manual draft, and stops quietly at the cap.
+  - It writes the entry on its own etag, like the usage counter, so the CV tab open in another
+    window doesn't go stale.
+  - A pending manual draft on the entry is left alone.
+- **`/api/manage` triggers.** After a project is added or edited, or its case study is added or
+  edited, `writeProjectText` runs with a 12 s deadline, then the existing CV rebuild runs. A
+  failure is logged; the project stays "Needs CV text" until the next save.
+- **CV tab:**
+  - A projects-section button, "Write CV text with AI for N projects", runs the new action
+    `writeWithAi` once per waiting project in turn. It shows "Writing 3 of 16…" in the live
+    region and stops at the cap or on an error.
+  - When the loop finishes, if the CV is published, it calls `updatePublic` once, so the run
+    makes one new version, not sixteen.
+  - Rows with AI text show a "Written by AI" badge and a "Mark as checked" button (action
+    `confirmText`).
+  - Editing or approving the text herself also clears the badge, because `parseApproved`
+    stores no `by`.
+- **Not changed:**
+  - manual "Draft with AI" stays as it is;
+  - experience entries keep using the site's achievements;
+  - deleting a project needs no text.
+
+### Limits
+
+- Time on a project save: the AI step gets 12 s, the rebuild 20 s and the "behind" mark 5 s,
+  so the slowest case stays under the 45 s proxy limit. `gpt-4o-mini` answers in a few
+  seconds.
+- Cost: at most the daily cap (30) AI calls a day across drafts, imports and automatic text.
+
+## Built: automatic project text (PR 5b)
+
+Built as the section above describes, with these details settled in the code:
+
+- `writeProjectText` lives in `api/shared/cv/autoText.js`, with the helpers it shares with the
+  manual draft (`draftSubject`, `reserveDraft`, `examplesFor`, `usedToday`). It reports what it
+  did as a status (`written`, `kept`, `unchanged`, `hidden`, `off`, `capped`, `gone`, `failed`)
+  and never throws for an AI failure or the cap.
+- The facts hash covers what the AI reads: the project's own fields and its case study. Saving
+  a project without changing any of them (a featured flag, say) makes no AI call and spends
+  nothing.
+- `/api/manage` writes the text once per save. The admin saves a project in two requests (the
+  project, then its case study) and marks the first `?cvText=later` when the second follows,
+  so the AI runs on the case study request with all the facts (named "Edited a project").
+  Without a case study it runs on the project request. Deleting a project or a case study asks
+  for nothing: a project's case study is deleted just before the project.
+- The 12 s limit covers the whole text step on a save (reads and writes too), not only the AI
+  call.
+- The AI's own text is never used as a style example; only her text is, so it can't drift by
+  copying itself.
+- The AI's warnings (claims it couldn't ground) are kept with its text and shown on the row
+  under "Written by AI", with "Read it, then mark it as checked."
+- A bulk run and a project save reserving the daily count at the same moment both get a slot
+  (the loser re-reads and retries); a manual "Draft with AI" double click still makes one call.
+- `writeWithAi` has its own per-instance limit of 20 a minute, because the shared drafting
+  limit (3 a minute) would stop a bulk run at the fourth project. The daily cap is still the
+  real limit. It answers 429 at the cap, 502 when the AI fails and 503 when it isn't set up.
+- The bulk button lists only shown site projects with no CV text; CV-only projects have no
+  site page to write from and keep "Draft with AI". It hides once today's AI use is spent. A
+  stopped run says how far it got ("Wrote 3 of 16.") and still makes its one public update.
+- "Mark as checked" (`confirmText`) drops `by`, `factsHash` and `warnings`. Saving the entry's edit form
+  does the same, even with the text unchanged: the form shows the text, so saving it counts as
+  checking it.

@@ -9,6 +9,7 @@ import { Button, Card, FormError, muted, strong, useFocusAfterRender } from "../
 import { Badge, ShowSwitch } from "./fields";
 import { EntryEditor } from "./EntryEditor";
 import { DraftPanel } from "./DraftPanel";
+import { AutoTextButton } from "./AutoTextButton";
 import { ProfileList } from "./ProfileLists";
 import { SECTION_LABEL, moveId, sectionRows, type SectionRow } from "./cvItems";
 import type { CvState } from "./useCv";
@@ -21,6 +22,26 @@ function detailOf(row: SectionRow): string {
   return [other(v.title), other(v.org), v.subtitle, v.issuer, v.period || v.date]
     .filter(Boolean)
     .join(" · ");
+}
+
+/** Under a row whose CV text the AI wrote by itself: what to do, and what it flagged. */
+function AiTextNote({ warnings }: { warnings: string[] }) {
+  return (
+    <div className="mt-2 text-xs" style={muted}>
+      <p>The AI wrote this from the project's page. Read it, then mark it as checked.</p>
+      {warnings.length > 0 && (
+        <>
+          <p className="mt-1 font-semibold">The AI flagged</p>
+          <ul className="list-disc pl-5" style={strong}>
+            {warnings.map((w, i) => (
+              // eslint-disable-next-line react/no-array-index-key
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
 }
 
 function EntryRow({
@@ -44,6 +65,7 @@ function EntryRow({
   const downRef = useRef<HTMLButtonElement>(null);
   const focusLater = useFocusAfterRender();
   const confirm = useConfirm();
+  const aiText = !row.orphan && row.entry?.approved?.by === "ai";
   const deletable = row.orphan || (row.entry !== null && row.entry.source === null);
 
   async function run(change: () => Promise<void>, fallback: string) {
@@ -91,6 +113,14 @@ function EntryRow({
     }, "Couldn't delete that.");
   }
 
+  const markChecked = () =>
+    run(async () => {
+      await state.mutate((version) => cvApi.confirmText(row.id, version));
+      state.announce(`Marked ${row.name} as checked`);
+      // The button goes with the label; the row's name keeps focus in place.
+      focusLater(() => document.getElementById(`${domId(row.id)}-name`));
+    }, "Couldn't mark that as checked.");
+
   const closeEditor = () => {
     setEditing(false);
     focusLater(() => editRef.current);
@@ -122,6 +152,7 @@ function EntryRow({
             )}
             {row.waiting && <Badge tone="warning">Needs CV text</Badge>}
             {row.entry?.draft && <Badge>Draft</Badge>}
+            {aiText && <Badge>Written by AI</Badge>}
           </div>
           {detailOf(row) && (
             <p className="text-xs" style={muted}>
@@ -138,6 +169,7 @@ function EntryRow({
           />
         )}
       </div>
+      {aiText && <AiTextNote warnings={row.entry?.approved?.warnings ?? []} />}
       {/* Hidden, not unmounted, while editing, so unsaved draft edits survive. */}
       <div hidden={editing}>
         <DraftPanel row={row} state={state} />
@@ -172,6 +204,16 @@ function EntryRow({
               onClick={() => setEditing(true)}
             >
               Edit
+            </Button>
+          )}
+          {aiText && (
+            <Button
+              variant="secondary"
+              label={`Mark ${row.name} as checked`}
+              disabled={busy}
+              onClick={() => void markChecked()}
+            >
+              Mark as checked
             </Button>
           )}
           {deletable && (
@@ -218,6 +260,7 @@ function EntrySection({ section, state }: { section: CvSection; state: CvState }
           AI drafts today: {state.data.ai.used} of {state.data.ai.cap}
         </p>
       )}
+      {section === "projects" && <AutoTextButton rows={rows} state={state} />}
       {rows.some((r) => r.record) && (
         <p className="mb-3 text-xs" style={muted}>
           Items marked From your site come from your portfolio; edits here change only the CV.

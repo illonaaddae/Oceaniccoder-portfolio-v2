@@ -7,7 +7,13 @@ import {
   setProjectCaseStudy,
   deleteProjectCaseStudy,
   pickCaseStudyFields,
+  hasAnyCaseStudyContent,
 } from "./projectCaseStudies";
+
+// /api/manage writes a project's CV text with AI after a save. When a case
+// study write follows, the project request says so and the AI runs once, on
+// the case study request, with all the facts (api/manage/index.js cvChange).
+const CV_TEXT_LATER = { cvText: "later" };
 
 // Strip fields the Appwrite "projects" collection doesn't have. The collection
 // hit the per-row attribute-size cap, so demoVideoUrl is stored in a separate
@@ -82,9 +88,11 @@ export async function getProjectById(projectId: string): Promise<Project> {
 export async function createProject(
   project: Omit<Project, "$id" | "$createdAt">,
 ): Promise<Project> {
+  const caseStudy = pickCaseStudyFields(project as Record<string, unknown>);
   const result = await manageCreate<Project>(
     COLLECTIONS.PROJECTS,
     stripUnknownAttrs(project as Record<string, unknown>),
+    hasAnyCaseStudyContent(caseStudy) ? CV_TEXT_LATER : undefined,
   );
 
   // Write demoVideoUrl to side collection if provided.
@@ -99,7 +107,6 @@ export async function createProject(
 
   // Same for the narrative fields, which live in project_case_studies because
   // the projects collection is at its row size cap.
-  const caseStudy = pickCaseStudyFields(project as Record<string, unknown>);
   try {
     await setProjectCaseStudy(result.$id, caseStudy);
     Object.assign(result, caseStudy);
@@ -114,10 +121,17 @@ export async function updateProject(
   projectId: string,
   project: Partial<Omit<Project, "$id" | "$createdAt">>,
 ): Promise<Project> {
+  // Only touch the case study row when the caller actually sent one of the
+  // fields, so a partial update cannot wipe writing it never saw.
+  const sentCaseStudyField = ["challenge", "solution", "results"].some(
+    (field) => (project as Record<string, unknown>)[field] !== undefined,
+  );
+  const caseStudy = pickCaseStudyFields(project as Record<string, unknown>);
   const result = await manageUpdate<Project>(
     COLLECTIONS.PROJECTS,
     projectId,
     stripUnknownAttrs(project as Record<string, unknown>),
+    sentCaseStudyField && hasAnyCaseStudyContent(caseStudy) ? CV_TEXT_LATER : undefined,
   );
 
   // demoVideoUrl is intentional control: undefined means "leave alone",
@@ -131,13 +145,7 @@ export async function updateProject(
     }
   }
 
-  // Only touch the case study row when the caller actually sent one of the
-  // fields, so a partial update cannot wipe writing it never saw.
-  const sentCaseStudyField = ["challenge", "solution", "results"].some(
-    (field) => (project as Record<string, unknown>)[field] !== undefined,
-  );
   if (sentCaseStudyField) {
-    const caseStudy = pickCaseStudyFields(project as Record<string, unknown>);
     try {
       await setProjectCaseStudy(projectId, caseStudy);
       Object.assign(result, caseStudy);

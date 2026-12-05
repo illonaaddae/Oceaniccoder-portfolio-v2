@@ -1004,6 +1004,96 @@ describe("AI drafts", () => {
   });
 });
 
+describe("AI project text", () => {
+  const stored = (repo, id = "entry.projects.p1") => repo.docs.get(id);
+
+  it("writes a project's text with AI, and load shows it as AI text", async () => {
+    const { call, drafter } = setup();
+    const res = await call({ action: "writeWithAi", id: "entry.projects.p1" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: "written" });
+    expect(drafter).toHaveBeenCalledTimes(1);
+    const entry = (await call({ action: "load" })).body.entries.find(
+      (e) => e.id === "entry.projects.p1",
+    );
+    expect(entry.approved).toMatchObject({ roleLine: DRAFT.roleLine, by: "ai" });
+  });
+
+  it("answers 429 with the cap message when today's AI use is spent", async () => {
+    const { call, drafter } = setup({ ai: { enabled: true, cap: 0, model: "m" } });
+    const res = await call({ action: "writeWithAi", id: "entry.projects.p1" });
+    expect(res.status).toBe(429);
+    expect(res.body.error).toMatch(/today/i);
+    expect(drafter).not.toHaveBeenCalled();
+  });
+
+  it("answers 502 when the AI fails, and 503 when it isn't set up", async () => {
+    const failing = setup({
+      drafter: vi.fn(async () => {
+        throw new HttpError(502, "The AI service had a problem. Try again.");
+      }),
+    });
+    const res = await failing.call({ action: "writeWithAi", id: "entry.projects.p1" });
+    expect(res.status).toBe(502);
+    expect(res.body.error).toBe("The AI service had a problem. Try again.");
+    const off = setup({ ai: { enabled: false, cap: 30, model: "m" } });
+    expect((await off.call({ action: "writeWithAi", id: "entry.projects.p1" })).status).toBe(503);
+  });
+
+  it("only writes projects", async () => {
+    const { call } = setup();
+    expect((await call({ action: "writeWithAi", id: "entry.experience.j1" })).status).toBe(400);
+  });
+
+  it("lets a bulk run write more than three in a minute", async () => {
+    const site = {
+      projects: [1, 2, 3, 4, 5].map((n) => ({ ...PROJECT, $id: `p${n}`, title: `P${n}` })),
+    };
+    const { call } = setup({ site });
+    for (const n of [1, 2, 3, 4, 5]) {
+      const res = await call({ action: "writeWithAi", id: `entry.projects.p${n}` });
+      expect(res.status).toBe(200);
+    }
+  });
+
+  it("doesn't rebuild the published CV itself", async () => {
+    const { AUTO_TRIGGERS } = await import("./index.js");
+    expect(AUTO_TRIGGERS).not.toHaveProperty("writeWithAi");
+    expect(AUTO_TRIGGERS).not.toHaveProperty("confirmText");
+  });
+
+  it("marks AI text as checked, so it becomes the owner's", async () => {
+    const { call, repo } = setup();
+    await call({ action: "writeWithAi", id: "entry.projects.p1" });
+    const res = await call({ action: "confirmText", id: "entry.projects.p1" });
+    expect(res.status).toBe(200);
+    expect(stored(repo).approved).toMatchObject({ roleLine: DRAFT.roleLine });
+    expect(stored(repo).approved).not.toHaveProperty("by");
+    expect(stored(repo).approved).not.toHaveProperty("warnings");
+    expect(stored(repo).approved).not.toHaveProperty("factsHash");
+  });
+
+  it("saving the entry's edit form makes AI text hers, even with the text unchanged", async () => {
+    const { call, repo } = setup();
+    await call({ action: "writeWithAi", id: "entry.projects.p1" });
+    const { roleLine, bullets } = stored(repo).approved;
+    const source = { collection: "projects", id: "p1" };
+    await call({ action: "saveEntry", entry: { source, approved: { roleLine, bullets } } });
+    expect(stored(repo).approved).toMatchObject({ roleLine, bullets });
+    expect(stored(repo).approved).not.toHaveProperty("by");
+    expect(stored(repo).approved).not.toHaveProperty("factsHash");
+    expect(stored(repo).approved).not.toHaveProperty("warnings");
+  });
+
+  it("refuses to mark text that isn't AI text", async () => {
+    const { call } = setup();
+    await call({ action: "draft", id: "entry.projects.p1" });
+    await call({ action: "approveDraft", id: "entry.projects.p1", roleLine: "R", bullets: ["B"] });
+    expect((await call({ action: "confirmText", id: "entry.projects.p1" })).status).toBe(409);
+    expect((await call({ action: "confirmText", id: "entry.projects.p9" })).status).toBe(404);
+  });
+});
+
 describe("CV import", () => {
   const usage = (repo) => repo.docs.get("cv-ai-usage");
   const entries = (repo) => [...repo.docs.values()].filter((d) => d.kind === "entry");

@@ -85,7 +85,21 @@ export interface CvEntry extends Stamped {
   order: number;
   fields: CvEntryFields;
   /** The only text the CV uses. Projects stay off the CV until this is set. */
-  approved: (CvApprovedText & { approvedAt: string }) | null;
+  /**
+   * The text on the CV. `by: "ai"` marks text the AI wrote by itself (on a
+   * project save or the bulk button) that the owner hasn't checked yet; the
+   * AI rewrites it when the project's facts change, and never touches text
+   * without it.
+   */
+  approved:
+    | (CvApprovedText & {
+        approvedAt: string;
+        by?: "ai";
+        factsHash?: string;
+        /** What the AI flagged in its own text (claims it couldn't ground). */
+        warnings?: string[];
+      })
+    | null;
   /** An AI draft waiting for approval; never on the CV. */
   draft: (CvApprovedText & { warnings: string[]; createdAt: string }) | null;
   sourceNotes: string;
@@ -257,4 +271,10 @@ export interface CvImportResult {
   added: number;
   drafted: number;
   profileFilled: string[];
+}
+
+/** What `writeWithAi` did for one project (api/shared/cv/autoText.js). */
+export interface CvAutoTextResult {
+  status: "written" | "kept" | "unchanged" | "hidden";
+  entry?: CvEntry;
 }

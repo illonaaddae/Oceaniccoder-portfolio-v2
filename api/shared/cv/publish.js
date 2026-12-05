@@ -324,26 +324,67 @@ function publishSummary(pointer, store) {
   };
 }
 
+// How long a site save waits for the AI's project text: with the 20 s rebuild
+// and the 5 s "behind" write, it stays under the 45 s SWA proxy limit.
+const AUTO_TEXT_DEADLINE_MS = 12000;
+
 let siteDeps;
+function defaultSiteDeps() {
+  if (!siteDeps) {
+    const { createCosmosCvRepo, createSiteReader, createProjectReader } = require("./repo");
+    const { renderCv } = require("./render");
+    const { createBlobCvStore } = require("./store");
+    const { aiConfig, createDrafter } = require("./draft");
+    const ai = aiConfig();
+    siteDeps = {
+      repo: createCosmosCvRepo(),
+      sites: createSiteReader(),
+      render: renderCv,
+      store: createBlobCvStore(),
+      ai,
+      drafter: ai.enabled ? createDrafter({ config: ai, fetch }) : null,
+      projects: createProjectReader(),
+    };
+  }
+  return siteDeps;
+}
+
 /**
- * The /api/manage hook: a project, job, degree or certificate changed, so
- * rebuild the public CV if publishing is on. Wired on first use (pdfkit and
+ * The /api/manage hook: a project, job, degree or certificate changed. For a
+ * saved project (`projectId`), the AI first writes its CV text; then the
+ * public CV is rebuilt if publishing is on. Wired on first use (pdfkit and
  * the Blob client load only then). Never throws: the site save stands.
  */
-async function refreshAfterSiteChange(trigger, log) {
+async function refreshAfterSiteChange(trigger, log, { projectId } = {}, deps) {
+  let wired;
   try {
-    if (!siteDeps) {
-      const { createCosmosCvRepo, createSiteReader } = require("./repo");
-      const { renderCv } = require("./render");
-      const { createBlobCvStore } = require("./store");
-      siteDeps = {
-        repo: createCosmosCvRepo(),
-        sites: createSiteReader(),
-        render: renderCv,
-        store: createBlobCvStore(),
-      };
+    wired = deps ?? defaultSiteDeps();
+  } catch (err) {
+    log?.error?.("cv.publish failed", err?.message ?? String(err));
+    return { status: "failed" };
+  }
+  const { repo, sites, render, store, ai, drafter, projects } = wired;
+  if (projectId) {
+    try {
+      const { writeProjectText, withDeadline } = require("./autoText");
+      // The whole step, reads and writes too, not only the AI call: Cosmos
+      // throttling must not push the save past the 45 s proxy limit. A write
+      // that lands after this gives up still checks for her text first.
+      const result = await withDeadline(
+        writeProjectText(
+          { repo, ai, drafter, projects, log },
+          { id: `entry.projects.${projectId}`, now: new Date(), deadlineMs: AUTO_TEXT_DEADLINE_MS },
+        ),
+        AUTO_TEXT_DEADLINE_MS,
+      );
+      if (["failed", "capped", "invalid"].includes(result.status))
+        log?.warn?.(`cv.autoText ${result.status}`, result.message ?? projectId);
+    } catch (err) {
+      log?.error?.("cv.autoText failed", err?.message ?? String(err));
     }
-    return await autoPublish({ ...siteDeps, log }, { trigger, now: new Date() });
+  }
+  try {
+    return await autoPublish({ repo, sites, render, store, log }, { trigger, now: new Date() });
   } catch (err) {
     log?.error?.("cv.publish failed", err?.message ?? String(err));
     return { status: "failed" };
@@ -363,4 +404,5 @@ module.exports = {
   updatePublic,
   publishSummary,
   refreshAfterSiteChange,
+  AUTO_TEXT_DEADLINE_MS,
 };

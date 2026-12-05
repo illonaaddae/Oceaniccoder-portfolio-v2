@@ -340,3 +340,80 @@ describe("review fixes", () => {
     expect(t.pointer().paused).toBe(false);
   });
 });
+
+describe("refreshAfterSiteChange", () => {
+  const TEXT = { roleLine: "Solo project | Web app", bullets: ["Built tide alerts."] };
+  function hook(t, { projects } = {}) {
+    const drafter = vi.fn(async () => ({
+      ...TEXT,
+      warnings: [],
+      usage: { model: "m", ms: 1, attempts: 1, promptTokens: 1, completionTokens: 1 },
+    }));
+    const deps = {
+      ...t.deps,
+      ai: { enabled: true, cap: 30 },
+      drafter,
+      projects:
+        projects ?? vi.fn(async () => ({ project: { $id: "p1", title: "Tide" }, caseStudy: null })),
+    };
+    return { deps, drafter };
+  }
+
+  it("writes the saved project's CV text first, then rebuilds", async () => {
+    const t = setup();
+    await manual(t.deps);
+    t.setCompanies(["Harbour Labs"]);
+    const { deps, drafter } = hook(t);
+    await P.refreshAfterSiteChange("Edited a project", t.log, { projectId: "p1" }, deps);
+    expect(t.repo.docs.get("entry.projects.p1").approved).toMatchObject({ ...TEXT, by: "ai" });
+    expect(t.pointer().history[0]).toMatchObject({ version: 2, trigger: "Edited a project" });
+    const lastRender = t.render.mock.invocationCallOrder.at(-1);
+    expect(drafter.mock.invocationCallOrder[0]).toBeLessThan(lastRender);
+  });
+
+  it("still rebuilds when the text can't be written", async () => {
+    const t = setup();
+    await manual(t.deps);
+    t.setCompanies(["Harbour Labs"]);
+    const projects = vi.fn(async () => {
+      throw new Error("Cosmos down");
+    });
+    const { deps } = hook(t, { projects });
+    const out = await P.refreshAfterSiteChange(
+      "Edited a project",
+      t.log,
+      { projectId: "p1" },
+      deps,
+    );
+    expect(out).toMatchObject({ status: "published", version: 2 });
+    expect(t.log.error).toHaveBeenCalledWith("cv.autoText failed", "Cosmos down");
+  });
+
+  it("bounds the whole text step, not just the AI call, and still rebuilds", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = setup();
+      await manual(t.deps);
+      t.setCompanies(["Harbour Labs"]);
+      const projects = vi.fn(() => new Promise(() => {}));
+      const { deps } = hook(t, { projects });
+      const done = P.refreshAfterSiteChange("Edited a project", t.log, { projectId: "p1" }, deps);
+      await vi.advanceTimersByTimeAsync(P.AUTO_TEXT_DEADLINE_MS);
+      expect(await done).toMatchObject({ status: "published", version: 2 });
+      expect(t.log.error).toHaveBeenCalledWith(
+        "cv.autoText failed",
+        "The AI didn't answer in time.",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks the AI nothing without a project", async () => {
+    const t = setup();
+    await manual(t.deps);
+    const { deps, drafter } = hook(t);
+    await P.refreshAfterSiteChange("Edited a job", t.log, {}, deps);
+    expect(drafter).not.toHaveBeenCalled();
+  });
+});

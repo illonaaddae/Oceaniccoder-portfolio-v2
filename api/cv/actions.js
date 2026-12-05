@@ -27,6 +27,13 @@ const {
   publishSummary,
 } = require("../shared/cv/publish");
 const { buildMessages } = require("../shared/cv/draft");
+const {
+  draftSubject,
+  reserveDraft,
+  usedToday,
+  examplesFor,
+  writeProjectText,
+} = require("../shared/cv/autoText");
 const { splitContacts } = require("../shared/cv/importer");
 const { matchProposal } = require("../shared/cv/importMatch");
 
@@ -91,14 +98,6 @@ function sectionLists(entries, sources) {
     }),
   );
 }
-
-/** Today's AI draft count; a count from an earlier UTC day is 0. */
-function usedToday(docs, now) {
-  const usage = docs.find((d) => d.id === M.USAGE_ID);
-  return usage && usage.day === dayOf(now) ? usage.count : 0;
-}
-
-const dayOf = (now) => now.toISOString().slice(0, 10);
 
 /** Azure's context.log is a function with .info/.warn; tests may pass less. */
 function logLine(log, level, message) {
@@ -306,20 +305,6 @@ async function deleteEntry({ repo, sites }, input) {
   return { deleted: id };
 }
 
-// What an AI draft may read from a site project and its case study.
-const DRAFT_FACTS = [
-  "description",
-  "longDescription",
-  "role",
-  "teamSize",
-  "timeline",
-  "technologies",
-  "keyFeatures",
-  "challenge",
-  "solution",
-  "results",
-];
-
 function projectId(input) {
   const id = M.entryId(input.id);
   if (id.split(".")[1] !== "projects")
@@ -356,44 +341,6 @@ function entryOrNew(entries, id, now) {
 }
 
 /**
- * Counts one of today's AI drafts, or refuses at the cap. The counter is
- * written on its own etag, not the CV version, so counting never makes the
- * owner's open screen stale, and parallel requests can't both take the last
- * slot.
- */
-async function reserveDraft(repo, ai, now) {
-  const counter = await repo.readOne(M.USAGE_ID);
-  const used = usedToday(counter ? [counter.doc] : [], now);
-  if (used >= ai.cap)
-    throw new HttpError(
-      429,
-      `You've used today's ${ai.cap} AI drafts. Write this one by hand or try tomorrow.`,
-    );
-  const counted = { day: dayOf(now), count: used + 1 };
-  await repo.swap(
-    counter
-      ? touch(counter.doc, counted, now)
-      : stamp({ id: M.USAGE_ID, kind: "usage", ...counted }, now),
-    counter?.etag ?? null,
-  );
-}
-
-/** What the model is told: the owner's notes, or the site project's own text. */
-async function draftSubject(entry, id, projects) {
-  if (entry && !entry.source)
-    return { kind: "notes", title: entry.fields.title ?? "", facts: { notes: entry.sourceNotes } };
-  const found = await projects(id.slice("entry.projects.".length));
-  if (!found) throw SITE_ITEM_GONE;
-  const record = { ...found.caseStudy, ...found.project };
-  const facts = {};
-  for (const field of DRAFT_FACTS) {
-    const value = found.caseStudy?.[field] ?? found.project[field];
-    if (value !== undefined && value !== "") facts[field] = value;
-  }
-  return { kind: "site", title: record.title ?? "", facts };
-}
-
-/**
  * Asks the AI for a project's role line and bullets and keeps them as a
  * draft, never as approved text. The day's count goes up before the call,
  * on the counter's own etag, so parallel clicks can't get past the cap: one
@@ -416,11 +363,7 @@ async function draft({ repo, ai, drafter, projects, limiter, log }, input, now) 
     id,
     projects,
   );
-  const examples = entries
-    .filter((e) => e.section === "projects" && e.id !== id && e.approved)
-    .sort((a, b) => b.approved.approvedAt.localeCompare(a.approved.approvedAt))
-    .slice(0, 2)
-    .map((e) => e.approved);
+  const examples = examplesFor(entries, id);
 
   let result;
   try {
@@ -465,6 +408,45 @@ async function approveDraft({ repo }, input, now) {
     { approved: { ...text, approvedAt: now.toISOString() }, draft: null },
     now,
   );
+  await repo.write({ replace: [entry] }, version);
+  return { entry };
+}
+
+// The AI's own limit inside one request: under the 45 s SWA proxy limit.
+const WRITE_DEADLINE_MS = 25000;
+
+/**
+ * Writes a project's CV text with AI and puts it straight on the CV, marked
+ * `by: "ai"`. The owner's own text and hidden projects are left alone. The
+ * bulk button calls it once per project, one at a time, so it has its own
+ * per-instance limit; the daily cap is the durable one. It doesn't rebuild
+ * the published CV: the bulk run asks for one update at the end.
+ */
+async function writeWithAi({ repo, ai, drafter, projects, textLimiter, log }, input, now) {
+  if (!textLimiter("cv-auto-text", 1, now.getTime()))
+    throw new HttpError(429, "Wait a moment before writing more.");
+  if (!ai?.enabled) throw new HttpError(503, "The AI isn't set up. Add CV_AI_API_KEY in Azure.");
+  const id = projectId(input);
+  const result = await writeProjectText(
+    { repo, ai, drafter, projects, log },
+    { id, now, deadlineMs: WRITE_DEADLINE_MS },
+  );
+  if (result.status === "capped") throw new HttpError(429, result.message);
+  if (result.status === "failed") throw new HttpError(502, result.message);
+  if (result.status === "gone") throw SITE_ITEM_GONE;
+  return result;
+}
+
+/** Makes AI text the owner's: it stays as it is and the AI won't rewrite it. */
+async function confirmText({ repo }, input, now) {
+  const id = projectId(input);
+  const { docs, version } = await readForWrite(repo, input);
+  const existing = split(docs).entries.find((e) => e.id === id);
+  if (!existing) throw ENTRY_GONE;
+  if (existing.approved?.by !== "ai")
+    throw new HttpError(409, "There is no AI text to mark as checked. Refresh and try again.");
+  const { by: _by, factsHash: _hash, warnings: _warnings, ...text } = existing.approved;
+  const entry = touch(existing, { approved: text }, now);
   await repo.write({ replace: [entry] }, version);
   return { entry };
 }
@@ -721,6 +703,8 @@ module.exports = {
   deleteEntry,
   preview,
   draft,
+  writeWithAi,
+  confirmText,
   approveDraft,
   discardDraft,
   importPreview,
