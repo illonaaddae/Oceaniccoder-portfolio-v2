@@ -48,3 +48,21 @@ describe("createCosmosCvRepo", () => {
     });
   });
 });
+
+describe("createProjectReader", () => {
+  it("reads a project and its case study in the site's shape", async () => {
+    const { createProjectReader } = await import("./repo.js");
+    const db = createFakeCosmos();
+    db.container("projects").seed({ id: "p1", title: "Clinic Scheduler", description: "Books." });
+    db.container("project_case_studies").seed({ id: "c1", projectId: "p1", challenge: "Queues." });
+    const found = await createProjectReader({ database: () => db })("p1");
+    expect(found.project).toMatchObject({ $id: "p1", title: "Clinic Scheduler" });
+    expect(found.caseStudy).toMatchObject({ challenge: "Queues." });
+  });
+
+  it("returns null for a project that is gone", async () => {
+    const { createProjectReader } = await import("./repo.js");
+    const db = createFakeCosmos();
+    expect(await createProjectReader({ database: () => db })("nope")).toBeNull();
+  });
+});

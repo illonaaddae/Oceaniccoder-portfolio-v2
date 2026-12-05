@@ -68,10 +68,37 @@ function createSiteReader({ database = getDatabase } = {}) {
   };
 }
 
+/**
+ * Reads one site project in full, with its case study, for an AI draft: the
+ * site reader above carries only what the CV prints. Null when it is gone.
+ * `database` is for tests.
+ */
+function createProjectReader({ database = getDatabase } = {}) {
+  // The case study query filters on projectId, the container's partition key,
+  // so Cosmos sends it to that one partition.
+  return async function readProject(id) {
+    const db = database();
+    const { resource } = await db.container("projects").item(id, id).read();
+    if (!resource) return null;
+    const { resources } = await db
+      .container("project_case_studies")
+      .items.query({
+        query: "SELECT * FROM c WHERE c.projectId = @id",
+        parameters: [{ name: "@id", value: id }],
+      })
+      .fetchAll();
+    return {
+      project: fromCosmos(resource),
+      caseStudy: resources[0] ? fromCosmos(resources[0]) : null,
+    };
+  };
+}
+
 module.exports = {
   CONTAINER_ID,
   SITE_FIELDS,
   createCosmosCvRepo,
   createFakeCvRepo,
   createSiteReader,
+  createProjectReader,
 };

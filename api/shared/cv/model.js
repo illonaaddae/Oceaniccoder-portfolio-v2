@@ -18,6 +18,8 @@ const { HttpError } = require("../http");
 
 const PROFILE_ID = "profile";
 const VERSION_ID = "cv-version";
+/** The one document counting today's AI drafts: `{ day: "YYYY-MM-DD", count }`. */
+const USAGE_ID = "cv-ai-usage";
 
 const SECTIONS = ["education", "experience", "projects", "certifications"];
 /** The site collection each section links to. */
@@ -239,6 +241,11 @@ function parseApproved(raw, sec) {
   };
 }
 
+/** The edited text of a draft being approved, checked like any approved text. */
+function parseDraftApproval(input, sec) {
+  return parseApproved({ roleLine: input.roleLine, bullets: input.bullets }, sec);
+}
+
 function parseOrder(value) {
   if (value === undefined || value === null) return null;
   if (!Number.isInteger(value) || Math.abs(value) > ORDER_LIMIT)
@@ -295,6 +302,7 @@ function entryIdFor(sec, key) {
 module.exports = {
   PROFILE_ID,
   VERSION_ID,
+  USAGE_ID,
   SECTIONS,
   SECTION_COLLECTION,
   COLLECTION_SECTION,
@@ -307,4 +315,5 @@ module.exports = {
   parseProfile,
   parseEntry,
   parseReorder,
+  parseDraftApproval,
 };
