@@ -280,7 +280,7 @@ Why two containers rather than a prefix in `media`:
 
 **Recommendation: B.**
 
-- Stable public URL: `https://oceaniccodermedia.blob.core.windows.net/cv/illona-addae-cv.pdf`.
+- Stable public URL: `https://oceaniccodermedia.blob.core.windows.net/cv-public/illona-addae-cv.pdf` (the container was `cv` in this plan; Azure needs 3+ characters, see PR 6).
 - Optional vanity route `https://oceaniccoder.dev/cv` as an SWA `routes` redirect
   (`staticwebapp.config.json`), with no function.
 - Headers on the latest blob: `Cache-Control: public, max-age=300`,
@@ -1246,3 +1246,32 @@ Built as the section above describes, with these details settled in the code:
 - "Mark as checked" (`confirmText`) drops `by`, `factsHash` and `warnings`. Saving the entry's edit form
   does the same, even with the text unchanged: the form shows the text, so saving it counts as
   checking it.
+
+## The site's CV link (PR 6), owner approval 2026-12-05
+
+### Why
+
+The CV is published to a fixed public file, but the site's Download CV buttons still point at an
+old Google Drive file unless a CV is uploaded by hand in About → Resume. The owner wants the site
+to serve the CV that updates itself.
+
+### Design
+
+- **Container fix.** Azure Blob container names need 3 to 63 characters, so the public
+  container's default `cv` was refused and the first publish would have failed. It is now
+  `cv-public`, and the public file is
+  `https://oceaniccodermedia.blob.core.windows.net/cv-public/illona-addae-cv.pdf`.
+- **`/cv`.** `oceaniccoder.dev/cv` redirects (302) to that file, from `staticwebapp.config.json`.
+  It is a stable address to put on LinkedIn or in emails.
+- **About → Resume.** A "Use my published CV" button fills the CV link with `/cv`; Save keeps it
+  like any other link. Uploading a PDF or pasting a link still overrides it.
+- **Fallback (builder's call).** The site's Download CV buttons use the About CV link and fall
+  back to the old Drive file when it is empty. The fallback stays: before the first publish `/cv`
+  has no file behind it, so making it the default would break the button. The owner switches by
+  pressing "Use my published CV" after publishing.
+- **Import.**
+  - While a CV is read, the file's name is shown ("Reading Illona-CV.pdf…"), because the
+    browser's own file box empties itself.
+  - The privacy note names the AI service that is set (`load` returns its name, worked out
+    from `CV_AI_BASE_URL`). The Google free-tier warning shows only for Gemini.
+  - Checklist step 1 offers "Import my CV" while the header is empty, after "Fill it in myself".
