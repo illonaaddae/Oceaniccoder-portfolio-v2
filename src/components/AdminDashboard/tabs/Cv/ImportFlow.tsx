@@ -331,11 +331,9 @@ export function ImportFlow({
         </p>
         <FormError message={error} />
         <div className="flex flex-wrap gap-2">
-          <span data-import-add className="contents">
-            <Button variant="primary" disabled={busy !== null} onClick={() => void apply()}>
-              Add to my CV
-            </Button>
-          </span>
+          <Button variant="primary" disabled={busy !== null} onClick={() => void apply()}>
+            Add to my CV
+          </Button>
           <Button
             variant="secondary"
             disabled={busy !== null}

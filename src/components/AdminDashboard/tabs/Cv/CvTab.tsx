@@ -127,13 +127,13 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
                       color: "var(--status-pending-text)",
                     }}
                   >
-                    <p className="text-sm">
+                    <p className="text-sm" style={{ color: "var(--text-primary)" }}>
                       Your CV import isn&apos;t added yet. Your header, awards, skills and the items
                       it found go on your CV only once you add them.
                     </p>
                     <Button
                       variant="primary"
-                      onClick={() => backToImport("[data-import-add] button")}
+                      onClick={() => backToImport("[data-cv-import] h2[tabindex]")}
                     >
                       Review and add
                     </Button>
@@ -150,12 +150,19 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
                 <Checklist
                   state={state}
                   open={open}
-                  onImport={() => {
-                    setImportState("open");
-                    focusLater(() =>
-                      document.querySelector<HTMLElement>("[data-cv-import] input[type=file]"),
-                    );
-                  }}
+                  // While a read CV waits, the banner's Review and add is the way back.
+                  onImport={
+                    importPending
+                      ? undefined
+                      : () => {
+                          setImportState("open");
+                          focusLater(() =>
+                            document.querySelector<HTMLElement>(
+                              "[data-cv-import] input[type=file]",
+                            ),
+                          );
+                        }
+                  }
                 />
               )}
               {importKept && (

@@ -1409,12 +1409,22 @@ describe("CvTab import", () => {
     expect(screen.getByRole("region", { name: "Here's what we found" })).toBeVisible();
   });
 
-  it("puts focus on Add to my CV after Review and add", async () => {
+  it("puts focus on the review's heading after Review and add, so it's heard first", async () => {
     importPreview.mockResolvedValue(PREVIEW);
     await reviewed();
     await userEvent.click(screen.getByRole("button", { name: "Profile" }));
     await userEvent.click(screen.getByRole("button", { name: "Review and add" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Add to my CV" })).toHaveFocus());
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Here's what we found" })).toHaveFocus(),
+    );
+  });
+
+  it("offers no second import button while a read CV waits", async () => {
+    importPreview.mockResolvedValue(PREVIEW);
+    await reviewed();
+    await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+    expect(screen.getByRole("button", { name: "Review and add" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Import my CV" })).toBeNull();
   });
 
   it("keeps the plain way back when no CV was read yet", async () => {
