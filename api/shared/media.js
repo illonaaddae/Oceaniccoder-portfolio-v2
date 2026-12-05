@@ -60,10 +60,17 @@ function getConfig() {
   return { account, key, container };
 }
 
-function getContainer() {
-  const { account, key, container } = getConfig();
+/** The storage account's client and key, shared with the CV's store. */
+function getBlobService() {
+  const { account, key } = getConfig();
   const credential = new StorageSharedKeyCredential(account, key);
   const service = new BlobServiceClient(`https://${account}.blob.core.windows.net`, credential);
+  return { service, credential, account };
+}
+
+function getContainer() {
+  const { container } = getConfig();
+  const { service, credential } = getBlobService();
   return { container: service.getContainerClient(container), credential };
 }
 
@@ -286,6 +293,7 @@ module.exports = {
   ALLOWED_TYPES,
   RASTER_TYPES,
   getContainer,
+  getBlobService,
   newFileId,
   slugifyFileName,
   parseBlobName,
