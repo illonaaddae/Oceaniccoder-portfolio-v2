@@ -85,3 +85,37 @@ describe("createPersonalRepo swap", () => {
     await expect(repo.swap({ id: "c" }, null)).rejects.toBe(STALE);
   });
 });
+
+describe("createPersonalRepo readOne", () => {
+  const { createPersonalRepo } = require("./personal");
+  const repoReading = (read) =>
+    createPersonalRepo({
+      versionId: "v",
+      label: "test",
+      container: () => ({ item: vi.fn(() => ({ read })) }),
+    });
+
+  it("returns the record without Cosmos fields, with its etag", async () => {
+    const repo = repoReading(async () => ({
+      resource: { id: "c", count: 2, _etag: '"e1"', _rid: "r", _ts: 1 },
+    }));
+    expect(await repo.readOne("c")).toEqual({ doc: { id: "c", count: 2 }, etag: '"e1"' });
+  });
+
+  it("returns null for a missing record, thrown or not", async () => {
+    expect(await repoReading(async () => ({ resource: undefined })).readOne("c")).toBeNull();
+    const thrown = repoReading(async () => {
+      throw Object.assign(new Error("nf"), { code: 404 });
+    });
+    expect(await thrown.readOne("c")).toBeNull();
+  });
+
+  it("rethrows other errors", async () => {
+    const err = Object.assign(new Error("busy"), { code: 429 });
+    await expect(
+      repoReading(async () => {
+        throw err;
+      }).readOne("c"),
+    ).rejects.toBe(err);
+  });
+});

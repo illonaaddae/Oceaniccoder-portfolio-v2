@@ -138,7 +138,10 @@ function EntryRow({
           />
         )}
       </div>
-      {!editing && <DraftPanel row={row} state={state} />}
+      {/* Hidden, not unmounted, while editing, so unsaved draft edits survive. */}
+      <div hidden={editing}>
+        <DraftPanel row={row} state={state} />
+      </div>
       {editing ? (
         <EntryEditor section={row.section} row={row} state={state} onDone={closeEditor} />
       ) : (

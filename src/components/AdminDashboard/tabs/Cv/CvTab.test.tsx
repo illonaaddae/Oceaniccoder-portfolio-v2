@@ -604,6 +604,7 @@ describe("CvTab AI drafts", () => {
     await userEvent.click(button);
     expect(draft).toHaveBeenCalledWith("entry.projects.p1", '"v1"');
     expect(button).toHaveTextContent("Drafting…");
+    expect(button).toHaveAccessibleName("Drafting: Clinic Scheduler");
     expect(button).toHaveAttribute("aria-disabled", "true");
     load.mockResolvedValue(DRAFTED);
     finish({ entry: DRAFTED.entries[2] });
@@ -701,7 +702,10 @@ describe("CvTab AI drafts", () => {
     await userEvent.click(within(panel).getByRole("button", { name: "Approve" }));
     expect(approveDraft).not.toHaveBeenCalled();
     expect(within(panel).getByRole("alert")).toHaveTextContent("Keep at least one bullet.");
-    expect(within(panel).getByLabelText("Bullet 1")).toHaveFocus();
+    const first = within(panel).getByLabelText("Bullet 1");
+    expect(first).toHaveFocus();
+    expect(first).toHaveAttribute("aria-invalid", "true");
+    expect(first).toHaveAccessibleDescription(/Keep at least one bullet\./);
   });
 
   it("discards a draft after asking", async () => {
@@ -710,9 +714,47 @@ describe("CvTab AI drafts", () => {
     const panel = await screen.findByRole("region", { name: "AI draft for Clinic Scheduler" });
     await userEvent.click(within(panel).getByRole("button", { name: "Discard" }));
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Discard this draft?");
+    expect(dialog).toHaveTextContent("Discard the draft for Clinic Scheduler?");
     await userEvent.click(within(dialog).getByRole("button", { name: "Discard" }));
     await waitFor(() => expect(discardDraft).toHaveBeenCalledWith("entry.projects.p1", '"v1"'));
+  });
+
+  it.each([
+    ["Approve", false],
+    ["Discard", true],
+  ])("moves focus to the Draft button after %s", async (name, confirms) => {
+    load.mockResolvedValue(DRAFTED);
+    renderTab();
+    const panel = await screen.findByRole("region", { name: "AI draft for Clinic Scheduler" });
+    load.mockResolvedValue(DATA);
+    await userEvent.click(within(panel).getByRole("button", { name }));
+    if (confirms) {
+      const dialog = await screen.findByRole("alertdialog");
+      await userEvent.click(within(dialog).getByRole("button", { name }));
+    }
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Draft with AI: Clinic Scheduler" })).toHaveFocus(),
+    );
+  });
+
+  it("keeps unsaved draft edits when the row's editor opens and closes", async () => {
+    load.mockResolvedValue(DRAFTED);
+    renderTab();
+    const projects = await region("Projects and research");
+    const panel = within(projects).getByRole("region", { name: "AI draft for Clinic Scheduler" });
+    await userEvent.type(within(panel).getByLabelText("Role line"), " edited");
+    await userEvent.click(
+      within(row(projects, "Clinic Scheduler")).getByRole("button", {
+        name: "Edit Clinic Scheduler",
+      }),
+    );
+    await userEvent.click(within(projects).getByRole("button", { name: "Cancel" }));
+    expect(
+      within(projects).getByRole("region", { name: "AI draft for Clinic Scheduler" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Role line")).toHaveValue(
+      "Personal project | Web app | Developer edited",
+    );
   });
 
   it("shows why a draft was refused", async () => {

@@ -810,6 +810,55 @@ describe("AI drafts", () => {
     expect(usage(repo).count).toBe(1);
   });
 
+  it("sends the two newest other approved projects as examples, and no drafts", async () => {
+    const project = (key, approvedAt, extra = {}) => ({
+      id: `entry.projects.cv-${key}`,
+      scope: "me",
+      kind: "entry",
+      section: "projects",
+      source: null,
+      show: true,
+      order: 0,
+      fields: { title: key },
+      approved: approvedAt
+        ? { roleLine: `Role ${key}`, bullets: [`Bullet ${key}`], approvedAt }
+        : null,
+      ...extra,
+    });
+    const docs = [
+      project("old", "2026-01-01T00:00:00.000Z"),
+      project("mid", "2026-06-01T00:00:00.000Z"),
+      project("new", "2026-11-01T00:00:00.000Z"),
+      project("drafted", null, { draft: { roleLine: "Role drafted", bullets: ["x"] } }),
+      {
+        ...project("self", "2026-12-01T00:00:00.000Z"),
+        id: "entry.projects.p1",
+        source: { collection: "projects", id: "p1" },
+      },
+    ];
+    const { call, drafter } = setup({ docs });
+    expect((await call({ action: "draft", id: "entry.projects.p1" })).status).toBe(200);
+    const sent = drafter.mock.calls[0][0].map((m) => m.content).join("\n");
+    expect(sent).toContain("Role new");
+    expect(sent).toContain("Role mid");
+    expect(sent).not.toContain("Role old");
+    expect(sent).not.toContain("Role drafted");
+    expect(sent).not.toContain("Role self");
+  });
+
+  it("gives up after a second clash when saving the draft, and doesn't retry other errors", async () => {
+    for (const [error, writes] of [
+      [new HttpError(409, "Something changed."), 2],
+      [new Error("boom"), 1],
+    ]) {
+      const t = setup();
+      const write = vi.spyOn(t.repo, "write").mockRejectedValue(error);
+      const res = await t.call({ action: "draft", id: "entry.projects.p1" });
+      expect(res.status).toBe(error.status ?? 500);
+      expect(write).toHaveBeenCalledTimes(writes);
+    }
+  });
+
   it("counts a failed call and stores no draft", async () => {
     const drafter = vi.fn(async () => {
       throw new HttpError(503, "The AI didn't answer in time. Try again.");

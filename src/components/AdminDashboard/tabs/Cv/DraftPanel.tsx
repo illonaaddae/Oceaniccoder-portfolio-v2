@@ -24,14 +24,28 @@ type Draft = NonNullable<CvEntry["draft"]>;
 export const draftButtonId = (rowId: string) => `cv-draft-${rowId}`;
 const panelId = (rowId: string) => `cv-draft-panel-${rowId}`;
 
-function DraftEditor({ row, draft, state }: { row: SectionRow; draft: Draft; state: CvState }) {
+type FocusLater = ReturnType<typeof useFocusAfterRender>;
+
+function DraftEditor({
+  row,
+  draft,
+  state,
+  focusLater,
+}: {
+  row: SectionRow;
+  draft: Draft;
+  state: CvState;
+  // From DraftPanel, which stays mounted after this editor goes with the draft.
+  focusLater: FocusLater;
+}) {
   const [roleLine, setRoleLine] = useState(draft.roleLine);
   const [bullets, setBullets] = useState(draft.bullets);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<{ name: string; message: string } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const focusLater = useFocusAfterRender();
   const confirm = useConfirm();
+  const errorFor = (name: string) => (fieldError?.name === name ? fieldError.message : null);
 
   const afterChange = (message: string) => {
     state.announce(message);
@@ -47,6 +61,7 @@ function DraftEditor({ row, draft, state }: { row: SectionRow; draft: Draft; sta
     if (busy) return;
     setBusy(true);
     setError(null);
+    setFieldError(null);
     try {
       await change();
       afterChange(done);
@@ -61,11 +76,11 @@ function DraftEditor({ row, draft, state }: { row: SectionRow; draft: Draft; sta
     e.preventDefault();
     const kept = bullets.map((b) => b.trim()).filter(Boolean);
     if (!roleLine.trim()) {
-      setError("Enter a role line.");
+      setFieldError({ name: "draft-role-line", message: "Enter a role line." });
       return focusField(formRef.current, "draft-role-line");
     }
     if (kept.length === 0) {
-      setError("Keep at least one bullet.");
+      setFieldError({ name: "draft-bullet-0", message: "Keep at least one bullet." });
       return focusField(formRef.current, "draft-bullet-0");
     }
     void run(
@@ -80,7 +95,7 @@ function DraftEditor({ row, draft, state }: { row: SectionRow; draft: Draft; sta
 
   async function discard() {
     const ok = await confirm({
-      message: "Discard this draft?",
+      message: `Discard the draft for ${row.name}?`,
       description: "The AI's text goes; anything already approved stays.",
       confirmLabel: "Discard",
       variant: "danger",
@@ -108,8 +123,12 @@ function DraftEditor({ row, draft, state }: { row: SectionRow; draft: Draft; sta
           label="Role line"
           name="draft-role-line"
           value={roleLine}
-          onChange={setRoleLine}
+          onChange={(v) => {
+            setRoleLine(v);
+            setFieldError(null);
+          }}
           maxLength={160}
+          error={errorFor("draft-role-line")}
         />
         {bullets.map((bullet, index) => (
           <TextField
@@ -119,8 +138,12 @@ function DraftEditor({ row, draft, state }: { row: SectionRow; draft: Draft; sta
             label={`Bullet ${index + 1}`}
             name={`draft-bullet-${index}`}
             value={bullet}
-            onChange={(v) => setBullets((all) => all.map((b, i) => (i === index ? v : b)))}
+            onChange={(v) => {
+              setBullets((all) => all.map((b, i) => (i === index ? v : b)));
+              setFieldError(null);
+            }}
             maxLength={300}
+            error={errorFor(`draft-bullet-${index}`)}
           />
         ))}
         {draft.warnings.length > 0 && (
@@ -159,7 +182,16 @@ export function DraftPanel({ row, state }: { row: SectionRow; state: CvState }) 
 
   const draft = row.entry?.draft ?? null;
   // Keyed on the draft, so a new draft refills the form.
-  if (draft) return <DraftEditor key={draft.createdAt} row={row} draft={draft} state={state} />;
+  if (draft)
+    return (
+      <DraftEditor
+        key={draft.createdAt}
+        row={row}
+        draft={draft}
+        state={state}
+        focusLater={focusLater}
+      />
+    );
 
   const { ai } = state.data;
   if (!ai.enabled) return null;
@@ -194,7 +226,11 @@ export function DraftPanel({ row, state }: { row: SectionRow; state: CvState }) 
   return (
     <div className="mt-2 space-y-2">
       <div id={draftButtonId(row.id)}>
-        <Button label={`Draft with AI: ${row.name}`} disabled={busy} onClick={() => void ask()}>
+        <Button
+          label={busy ? `Drafting: ${row.name}` : `Draft with AI: ${row.name}`}
+          disabled={busy}
+          onClick={() => void ask()}
+        >
           {busy ? "Drafting…" : "Draft with AI"}
         </Button>
       </div>
