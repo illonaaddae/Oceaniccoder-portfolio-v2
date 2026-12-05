@@ -5,6 +5,7 @@
 **Goal:** Each maintenance plan on a quote gets a monthly price, plus an optional yearly price at a small discount. The quote page and the offer email show both. A draft "Maintenance plan terms" page goes live at `/maintenance-terms` once the owner approves its wording.
 
 **Architecture:**
+
 - The stored plan changes from `{ priceMinor, period }` to `{ monthlyMinor, yearlyMinor }`. The server parser and `maintenanceView` read old quotes as before: an old monthly plan becomes monthly-only and an old yearly plan becomes yearly-only. An old plan saved again must have a monthly price.
 - The editor gets an "Also offer yearly" checkbox. Ticking it fills the yearly price with 11 × monthly.
 - Nothing in this PR bills anyone. The offer email's "Choose a plan" link comes in PR 2, together with the page it opens.
@@ -41,6 +42,7 @@
 ### Task 1: Server: plan prices in the parser, the views and the offer email
 
 **Files:**
+
 - Modify:
   - `api/shared/quotes/model.js`: `parseMaintenance`, and `LIMITS` stays as is.
   - `api/shared/quotes/views.js`: `maintenanceView` and `maintenanceOfferEmailView`.
@@ -52,6 +54,7 @@
   - `api/shared/email/quoteEmails.test.js`
 
 **Interfaces:**
+
 - **Produces:** the stored and viewed plan is `{ id, name, monthlyMinor: number | null, yearlyMinor: number | null, includes }`. At least one price is non-null in a view. A freshly parsed plan always has `monthlyMinor` set.
 - **Exported helper:** `planPrices(p) -> { monthlyMinor, yearlyMinor }` in `model.js`. It maps old rows: `period: "year"` gives `{ monthlyMinor: null, yearlyMinor: priceMinor }`, and otherwise `{ monthlyMinor: priceMinor, yearlyMinor: null }`. A row that already has `monthlyMinor` or `yearlyMinor` is returned as it is.
 - **Email view plan:** `{ name, monthly: string | null, yearly: string | null, includes: string[] }`, with formatted money.
@@ -82,6 +85,7 @@
 ### Task 2: Editor: monthly price and "Also offer yearly"
 
 **Files:**
+
 - Modify:
   - `src/types/quote.ts`: `MaintenancePlan` becomes `{ id; name; monthlyMinor: number | null; yearlyMinor: number | null; includes }`. Remove `MaintenancePeriod` if it becomes unused.
   - `src/components/AdminDashboard/tabs/Quotes/MaintenanceEditor.tsx`
@@ -91,6 +95,7 @@
   - `src/utils/quoteMath.test.ts`
 
 **Interfaces:**
+
 - **Consumes:** the plan shape from Task 1. Error keys are `maintenance.plans.<i>.monthlyMinor` and `.yearlyMinor`.
 - **Produces:** `yearlyFromMonthly(monthlyMinor: number) -> number` (11 × monthly) in `quoteMath.ts`.
 
@@ -115,6 +120,7 @@
 ### Task 3: Client quote page shows both prices
 
 **Files:**
+
 - Modify: `src/components/Quote/ProposalSections.tsx` (`Maintenance`, `maintenanceIntro`).
 - Test: `src/components/Quote/Maintenance.test.tsx`.
 
@@ -131,6 +137,7 @@
 ### Task 4: Draft "Maintenance plan terms" page
 
 **Files:**
+
 - Create:
   - `src/components/MaintenanceTerms/MaintenanceTermsPage.tsx`, following `PrivacyPage.tsx`: `Helmet` title and description, one `h1`, sections, `LAST_UPDATED`, and the contact email `hello@oceaniccoder.dev`.
   - `src/components/MaintenanceTerms/MaintenanceTermsPage.test.tsx`
@@ -139,6 +146,7 @@
   - `src/components/Footer/Copyright.jsx`: add a link beside Privacy.
 
 **Copy:** only what the spec and the owner set, in plain words:
+
 - **What a plan is:** the support listed on your quote, for a monthly or yearly price.
 - **When billing starts:** the day your free support ends, or the day you choose a plan if that's later.
 - **Paying by card:** you're charged automatically each month or year until you cancel. You agree to this with a box you tick yourself.

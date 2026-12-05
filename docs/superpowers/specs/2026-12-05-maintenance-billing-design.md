@@ -37,7 +37,7 @@ tab.
   saves the card for automatic renewals.
 - **Renewals:**
   - **card:** charged on the due date;
-  - **invoice:** emailed 3 days before the due date, due on that date. *(Builder's call.)*
+  - **invoice:** emailed 3 days before the due date, due on that date. _(Builder's call.)_
 - **Missed payment** (the card declines, or an invoice is unpaid on its due date):
   - **Day 0:** the client gets an email with a pay link, and can pay by MoMo or bank instead. The
     owner gets an alert.
@@ -122,18 +122,18 @@ These would make it a failure even if it worked:
 
 ## What the owner decided
 
-| Decision | Choice |
-|---|---|
-| Payment methods | Card (automatic) or invoice each period (MoMo, card or bank), the client's choice |
-| Who starts a plan | The client, from the offer email |
-| Periods | Monthly on every plan; yearly optional, with a small discount |
-| Missed payment | Reminders, then stopped after a week |
-| How cards repeat | The site runs the schedule (B) |
-| Clients who got the old offer | None yet (2026-12-05), so no resend is needed |
-| A card Paystack won't charge again | The client is told; the plan continues on invoices |
-| A card client pays a missed period by MoMo or bank | Stays on card; the card is tried next period |
-| Switching method | Any time on the plan page; switching to card needs the consent box ticked again (recorded) |
-| Terms | Charged each period until cancelled; cancelling stops future charges; the period already paid, including the rest of a yearly plan, is not refunded |
+| Decision                                           | Choice                                                                                                                                              |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Payment methods                                    | Card (automatic) or invoice each period (MoMo, card or bank), the client's choice                                                                   |
+| Who starts a plan                                  | The client, from the offer email                                                                                                                    |
+| Periods                                            | Monthly on every plan; yearly optional, with a small discount                                                                                       |
+| Missed payment                                     | Reminders, then stopped after a week                                                                                                                |
+| How cards repeat                                   | The site runs the schedule (B)                                                                                                                      |
+| Clients who got the old offer                      | None yet (2026-12-05), so no resend is needed                                                                                                       |
+| A card Paystack won't charge again                 | The client is told; the plan continues on invoices                                                                                                  |
+| A card client pays a missed period by MoMo or bank | Stays on card; the card is tried next period                                                                                                        |
+| Switching method                                   | Any time on the plan page; switching to card needs the consent box ticked again (recorded)                                                          |
+| Terms                                              | Charged each period until cancelled; cancelling stops future charges; the period already paid, including the rest of a yearly plan, is not refunded |
 
 ## Calls left to the builder (marked as such)
 
