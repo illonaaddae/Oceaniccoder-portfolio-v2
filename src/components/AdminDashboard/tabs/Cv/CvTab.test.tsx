@@ -27,6 +27,8 @@ const rollback = vi.fn();
 const setAutoUpdate = vi.fn();
 const openVersion = vi.fn();
 const updatePublic = vi.fn();
+const writeWithAi = vi.fn();
+const confirmText = vi.fn();
 vi.mock("@/utils/pdfText", () => ({ readPdfText: (f: File) => readPdfText(f) }));
 vi.mock("@/services/api/cv", () => ({
   cvApi: {
@@ -47,6 +49,8 @@ vi.mock("@/services/api/cv", () => ({
     setAutoUpdate: (...args: unknown[]) => setAutoUpdate(...args),
     openVersion: (...args: unknown[]) => openVersion(...args),
     updatePublic: (...args: unknown[]) => updatePublic(...args),
+    writeWithAi: (...args: unknown[]) => writeWithAi(...args),
+    confirmText: (...args: unknown[]) => confirmText(...args),
   },
 }));
 
@@ -160,6 +164,8 @@ beforeEach(() => {
     setAutoUpdate,
     openVersion,
     updatePublic,
+    writeWithAi,
+    confirmText,
   ])
     fn.mockReset().mockResolvedValue({});
   load.mockReset().mockResolvedValue(DATA);
@@ -894,6 +900,120 @@ describe("CvTab AI drafts", () => {
     expect(await within(row(projects, "Clinic Scheduler")).findByRole("alert")).toHaveTextContent(
       "30 AI drafts",
     );
+  });
+});
+
+describe("CvTab AI project text", () => {
+  const announced = () =>
+    screen
+      .getAllByRole("status")
+      .map((el) => el.textContent)
+      .join(" ");
+  // Two site projects with no CV text: Clinic Scheduler (p1) and Ferry Times (p2).
+  const TWO_WAITING: CvData = {
+    ...DATA,
+    sources: {
+      ...DATA.sources,
+      projects: [...DATA.sources.projects, { $id: "p2", title: "Ferry Times" }],
+    },
+    sections: {
+      ...DATA.sections,
+      projects: [...DATA.sections.projects, { id: "entry.projects.p2", show: true, orphan: false }],
+    },
+  };
+  const bulk = (name = "Write CV text with AI for 2 projects") =>
+    screen.findByRole("button", { name });
+
+  it("labels AI text and marks it as checked", async () => {
+    load.mockResolvedValue({
+      ...DATA,
+      entries: [
+        ...DATA.entries,
+        entry({
+          id: "entry.projects.p1",
+          section: "projects",
+          source: { collection: "projects", id: "p1" },
+          approved: { roleLine: "Solo project", bullets: ["Built it."], approvedAt: "x", by: "ai" },
+        }),
+      ],
+    });
+    renderTab();
+    const projects = await region("Projects and research");
+    const item = row(projects, "Clinic Scheduler");
+    expect(within(item).getByText("Written by AI")).toBeInTheDocument();
+    expect(within(row(projects, "Harbour Tracker")).queryByText("Written by AI")).toBeNull();
+    await userEvent.click(
+      within(item).getByRole("button", { name: "Mark Clinic Scheduler as checked" }),
+    );
+    expect(confirmText).toHaveBeenCalledWith("entry.projects.p1", '"v1"');
+    await waitFor(() => expect(announced()).toMatch(/Marked Clinic Scheduler as checked/));
+  });
+
+  it("writes every waiting project in order, saying how far it is, then reloads", async () => {
+    load.mockResolvedValue(TWO_WAITING);
+    let finish: (v: unknown) => void = () => {};
+    writeWithAi
+      .mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+      .mockResolvedValueOnce({ status: "written" });
+    renderTab();
+    await userEvent.click(await bulk());
+    await waitFor(() => expect(announced()).toMatch(/Writing 1 of 2…/));
+    expect(load).toHaveBeenCalledTimes(1);
+    finish({ status: "written" });
+    await waitFor(() => expect(announced()).toMatch(/Wrote CV text for 2 projects/));
+    expect(writeWithAi.mock.calls).toEqual([["entry.projects.p1"], ["entry.projects.p2"]]);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(updatePublic).not.toHaveBeenCalled();
+  });
+
+  it("stops at the daily cap with its message, keeping what was written", async () => {
+    load.mockResolvedValue(TWO_WAITING);
+    writeWithAi
+      .mockResolvedValueOnce({ status: "written" })
+      .mockRejectedValueOnce(new Error("No AI drafts left today. Try again tomorrow."));
+    renderTab();
+    await userEvent.click(await bulk());
+    const projects = await region("Projects and research");
+    expect(await within(projects).findByRole("alert")).toHaveTextContent(
+      "No AI drafts left today. Try again tomorrow. Wrote 1 of 2.",
+    );
+    expect(writeWithAi).toHaveBeenCalledTimes(2);
+  });
+
+  it("updates the public CV once at the end when it's published", async () => {
+    load.mockResolvedValue({
+      ...TWO_WAITING,
+      publish: {
+        current: 1,
+        synced: 1,
+        paused: false,
+        behind: null,
+        latestUrl: "https://example.com/cv.pdf",
+        versions: [],
+      },
+    });
+    writeWithAi.mockResolvedValue({ status: "written" });
+    renderTab();
+    await userEvent.click(await bulk());
+    await waitFor(() => expect(updatePublic).toHaveBeenCalledTimes(1));
+    expect(updatePublic).toHaveBeenCalledWith('"v1"');
+  });
+
+  it("is hidden when AI is off or nothing is waiting", async () => {
+    load.mockResolvedValue({ ...TWO_WAITING, ai: { enabled: false, used: 0, cap: 30 } });
+    const first = renderTab();
+    await region("Projects and research");
+    expect(screen.queryByRole("button", { name: /Write CV text with AI/ })).toBeNull();
+    first.unmount();
+    load.mockResolvedValue({ ...DATA, sections: { ...DATA.sections, projects: [] } });
+    renderTab();
+    await region("Projects and research");
+    expect(screen.queryByRole("button", { name: /Write CV text with AI/ })).toBeNull();
+  });
+
+  it("names one project in the singular", async () => {
+    renderTab();
+    expect(await bulk("Write CV text with AI for 1 project")).toBeInTheDocument();
   });
 });
 

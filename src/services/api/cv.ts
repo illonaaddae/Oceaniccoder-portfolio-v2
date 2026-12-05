@@ -2,6 +2,7 @@ import { apiUrl } from "@/utils/apiUrl";
 import { adminHeaders } from "./adminHeaders";
 import type {
   CvApprovedText,
+  CvAutoTextResult,
   CvData,
   CvEntry,
   CvEntryInput,
@@ -78,6 +79,11 @@ export const cvApi = {
     call<{ entry: CvEntry }>("approveDraft", { id, ...text, version }),
   discardDraft: (id: string, version: Version) =>
     call<{ entry: CvEntry }>("discardDraft", { id, version }),
+  /** Writes a project's CV text with AI and puts it on the CV, marked as AI text. */
+  writeWithAi: (id: string) => call<CvAutoTextResult>("writeWithAi", { id }),
+  /** Makes AI text the owner's own, so the AI won't rewrite it. */
+  confirmText: (id: string, version: Version) =>
+    call<{ entry: CvEntry }>("confirmText", { id, version }),
   /** Builds the PDF and puts it at the public link; turns automatic updates on. */
   publish: (version: Version) => call<CvPublishResult>("publish", { version }),
   /** Puts an archived version back at the public link and pauses automatic updates. */
