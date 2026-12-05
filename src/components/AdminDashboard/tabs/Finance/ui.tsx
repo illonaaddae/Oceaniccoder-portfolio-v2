@@ -325,6 +325,15 @@ export function Select<T extends string>({
   );
 }
 
+/**
+ * The focus ring for a control on a card: offset in the card's colour, and
+ * a teal dark enough for 3:1 on the light card and light enough on the dark.
+ */
+export const focusRing = (theme: Theme) =>
+  `focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--analytics-card)] ${
+    theme === "dark" ? "focus-visible:ring-oceanic-400" : "focus-visible:ring-oceanic-600"
+  }`;
+
 export function Button({
   children,
   onClick,
@@ -357,9 +366,7 @@ export function Button({
   const theme = useTheme();
   // Offset in the card's colour, so the ring shows apart from a primary
   // button's fill, which is the same teal as the light theme ring.
-  const ring = `focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--analytics-card)] ${
-    theme === "dark" ? "focus-visible:ring-oceanic-400" : "focus-visible:ring-oceanic-600"
-  }`;
+  const ring = focusRing(theme);
   const look = {
     primary: "border-oceanic-600 bg-oceanic-600 text-white hover:bg-oceanic-700",
     secondary: "hover:bg-[var(--accent-teal-subtle)]",

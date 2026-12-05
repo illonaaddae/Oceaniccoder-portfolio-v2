@@ -407,7 +407,7 @@ export function ProfileList({ list, state }: { list: ListKey; state: CvState }) 
       }
     >
       {!profile ? (
-        <p className="text-sm" style={muted}>
+        <div className="flex flex-wrap items-center gap-x-1 text-sm" style={muted}>
           <Button
             variant="quiet"
             onClick={() =>
@@ -417,9 +417,9 @@ export function ProfileList({ list, state }: { list: ListKey; state: CvState }) 
             }
           >
             Add your name in Profile first
-          </Button>{" "}
-          This list is saved with it.
-        </p>
+          </Button>
+          <span>This list is saved with it.</span>
+        </div>
       ) : (
         <>
           {adding && (

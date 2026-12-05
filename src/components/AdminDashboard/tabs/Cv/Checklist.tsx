@@ -1,7 +1,7 @@
 // The CV tab's steps, in the order the owner takes them: header, CV text for
 // projects, preview, publish. Each open step takes her to where it is done.
-import { createContext, useContext } from "react";
-import { muted, strong } from "../Finance/ui";
+import { createContext, useContext, useId } from "react";
+import { FinanceThemeContext, focusRing, muted, strong } from "../Finance/ui";
 import { Badge } from "./fields";
 import { sectionRows } from "./cvItems";
 import type { CvState } from "./useCv";
@@ -25,6 +25,7 @@ function Step({
   status?: string;
   onOpen?: () => void;
 }) {
+  const theme = useContext(FinanceThemeContext);
   return (
     <li className="flex min-h-11 items-center gap-3">
       <span
@@ -38,7 +39,7 @@ function Step({
         <button
           type="button"
           onClick={onOpen}
-          className="min-h-11 rounded text-left text-sm font-semibold underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-oceanic-500"
+          className={`min-h-11 rounded text-left text-sm font-semibold underline underline-offset-4 ${focusRing(theme)}`}
           style={strong}
         >
           {label}
@@ -48,20 +49,22 @@ function Step({
           {label}
         </span>
       )}
+      {status && <span className="sr-only">: </span>}
       {status && <Badge tone={status === "Done" ? "neutral" : "warning"}>{status}</Badge>}
     </li>
   );
 }
 
 export function Checklist({ state, open }: { state: CvState; open: OpenView }) {
+  const id = useId();
   const named = Boolean(state.data.profile?.header.name);
   const waiting = sectionRows(state.data, "projects").filter((r) => r.waiting);
   return (
-    <nav aria-label="CV steps" className="glass-card mb-6 rounded-xl p-4 sm:p-5">
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide" style={muted}>
+    <section aria-labelledby={id} className="glass-card mb-6 rounded-xl p-4 sm:p-5">
+      <h2 id={id} className="mb-2 text-sm font-semibold uppercase tracking-wide" style={muted}>
         Your CV, step by step
       </h2>
-      <ol aria-label="Your CV, step by step" className="grid gap-1 sm:grid-cols-2">
+      <ol aria-labelledby={id} className="grid gap-1 sm:grid-cols-2">
         <Step
           n={1}
           label="Your header"
@@ -86,6 +89,6 @@ export function Checklist({ state, open }: { state: CvState; open: OpenView }) {
         <Step n={3} label="Preview" onOpen={() => open("preview")} />
         <Step n={4} label="Publish" status="Coming soon" />
       </ol>
-    </nav>
+    </section>
   );
 }

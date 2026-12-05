@@ -2,11 +2,19 @@
 // server sorts it into sections (importPreview, nothing stored), the owner
 // unticks what she doesn't want, and importApply adds the rest. The PDF
 // itself never leaves the computer.
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
 import { cvApi } from "@/services/api/cv";
 import { readPdfText } from "@/utils/pdfText";
 import type { CvImportApply, CvImportItem, CvImportPreview, CvSection } from "@/types/cv";
-import { Button, FormError, muted, strong, useFocusAfterRender } from "../Finance/ui";
+import {
+  Button,
+  FinanceThemeContext,
+  FormError,
+  focusRing,
+  muted,
+  strong,
+  useFocusAfterRender,
+} from "../Finance/ui";
 import { SECTION_LABEL } from "./cvItems";
 import type { useCv } from "./useCv";
 
@@ -61,26 +69,31 @@ function Check({
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
+  // The whole row is the label, so it is one large target; the name alone
+  // names the box and the note describes it.
   return (
-    <li className="flex min-h-11 items-start gap-3 py-1.5">
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        aria-describedby={note ? `${id}-note` : undefined}
-        className="mt-0.5 h-5 w-5 shrink-0 accent-oceanic-600"
-      />
-      <div className="min-w-0">
-        <label htmlFor={id} className="text-sm font-semibold" style={strong}>
-          {label}
-        </label>
-        {note && (
-          <p id={`${id}-note`} className="text-sm" style={muted}>
-            {note}
-          </p>
-        )}
-      </div>
+    <li>
+      <label htmlFor={id} className="flex min-h-11 w-full cursor-pointer items-start gap-3 py-1.5">
+        <input
+          id={id}
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          aria-labelledby={`${id}-name`}
+          aria-describedby={note ? `${id}-note` : undefined}
+          className="mt-0.5 h-6 w-6 shrink-0 cursor-pointer accent-oceanic-600"
+        />
+        <span className="min-w-0">
+          <span id={`${id}-name`} className="block text-sm font-semibold" style={strong}>
+            {label}
+          </span>
+          {note && (
+            <span id={`${id}-note`} className="block text-sm" style={muted}>
+              {note}
+            </span>
+          )}
+        </span>
+      </label>
     </li>
   );
 }
@@ -92,6 +105,7 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
   const [busy, setBusy] = useState<"reading" | "adding" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const focusLater = useFocusAfterRender();
+  const theme = useContext(FinanceThemeContext);
 
   const ticked = (key: string) => !skipped.has(key);
   const tick = (key: string, on: boolean) =>
@@ -106,14 +120,18 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
     if (!file || busy) return;
     setBusy("reading");
     setError(null);
+    let sent = false;
     try {
       const text = await readPdfText(file);
+      sent = true;
       const found = await cvApi.importPreview(text, state.data.version);
       setPreview(found);
       setSkipped(new Set());
       focusLater(() => document.getElementById(`${id}-review`));
     } catch (err) {
       setError(message(err));
+      // A failed import still used one of today's drafts; show the new count.
+      if (sent) void state.reload();
     } finally {
       setBusy(null);
     }
@@ -136,13 +154,25 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
     setError(null);
     try {
       const result = await state.mutate((version) => cvApi.importApply(body, version));
+      // The server fills the profile only once it has a name.
+      const wanted =
+        body.header.title ||
+        body.header.lines.length > 0 ||
+        body.header.links.length > 0 ||
+        LISTS.some(({ key }) => body[key].length > 0);
+      const waiting =
+        wanted && result.profileFilled.length === 0 && !state.data.profile?.header.name
+          ? ". Add your name in Profile to add your header and lists"
+          : "";
       state.announce(
-        `Added ${plural(result.added, "item")} and ${plural(result.drafted, "draft")}`,
+        `Added ${plural(result.added, "item")} and ${plural(result.drafted, "draft")}${waiting}`,
       );
       onDone();
     } catch (err) {
       setError(message(err));
       setBusy(null);
+      // A refused add may mean the CV changed; load it so trying again can work.
+      void state.reload();
     }
   }
 
@@ -176,12 +206,14 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
               e.target.value = "";
               void read(file);
             }}
-            className="min-h-11 max-w-full text-sm file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-oceanic-600 file:px-3 file:font-semibold file:text-white hover:file:bg-oceanic-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-oceanic-500"
+            className={`min-h-11 max-w-full rounded-lg text-sm file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-oceanic-600 file:px-3 file:font-semibold file:text-white hover:file:bg-oceanic-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 ${focusRing(theme)}`}
             style={muted}
           />
           <p id={`${id}-privacy`} className="max-w-prose text-sm" style={muted}>
-            The PDF stays on this computer. Its text, without your phone number, email address and
-            links, goes to the AI to sort into sections.
+            The PDF stays on this computer. Your phone number, email address and links are read
+            here; the rest of the text is sent to the AI service (Google Gemini unless set
+            otherwise, whose free tier may use it to improve Google&apos;s products) to sort into
+            sections.
           </p>
         </div>
         <p role="status" className="mt-3 text-sm" style={muted}>
@@ -230,7 +262,7 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
         const items = preview.items.filter((i) => i.section === section);
         if (items.length === 0) return null;
         return (
-          <fieldset key={section} className="mt-4">
+          <fieldset key={section} className="mt-4 min-w-0">
             <legend className="text-sm font-semibold uppercase tracking-wide" style={muted}>
               {SECTION_LABEL[section]}
             </legend>
@@ -251,7 +283,7 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
       })}
 
       {LISTS.some(({ key }) => preview[key].length > 0) && (
-        <fieldset className="mt-4">
+        <fieldset className="mt-4 min-w-0">
           <legend className="text-sm font-semibold uppercase tracking-wide" style={muted}>
             Profile lists
           </legend>

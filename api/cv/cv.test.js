@@ -1169,6 +1169,31 @@ describe("CV import", () => {
     expect(entries(t.repo).length).toBeGreaterThan(0);
   });
 
+  it("refuses a header link that isn't https or mailto, and writes nothing", async () => {
+    const t = setup();
+    const body = applyBody(await previewed(t));
+    for (const url of ["javascript:alert(1)", "http://example.com"]) {
+      const res = await t.call({
+        ...body,
+        header: { ...body.header, links: [{ label: "Site", url }] },
+      });
+      expect(res.status).toBe(400);
+    }
+    expect(entries(t.repo)).toEqual([]);
+    expect(t.repo.docs.has("profile")).toBe(false);
+  });
+
+  it("passes on the AI's failure, keeps the count and stores nothing else", async () => {
+    const importer = vi.fn(async () => {
+      throw new HttpError(502, "The AI's answer couldn't be used. Try again.");
+    });
+    const t = setup({ importer });
+    const res = await preview(t.call);
+    expect(res.status).toBe(502);
+    expect(usage(t.repo).count).toBe(1);
+    expect(entries(t.repo)).toEqual([]);
+  });
+
   it("leaves approved text alone", async () => {
     const t = setup();
     await t.call({ action: "draft", id: "entry.projects.p1" });

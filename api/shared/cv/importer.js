@@ -196,7 +196,8 @@ function item(section, raw) {
     const value = clip(str(raw[key]), FIELD_MAX);
     if (value) fields[key] = value;
   }
-  if (!fields[REQUIRED[section]]) throw new ImportRejected(`a ${section} item has no name`);
+  // An item without its name is left out rather than failing the whole CV.
+  if (!fields[REQUIRED[section]]) return null;
   if (!TEXT_SECTIONS.has(section)) return { fields, text: null };
   const bullets = bulletList(raw.bullets);
   const roleLine = clip(tidy(str(raw.roleLine)), ROLE_LINE_MAX);
@@ -224,23 +225,32 @@ function parseImport(answer) {
     },
   };
   for (const section of Object.keys(SHAPE))
-    out[section] = list(data[section]).map((raw) => item(section, raw));
-  out.awards = list(data.awards).map((a) => ({
-    title: required(a.title, "an award's title"),
-    issuer: clip(str(a.issuer), FIELD_MAX),
-    year: clip(str(a.year), 40),
-  }));
-  out.coCurricular = list(data.coCurricular).map((c) => ({
-    org: required(c.org, "an activity's organisation"),
-    location: clip(str(c.location), FIELD_MAX),
-    title: clip(str(c.title), FIELD_MAX),
-    period: clip(str(c.period), 80),
-    bullets: bulletList(c.bullets),
-  }));
-  out.skills = list(data.skills).map((s) => ({
-    label: clip(required(s.label, "a skills label"), 60),
-    items: clip(required(s.items, "a skills list"), 600),
-  }));
+    out[section] = list(data[section])
+      .map((raw) => item(section, raw))
+      .filter(Boolean);
+  const named = (key) => (raw) => Boolean(str(raw[key]));
+  out.awards = list(data.awards)
+    .filter(named("title"))
+    .map((a) => ({
+      title: required(a.title, "an award's title"),
+      issuer: clip(str(a.issuer), FIELD_MAX),
+      year: clip(str(a.year), 40),
+    }));
+  out.coCurricular = list(data.coCurricular)
+    .filter(named("org"))
+    .map((c) => ({
+      org: required(c.org, "an activity's organisation"),
+      location: clip(str(c.location), FIELD_MAX),
+      title: clip(str(c.title), FIELD_MAX),
+      period: clip(str(c.period), 80),
+      bullets: bulletList(c.bullets),
+    }));
+  out.skills = list(data.skills)
+    .filter((s) => named("label")(s) && named("items")(s))
+    .map((s) => ({
+      label: clip(required(s.label, "a skills label"), 60),
+      items: clip(required(s.items, "a skills list"), 600),
+    }));
   out.footnotes = (Array.isArray(data.footnotes) ? data.footnotes : [])
     .map((f) => clip(str(f), 300))
     .filter(Boolean)

@@ -53,6 +53,18 @@ describe("readPdfText", () => {
     await expect(readPdfText(pdf())).rejects.toBeInstanceOf(NoPdfText);
   });
 
+  it("says plainly when pdf.js can't open the file, and frees it", async () => {
+    const destroy = vi.fn();
+    getDocument.mockReturnValue({
+      destroy,
+      promise: Promise.reject(new Error("Invalid PDF structure.")),
+    });
+    await expect(readPdfText(pdf())).rejects.toThrow(
+      "Couldn't read that PDF. It may be damaged or have a password.",
+    );
+    expect(destroy).toHaveBeenCalled();
+  });
+
   it("refuses a file that isn't a PDF before loading pdf.js", async () => {
     await expect(readPdfText(pdf("cv.docx", "application/msword"))).rejects.toBeInstanceOf(NotAPdf);
     expect(getDocument).not.toHaveBeenCalled();

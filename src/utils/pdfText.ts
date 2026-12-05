@@ -41,8 +41,15 @@ export async function readPdfText(file: File): Promise<string> {
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
   const data = new Uint8Array(await new Response(file).arrayBuffer());
+  // pdf.js 6 has no eval path (isEvalSupported is gone) and runs no PDF scripts here.
   const task = pdfjs.getDocument({ data });
-  const doc = await task.promise;
+  let doc;
+  try {
+    doc = await task.promise;
+  } catch {
+    await task.destroy();
+    throw new Error("Couldn't read that PDF. It may be damaged or have a password.");
+  }
   try {
     const pages: string[] = [];
     const links: string[] = [];

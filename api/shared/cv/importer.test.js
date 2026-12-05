@@ -197,13 +197,23 @@ describe("parseImport", () => {
     expect(out.certifications[0].fields).toEqual({ title: "C" });
   });
 
-  it.each([
-    ["not JSON", "Here is the CV"],
-    ["an education item without an institution", JSON.stringify({ education: [{ period: "x" }] })],
-    ["a project without a title", JSON.stringify({ projects: [{ bullets: ["b"] }] })],
-    ["a skills line without items", JSON.stringify({ skills: [{ label: "L" }] })],
-  ])("rejects %s", (_name, text) => {
-    expect(() => parseImport(text)).toThrow(ImportRejected);
+  it("rejects an answer that isn't JSON", () => {
+    expect(() => parseImport("Here is the CV")).toThrow(ImportRejected);
+  });
+
+  it("drops an item without its name and keeps the rest", () => {
+    const out = parseImport(
+      JSON.stringify({
+        education: [{ period: "x" }, { org: "Coastal University" }],
+        projects: [{ bullets: ["b"] }],
+        skills: [{ label: "L" }, { label: "Languages", items: "TypeScript" }],
+        awards: [{ year: "2024" }],
+      }),
+    );
+    expect(out.education.map((e) => e.fields.org)).toEqual(["Coastal University"]);
+    expect(out.projects).toEqual([]);
+    expect(out.skills).toEqual([{ label: "Languages", items: "TypeScript" }]);
+    expect(out.awards).toEqual([]);
   });
 
   it("rejects a proposal that carries contact details", () => {

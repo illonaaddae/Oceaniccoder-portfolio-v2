@@ -1060,6 +1060,69 @@ describe("CvTab import", () => {
     await waitFor(() => expect(screen.getByLabelText("Import my current CV (PDF)")).toHaveFocus());
   });
 
+  const reviewed = async () => {
+    readPdfText.mockResolvedValue("The CV text");
+    renderTab();
+    await userEvent.upload(
+      within(await region("Get started")).getByLabelText("Import my current CV (PDF)"),
+      pdf(),
+    );
+    return region("Here's what we found");
+  };
+
+  it("reloads after a failed add so trying again carries the new version", async () => {
+    importPreview.mockResolvedValue(PREVIEW);
+    importApply.mockRejectedValue(
+      new Error("Your CV changed in another tab. Refresh and try again."),
+    );
+    const review = await reviewed();
+    const loads = load.mock.calls.length;
+    await userEvent.click(within(review).getByRole("button", { name: "Add to my CV" }));
+    expect(await within(review).findByRole("alert")).toHaveTextContent("changed in another tab");
+    await waitFor(() => expect(load.mock.calls.length).toBe(loads + 1));
+  });
+
+  it("says when the header and lists wait for a name", async () => {
+    importPreview.mockResolvedValue({
+      ...PREVIEW,
+      header: { name: "", title: "", lines: ["Kumasi, Ghana"], links: [] },
+    });
+    importApply.mockResolvedValue({ added: 1, drafted: 0, profileFilled: [] });
+    const review = await reviewed();
+    await userEvent.click(within(review).getByRole("button", { name: "Add to my CV" }));
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("status")
+          .some((el) =>
+            /Add your name in Profile to add your header and lists/.test(el.textContent ?? ""),
+          ),
+      ).toBe(true),
+    );
+  });
+
+  it("keeps a reviewed import while the owner looks at another view", async () => {
+    importPreview.mockResolvedValue(PREVIEW);
+    await reviewed();
+    await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+    expect(screen.queryByRole("region", { name: "Here's what we found" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Back to the CV import" }));
+    expect(await region("Here's what we found")).toBeVisible();
+    expect(importPreview).toHaveBeenCalledTimes(1);
+  });
+
+  it("ticks an item from anywhere on its row and focuses Sections after adding", async () => {
+    importPreview.mockResolvedValue(PREVIEW);
+    importApply.mockResolvedValue({ added: 1, drafted: 1, profileFilled: ["name"] });
+    const review = await reviewed();
+    const box = within(review).getByRole("checkbox", { name: "Brand New Tool" });
+    await userEvent.click(document.getElementById(box.getAttribute("aria-describedby")!)!);
+    expect(within(review).getByRole("checkbox", { name: "Brand New Tool" })).not.toBeChecked();
+    await userEvent.click(within(review).getByRole("button", { name: "Add to my CV" }));
+    await waitFor(() => expect(document.activeElement).toHaveTextContent("Education"));
+    expect(document.activeElement?.tagName).toBe("H2");
+  });
+
   it("keeps the panel and shows why when the import fails", async () => {
     readPdfText.mockResolvedValue("The CV text");
     importPreview.mockRejectedValue(new Error("The AI's answer couldn't be used. Try again."));

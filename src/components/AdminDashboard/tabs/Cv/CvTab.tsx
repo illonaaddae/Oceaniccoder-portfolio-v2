@@ -6,7 +6,7 @@ import { TabHeader } from "@/components/ui/TabHeader";
 import { FilterPills } from "@/components/ui/FilterPills";
 import { ErrorBanner, RefreshControl } from "../shared/controls";
 // The Finance building blocks read the dashboard theme from this context.
-import { FinanceThemeContext, muted, useFocusAfterRender } from "../Finance/ui";
+import { Button, FinanceThemeContext, muted, useFocusAfterRender } from "../Finance/ui";
 import { useCv } from "./useCv";
 import { SectionsView } from "./SectionsView";
 import { ProfileView } from "./ProfileView";
@@ -27,16 +27,30 @@ const timeOf = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", min
 export default function CvTab({ theme }: { theme: "light" | "dark" }) {
   const state = useCv();
   const [view, setView] = useState<View>("sections");
-  // The import shows on its own while the CV has no name, until the owner
-  // picks "Fill it in myself" or finishes it.
-  const [importClosed, setImportClosed] = useState(false);
-  const importing = state.loaded && !importClosed && !state.data.profile?.header.name;
+  // The import opens on its own while the CV has no name. Another view puts
+  // it aside, kept with its preview, until the owner goes back to it; "Fill it
+  // in myself" or adding the CV ends it.
+  const [importState, setImportState] = useState<"auto" | "aside" | "open" | "done">("auto");
+  const unnamed = state.loaded && !state.data.profile?.header.name;
+  const importing = importState === "open" || (importState === "auto" && unnamed);
+  const importKept = importing || importState === "aside";
   const views = useRef<HTMLDivElement>(null);
   const focusLater = useFocusAfterRender();
-  const open: OpenView = (next, focus) => {
-    setImportClosed(true);
+  const show = (next: View, focus?: () => HTMLElement | null) => {
     setView(next);
-    focusLater(() => focus?.() ?? views.current);
+    // The open view's first heading, so a screen reader hears where it is.
+    focusLater(() => {
+      if (focus) return focus();
+      const heading = views.current?.querySelector<HTMLElement>(
+        `[data-view="${next}"] h2, [data-view="${next}"] h3`,
+      );
+      if (heading && !heading.hasAttribute("tabindex")) heading.tabIndex = -1;
+      return heading ?? views.current;
+    });
+  };
+  const open: OpenView = (next, focus) => {
+    if (importing) setImportState("aside");
+    show(next, focus);
   };
 
   async function refresh() {
@@ -64,7 +78,7 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
             tabs={VIEWS.map((v) => ({ key: v.key, label: v.label }))}
             active={view}
             onChange={(k) => {
-              setImportClosed(true);
+              if (importing) setImportState("aside");
               setView(k as View);
             }}
             theme={theme}
@@ -87,8 +101,23 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
             // Every view stays mounted and only the open one shows, so a form
             // left half-filled is still there when its view opens again.
             <div data-cv-view tabIndex={-1} className="outline-none" ref={views}>
+              {importState === "aside" && (
+                <div className="mb-4">
+                  <Button onClick={() => setImportState("open")}>Back to the CV import</Button>
+                </div>
+              )}
               {!importing && <Checklist state={state} open={open} />}
-              {importing && <ImportFlow state={state} onDone={() => open("sections")} />}
+              {importKept && (
+                <div hidden={!importing}>
+                  <ImportFlow
+                    state={state}
+                    onDone={() => {
+                      setImportState("done");
+                      show("sections");
+                    }}
+                  />
+                </div>
+              )}
               <div data-view="sections" hidden={importing || view !== "sections"}>
                 <SectionsView state={state} />
               </div>
