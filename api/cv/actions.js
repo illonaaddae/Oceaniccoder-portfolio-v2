@@ -322,6 +322,14 @@ function projectId(input) {
   return id;
 }
 
+/** An entry id in a section with a role line and bullets (experience, projects). */
+function textEntryId(input) {
+  const id = M.entryId(input.id);
+  if (!M.TEXT_SECTIONS.has(id.split(".")[1]))
+    throw new HttpError(400, "Only experience and projects have drafts.");
+  return id;
+}
+
 /** The entry for `id`, or a new shown one for a site item that has none yet. */
 function entryOrNew(entries, id, now) {
   const existing = entries.find((e) => e.id === id);
@@ -440,8 +448,8 @@ async function draft({ repo, ai, drafter, projects, limiter, log }, input, now) 
 
 /** Stores the owner's edit of the draft as the approved text and clears the draft. */
 async function approveDraft({ repo }, input, now) {
-  const id = projectId(input);
-  const text = M.parseDraftApproval(input, "projects");
+  const id = textEntryId(input);
+  const text = M.parseDraftApproval(input, id.split(".")[1]);
   const { docs, version } = await readForWrite(repo, input);
   const existing = split(docs).entries.find((e) => e.id === id);
   if (!existing) throw ENTRY_GONE;
@@ -458,7 +466,7 @@ async function approveDraft({ repo }, input, now) {
 
 /** Throws the draft away; approved text stays. */
 async function discardDraft({ repo }, input, now) {
-  const id = projectId(input);
+  const id = textEntryId(input);
   const { docs, version } = await readForWrite(repo, input);
   const existing = split(docs).entries.find((e) => e.id === id);
   if (!existing) throw ENTRY_GONE;

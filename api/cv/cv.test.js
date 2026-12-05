@@ -1128,6 +1128,37 @@ describe("CV import", () => {
     expect(added.every((e) => /^entry\.(education|projects)\.cv-/.test(e.id))).toBe(true);
   });
 
+  it("approves an imported experience draft with no role line", async () => {
+    const t = setup();
+    await t.call(applyBody(await previewed(t)));
+    expect(t.repo.docs.get("entry.experience.j1").draft).toBeTruthy();
+    const res = await t.call({
+      action: "approveDraft",
+      id: "entry.experience.j1",
+      roleLine: "",
+      bullets: ["Built the scheduling app.", "Ran the release."],
+    });
+    expect(res.status).toBe(200);
+    expect(t.repo.docs.get("entry.experience.j1")).toMatchObject({
+      approved: { roleLine: "", bullets: ["Built the scheduling app.", "Ran the release."] },
+      draft: null,
+    });
+    expect((await t.call({ action: "discardDraft", id: "entry.experience.j1" })).status).toBe(200);
+  });
+
+  it("refuses to approve or discard a draft on a section without text", async () => {
+    const t = setup();
+    for (const action of ["approveDraft", "discardDraft"]) {
+      const res = await t.call({
+        action,
+        id: "entry.education.e1",
+        roleLine: "",
+        bullets: ["B"],
+      });
+      expect(res.status).toBe(400);
+    }
+  });
+
   it("leaves approved text alone", async () => {
     const t = setup();
     await t.call({ action: "draft", id: "entry.projects.p1" });

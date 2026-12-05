@@ -645,6 +645,32 @@ describe("CvTab AI drafts", () => {
     expect(await within(projects).findByText("AI drafts today: 1 of 30")).toBeInTheDocument();
   });
 
+  it("reviews an imported experience draft, with no AI button and no role line needed", async () => {
+    const imported = entry({
+      id: "entry.experience.j1",
+      section: "experience",
+      source: { collection: "journey", id: "j1" },
+      draft: {
+        roleLine: "",
+        bullets: ["Built the scheduling app.", "Ran the release."],
+        warnings: [],
+        createdAt: "2026-12-05T10:00:00.000Z",
+      },
+    });
+    load.mockResolvedValue({ ...DATA, entries: [...DATA.entries, imported] });
+    approveDraft.mockResolvedValue({ entry: imported });
+    renderTab();
+    const work = await region("Work experience");
+    expect(within(work).queryByRole("button", { name: /with AI/ })).toBeNull();
+    const panel = within(work).getByRole("region", { name: /AI draft for Brightpath/ });
+    await userEvent.click(within(panel).getByRole("button", { name: "Approve" }));
+    expect(approveDraft).toHaveBeenCalledWith(
+      "entry.experience.j1",
+      { roleLine: "", bullets: ["Built the scheduling app.", "Ran the release."] },
+      '"v1"',
+    );
+  });
+
   it("offers no drafting when AI is off", async () => {
     load.mockResolvedValue({ ...DATA, ai: { enabled: false, used: 0, cap: 30 } });
     renderTab();

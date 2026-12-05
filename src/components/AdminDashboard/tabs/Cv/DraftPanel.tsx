@@ -1,6 +1,7 @@
-// AI drafting for one project row: a button that asks the server for a role
-// line and bullets, and, once a draft is stored, the draft to edit and
-// approve or discard. Nothing here reaches the CV until Approve; the server
+// Drafts for one experience or project row: on a project, a button that asks
+// the server for a role line and bullets; on either, once a draft is stored
+// (by that button or by the CV import), the draft to edit and approve or
+// discard. Nothing here reaches the CV until Approve; the server
 // keeps drafts apart from approved text.
 import type React from "react";
 import { useRef, useState } from "react";
@@ -46,6 +47,9 @@ function DraftEditor({
   const formRef = useRef<HTMLFormElement>(null);
   const confirm = useConfirm();
   const errorFor = (name: string) => (fieldError?.name === name ? fieldError.message : null);
+  // A project's role line is its "Personal project | Web app" line; a job
+  // usually has none.
+  const roleLineRequired = row.section === "projects";
 
   const afterChange = (message: string) => {
     state.announce(message);
@@ -75,7 +79,7 @@ function DraftEditor({
   function approve(e: React.FormEvent) {
     e.preventDefault();
     const kept = bullets.map((b) => b.trim()).filter(Boolean);
-    if (!roleLine.trim()) {
+    if (roleLineRequired && !roleLine.trim()) {
       setFieldError({ name: "draft-role-line", message: "Enter a role line." });
       return focusField(formRef.current, "draft-role-line");
     }
@@ -120,7 +124,7 @@ function DraftEditor({
       </p>
       <form ref={formRef} onSubmit={approve} className="space-y-3" noValidate>
         <TextField
-          label="Role line"
+          label={roleLineRequired ? "Role line" : "Role line (optional)"}
           name="draft-role-line"
           value={roleLine}
           onChange={(v) => {
@@ -173,12 +177,18 @@ function DraftEditor({
   );
 }
 
-/** The AI part of a project row; nothing for other rows or when AI is off. */
+const TEXT_SECTIONS = new Set(["experience", "projects"]);
+
+/**
+ * The draft part of an experience or project row. The "Draft with AI" button
+ * is on projects only, and only while AI is on; an imported draft shows on
+ * either.
+ */
 export function DraftPanel({ row, state }: { row: SectionRow; state: CvState }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const focusLater = useFocusAfterRender();
-  if (row.section !== "projects" || row.orphan) return null;
+  if (!TEXT_SECTIONS.has(row.section) || row.orphan) return null;
 
   const draft = row.entry?.draft ?? null;
   // Keyed on the draft, so a new draft refills the form.
@@ -194,7 +204,7 @@ export function DraftPanel({ row, state }: { row: SectionRow; state: CvState }) 
     );
 
   const { ai } = state.data;
-  if (!ai.enabled) return null;
+  if (row.section !== "projects" || !ai.enabled) return null;
   if (ai.used >= ai.cap)
     return (
       <p className="mt-2 text-xs" style={muted}>
