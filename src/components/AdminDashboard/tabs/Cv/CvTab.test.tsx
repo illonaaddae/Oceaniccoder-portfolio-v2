@@ -12,6 +12,9 @@ const saveEntry = vi.fn();
 const saveProfile = vi.fn();
 const deleteEntry = vi.fn();
 const preview = vi.fn();
+const draft = vi.fn();
+const approveDraft = vi.fn();
+const discardDraft = vi.fn();
 vi.mock("@/services/api/cv", () => ({
   cvApi: {
     load: () => load(),
@@ -21,6 +24,9 @@ vi.mock("@/services/api/cv", () => ({
     saveProfile: (...args: unknown[]) => saveProfile(...args),
     deleteEntry: (...args: unknown[]) => deleteEntry(...args),
     preview: () => preview(),
+    draft: (...args: unknown[]) => draft(...args),
+    approveDraft: (...args: unknown[]) => approveDraft(...args),
+    discardDraft: (...args: unknown[]) => discardDraft(...args),
   },
 }));
 
@@ -75,6 +81,7 @@ const GONE_CERT = entry({
 });
 
 const DATA: CvData = {
+  ai: { enabled: true, used: 0, cap: 30 },
   profile: PROFILE,
   entries: [HARBOUR, GONE_CERT],
   sources: {
@@ -117,7 +124,17 @@ const row = (list: HTMLElement, name: string) =>
   within(list).getByRole("listitem", { name: new RegExp(name) });
 
 beforeEach(() => {
-  for (const fn of [setShown, reorder, saveEntry, saveProfile, deleteEntry, preview])
+  for (const fn of [
+    setShown,
+    reorder,
+    saveEntry,
+    saveProfile,
+    deleteEntry,
+    preview,
+    draft,
+    approveDraft,
+    discardDraft,
+  ])
     fn.mockReset().mockResolvedValue({});
   load.mockReset().mockResolvedValue(DATA);
 });
@@ -554,4 +571,205 @@ describe("CV tab on the read-only dashboard", () => {
     expect(await screen.findByRole("heading", { name: "CV" })).toBeInTheDocument();
     expect(load).toHaveBeenCalledTimes(1);
   }, 30_000);
+});
+
+describe("CvTab AI drafts", () => {
+  const DRAFTED: CvData = {
+    ...DATA,
+    entries: [
+      ...DATA.entries,
+      entry({
+        id: "entry.projects.p1",
+        section: "projects",
+        source: { collection: "projects", id: "p1" },
+        draft: {
+          roleLine: "Personal project | Web app | Developer",
+          bullets: ["Built a booking flow.", "Added reminders."],
+          warnings: ["No dates given."],
+          createdAt: "2026-12-05T10:00:00.000Z",
+        },
+      }),
+    ],
+  };
+
+  it("drafts a project and says so", async () => {
+    let finish: (v: unknown) => void = () => {};
+    draft.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    renderTab();
+    const projects = await region("Projects and research");
+    expect(within(projects).getByText("AI drafts today: 0 of 30")).toBeInTheDocument();
+    const button = within(row(projects, "Clinic Scheduler")).getByRole("button", {
+      name: "Draft with AI: Clinic Scheduler",
+    });
+    await userEvent.click(button);
+    expect(draft).toHaveBeenCalledWith("entry.projects.p1", '"v1"');
+    expect(button).toHaveTextContent("Drafting…");
+    expect(button).toHaveAccessibleName("Drafting: Clinic Scheduler");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    load.mockResolvedValue(DRAFTED);
+    finish({ entry: DRAFTED.entries[2] });
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("status")
+          .some((el) => el.textContent === "Draft ready for Clinic Scheduler"),
+      ).toBe(true),
+    );
+    expect(
+      await screen.findByRole("region", { name: "AI draft for Clinic Scheduler" }),
+    ).toBeInTheDocument();
+  });
+
+  it("reloads after a failed draft so the count and version are current", async () => {
+    draft.mockRejectedValue(new Error("The AI's answer couldn't be used. Try again."));
+    renderTab();
+    const projects = await region("Projects and research");
+    load.mockResolvedValue({ ...DATA, version: '"v2"', ai: { enabled: true, used: 1, cap: 30 } });
+    await userEvent.click(
+      within(row(projects, "Clinic Scheduler")).getByRole("button", {
+        name: "Draft with AI: Clinic Scheduler",
+      }),
+    );
+    expect(await within(projects).findByRole("alert")).toHaveTextContent(
+      "The AI's answer couldn't be used. Try again.",
+    );
+    expect(await within(projects).findByText("AI drafts today: 1 of 30")).toBeInTheDocument();
+  });
+
+  it("offers no drafting when AI is off", async () => {
+    load.mockResolvedValue({ ...DATA, ai: { enabled: false, used: 0, cap: 30 } });
+    renderTab();
+    const projects = await region("Projects and research");
+    expect(within(projects).queryByRole("button", { name: /with AI/ })).toBeNull();
+    expect(within(projects).queryByText(/AI drafts today/)).toBeNull();
+  });
+
+  it("says when today's drafts are used up", async () => {
+    load.mockResolvedValue({ ...DATA, ai: { enabled: true, used: 30, cap: 30 } });
+    renderTab();
+    const projects = await region("Projects and research");
+    expect(within(projects).queryByRole("button", { name: /with AI/ })).toBeNull();
+    expect(
+      within(row(projects, "Clinic Scheduler")).getByText("No AI drafts left today."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a draft to edit, labelled as AI, and approves the edited text", async () => {
+    load.mockResolvedValue(DRAFTED);
+    renderTab();
+    const projects = await region("Projects and research");
+    expect(within(row(projects, "Clinic Scheduler")).getByText("Draft")).toBeInTheDocument();
+    const panel = within(projects).getByRole("region", { name: "AI draft for Clinic Scheduler" });
+    expect(
+      within(panel).getByText("Written by AI. Check every line before approving."),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText("No dates given.")).toBeInTheDocument();
+    const second = within(panel).getByLabelText("Bullet 2");
+    await userEvent.clear(second);
+    await userEvent.type(second, "Sent reminders by text.");
+    await userEvent.click(within(panel).getByRole("button", { name: "Approve" }));
+    expect(approveDraft).toHaveBeenCalledWith(
+      "entry.projects.p1",
+      {
+        roleLine: "Personal project | Web app | Developer",
+        bullets: ["Built a booking flow.", "Sent reminders by text."],
+      },
+      '"v1"',
+    );
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("status").some((el) => el.textContent === "Approved Clinic Scheduler"),
+      ).toBe(true),
+    );
+  });
+
+  it("drops empty bullets and needs at least one", async () => {
+    load.mockResolvedValue(DRAFTED);
+    renderTab();
+    const panel = await screen.findByRole("region", { name: "AI draft for Clinic Scheduler" });
+    await userEvent.clear(within(panel).getByLabelText("Bullet 2"));
+    await userEvent.click(within(panel).getByRole("button", { name: "Approve" }));
+    expect(approveDraft.mock.calls[0][1].bullets).toEqual(["Built a booking flow."]);
+    // The panel ignores presses until that save and its reload are done.
+    await waitFor(() =>
+      expect(within(panel).getByRole("button", { name: "Approve" })).not.toHaveAttribute(
+        "aria-disabled",
+      ),
+    );
+
+    approveDraft.mockClear();
+    await userEvent.clear(within(panel).getByLabelText("Bullet 1"));
+    await userEvent.click(within(panel).getByRole("button", { name: "Approve" }));
+    expect(approveDraft).not.toHaveBeenCalled();
+    expect(within(panel).getByRole("alert")).toHaveTextContent("Keep at least one bullet.");
+    const first = within(panel).getByLabelText("Bullet 1");
+    expect(first).toHaveFocus();
+    expect(first).toHaveAttribute("aria-invalid", "true");
+    expect(first).toHaveAccessibleDescription(/Keep at least one bullet\./);
+  });
+
+  it("discards a draft after asking", async () => {
+    load.mockResolvedValue(DRAFTED);
+    renderTab();
+    const panel = await screen.findByRole("region", { name: "AI draft for Clinic Scheduler" });
+    await userEvent.click(within(panel).getByRole("button", { name: "Discard" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Discard the draft for Clinic Scheduler?");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(discardDraft).toHaveBeenCalledWith("entry.projects.p1", '"v1"'));
+  });
+
+  it.each([
+    ["Approve", false],
+    ["Discard", true],
+  ])("moves focus to the Draft button after %s", async (name, confirms) => {
+    load.mockResolvedValue(DRAFTED);
+    renderTab();
+    const panel = await screen.findByRole("region", { name: "AI draft for Clinic Scheduler" });
+    load.mockResolvedValue(DATA);
+    await userEvent.click(within(panel).getByRole("button", { name }));
+    if (confirms) {
+      const dialog = await screen.findByRole("alertdialog");
+      await userEvent.click(within(dialog).getByRole("button", { name }));
+    }
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Draft with AI: Clinic Scheduler" })).toHaveFocus(),
+    );
+  });
+
+  it("keeps unsaved draft edits when the row's editor opens and closes", async () => {
+    load.mockResolvedValue(DRAFTED);
+    renderTab();
+    const projects = await region("Projects and research");
+    const panel = within(projects).getByRole("region", { name: "AI draft for Clinic Scheduler" });
+    await userEvent.type(within(panel).getByLabelText("Role line"), " edited");
+    await userEvent.click(
+      within(row(projects, "Clinic Scheduler")).getByRole("button", {
+        name: "Edit Clinic Scheduler",
+      }),
+    );
+    await userEvent.click(within(projects).getByRole("button", { name: "Cancel" }));
+    expect(
+      within(projects).getByRole("region", { name: "AI draft for Clinic Scheduler" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Role line")).toHaveValue(
+      "Personal project | Web app | Developer edited",
+    );
+  });
+
+  it("shows why a draft was refused", async () => {
+    draft.mockRejectedValue(
+      new Error("You've used today's 30 AI drafts. Write this one by hand or try tomorrow."),
+    );
+    renderTab();
+    const projects = await region("Projects and research");
+    await userEvent.click(
+      within(row(projects, "Clinic Scheduler")).getByRole("button", {
+        name: "Draft with AI: Clinic Scheduler",
+      }),
+    );
+    expect(await within(row(projects, "Clinic Scheduler")).findByRole("alert")).toHaveTextContent(
+      "30 AI drafts",
+    );
+  });
 });

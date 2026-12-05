@@ -168,6 +168,7 @@ export function TextField({
   inputMode,
   placeholder,
   hint,
+  error,
 }: {
   label: string;
   /** The field's name in its form, so a refusal about it can focus it (focusField). */
@@ -179,9 +180,12 @@ export function TextField({
   inputMode?: "decimal";
   placeholder?: string;
   hint?: string;
+  /** A message about this field: marks it invalid and is read with it. */
+  error?: string | null;
 }) {
   const id = useId();
   const theme = useTheme();
+  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <div className="flex flex-col gap-1">
       <FieldLabel htmlFor={id} label={label} required={required} />
@@ -194,11 +198,22 @@ export function TextField({
         maxLength={maxLength}
         inputMode={inputMode}
         placeholder={placeholder}
-        aria-describedby={hint ? `${id}-hint` : undefined}
+        aria-describedby={describedBy || undefined}
+        aria-invalid={error ? true : undefined}
         onChange={(e) => onChange(e.target.value)}
         className={`${inputClass(theme)}${inputMode === "decimal" ? " tabular-nums" : ""}`}
       />
       <Hint id={`${id}-hint`} hint={hint} />
+      {error && (
+        <p
+          id={`${id}-error`}
+          role="alert"
+          className="text-sm font-medium"
+          style={{ color: "var(--status-failed-text)" }}
+        >
+          {error}
+        </p>
+      )}
     </div>
   );
 }

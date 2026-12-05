@@ -902,3 +902,59 @@ Where the code differs from sections 7.3 and 5 (Q6), the code is current:
   as the fixed "Available upon request".
 - There is no per-record check: every write sends the store version from `load`, as in finance.
   The AI draft button (PR 4) goes beside the "Waiting for approval" badge on project rows.
+
+## AI drafts (PR 4): provider changed, owner approval 2026-12-05
+
+Where this differs from section 7.4, this section is current.
+
+- **Provider.** Any OpenAI-compatible chat completions API instead of Anthropic. The owner
+  has a Gemini free-tier key, so Gemini is the default. Settings (Azure application settings):
+  - `CV_AI_API_KEY`: the key. Missing means AI is off: `load` reports `ai.enabled: false`,
+    the tab hides the button and `draft` answers 503. The owner writes bullets by hand.
+  - `CV_AI_BASE_URL`: default `https://generativelanguage.googleapis.com/v1beta/openai/`.
+  - `CV_AI_MODEL`: default `gemini-3.8-flash` (stable on 2026-12-05).
+  - `CV_AI_REASONING_EFFORT`: default `low`, the lowest that model accepts; thinking can't be
+    turned off on Gemini 3 and later. Empty sends no `reasoning_effort`, for providers that
+    don't take it.
+  - `CV_DRAFT_DAILY_CAP`: default 30.
+- **JSON.** Gemini's OpenAI endpoint doesn't document `response_format` JSON modes, so the
+  prompt asks for one JSON object and the server parses it strictly (a code fence around it
+  is allowed), validates it, and asks once more if it fails. A second failure is a 502 with
+  "The AI's answer couldn't be used. Try again." Nothing unvalidated is stored.
+- **Tokens.** `max_tokens` 4,000, because thinking tokens count toward it on Gemini and an
+  800 cap could leave no room for the answer. Input stays under 12,000 characters.
+- **Grounding.** For a site project the server reads the full `projects` record and its
+  `project_case_studies` row by id (the CV site reader only carries title, year, role and
+  status). For a CV-only project it uses the entry's title and `sourceNotes`. Up to two
+  approved project entries are sent as style examples. No profile or contact data is sent.
+- **The cap is reserved before the call.** `draft` checks the screen's version, counts the
+  draft in the `cv-ai-usage` document in the same versioned write, and only then calls the
+  model. Parallel clicks: one write wins, the rest get 409 before any call, so the cap can't
+  be bypassed. A failed call still counts. The day is the UTC date, which is Ghana's.
+- **Saving the draft.** After the call the server reads the store again and puts only the
+  `draft` field onto the entry as it is now, so edits made during the call are kept. If the
+  project has gone, the draft is dropped with a 404. A site project with no entry gets one,
+  shown, as `setShown` does.
+- **Approve and discard.** `approveDraft` takes the edited role line and bullets, stores them
+  as `approved`, and clears `draft`. `discardDraft` clears `draft`. Publishing after approval
+  (owner decision D5) comes with PR 5.
+- **Data.** Only project text that is already public on the site, or the owner's own notes
+  for a CV-only project, goes to the provider. Google may use free-tier inputs to improve its
+  products, which the owner accepted for public text.
+
+## Built: AI drafts (PR 4)
+
+Built as the section above describes, with these details settled in the code:
+
+- `api/shared/cv/draft.js` holds the settings, prompt, answer checks and the call;
+  `api/cv/actions.js` adds `draft`, `approveDraft` and `discardDraft`.
+- `draft` is also limited to 3 calls a minute per instance, on top of the daily cap.
+- Contact fields (`email`, `phone`, `lines`, `links`, `address`) are dropped from the facts by
+  name before anything is sent, even if a record carries them.
+- Saving the draft after the call retries once if another write landed in between.
+- The case-study lookup filters `project_case_studies` on `projectId`, its partition key, and
+  passes no partition key option; Cosmos routes the filter to that one partition.
+- The tab shows "AI drafts today: N of cap" on the Projects card and "No AI drafts left today."
+  in place of the button once the cap is reached. A draft opens as an editable form marked
+  "Written by AI. Check every line before approving."; Approve drops empty bullets.
+- `CLAUDE.md` lists the settings. `ANTHROPIC_API_KEY` is marked unused.

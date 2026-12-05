@@ -16,6 +16,7 @@ const { newId } = require("../shared/cosmos");
 const { readForWrite: readVersioned, stamp } = require("../shared/personal");
 const M = require("../shared/cv/model");
 const { resolveCv, sectionItems, shownByDefault } = require("../shared/cv/resolve");
+const { buildMessages } = require("../shared/cv/draft");
 
 const ENTRY_GONE = new HttpError(404, "That CV entry no longer exists. Refresh and try again.");
 const SITE_ITEM_GONE = new HttpError(
@@ -86,11 +87,26 @@ function sectionLists(entries, sources) {
   );
 }
 
-async function load({ repo, sites }) {
+/** Today's AI draft count; a count from an earlier UTC day is 0. */
+function usedToday(docs, now) {
+  const usage = docs.find((d) => d.id === M.USAGE_ID);
+  return usage && usage.day === dayOf(now) ? usage.count : 0;
+}
+
+const dayOf = (now) => now.toISOString().slice(0, 10);
+
+/** Azure's context.log is a function with .info/.warn; tests may pass less. */
+function logLine(log, level, message) {
+  if (typeof log?.[level] === "function") log[level](message);
+  else if (typeof log === "function") log(message);
+}
+
+async function load({ repo, sites, ai }, _input, now) {
   const [{ docs, version }, sources] = await Promise.all([repo.read(), sites()]);
   const store = split(docs);
   const { warnings } = resolveCv(store, sources);
   return {
+    ai: { enabled: Boolean(ai?.enabled), used: usedToday(docs, now), cap: ai?.cap ?? 0 },
     profile: store.profile,
     entries: store.entries,
     sources,
@@ -283,6 +299,164 @@ async function deleteEntry({ repo, sites }, input) {
   return { deleted: id };
 }
 
+// What an AI draft may read from a site project and its case study.
+const DRAFT_FACTS = [
+  "description",
+  "longDescription",
+  "role",
+  "teamSize",
+  "timeline",
+  "technologies",
+  "keyFeatures",
+  "challenge",
+  "solution",
+  "results",
+];
+
+function projectId(input) {
+  const id = M.entryId(input.id);
+  if (id.split(".")[1] !== "projects")
+    throw new HttpError(400, "Only projects can be drafted with AI.");
+  return id;
+}
+
+/** The entry for `id`, or a new shown one for a site item that has none yet. */
+function entryOrNew(entries, id, now) {
+  const existing = entries.find((e) => e.id === id);
+  if (existing) return { entry: existing, isNew: false };
+  const sourceId = id.slice("entry.projects.".length);
+  return {
+    entry: newEntry(
+      {
+        id,
+        section: "projects",
+        source: { collection: M.SECTION_COLLECTION.projects, id: sourceId },
+        show: true,
+        order: topOrder(entries, "projects"),
+      },
+      now,
+    ),
+    isNew: true,
+  };
+}
+
+/** What the model is told: the owner's notes, or the site project's own text. */
+async function draftSubject(entry, id, projects) {
+  if (entry && !entry.source)
+    return { kind: "notes", title: entry.fields.title ?? "", facts: { notes: entry.sourceNotes } };
+  const found = await projects(id.slice("entry.projects.".length));
+  if (!found) throw SITE_ITEM_GONE;
+  const record = { ...found.caseStudy, ...found.project };
+  const facts = {};
+  for (const field of DRAFT_FACTS) {
+    const value = found.caseStudy?.[field] ?? found.project[field];
+    if (value !== undefined && value !== "") facts[field] = value;
+  }
+  return { kind: "site", title: record.title ?? "", facts };
+}
+
+/**
+ * Asks the AI for a project's role line and bullets and keeps them as a
+ * draft, never as approved text. The day's count goes up before the call,
+ * on the counter's own etag, so parallel clicks can't get past the cap: one
+ * write wins, the others are refused before they reach the AI. A failed call still
+ * counts. The draft is put on the entry as it is after the call, so changes
+ * made meanwhile stay.
+ */
+async function draft({ repo, ai, drafter, projects, limiter, log }, input, now) {
+  if (!limiter("cv-draft", 1, now.getTime()))
+    throw new HttpError(429, "Wait a moment before drafting again.");
+  if (!ai?.enabled) throw new HttpError(503, "The AI isn't set up. Add CV_AI_API_KEY in Azure.");
+  const id = projectId(input);
+
+  const { docs } = await readForWrite(repo, input);
+  // The counter is written on its own etag, not the CV version, so counting a
+  // draft never makes the owner's open screen stale.
+  const counter = await repo.readOne(M.USAGE_ID);
+  const used = usedToday(counter ? [counter.doc] : [], now);
+  if (used >= ai.cap)
+    throw new HttpError(
+      429,
+      `You've used today's ${ai.cap} AI drafts. Write this one by hand or try tomorrow.`,
+    );
+  const counted = { day: dayOf(now), count: used + 1 };
+  await repo.swap(
+    counter
+      ? touch(counter.doc, counted, now)
+      : stamp({ id: M.USAGE_ID, kind: "usage", ...counted }, now),
+    counter?.etag ?? null,
+  );
+
+  const entries = split(docs).entries;
+  const subject = await draftSubject(
+    entries.find((e) => e.id === id),
+    id,
+    projects,
+  );
+  const examples = entries
+    .filter((e) => e.section === "projects" && e.id !== id && e.approved)
+    .sort((a, b) => b.approved.approvedAt.localeCompare(a.approved.approvedAt))
+    .slice(0, 2)
+    .map((e) => e.approved);
+
+  let result;
+  try {
+    result = await drafter(buildMessages({ subject, examples }));
+  } catch (err) {
+    logLine(log, "warn", `cv.draft failed: ${err.status ?? 500}`);
+    throw err;
+  }
+  const { usage: cost, ...text } = result;
+  logLine(
+    log,
+    "info",
+    `cv.draft model=${cost.model} ms=${cost.ms} attempts=${cost.attempts} ` +
+      `in=${cost.promptTokens} out=${cost.completionTokens}`,
+  );
+
+  const stored = { ...text, createdAt: now.toISOString() };
+  for (let attempt = 1; ; attempt += 1) {
+    const current = await repo.read();
+    const { entry, isNew } = entryOrNew(split(current.docs).entries, id, now);
+    const drafted = isNew ? { ...entry, draft: stored } : touch(entry, { draft: stored }, now);
+    try {
+      await repo.write(isNew ? { create: [drafted] } : { replace: [drafted] }, current.version);
+      return { entry: drafted };
+    } catch (err) {
+      if (attempt >= 2 || err.status !== 409) throw err;
+    }
+  }
+}
+
+/** Stores the owner's edit of the draft as the approved text and clears the draft. */
+async function approveDraft({ repo }, input, now) {
+  const id = projectId(input);
+  const text = M.parseDraftApproval(input, "projects");
+  const { docs, version } = await readForWrite(repo, input);
+  const existing = split(docs).entries.find((e) => e.id === id);
+  if (!existing) throw ENTRY_GONE;
+  if (!existing.draft)
+    throw new HttpError(409, "There is no draft to approve. Refresh and try again.");
+  const entry = touch(
+    existing,
+    { approved: { ...text, approvedAt: now.toISOString() }, draft: null },
+    now,
+  );
+  await repo.write({ replace: [entry] }, version);
+  return { entry };
+}
+
+/** Throws the draft away; approved text stays. */
+async function discardDraft({ repo }, input, now) {
+  const id = projectId(input);
+  const { docs, version } = await readForWrite(repo, input);
+  const existing = split(docs).entries.find((e) => e.id === id);
+  if (!existing) throw ENTRY_GONE;
+  const entry = touch(existing, { draft: null }, now);
+  await repo.write({ replace: [entry] }, version);
+  return { entry };
+}
+
 // A 3-page CV with subset fonts is well under 200 KB. The cap keeps a runaway
 // render from sending megabytes of base64 through the SWA proxy.
 const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
@@ -324,4 +498,15 @@ async function preview({ repo, sites, render }, _input, now) {
   };
 }
 
-module.exports = { load, saveProfile, saveEntry, setShown, reorder, deleteEntry, preview };
+module.exports = {
+  load,
+  saveProfile,
+  saveEntry,
+  setShown,
+  reorder,
+  deleteEntry,
+  preview,
+  draft,
+  approveDraft,
+  discardDraft,
+};

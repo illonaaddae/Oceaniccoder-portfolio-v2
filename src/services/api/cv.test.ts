@@ -48,6 +48,37 @@ describe("cvApi", () => {
     expect(err).toMatchObject({ status: 409, message: expect.stringContaining("Refresh") });
   });
 
+  it("posts draft, approve and discard with the entry and version", async () => {
+    // A fresh Response per call: a body can only be read once.
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => Response.json({ entry: { id: "entry.projects.p1" } }));
+    await cvApi.draft("entry.projects.p1", '"v3"');
+    await cvApi.approveDraft("entry.projects.p1", { roleLine: "R", bullets: ["B"] }, '"v4"');
+    await cvApi.discardDraft("entry.projects.p1", '"v5"');
+    const bodies = fetchSpy.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+    expect(bodies).toEqual([
+      { action: "draft", id: "entry.projects.p1", version: '"v3"' },
+      {
+        action: "approveDraft",
+        id: "entry.projects.p1",
+        roleLine: "R",
+        bullets: ["B"],
+        version: '"v4"',
+      },
+      { action: "discardDraft", id: "entry.projects.p1", version: '"v5"' },
+    ]);
+  });
+
+  it("surfaces the daily cap as a 429 with the server's words", async () => {
+    respond(429, {
+      error: "You've used today's 30 AI drafts. Write this one by hand or try tomorrow.",
+    });
+    const err = await cvApi.draft("entry.projects.p1", null).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CvApiError);
+    expect(err).toMatchObject({ status: 429, message: expect.stringContaining("30 AI drafts") });
+  });
+
   it("explains a response that isn't JSON", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("<html>", { status: 502 }));
 

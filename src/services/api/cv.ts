@@ -1,6 +1,7 @@
 import { apiUrl } from "@/utils/apiUrl";
 import { adminHeaders } from "./adminHeaders";
 import type {
+  CvApprovedText,
   CvData,
   CvEntry,
   CvEntryInput,
@@ -60,4 +61,11 @@ export const cvApi = {
     call<{ deleted: string }>("deleteEntry", { id, version }),
   /** Renders the CV from what is stored now; writes nothing. */
   preview: () => call<CvPreview>("preview"),
+  /** Asks the AI for a project's role line and bullets, kept as a draft. */
+  draft: (id: string, version: Version) => call<{ entry: CvEntry }>("draft", { id, version }),
+  /** Stores the edited draft as the approved text and clears the draft. */
+  approveDraft: (id: string, text: CvApprovedText, version: Version) =>
+    call<{ entry: CvEntry }>("approveDraft", { id, ...text, version }),
+  discardDraft: (id: string, version: Version) =>
+    call<{ entry: CvEntry }>("discardDraft", { id, version }),
 };

@@ -152,7 +152,15 @@ export interface CvSectionItem {
   orphan: boolean;
 }
 
+/** Whether AI drafts are set up on the server, and today's use of the daily cap. */
+export interface CvAiStatus {
+  enabled: boolean;
+  used: number;
+  cap: number;
+}
+
 export interface CvData {
+  ai: CvAiStatus;
   /** Null until the profile is first saved. */
   profile: CvProfile | null;
   entries: CvEntry[];

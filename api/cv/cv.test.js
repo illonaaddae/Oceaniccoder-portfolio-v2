@@ -2,10 +2,13 @@
 /* global Buffer */
 // Made-up people and organisations only (see shared/cv/fixture.js).
 import { describe, it, expect, vi } from "vitest";
+import { createRequire } from "node:module";
 
 const { createHandler } = await import("./index.js");
 const { createFakeCvRepo } = await import("../shared/cv/repo.js");
 const { renderCv } = await import("../shared/cv/render.js");
+// Required, not imported, so it is the same HttpError class the handler checks.
+const { HttpError } = createRequire(import.meta.url)("../shared/http.js");
 
 const NOW = new Date("2026-11-05T09:00:00.000Z");
 const LATER = new Date("2026-11-06T09:00:00.000Z");
@@ -31,7 +34,33 @@ const PROFILE = {
   skills: [{ id: "s1", label: "Languages", items: "JavaScript, TypeScript" }],
 };
 
-function setup({ admin = true, docs = [], site = {}, render = renderCv } = {}) {
+const DRAFT = {
+  roleLine: "Personal project | Web app | Developer",
+  bullets: ["Built a booking flow.", "Added reminders.", "Tech stack: React"],
+  warnings: ["No dates given."],
+  usage: { model: "m", ms: 5, promptTokens: 10, completionTokens: 20, attempts: 1 },
+};
+
+const SITE_PROJECT = {
+  project: {
+    $id: "p1",
+    title: "Clinic Scheduler",
+    description: "Books clinic visits.",
+    technologies: ["React"],
+    email: "private@example.com",
+  },
+  caseStudy: { challenge: "Paper queues." },
+};
+
+function setup({
+  admin = true,
+  docs = [],
+  site = {},
+  render = renderCv,
+  ai = { enabled: true, cap: 30, model: "m" },
+  drafter = vi.fn(async () => structuredClone(DRAFT)),
+  projects = vi.fn(async () => structuredClone(SITE_PROJECT)),
+} = {}) {
   const refusal =
     admin === true ? null : admin === false ? { status: 401, error: "Sign in" } : admin;
   const repo = createFakeCvRepo(docs);
@@ -49,6 +78,9 @@ function setup({ admin = true, docs = [], site = {}, render = renderCv } = {}) {
     repo: () => repo,
     sites,
     render,
+    ai,
+    drafter: () => drafter,
+    projects,
     now: () => now,
   });
   // Like a client that has just loaded: a write without its own `version`
@@ -60,7 +92,7 @@ function setup({ admin = true, docs = [], site = {}, render = renderCv } = {}) {
     await handler(context, { method: "POST", body, headers: {} });
     return { status: context.res.status, body: JSON.parse(context.res.body), context };
   };
-  return { repo, sites, records, call, later: () => (now = LATER) };
+  return { repo, sites, records, call, drafter, projects, later: () => (now = LATER) };
 }
 
 describe("staticwebapp.config.json", () => {
@@ -126,6 +158,7 @@ describe("load", () => {
     const res = await call({ action: "load" });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
+      ai: { enabled: true, used: 0, cap: 30 },
       profile: null,
       entries: [],
       sources: { education: [], journey: [JOB], projects: [PROJECT], certifications: [] },
@@ -207,6 +240,21 @@ describe("stale screens", () => {
           })
         ).body.entry.id,
       }),
+    },
+    { action: "draft", body: async () => ({ id: "entry.projects.p1" }) },
+    {
+      action: "approveDraft",
+      body: async (call) => {
+        await call({ action: "draft", id: "entry.projects.p1" });
+        return { id: "entry.projects.p1", roleLine: "R", bullets: ["B"] };
+      },
+    },
+    {
+      action: "discardDraft",
+      body: async (call) => {
+        await call({ action: "draft", id: "entry.projects.p1" });
+        return { id: "entry.projects.p1" };
+      },
     },
   ];
 
@@ -618,5 +666,281 @@ describe("preview", () => {
     const res = await call({ action: "preview" });
     expect(res.status).toBe(500);
     expect(JSON.stringify(res.body)).not.toContain("secret");
+  });
+});
+
+describe("AI drafts", () => {
+  const usage = (repo) => repo.docs.get("cv-ai-usage");
+  const stored = (repo, id = "entry.projects.p1") => repo.docs.get(id);
+
+  it("reports whether AI is on and today's use in load", async () => {
+    expect((await setup().call({ action: "load" })).body.ai).toEqual({
+      enabled: true,
+      used: 0,
+      cap: 30,
+    });
+    const off = setup({ ai: { enabled: false, cap: 30, model: "m" } });
+    expect((await off.call({ action: "load" })).body.ai.enabled).toBe(false);
+  });
+
+  it("drafts a site project from its full record, and counts it", async () => {
+    const { call, repo, drafter, projects } = setup();
+    const res = await call({ action: "draft", id: "entry.projects.p1" });
+    expect(res.status).toBe(200);
+    expect(res.body.entry).toMatchObject({
+      id: "entry.projects.p1",
+      show: true,
+      approved: null,
+      draft: {
+        roleLine: DRAFT.roleLine,
+        bullets: DRAFT.bullets,
+        warnings: DRAFT.warnings,
+        createdAt: NOW.toISOString(),
+      },
+    });
+    expect(stored(repo).draft.bullets).toEqual(DRAFT.bullets);
+    expect(usage(repo)).toMatchObject({ kind: "usage", day: "2026-11-05", count: 1 });
+    expect(projects).toHaveBeenCalledWith("p1");
+    const prompt = JSON.stringify(drafter.mock.calls[0][0]);
+    expect(prompt).toContain("Clinic Scheduler");
+    expect(prompt).toContain("Paper queues.");
+    expect(prompt).not.toContain("private@example.com");
+    expect((await call({ action: "load" })).body.ai.used).toBe(1);
+  });
+
+  it("drafts a CV-only project from its notes without reading the site", async () => {
+    const { call, drafter, projects } = setup();
+    const { id } = (
+      await call({
+        action: "saveEntry",
+        entry: { section: "projects", fields: { title: "Ops Suite" }, sourceNotes: "Ran ops." },
+      })
+    ).body.entry;
+    expect((await call({ action: "draft", id })).status).toBe(200);
+    expect(projects).not.toHaveBeenCalled();
+    const prompt = JSON.stringify(drafter.mock.calls[0][0]);
+    expect(prompt).toContain("Ops Suite");
+    expect(prompt).toContain("Ran ops.");
+  });
+
+  it("refuses when AI is off, reading and writing nothing", async () => {
+    const { call, repo, drafter, projects } = setup({
+      ai: { enabled: false, cap: 30, model: "m" },
+    });
+    const spy = vi.spyOn(repo, "write");
+    const res = await call({ action: "draft", id: "entry.projects.p1" });
+    expect(res.status).toBe(503);
+    expect(drafter).not.toHaveBeenCalled();
+    expect(projects).not.toHaveBeenCalled();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("stops at the daily cap before asking the AI", async () => {
+    const { call, drafter } = setup({
+      docs: [{ id: "cv-ai-usage", scope: "me", kind: "usage", day: "2026-11-05", count: 30 }],
+    });
+    const res = await call({ action: "draft", id: "entry.projects.p1" });
+    expect(res.status).toBe(429);
+    expect(res.body.error).toBe(
+      "You've used today's 30 AI drafts. Write this one by hand or try tomorrow.",
+    );
+    expect(drafter).not.toHaveBeenCalled();
+  });
+
+  it("a new day starts at zero", async () => {
+    const { call, repo } = setup({
+      docs: [{ id: "cv-ai-usage", scope: "me", kind: "usage", day: "2026-11-04", count: 30 }],
+    });
+    expect((await call({ action: "draft", id: "entry.projects.p1" })).status).toBe(200);
+    expect(usage(repo)).toMatchObject({ day: "2026-11-05", count: 1 });
+  });
+
+  it("parallel drafts make one call", async () => {
+    const { call, repo, drafter } = setup();
+    const version = (await repo.read()).version;
+    const results = await Promise.all([
+      call({ action: "draft", id: "entry.projects.p1", version }),
+      call({ action: "draft", id: "entry.projects.p1", version }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(drafter).toHaveBeenCalledTimes(1);
+    expect(usage(repo).count).toBe(1);
+  });
+
+  it("keeps edits made during the call", async () => {
+    let call;
+    const drafter = vi.fn(async () => {
+      await call({ action: "setShown", id: "entry.projects.p1", show: false });
+      return structuredClone(DRAFT);
+    });
+    const t = setup({ drafter });
+    call = t.call;
+    expect((await call({ action: "draft", id: "entry.projects.p1" })).status).toBe(200);
+    expect(stored(t.repo)).toMatchObject({ show: false, draft: { roleLine: DRAFT.roleLine } });
+  });
+
+  it("keeps an edit sent with the version loaded before the draft", async () => {
+    let t;
+    let before;
+    const drafter = vi.fn(async () => {
+      const res = await t.call({
+        action: "setShown",
+        id: "entry.projects.p1",
+        show: false,
+        version: before,
+      });
+      if (res.status !== 200) throw new Error(`edit refused: ${res.status}`);
+      return structuredClone(DRAFT);
+    });
+    t = setup({ drafter });
+    before = (await t.repo.read()).version;
+    const res = await t.call({ action: "draft", id: "entry.projects.p1", version: before });
+    expect(res.status).toBe(200);
+    expect(stored(t.repo)).toMatchObject({ show: false, draft: { roleLine: DRAFT.roleLine } });
+  });
+
+  it("leaves the CV version alone when the call fails", async () => {
+    const drafter = vi.fn(async () => {
+      throw new HttpError(502, "The AI's answer couldn't be used. Try again.");
+    });
+    const { call, repo } = setup({ drafter });
+    const before = (await repo.read()).version;
+    expect((await call({ action: "draft", id: "entry.projects.p1" })).status).toBe(502);
+    expect((await repo.read()).version).toBe(before);
+    expect(usage(repo).count).toBe(1);
+  });
+
+  it("sends the two newest other approved projects as examples, and no drafts", async () => {
+    const project = (key, approvedAt, extra = {}) => ({
+      id: `entry.projects.cv-${key}`,
+      scope: "me",
+      kind: "entry",
+      section: "projects",
+      source: null,
+      show: true,
+      order: 0,
+      fields: { title: key },
+      approved: approvedAt
+        ? { roleLine: `Role ${key}`, bullets: [`Bullet ${key}`], approvedAt }
+        : null,
+      ...extra,
+    });
+    const docs = [
+      project("old", "2026-01-01T00:00:00.000Z"),
+      project("mid", "2026-06-01T00:00:00.000Z"),
+      project("new", "2026-11-01T00:00:00.000Z"),
+      project("drafted", null, { draft: { roleLine: "Role drafted", bullets: ["x"] } }),
+      {
+        ...project("self", "2026-12-01T00:00:00.000Z"),
+        id: "entry.projects.p1",
+        source: { collection: "projects", id: "p1" },
+      },
+    ];
+    const { call, drafter } = setup({ docs });
+    expect((await call({ action: "draft", id: "entry.projects.p1" })).status).toBe(200);
+    const sent = drafter.mock.calls[0][0].map((m) => m.content).join("\n");
+    expect(sent).toContain("Role new");
+    expect(sent).toContain("Role mid");
+    expect(sent).not.toContain("Role old");
+    expect(sent).not.toContain("Role drafted");
+    expect(sent).not.toContain("Role self");
+  });
+
+  it("gives up after a second clash when saving the draft, and doesn't retry other errors", async () => {
+    for (const [error, writes] of [
+      [new HttpError(409, "Something changed."), 2],
+      [new Error("boom"), 1],
+    ]) {
+      const t = setup();
+      const write = vi.spyOn(t.repo, "write").mockRejectedValue(error);
+      const res = await t.call({ action: "draft", id: "entry.projects.p1" });
+      expect(res.status).toBe(error.status ?? 500);
+      expect(write).toHaveBeenCalledTimes(writes);
+    }
+  });
+
+  it("counts a failed call and stores no draft", async () => {
+    const drafter = vi.fn(async () => {
+      throw new HttpError(503, "The AI didn't answer in time. Try again.");
+    });
+    const { call, repo } = setup({ drafter });
+    const res = await call({ action: "draft", id: "entry.projects.p1" });
+    expect(res.status).toBe(503);
+    expect(res.body.error).toBe("The AI didn't answer in time. Try again.");
+    expect(usage(repo).count).toBe(1);
+    expect(stored(repo)?.draft ?? null).toBeNull();
+  });
+
+  it("answers 404 when the site project is gone", async () => {
+    const { call, repo } = setup({ projects: vi.fn(async () => null) });
+    const res = await call({ action: "draft", id: "entry.projects.p1" });
+    expect(res.status).toBe(404);
+    expect(stored(repo)).toBeUndefined();
+  });
+
+  it("only drafts projects", async () => {
+    const { call, drafter } = setup();
+    expect((await call({ action: "draft", id: "entry.experience.j1" })).status).toBe(400);
+    expect(drafter).not.toHaveBeenCalled();
+  });
+
+  it("slows down a burst of drafts", async () => {
+    const { call, drafter } = setup();
+    for (let i = 0; i < 3; i += 1)
+      expect((await call({ action: "draft", id: "entry.projects.p1" })).status).toBe(200);
+    const res = await call({ action: "draft", id: "entry.projects.p1" });
+    expect(res.status).toBe(429);
+    expect(res.body.error).toBe("Wait a moment before drafting again.");
+    expect(drafter).toHaveBeenCalledTimes(3);
+  });
+
+  it("approves the edited draft and clears it", async () => {
+    const { call, repo } = setup();
+    await call({ action: "draft", id: "entry.projects.p1" });
+    const res = await call({
+      action: "approveDraft",
+      id: "entry.projects.p1",
+      roleLine: "Edited | Web app | Developer",
+      bullets: ["Built a booking flow.", "Shipped it."],
+    });
+    expect(res.status).toBe(200);
+    expect(stored(repo)).toMatchObject({
+      approved: {
+        roleLine: "Edited | Web app | Developer",
+        bullets: ["Built a booking flow.", "Shipped it."],
+        approvedAt: NOW.toISOString(),
+      },
+      draft: null,
+    });
+  });
+
+  it("refuses an approval with too many bullets, or with no draft", async () => {
+    const { call } = setup();
+    await call({ action: "draft", id: "entry.projects.p1" });
+    const many = await call({
+      action: "approveDraft",
+      id: "entry.projects.p1",
+      roleLine: "R",
+      bullets: ["1", "2", "3", "4", "5", "6", "7"],
+    });
+    expect(many.status).toBe(400);
+    await call({ action: "discardDraft", id: "entry.projects.p1" });
+    const none = await call({
+      action: "approveDraft",
+      id: "entry.projects.p1",
+      roleLine: "R",
+      bullets: ["B"],
+    });
+    expect(none.status).toBe(409);
+    expect(none.body.error).toBe("There is no draft to approve. Refresh and try again.");
+  });
+
+  it("discards a draft and keeps the approved text", async () => {
+    const { call, repo } = setup();
+    await call({ action: "draft", id: "entry.projects.p1" });
+    await call({ action: "approveDraft", id: "entry.projects.p1", roleLine: "R", bullets: ["B"] });
+    await call({ action: "draft", id: "entry.projects.p1" });
+    expect((await call({ action: "discardDraft", id: "entry.projects.p1" })).status).toBe(200);
+    expect(stored(repo)).toMatchObject({ draft: null, approved: { roleLine: "R" } });
   });
 });

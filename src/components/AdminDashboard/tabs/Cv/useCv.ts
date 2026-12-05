@@ -3,6 +3,7 @@ import { cvApi } from "@/services/api/cv";
 import type { CvData } from "@/types/cv";
 
 const EMPTY: CvData = {
+  ai: { enabled: false, used: 0, cap: 0 },
   profile: null,
   entries: [],
   sources: { education: [], journey: [], projects: [], certifications: [] },
