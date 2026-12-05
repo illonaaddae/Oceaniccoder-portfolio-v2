@@ -13,7 +13,7 @@
 
 const crypto = require("crypto");
 const { HttpError } = require("../http");
-const { STALE } = require("../personal");
+const { STALE, SCOPE } = require("../personal");
 const M = require("./model");
 const { resolveCv } = require("./resolve");
 const { archiveName, ArchiveExists } = require("./store");
@@ -162,6 +162,7 @@ async function attempt({ repo, sites, render, store }, { trigger, manual, now })
   };
   const pointer = {
     id: PUBLISH_ID,
+    scope: SCOPE,
     kind: "publish",
     current: version,
     synced: p?.doc.synced ?? 0,
