@@ -1212,3 +1212,26 @@ bullets). So every new project waited as "Needs CV text" until she drafted and a
   so the slowest case stays under the 45 s proxy limit. `gpt-4o-mini` answers in a few
   seconds.
 - Cost: at most the daily cap (30) AI calls a day across drafts, imports and automatic text.
+
+## Built: automatic project text (PR 5b)
+
+Built as the section above describes, with these details settled in the code:
+
+- `writeProjectText` lives in `api/shared/cv/autoText.js`, with the helpers it shares with the
+  manual draft (`draftSubject`, `reserveDraft`, `examplesFor`, `usedToday`). It reports what it
+  did as a status (`written`, `kept`, `unchanged`, `hidden`, `off`, `capped`, `gone`, `failed`)
+  and never throws for an AI failure or the cap.
+- The facts hash covers what the AI reads: the project's own fields and its case study. Saving
+  a project without changing any of them (a featured flag, say) makes no AI call and spends
+  nothing.
+- `/api/manage` passes the project for a project add or edit, and for a case study add, edit
+  or delete (named "Edited a project" in the history). Deleting a project asks for nothing.
+- `writeWithAi` has its own per-instance limit of 20 a minute, because the shared drafting
+  limit (3 a minute) would stop a bulk run at the fourth project. The daily cap is still the
+  real limit. It answers 429 at the cap, 502 when the AI fails and 503 when it isn't set up.
+- The bulk button lists only shown site projects with no CV text; CV-only projects have no
+  site page to write from and keep "Draft with AI". It hides once today's AI use is spent. A
+  stopped run says how far it got ("Wrote 3 of 16.") and still makes its one public update.
+- "Mark as checked" (`confirmText`) drops `by` and `factsHash`. Saving the entry's edit form
+  does the same, even with the text unchanged: the form shows the text, so saving it counts as
+  checking it.

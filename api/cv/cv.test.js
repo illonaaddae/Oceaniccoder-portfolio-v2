@@ -1072,6 +1072,17 @@ describe("AI project text", () => {
     expect(stored(repo).approved).not.toHaveProperty("factsHash");
   });
 
+  it("saving the entry's edit form makes AI text hers, even with the text unchanged", async () => {
+    const { call, repo } = setup();
+    await call({ action: "writeWithAi", id: "entry.projects.p1" });
+    const { roleLine, bullets } = stored(repo).approved;
+    const source = { collection: "projects", id: "p1" };
+    await call({ action: "saveEntry", entry: { source, approved: { roleLine, bullets } } });
+    expect(stored(repo).approved).toMatchObject({ roleLine, bullets });
+    expect(stored(repo).approved).not.toHaveProperty("by");
+    expect(stored(repo).approved).not.toHaveProperty("factsHash");
+  });
+
   it("refuses to mark text that isn't AI text", async () => {
     const { call } = setup();
     await call({ action: "draft", id: "entry.projects.p1" });
