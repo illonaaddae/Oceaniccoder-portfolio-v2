@@ -29,6 +29,17 @@ const PRIVATE_FACTS = new Set(["email", "phone", "lines", "links", "address"]);
 
 class DraftRejected extends Error {}
 
+/**
+ * Unset: the default. Empty, "off" or "none": not sent, for models that
+ * refuse it (gpt-4o-mini). Azure drops empty settings, so "off" is the way
+ * to turn it off there.
+ */
+function reasoningEffort(value) {
+  if (value === undefined) return DEFAULTS.reasoningEffort;
+  const v = value.trim();
+  return v === "" || /^(off|none)$/i.test(v) ? null : v;
+}
+
 /** The AI settings from the environment; `enabled` is false without a key. */
 function aiConfig(env = process.env) {
   const cap = Number(env.CV_DRAFT_DAILY_CAP);
@@ -38,10 +49,7 @@ function aiConfig(env = process.env) {
     apiKey: env.CV_AI_API_KEY || "",
     baseUrl: base.endsWith("/") ? base : `${base}/`,
     model: env.CV_AI_MODEL || DEFAULTS.model,
-    reasoningEffort:
-      env.CV_AI_REASONING_EFFORT === undefined
-        ? DEFAULTS.reasoningEffort
-        : env.CV_AI_REASONING_EFFORT || null,
+    reasoningEffort: reasoningEffort(env.CV_AI_REASONING_EFFORT),
     cap: Number.isInteger(cap) && cap > 0 ? cap : DEFAULTS.cap,
   };
 }

@@ -49,6 +49,17 @@ describe("aiConfig", () => {
     });
   });
 
+  it("sends no reasoning effort when it is set to off or none, any case", () => {
+    // Azure drops an empty setting, so "empty" can't be how it is turned off there.
+    for (const value of ["off", "OFF", " none "])
+      expect(
+        aiConfig({ CV_AI_API_KEY: "k", CV_AI_REASONING_EFFORT: value }).reasoningEffort,
+      ).toBeNull();
+    expect(aiConfig({ CV_AI_API_KEY: "k", CV_AI_REASONING_EFFORT: "medium" }).reasoningEffort).toBe(
+      "medium",
+    );
+  });
+
   it("takes overrides, adds the trailing slash, and keeps a sane cap", () => {
     const c = aiConfig({
       CV_AI_API_KEY: "k",
