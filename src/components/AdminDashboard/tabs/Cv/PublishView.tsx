@@ -278,6 +278,7 @@ export function PublishView({ state }: { state: CvState }) {
         <p className="mb-2 text-sm" style={muted}>
           Every published version, newest first. Old versions open for you only.
         </p>
+        {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
         <ol role="list" aria-label="Published versions">
           {p.versions.map((v) => (
             <VersionItem

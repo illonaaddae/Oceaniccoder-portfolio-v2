@@ -64,6 +64,7 @@ export function Checklist({ state, open }: { state: CvState; open: OpenView }) {
       <h2 id={id} className="mb-2 text-sm font-semibold uppercase tracking-wide" style={muted}>
         Your CV, step by step
       </h2>
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
       <ol role="list" aria-labelledby={id} className="grid gap-1 sm:grid-cols-2">
         <Step
           n={1}
