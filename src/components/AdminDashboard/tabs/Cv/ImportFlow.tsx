@@ -265,8 +265,9 @@ export function ImportFlow({
         Here&apos;s what we found
       </h2>
       <p className="mt-1 max-w-prose text-sm" style={muted}>
-        Untick anything you don&apos;t want. The bullet points go on your CV as written. Text you
-        have already approved is never replaced.
+        Untick anything you don&apos;t want. Your CV will match this PDF: its points, dates and
+        order. Portfolio items it leaves out are kept off, and ones you add later show up as new.
+        Text you have already approved is never replaced.
       </p>
 
       {(header.name || header.title || header.lines.length > 0 || header.links.length > 0) && (

@@ -144,7 +144,26 @@ function renderTab() {
   );
 }
 
-const region = (name: string) => screen.findByRole("region", { name });
+// Sections shows one at a time: a section's region is reached through its tab.
+const SECTION_TAB: Record<string, string> = {
+  Education: "Education",
+  "Achievements and awards": "Awards",
+  "Work experience": "Experience",
+  "Projects and research": "Projects",
+  Certifications: "Certifications",
+  "Co-curricular activities": "Activities",
+  Skills: "Skills",
+};
+const openTab = async (tab: string) =>
+  userEvent.click(await screen.findByRole("button", { name: tab }));
+const region = async (name: string) => {
+  const tab = SECTION_TAB[name];
+  if (tab) {
+    const button = await screen.findByRole("button", { name: tab }).catch(() => null);
+    if (button?.getAttribute("aria-pressed") === "false") await userEvent.click(button);
+  }
+  return screen.findByRole("region", { name });
+};
 const row = (list: HTMLElement, name: string) =>
   within(list).getByRole("listitem", { name: new RegExp(name) });
 
@@ -188,27 +207,28 @@ describe("CvTab sections", () => {
     expect(within(harbour).getByText("CV only")).toBeInTheDocument();
     expect(within(harbour).queryByText("Needs CV text")).toBeNull();
 
+    // A live site item can only be hidden; a CV-only one can be deleted.
+    expect(within(clinic).queryByRole("button", { name: /Delete/ })).toBeNull();
+    expect(within(harbour).getByRole("button", { name: "Delete Harbour Tracker" })).toBeVisible();
+
     const jobs = await region("Work experience");
     expect(
       within(row(jobs, "Brightpath Software")).getByText("Software Engineer · 2025 to now"),
     ).toBeVisible();
-
-    // A live site item can only be hidden; a CV-only one can be deleted.
-    expect(within(clinic).queryByRole("button", { name: /Delete/ })).toBeNull();
-    expect(within(harbour).getByRole("button", { name: "Delete Harbour Tracker" })).toBeVisible();
 
     const certs = await region("Certifications");
     const gone = row(certs, "Old Cloud Badge");
     expect(within(gone).getByText("Site item deleted")).toBeInTheDocument();
     expect(within(gone).queryByRole("switch")).toBeNull();
 
-    // The profile lists sit between the entry sections, in CV order.
+    // The profile lists have their own tabs.
     expect(within(await region("Achievements and awards")).getByText("Dean's List")).toBeVisible();
     expect(within(await region("Skills")).getByText("TypeScript, Python")).toBeVisible();
   });
 
   it("hides an item with the loaded version and reloads", async () => {
     renderTab();
+    await openTab("Experience");
     const toggle = await screen.findByRole("switch", { name: "Show on CV: Brightpath Software" });
     expect(toggle).toHaveAttribute("aria-checked", "true");
     await userEvent.click(toggle);
@@ -235,6 +255,7 @@ describe("CvTab sections", () => {
 
   it("saves approved text written by hand for a site job, keeping it shown", async () => {
     renderTab();
+    await openTab("Experience");
     await userEvent.click(await screen.findByRole("button", { name: "Edit Brightpath Software" }));
     const form = screen.getByRole("form", { name: "Edit Brightpath Software" });
     // The site's value shows as a hint in an empty override.
@@ -270,6 +291,7 @@ describe("CvTab sections", () => {
 
   it("refuses a role line with no bullets before calling the server", async () => {
     renderTab();
+    await openTab("Experience");
     await userEvent.click(await screen.findByRole("button", { name: "Edit Brightpath Software" }));
     const form = screen.getByRole("form", { name: "Edit Brightpath Software" });
     await userEvent.type(within(form).getByLabelText("Role line"), "Lead");
@@ -281,6 +303,7 @@ describe("CvTab sections", () => {
 
   it("adds a CV-only project with its drafting notes", async () => {
     renderTab();
+    await openTab("Projects");
     await userEvent.click(
       await screen.findByRole("button", { name: "Add to Projects and research" }),
     );
@@ -304,6 +327,7 @@ describe("CvTab sections", () => {
 
   it("edits a CV-only entry by its id and keeps its notes", async () => {
     renderTab();
+    await openTab("Projects");
     await userEvent.click(await screen.findByRole("button", { name: "Edit Harbour Tracker" }));
     const form = screen.getByRole("form", { name: "Edit Harbour Tracker" });
     await userEvent.click(within(form).getByRole("button", { name: "Save" }));
@@ -320,6 +344,7 @@ describe("CvTab sections", () => {
 
   it("deletes a CV-only entry after confirming", async () => {
     renderTab();
+    await openTab("Projects");
     await userEvent.click(await screen.findByRole("button", { name: "Delete Harbour Tracker" }));
     const dialog = await screen.findByRole("alertdialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
@@ -328,6 +353,7 @@ describe("CvTab sections", () => {
 
   it("deletes an orphaned entry", async () => {
     renderTab();
+    await openTab("Certifications");
     await userEvent.click(await screen.findByRole("button", { name: "Delete Old Cloud Badge" }));
     await userEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
@@ -339,6 +365,7 @@ describe("CvTab sections", () => {
 
   it("adds an award to the top of the list by saving the whole profile", async () => {
     renderTab();
+    await openTab("Awards");
     await userEvent.click(
       await screen.findByRole("button", { name: "Add to Achievements and awards" }),
     );
@@ -360,6 +387,7 @@ describe("CvTab sections", () => {
   it("shows a refused change next to the item", async () => {
     setShown.mockRejectedValue(new Error("Something changed since this loaded."));
     renderTab();
+    await openTab("Projects");
     await userEvent.click(
       await screen.findByRole("switch", { name: "Show on CV: Clinic Scheduler" }),
     );
@@ -845,6 +873,7 @@ describe("CvTab AI drafts", () => {
   it("drops empty bullets and needs at least one", async () => {
     load.mockResolvedValue(DRAFTED);
     renderTab();
+    await openTab("Projects");
     const panel = await screen.findByRole("region", { name: "AI draft for Clinic Scheduler" });
     await userEvent.clear(within(panel).getByLabelText("Bullet 2"));
     await userEvent.click(within(panel).getByRole("button", { name: "Approve" }));
@@ -870,6 +899,7 @@ describe("CvTab AI drafts", () => {
   it("discards a draft after asking", async () => {
     load.mockResolvedValue(DRAFTED);
     renderTab();
+    await openTab("Projects");
     const panel = await screen.findByRole("region", { name: "AI draft for Clinic Scheduler" });
     await userEvent.click(within(panel).getByRole("button", { name: "Discard" }));
     const dialog = await screen.findByRole("alertdialog");
@@ -884,6 +914,7 @@ describe("CvTab AI drafts", () => {
   ])("moves focus to the Draft button after %s", async (name, confirms) => {
     load.mockResolvedValue(DRAFTED);
     renderTab();
+    await openTab("Projects");
     const panel = await screen.findByRole("region", { name: "AI draft for Clinic Scheduler" });
     load.mockResolvedValue(DATA);
     await userEvent.click(within(panel).getByRole("button", { name }));
@@ -986,6 +1017,7 @@ describe("CvTab AI project text", () => {
       .mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
       .mockResolvedValueOnce({ status: "written" });
     renderTab();
+    await openTab("Projects");
     await userEvent.click(await bulk());
     await waitFor(() => expect(announced()).toMatch(/Writing 1 of 2…/));
     expect(load).toHaveBeenCalledTimes(1);
@@ -1002,6 +1034,7 @@ describe("CvTab AI project text", () => {
       .mockResolvedValueOnce({ status: "written" })
       .mockRejectedValueOnce(new Error("No AI drafts left today. Try again tomorrow."));
     renderTab();
+    await openTab("Projects");
     await userEvent.click(await bulk());
     const projects = await region("Projects and research");
     expect(await within(projects).findByRole("alert")).toHaveTextContent(
@@ -1024,6 +1057,7 @@ describe("CvTab AI project text", () => {
     });
     writeWithAi.mockResolvedValue({ status: "written" });
     renderTab();
+    await openTab("Projects");
     await userEvent.click(await bulk());
     await waitFor(() => expect(updatePublic).toHaveBeenCalledTimes(1));
     expect(updatePublic).toHaveBeenCalledWith('"v1"');
@@ -1078,6 +1112,7 @@ describe("CvTab AI project text", () => {
     load.mockResolvedValue(TWO_WAITING);
     writeWithAi.mockRejectedValue(new Error("The AI service had a problem. Try again."));
     renderTab();
+    await openTab("Projects");
     const button = await bulk();
     await userEvent.click(button);
     await screen.findByText(/Wrote 0 of 2\./);
@@ -1093,6 +1128,7 @@ describe("CvTab AI project text", () => {
       .mockResolvedValueOnce({ status: "written" })
       .mockResolvedValueOnce({ status: "kept" });
     renderTab();
+    await openTab("Projects");
     await userEvent.click(await bulk());
     await waitFor(() => expect(announced()).toMatch(/Wrote CV text for 1 project\b/));
   });
@@ -1101,6 +1137,7 @@ describe("CvTab AI project text", () => {
     load.mockResolvedValue({ ...TWO_WAITING, publish: { ...PUBLISHED, paused: true } });
     writeWithAi.mockResolvedValue({ status: "written" });
     renderTab();
+    await openTab("Projects");
     await userEvent.click(await bulk());
     await waitFor(() => expect(announced()).toMatch(/Wrote CV text for 2 projects/));
     expect(updatePublic).not.toHaveBeenCalled();
@@ -1111,6 +1148,7 @@ describe("CvTab AI project text", () => {
     writeWithAi.mockResolvedValue({ status: "written" });
     updatePublic.mockRejectedValue(new Error("Blob down"));
     renderTab();
+    await openTab("Projects");
     await userEvent.click(await bulk());
     expect(
       await within(await region("Projects and research")).findByRole("alert"),
@@ -1119,6 +1157,7 @@ describe("CvTab AI project text", () => {
 
   it("names one project in the singular", async () => {
     renderTab();
+    await openTab("Projects");
     expect(await bulk("Write CV text with AI for 1 project")).toBeInTheDocument();
   });
 });
@@ -1357,7 +1396,9 @@ describe("CvTab import", () => {
       pdf(),
     );
     const review = await region("Here's what we found");
-    expect(within(review).getByText(/bullet points go on your CV as written/)).toBeVisible();
+    expect(
+      within(review).getByText(/Your CV will match this PDF: its points, dates and order/),
+    ).toBeVisible();
     expect(within(review).queryByText(/drafts for you to approve/)).toBeNull();
   });
 
@@ -1665,5 +1706,31 @@ describe("CvTab publish", () => {
     load.mockResolvedValue({ ...DATA, publish: { ...PUBLISHED, synced: 1 } });
     renderTab();
     expect(await screen.findByText("Your public CV is behind.")).toBeVisible();
+  });
+});
+
+describe("CvTab section tabs", () => {
+  it("shows one section at a time, Education first", async () => {
+    renderTab();
+    expect(await screen.findByRole("region", { name: "Education" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Projects and research" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Projects" }));
+    expect(screen.getByRole("region", { name: "Projects and research" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Projects" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByRole("region", { name: "Education" })).toBeNull();
+  });
+
+  it("opens the Projects tab from the checklist's projects step", async () => {
+    load.mockResolvedValue({ ...DATA, entries: [], profile: PROFILE });
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: /Projects need CV text/ }));
+    expect(screen.getByRole("button", { name: "Projects" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("region", { name: "Projects and research" })).toBeVisible();
   });
 });

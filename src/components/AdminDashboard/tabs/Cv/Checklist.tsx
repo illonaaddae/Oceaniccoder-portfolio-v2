@@ -1,5 +1,6 @@
 // The CV tab's steps, in the order the owner takes them: header, CV text for
 // projects, preview, publish. Each step opens the view where it is done.
+import type { SectionTab } from "./SectionsView";
 import type React from "react";
 import { createContext, useContext, useId } from "react";
 import { FinanceThemeContext, focusRing, muted, strong } from "../Finance/ui";
@@ -10,7 +11,12 @@ import type { CvState } from "./useCv";
 export type CvView = "sections" | "profile" | "preview" | "publish";
 
 /** Opens a view of the CV tab, and focuses what `focus` finds once it shows. */
-export type OpenView = (view: CvView, focus?: () => HTMLElement | null) => void;
+/** Opens a CV view; `section` picks the Sections tab to show. */
+export type OpenView = (
+  view: CvView,
+  focus?: () => HTMLElement | null,
+  section?: SectionTab,
+) => void;
 
 export const CvNavContext = createContext<OpenView>(() => {});
 export const useOpenView = () => useContext(CvNavContext);
@@ -114,7 +120,11 @@ export function Checklist({
             n={2}
             label={`Projects need CV text (${waiting.length} left)`}
             onOpen={() =>
-              open("sections", () => document.getElementById(`cv-row-${waiting[0].id}-name`))
+              open(
+                "sections",
+                () => document.getElementById(`cv-row-${waiting[0].id}-name`),
+                "projects",
+              )
             }
           />
         ) : (

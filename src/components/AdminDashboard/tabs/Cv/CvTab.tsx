@@ -8,7 +8,7 @@ import { ErrorBanner, RefreshControl } from "../shared/controls";
 // The Finance building blocks read the dashboard theme from this context.
 import { Button, FinanceThemeContext, muted, useFocusAfterRender } from "../Finance/ui";
 import { useCv } from "./useCv";
-import { SectionsView } from "./SectionsView";
+import { SectionsView, type SectionTab } from "./SectionsView";
 import { ProfileView } from "./ProfileView";
 import { PreviewView } from "./PreviewView";
 import { ImportFlow } from "./ImportFlow";
@@ -59,7 +59,9 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
       return heading ?? views.current;
     });
   };
-  const open: OpenView = (next, focus) => {
+  const [sectionTab, setSectionTab] = useState<SectionTab>("education");
+  const open: OpenView = (next, focus, section) => {
+    if (section) setSectionTab(section);
     if (importing) setImportState("aside");
     show(next, focus);
   };
@@ -181,7 +183,7 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
                 </div>
               )}
               <div data-view="sections" hidden={importing || view !== "sections"}>
-                <SectionsView state={state} />
+                <SectionsView state={state} tab={sectionTab} onTab={setSectionTab} />
               </div>
               <div data-view="profile" hidden={importing || view !== "profile"}>
                 <ProfileView state={state} />
