@@ -97,8 +97,8 @@ const SAMPLE_VIEWS = {
       plans: [
         {
           name: "Care",
-          price: "GHS 400.00",
-          period: "month",
+          monthly: "GHS 400.00",
+          yearly: "GHS 4,400.00",
           includes: [
             "Security and dependency updates",
             "Uptime monitoring",
@@ -108,8 +108,8 @@ const SAMPLE_VIEWS = {
         },
         {
           name: "Care Plus",
-          price: "GHS 900.00",
-          period: "month",
+          monthly: "GHS 900.00",
+          yearly: null,
           includes: [
             "Everything in Care",
             "Up to 8 hours a month for changes and small new features",

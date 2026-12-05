@@ -459,11 +459,11 @@ describe("maintenance in the views", () => {
         {
           id: "care",
           name: "Care",
-          priceMinor: 40000,
-          period: "month",
+          monthlyMinor: 40000,
+          yearlyMinor: null,
           includes: "- Updates\nMonitoring\n\n",
         },
-        { id: "plus", name: "Care Plus", priceMinor: 900000, period: "year", includes: "" },
+        { id: "plus", name: "Care Plus", monthlyMinor: null, yearlyMinor: 900000, includes: "" },
       ],
       note: "Optional.",
     });
@@ -514,11 +514,29 @@ describe("maintenance in the views", () => {
     });
     expect(v.plans[0]).toEqual({
       name: "Care",
-      price: "GHS 400.00",
-      period: "month",
+      monthly: "GHS 400.00",
+      yearly: null,
       includes: ["Updates", "Monitoring"],
     });
-    expect(v.plans[1].period).toBe("year");
+    // An old yearly-only plan.
+    expect(v.plans[1]).toMatchObject({ monthly: null, yearly: "GHS 9,000.00" });
+    const usd = V.maintenanceOfferEmailView(
+      {
+        ...done,
+        currency: "USD",
+        extras: {
+          maintenance: {
+            freeDays: 30,
+            plans: [{ id: "a", name: "A", monthlyMinor: 2000, yearlyMinor: 22000, includes: "" }],
+          },
+        },
+      },
+      stages,
+      { now: new Date("2026-12-03T09:00:00.000Z"), whatsapp: "" },
+    );
+    expect(usd.plans[0].monthly).toBe(V.formatMoney(2000, "USD"));
+    expect(usd.plans[0].yearly).toBe(V.formatMoney(22000, "USD"));
+    expect(usd.plans[0].yearly).toContain("220");
     const later = V.maintenanceOfferEmailView(done, stages, {
       now: new Date("2026-12-20T00:00:00.000Z"),
       whatsapp: "",

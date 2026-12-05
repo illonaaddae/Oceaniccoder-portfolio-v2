@@ -133,8 +133,7 @@ function maintenanceView(m) {
   const plans = (Array.isArray(m.plans) ? m.plans : []).map((p) => ({
     id: p.id,
     name: p.name || "",
-    priceMinor: Number(p.priceMinor) || 0,
-    period: p.period === "year" ? "year" : "month",
+    ...M.planPrices(p),
     includes: p.includes || "",
   }));
   if (freeDays <= 0 && !plans.length) return null;
@@ -462,8 +461,8 @@ function maintenanceOfferEmailView(q, stages, { now = new Date(), whatsapp } = {
     freeEnded: Boolean(freeEndsAt) && Date.parse(freeEndsAt) <= now.getTime(),
     plans: m.plans.map((p) => ({
       name: p.name,
-      price: formatMoney(p.priceMinor, q.currency),
-      period: p.period,
+      monthly: p.monthlyMinor == null ? null : formatMoney(p.monthlyMinor, q.currency),
+      yearly: p.yearlyMinor == null ? null : formatMoney(p.yearlyMinor, q.currency),
       includes: lineList(p.includes),
     })),
     note: m.note || "",

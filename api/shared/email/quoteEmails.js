@@ -309,6 +309,20 @@ const PER = { month: "per month", year: "per year" };
 
 // One maintenance plan: name and price per period on the card header, and
 // what it includes as a tight list below.
+/** The price a plan leads with: monthly, or yearly for an old yearly-only plan. */
+function leadPrice(plan) {
+  return plan.monthly
+    ? { price: plan.monthly, per: PER.month }
+    : { price: plan.yearly, per: PER.year };
+}
+
+/** "GHS 400.00 per month, or GHS 4,400.00 per year". */
+function planPriceText(plan) {
+  const lead = leadPrice(plan);
+  const text = `${lead.price} ${lead.per}`;
+  return plan.monthly && plan.yearly ? `${text}, or ${plan.yearly} ${PER.year}` : text;
+}
+
 function planCard(plan) {
   const items = plan.includes
     .map(
@@ -316,13 +330,18 @@ function planCard(plan) {
         `<tr><td style="vertical-align:top;padding:0 8px 6px 0;color:${C.tealDark};font-size:14px;line-height:1.5">&bull;</td><td style="padding:0 0 6px;font-size:14px;line-height:1.5;color:${C.ink2}">${esc(line)}</td></tr>`,
     )
     .join("");
+  const lead = leadPrice(plan);
+  const yearly =
+    plan.monthly && plan.yearly
+      ? `<p style="margin:0 0 10px;font-size:14px;color:${C.ink3}">or ${esc(plan.yearly)} ${PER.year}</p>`
+      : "";
   return card({
     title: plan.name,
-    highlightLabel: PER[plan.period] || PER.month,
-    highlight: plan.price,
-    body: items
-      ? `<table role="presentation" cellpadding="0" cellspacing="0">${items}</table>`
-      : "",
+    highlightLabel: lead.per,
+    highlight: lead.price,
+    body:
+      yearly +
+      (items ? `<table role="presentation" cellpadding="0" cellspacing="0">${items}</table>` : ""),
   });
 }
 
@@ -361,10 +380,7 @@ function maintenanceOffer(v) {
     free,
     plan,
     ...v.plans.map((p) =>
-      [
-        `${p.name}: ${p.price} ${PER[p.period] || PER.month}`,
-        ...p.includes.map((l) => `  - ${l}`),
-      ].join("\n"),
+      [`${p.name}: ${planPriceText(p)}`, ...p.includes.map((l) => `  - ${l}`)].join("\n"),
     ),
     v.note,
     v.whatsappLink
