@@ -200,7 +200,10 @@ function item(section, raw) {
   if (!fields[REQUIRED[section]]) return null;
   if (!TEXT_SECTIONS.has(section)) return { fields, text: null };
   const bullets = bulletList(raw.bullets);
-  const roleLine = clip(tidy(str(raw.roleLine)), ROLE_LINE_MAX);
+  // The AI often files a project's "Client project | Web app" line as its
+  // subtitle; the role line is what the CV prints there, so it is used.
+  const given = str(raw.roleLine) || (section === "projects" ? (fields.subtitle ?? "") : "");
+  const roleLine = clip(tidy(given), ROLE_LINE_MAX);
   return { fields, text: bullets.length || roleLine ? { roleLine, bullets } : null };
 }
 
@@ -325,8 +328,56 @@ function nameFromFirstLine(text) {
     .join(" ");
 }
 
+const BULLET_START = /^\s*[•●▪◦‣∙·*-]\s+/;
+const squash = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/** The "•" points under the line that starts with `title`, wrapped lines joined. */
+function bulletsUnder(lines, title) {
+  const key = squash(title);
+  if (key.length < 3) return [];
+  const at = lines.findIndex((l) => squash(l).startsWith(key));
+  if (at < 0) return [];
+  const found = [];
+  for (let i = at + 1; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    if (BULLET_START.test(line)) {
+      found.push(line.replace(BULLET_START, ""));
+      continue;
+    }
+    // A line after an unfinished point continues it; anything else, once
+    // points have started, is the next item. Up to two lines (dates, role
+    // line) may sit between the title and the first point.
+    const last = found.length - 1;
+    if (last >= 0 && !/[.!?]$/.test(found[last])) found[last] += ` ${line}`;
+    else if (last >= 0 || i - at > 2) break;
+  }
+  return found;
+}
+
+/**
+ * The proposal with each experience and project item given the CV's own
+ * points, word for word, wherever the CV text has more than the AI returned.
+ * The AI is told to copy them but sometimes merges or drops some.
+ */
+function restoreBullets(proposal, text) {
+  const lines = text.split(/\r?\n/);
+  const name = { experience: "org", projects: "title" };
+  const out = { ...proposal };
+  for (const section of ["experience", "projects"]) {
+    out[section] = (proposal[section] ?? []).map((item) => {
+      const own = bulletList(bulletsUnder(lines, item.fields[name[section]] ?? ""));
+      const given = item.text?.bullets ?? [];
+      if (own.length <= given.length) return item;
+      return { ...item, text: { roleLine: item.text?.roleLine ?? "", bullets: own } };
+    });
+  }
+  return out;
+}
+
 module.exports = {
   splitContacts,
+  restoreBullets,
   nameFromFirstLine,
   buildImportMessages,
   parseImport,

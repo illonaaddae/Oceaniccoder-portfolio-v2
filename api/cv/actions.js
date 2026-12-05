@@ -34,7 +34,7 @@ const {
   examplesFor,
   writeProjectText,
 } = require("../shared/cv/autoText");
-const { splitContacts, nameFromFirstLine } = require("../shared/cv/importer");
+const { splitContacts, nameFromFirstLine, restoreBullets } = require("../shared/cv/importer");
 const { matchProposal } = require("../shared/cv/importMatch");
 
 const ENTRY_GONE = new HttpError(404, "That CV entry no longer exists. Refresh and try again.");
@@ -518,7 +518,11 @@ async function importPreview({ repo, sites, ai, importer, limiter, log }, input,
     coCurricular: proposal.coCurricular,
     skills: proposal.skills,
     footnotes: proposal.footnotes,
-    items: matchProposal(proposal, { sources, entries: split(docs).entries }),
+    // The CV's own points, word for word, where the AI dropped some.
+    items: matchProposal(restoreBullets(proposal, text), {
+      sources,
+      entries: split(docs).entries,
+    }),
   };
 }
 
@@ -566,9 +570,9 @@ function fillProfile(current, imported) {
 
 /**
  * Adds the ticked import items in one write. Only empty profile parts are
- * filled; matches are worked out again here; experience and project text
- * becomes a draft only where the entry has neither approved text nor a
- * draft; nothing is deleted.
+ * filled; matches are worked out again here; the CV's own experience and
+ * project points go on as approved text, as written, wherever the entry has
+ * no approved text (a draft still waiting is replaced); nothing is deleted.
  */
 async function importApply({ repo, sites }, input, now) {
   const parsed = M.parseImportApply(input);
@@ -585,18 +589,23 @@ async function importApply({ repo, sites }, input, now) {
   const replace = [];
   const fresh = { education: [], experience: [], projects: [], certifications: [] };
   let added = 0;
-  let drafted = 0;
+  let kept = 0;
   for (const item of matched) {
-    const draft = item.text ? { ...item.text, warnings: [], createdAt: now.toISOString() } : null;
+    // The CV's own points go on as written: no draft, nothing marked as the
+    // AI's. A project needs at least one point to be approved text.
+    const own = item.text?.bullets?.length
+      ? { roleLine: item.text.roleLine, bullets: item.text.bullets, approvedAt: now.toISOString() }
+      : null;
     const existing = item.match && entries.find((e) => e.id === item.match.entryId);
     if (existing) {
-      if (draft && !existing.approved && !existing.draft) {
-        replace.push(touch(existing, { draft }, now));
-        drafted += 1;
+      // Her approved text stays; a draft still waiting is replaced.
+      if (own && !existing.approved) {
+        replace.push(touch(existing, { approved: own, draft: null }, now));
+        kept += 1;
       }
       continue;
     }
-    if (item.match && !draft) continue; // A site item with nothing new to add.
+    if (item.match && !own) continue; // A site item with nothing new to add.
     const entry = newEntry(
       item.match
         ? { id: item.match.entryId, section: item.section, source: item.match.source, show: true }
@@ -609,10 +618,10 @@ async function importApply({ repo, sites }, input, now) {
           },
       now,
     );
-    entry.draft = draft;
+    entry.approved = own;
     fresh[item.section].push(entry);
     if (!item.match) added += 1;
-    if (draft) drafted += 1;
+    if (own) kept += 1;
   }
   // New entries go above the section's others, in the CV's own order.
   for (const [section, list] of Object.entries(fresh)) {
@@ -633,7 +642,7 @@ async function importApply({ repo, sites }, input, now) {
     else create.push(stamp({ id: M.PROFILE_ID, kind: "profile", ...fields }, now));
   }
   if (create.length || replace.length) await repo.write({ create, replace }, version);
-  return { added, drafted, profileFilled: filled };
+  return { added, kept, profileFilled: filled };
 }
 
 // A 3-page CV with subset fonts is well under 200 KB. The cap keeps a runaway

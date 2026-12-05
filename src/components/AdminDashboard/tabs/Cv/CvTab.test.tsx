@@ -783,6 +783,36 @@ describe("CvTab AI drafts", () => {
     ).toBeInTheDocument();
   });
 
+  it("starts an imported draft's empty role line with the line the CV prints", async () => {
+    const craigtec = entry({
+      id: "entry.projects.cv-2",
+      section: "projects",
+      fields: { title: "Craigtec Engineering", subtitle: "Client Project | Booking app" },
+      draft: {
+        roleLine: "",
+        bullets: ["Built the booking flow."],
+        warnings: [],
+        createdAt: "2026-12-05T10:00:00.000Z",
+      },
+    });
+    load.mockResolvedValue({
+      ...DATA,
+      entries: [...DATA.entries, craigtec],
+      sections: {
+        ...DATA.sections,
+        projects: [...DATA.sections.projects, { id: craigtec.id, show: true, orphan: false }],
+      },
+    });
+    renderTab();
+    const projects = await region("Projects and research");
+    const panel = within(projects).getByRole("region", {
+      name: "AI draft for Craigtec Engineering",
+    });
+    const roleLine = within(panel).getByLabelText("Role line");
+    expect(roleLine).toHaveValue("Client Project | Booking app");
+    expect(roleLine).toHaveAccessibleDescription(/printed under the project's name/);
+  });
+
   it("shows a draft to edit, labelled as AI, and approves the edited text", async () => {
     load.mockResolvedValue(DRAFTED);
     renderTab();
@@ -1233,7 +1263,7 @@ describe("CvTab import", () => {
   it("reviews what was found and adds only the ticked items", async () => {
     readPdfText.mockResolvedValue("The CV text");
     importPreview.mockResolvedValue(PREVIEW);
-    importApply.mockResolvedValue({ added: 1, drafted: 2, profileFilled: ["name"] });
+    importApply.mockResolvedValue({ added: 1, kept: 2, profileFilled: ["name"] });
     renderTab();
     const start = await region("Get started");
     await userEvent.upload(within(start).getByLabelText("Import my current CV (PDF)"), pdf());
@@ -1266,7 +1296,9 @@ describe("CvTab import", () => {
     );
     await waitFor(() =>
       expect(
-        screen.getAllByRole("status").some((el) => el.textContent === "Added 1 item and 2 drafts"),
+        screen
+          .getAllByRole("status")
+          .some((el) => el.textContent === "Added 1 item with your CV's points for 2 items"),
       ).toBe(true),
     );
     expect(screen.queryByRole("region", { name: "Here's what we found" })).toBeNull();
@@ -1276,7 +1308,7 @@ describe("CvTab import", () => {
   it("sends an empty header when the header is unticked", async () => {
     readPdfText.mockResolvedValue("The CV text");
     importPreview.mockResolvedValue(PREVIEW);
-    importApply.mockResolvedValue({ added: 0, drafted: 0, profileFilled: [] });
+    importApply.mockResolvedValue({ added: 0, kept: 0, profileFilled: [] });
     renderTab();
     await userEvent.upload(
       within(await region("Get started")).getByLabelText("Import my current CV (PDF)"),
@@ -1299,7 +1331,7 @@ describe("CvTab import", () => {
       ...PREVIEW,
       header: { name: "", title: "", lines: ["Kumasi, Ghana"], links: [] },
     });
-    importApply.mockResolvedValue({ added: 0, drafted: 0, profileFilled: [] });
+    importApply.mockResolvedValue({ added: 0, kept: 0, profileFilled: [] });
     renderTab();
     await userEvent.upload(
       within(await region("Get started")).getByLabelText("Import my current CV (PDF)"),
@@ -1314,6 +1346,19 @@ describe("CvTab import", () => {
       lines: [],
       links: [],
     });
+  });
+
+  it("says the CV's own points go on as written", async () => {
+    readPdfText.mockResolvedValue("The CV text");
+    importPreview.mockResolvedValue(PREVIEW);
+    renderTab();
+    await userEvent.upload(
+      within(await region("Get started")).getByLabelText("Import my current CV (PDF)"),
+      pdf(),
+    );
+    const review = await region("Here's what we found");
+    expect(within(review).getByText(/bullet points go on your CV as written/)).toBeVisible();
+    expect(within(review).queryByText(/drafts for you to approve/)).toBeNull();
   });
 
   it("puts focus on the file picker after Choose another PDF", async () => {
@@ -1356,7 +1401,7 @@ describe("CvTab import", () => {
       ...PREVIEW,
       header: { name: "", title: "", lines: ["Kumasi, Ghana"], links: [] },
     });
-    importApply.mockResolvedValue({ added: 1, drafted: 0, profileFilled: [] });
+    importApply.mockResolvedValue({ added: 1, kept: 0, profileFilled: [] });
     const review = await reviewed();
     await userEvent.click(within(review).getByRole("button", { name: "Add to my CV" }));
     await waitFor(() =>
@@ -1386,7 +1431,7 @@ describe("CvTab import", () => {
 
   it("ticks an item from anywhere on its row and focuses Sections after adding", async () => {
     importPreview.mockResolvedValue(PREVIEW);
-    importApply.mockResolvedValue({ added: 1, drafted: 1, profileFilled: ["name"] });
+    importApply.mockResolvedValue({ added: 1, kept: 1, profileFilled: ["name"] });
     const review = await reviewed();
     const box = within(review).getByRole("checkbox", { name: "Brand New Tool" });
     await userEvent.click(document.getElementById(box.getAttribute("aria-describedby")!)!);

@@ -186,7 +186,7 @@ export function ImportFlow({
           ? ". Add your name in Profile to add your header and lists"
           : "";
       state.announce(
-        `Added ${plural(result.added, "item")} and ${plural(result.drafted, "draft")}${waiting}`,
+        `Added ${plural(result.added, "item")}${result.kept ? ` with your CV's points for ${plural(result.kept, "item")}` : ""}${waiting}`,
       );
       onDone();
     } catch (err) {
@@ -265,8 +265,8 @@ export function ImportFlow({
         Here&apos;s what we found
       </h2>
       <p className="mt-1 max-w-prose text-sm" style={muted}>
-        Untick anything you don&apos;t want. Nothing you have already saved is replaced, and the
-        bullet points become drafts for you to approve.
+        Untick anything you don&apos;t want. The bullet points go on your CV as written. Text you
+        have already approved is never replaced.
       </p>
 
       {(header.name || header.title || header.lines.length > 0 || header.links.length > 0) && (

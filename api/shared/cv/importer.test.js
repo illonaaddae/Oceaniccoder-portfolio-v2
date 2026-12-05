@@ -6,6 +6,7 @@ const {
   splitContacts,
   buildImportMessages,
   parseImport,
+  restoreBullets,
   createImporter,
   hasContact,
   ImportRejected,
@@ -192,6 +193,19 @@ describe("parseImport", () => {
     expect(kept[0].endsWith("…")).toBe(true);
   });
 
+  it("uses a project's subtitle as its role line when the AI gave none", () => {
+    const out = parseImport(
+      JSON.stringify({
+        projects: [
+          { title: "Craigtec", subtitle: "Client Project | Booking app", bullets: ["Built it."] },
+          { title: "Ferry", subtitle: "Old line", roleLine: "Personal project", bullets: ["B."] },
+        ],
+      }),
+    );
+    expect(out.projects[0].text.roleLine).toBe("Client Project | Booking app");
+    expect(out.projects[1].text.roleLine).toBe("Personal project");
+  });
+
   it("drops fields a section doesn't have", () => {
     const out = parseImport(JSON.stringify({ certifications: [{ title: "C", gpa: "4.0" }] }));
     expect(out.certifications[0].fields).toEqual({ title: "C" });
@@ -283,5 +297,62 @@ describe("createImporter", () => {
       status: 503,
     });
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("restoreBullets", () => {
+  const CV = [
+    "PROJECTS",
+    "Office Management System (OMS) November 2025 – October 2026",
+    "AmaliTech (National Service) | Enterprise Workplace Platform | Frontend Engineer",
+    "• Built attendance views for employees, managers, and HR, plus interactive floor plans with seat availability,",
+    "booking, and floor and zone configuration.",
+    "• Delivered remote-day and out-of-office request flows with recurring schedules, allowance tracking, overlap",
+    "validation, delegation, and manager approvals.",
+    "• Built an in-app notifications inbox and role-gated user management.",
+    "• Added German and French localization with CI checks for translation-key parity.",
+    "Craigtec Engineering 2026",
+    "• Built a booking app.",
+  ].join("\n");
+  const proposal = (bullets) => ({
+    experience: [],
+    projects: [
+      {
+        fields: { title: "Office Management System (OMS)" },
+        text: { roleLine: "AmaliTech", bullets },
+      },
+    ],
+  });
+
+  it("puts back the CV's own bullets when the AI dropped some, joining wrapped lines", () => {
+    const out = restoreBullets(proposal(["Built attendance views."]), CV);
+    expect(out.projects[0].text.bullets).toEqual([
+      "Built attendance views for employees, managers, and HR, plus interactive floor plans with seat availability, booking, and floor and zone configuration.",
+      "Delivered remote-day and out-of-office request flows with recurring schedules, allowance tracking, overlap validation, delegation, and manager approvals.",
+      "Built an in-app notifications inbox and role-gated user management.",
+      "Added German and French localization with CI checks for translation-key parity.",
+    ]);
+  });
+
+  it("keeps the AI's bullets when it found as many", () => {
+    const four = ["A.", "B.", "C.", "D."];
+    expect(restoreBullets(proposal(four), CV).projects[0].text.bullets).toEqual(four);
+  });
+
+  it("leaves an item alone when its title isn't in the text", () => {
+    const p = proposal(["Only one."]);
+    p.projects[0].fields.title = "Ferry Times";
+    expect(restoreBullets(p, CV).projects[0].text.bullets).toEqual(["Only one."]);
+  });
+
+  it("gives an item with no AI text the CV's bullets", () => {
+    const p = proposal([]);
+    p.projects[0].text = null;
+    expect(restoreBullets(p, CV).projects[0].text).toEqual({
+      roleLine: "",
+      bullets: expect.arrayContaining([
+        "Built an in-app notifications inbox and role-gated user management.",
+      ]),
+    });
   });
 });
