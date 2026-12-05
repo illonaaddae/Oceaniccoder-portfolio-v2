@@ -1,0 +1,202 @@
+// AI drafting for one project row: a button that asks the server for a role
+// line and bullets, and, once a draft is stored, the draft to edit and
+// approve or discard. Nothing here reaches the CV until Approve; the server
+// keeps drafts apart from approved text.
+import type React from "react";
+import { useRef, useState } from "react";
+import { cvApi } from "@/services/api/cv";
+import type { CvEntry } from "@/types/cv";
+import { useConfirm } from "../../ConfirmContext";
+import {
+  Button,
+  FormError,
+  TextField,
+  focusField,
+  muted,
+  strong,
+  useFocusAfterRender,
+} from "../Finance/ui";
+import type { SectionRow } from "./cvItems";
+import type { CvState } from "./useCv";
+
+type Draft = NonNullable<CvEntry["draft"]>;
+
+export const draftButtonId = (rowId: string) => `cv-draft-${rowId}`;
+const panelId = (rowId: string) => `cv-draft-panel-${rowId}`;
+
+function DraftEditor({ row, draft, state }: { row: SectionRow; draft: Draft; state: CvState }) {
+  const [roleLine, setRoleLine] = useState(draft.roleLine);
+  const [bullets, setBullets] = useState(draft.bullets);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusLater = useFocusAfterRender();
+  const confirm = useConfirm();
+
+  const afterChange = (message: string) => {
+    state.announce(message);
+    // Back to the Draft button once the draft has gone, else the row's name.
+    focusLater(
+      () =>
+        document.getElementById(draftButtonId(row.id))?.querySelector("button") ??
+        document.getElementById(`cv-row-${row.id}-name`),
+    );
+  };
+
+  async function run(change: () => Promise<unknown>, done: string, fallback: string) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await change();
+      afterChange(done);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : fallback);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function approve(e: React.FormEvent) {
+    e.preventDefault();
+    const kept = bullets.map((b) => b.trim()).filter(Boolean);
+    if (!roleLine.trim()) {
+      setError("Enter a role line.");
+      return focusField(formRef.current, "draft-role-line");
+    }
+    if (kept.length === 0) {
+      setError("Keep at least one bullet.");
+      return focusField(formRef.current, "draft-bullet-0");
+    }
+    void run(
+      () =>
+        state.mutate((version) =>
+          cvApi.approveDraft(row.id, { roleLine: roleLine.trim(), bullets: kept }, version),
+        ),
+      `Approved ${row.name}`,
+      "Couldn't approve the draft.",
+    );
+  }
+
+  async function discard() {
+    const ok = await confirm({
+      message: "Discard this draft?",
+      description: "The AI's text goes; anything already approved stays.",
+      confirmLabel: "Discard",
+      variant: "danger",
+    });
+    if (!ok) return;
+    await run(
+      () => state.mutate((version) => cvApi.discardDraft(row.id, version)),
+      `Discarded the draft for ${row.name}`,
+      "Couldn't discard the draft.",
+    );
+  }
+
+  return (
+    <section
+      id={panelId(row.id)}
+      aria-label={`AI draft for ${row.name}`}
+      className="mt-3 rounded-lg border p-3"
+      style={{ borderColor: "var(--border-subtle)" }}
+    >
+      <p className="mb-3 text-xs font-semibold" style={muted}>
+        Written by AI. Check every line before approving.
+      </p>
+      <form ref={formRef} onSubmit={approve} className="space-y-3" noValidate>
+        <TextField
+          label="Role line"
+          name="draft-role-line"
+          value={roleLine}
+          onChange={setRoleLine}
+          maxLength={160}
+        />
+        {bullets.map((bullet, index) => (
+          <TextField
+            // Bullets are edited in place and never reordered.
+            // eslint-disable-next-line react/no-array-index-key
+            key={index}
+            label={`Bullet ${index + 1}`}
+            name={`draft-bullet-${index}`}
+            value={bullet}
+            onChange={(v) => setBullets((all) => all.map((b, i) => (i === index ? v : b)))}
+            maxLength={300}
+          />
+        ))}
+        {draft.warnings.length > 0 && (
+          <div>
+            <p className="text-xs font-semibold" style={muted}>
+              The AI flagged
+            </p>
+            <ul className="list-disc pl-5 text-sm" style={strong}>
+              {draft.warnings.map((w, i) => (
+                // eslint-disable-next-line react/no-array-index-key
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <FormError message={error} />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" variant="primary" disabled={busy}>
+            Approve
+          </Button>
+          <Button variant="danger" disabled={busy} onClick={() => void discard()}>
+            Discard
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+/** The AI part of a project row; nothing for other rows or when AI is off. */
+export function DraftPanel({ row, state }: { row: SectionRow; state: CvState }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const focusLater = useFocusAfterRender();
+  if (row.section !== "projects" || row.orphan) return null;
+
+  const draft = row.entry?.draft ?? null;
+  // Keyed on the draft, so a new draft refills the form.
+  if (draft) return <DraftEditor key={draft.createdAt} row={row} draft={draft} state={state} />;
+
+  const { ai } = state.data;
+  if (!ai.enabled) return null;
+  if (ai.used >= ai.cap)
+    return (
+      <p className="mt-2 text-xs" style={muted}>
+        No AI drafts left today.
+      </p>
+    );
+
+  async function ask() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await state.mutate((version) => cvApi.draft(row.id, version));
+      state.announce(`Draft ready for ${row.name}`);
+      focusLater(() =>
+        document
+          .getElementById(panelId(row.id))
+          ?.querySelector<HTMLElement>('[name="draft-role-line"]'),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't draft that.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-2 space-y-2">
+      <div id={draftButtonId(row.id)}>
+        <Button label={`Draft ${row.name} with AI`} disabled={busy} onClick={() => void ask()}>
+          {busy ? "Drafting…" : "Draft with AI"}
+        </Button>
+      </div>
+      <FormError message={error} />
+    </div>
+  );
+}

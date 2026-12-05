@@ -8,6 +8,7 @@ import { useConfirm } from "../../ConfirmContext";
 import { Button, Card, FormError, muted, strong, useFocusAfterRender } from "../Finance/ui";
 import { Badge, ShowSwitch } from "./fields";
 import { EntryEditor } from "./EntryEditor";
+import { DraftPanel } from "./DraftPanel";
 import { ProfileList } from "./ProfileLists";
 import { SECTION_LABEL, moveId, sectionRows, type SectionRow } from "./cvItems";
 import type { CvState } from "./useCv";
@@ -120,6 +121,7 @@ function EntryRow({
               <Badge>{row.record ? "Site" : "CV only"}</Badge>
             )}
             {row.waiting && <Badge tone="warning">Waiting for approval</Badge>}
+            {row.entry?.draft && <Badge>Draft</Badge>}
           </div>
           {detailOf(row) && (
             <p className="text-xs" style={muted}>
@@ -136,6 +138,7 @@ function EntryRow({
           />
         )}
       </div>
+      {!editing && <DraftPanel row={row} state={state} />}
       {editing ? (
         <EntryEditor section={row.section} row={row} state={state} onDone={closeEditor} />
       ) : (
@@ -207,6 +210,11 @@ function EntrySection({ section, state }: { section: CvSection; state: CvState }
         )
       }
     >
+      {section === "projects" && state.data.ai.enabled && (
+        <p className="mb-3 text-xs tabular-nums" style={muted}>
+          AI drafts today: {state.data.ai.used} of {state.data.ai.cap}
+        </p>
+      )}
       {adding && <EntryEditor section={section} row={null} state={state} onDone={closeAdd} />}
       {rows.length === 0 ? (
         <p className="text-sm" style={muted}>
