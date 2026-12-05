@@ -272,6 +272,14 @@ function parseMaintenance(raw, errors) {
       errors[`${key}.monthlyMinor`] = "Enter a monthly price above zero.";
     if (p.yearlyMinor !== null && !validPrice(p.yearlyMinor))
       errors[`${key}.yearlyMinor`] = "Enter a yearly price above zero, or untick yearly.";
+    // The terms page promises a year costs less than twelve months.
+    else if (
+      validPrice(p.monthlyMinor) &&
+      p.yearlyMinor !== null &&
+      p.yearlyMinor >= 12 * p.monthlyMinor
+    )
+      errors[`${key}.yearlyMinor`] =
+        "Make the yearly price less than 12 monthly payments, or untick yearly.";
     tooLong(`${key}.includes`, p.includes, LIMITS.maintenancePlanIncludes);
     return {
       id: ID_RE.test(p.id) ? p.id : `plan-${i + 1}`,

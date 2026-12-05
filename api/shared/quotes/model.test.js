@@ -530,6 +530,16 @@ describe("maintenance plan prices", () => {
     }
   });
 
+  it("refuses a yearly price that isn't below twelve monthly payments", () => {
+    for (const yearly of [480000, 500000]) {
+      const { errors } = parse({ name: "Care", monthlyMinor: 40000, yearlyMinor: yearly });
+      expect(errors["maintenance.plans.0.yearlyMinor"]).toBe(
+        "Make the yearly price less than 12 monthly payments, or untick yearly.",
+      );
+    }
+    expect(parse({ name: "Care", monthlyMinor: 40000, yearlyMinor: 479999 }).errors).toEqual({});
+  });
+
   it("asks an old yearly-only plan saved again for a monthly price, and keeps the row", () => {
     const errors = {};
     const value = M.parseMaintenance(
