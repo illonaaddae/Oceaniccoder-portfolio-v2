@@ -70,6 +70,22 @@ describe("MaintenanceTermsPage", () => {
 });
 
 describe("Footer copyright", () => {
+  it("gives both legal links a 44px tap target", () => {
+    render(
+      <MemoryRouter>
+        <Copyright />
+      </MemoryRouter>,
+    );
+    for (const name of ["Privacy", "Maintenance terms"])
+      expect(screen.getByRole("link", { name })).toHaveClass(
+        "inline-flex",
+        "justify-center",
+        "min-w-11",
+        "items-center",
+        "min-h-11",
+      );
+  });
+
   it("links to the maintenance plan terms", () => {
     render(
       <MemoryRouter>

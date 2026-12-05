@@ -48,7 +48,7 @@ export function PriceInput({
       )}
       <input
         aria-label={label}
-        aria-invalid={bad || undefined}
+        aria-invalid={shown ? true : undefined}
         aria-describedby={describedBy || undefined}
         inputMode="decimal"
         placeholder={label === "Discount" ? "Discount" : "0.00"}

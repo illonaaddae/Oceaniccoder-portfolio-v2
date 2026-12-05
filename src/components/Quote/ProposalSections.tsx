@@ -163,6 +163,15 @@ export function maintenanceIntro(m: MaintenanceSection): string {
   return parts.join(" ");
 }
 
+/** "/ month" on screen; screen readers hear "per month". */
+const Per = ({ unit }: { unit: "month" | "year" }) => (
+  <>
+    <span aria-hidden="true">/ </span>
+    <span className="sr-only">per </span>
+    {unit}
+  </>
+);
+
 /**
  * "Maintenance and support": the free period after launch and the optional
  * paid plans as side-by-side cards. Hidden unless there is a free period or a
@@ -202,11 +211,14 @@ export function Maintenance({ quote }: { quote: ClientQuote }) {
                   >
                     {formatMinor(p.monthlyMinor ?? p.yearlyMinor ?? 0, quote.currency)}
                   </span>
-                  <span className="text-sm"> / {p.monthlyMinor !== null ? "month" : "year"}</span>
+                  <span className="text-sm">
+                    {" "}
+                    <Per unit={p.monthlyMinor !== null ? "month" : "year"} />
+                  </span>
                 </p>
                 {p.monthlyMinor !== null && p.yearlyMinor !== null && (
                   <p className="text-sm break-words" style={{ color: "var(--text-secondary)" }}>
-                    or {formatMinor(p.yearlyMinor, quote.currency)} / year
+                    or {formatMinor(p.yearlyMinor, quote.currency)} <Per unit="year" />
                   </p>
                 )}
                 {p.includes.trim() && (

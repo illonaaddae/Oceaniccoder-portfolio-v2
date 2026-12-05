@@ -39,7 +39,28 @@ const section = (over: Partial<MaintenanceSection> = {}): MaintenanceSection => 
 const q = (maintenance: MaintenanceSection | null | undefined) =>
   ({ currency: "GHS", extras: { needs: null, maintenance } }) as ClientQuote;
 
+/** Text a screen reader hears: skips aria-hidden parts, keeps sr-only ones. */
+const heard = (el: Element): string =>
+  Array.from(el.childNodes)
+    .map((n) =>
+      n.nodeType === 3 // a text node
+        ? (n.textContent ?? "")
+        : (n as Element).getAttribute("aria-hidden") === "true"
+          ? ""
+          : heard(n as Element),
+    )
+    .join("");
+const spoken = (el: Element) => heard(el).replace(/\s+/g, " ").trim();
+const lines = (el: Element) => Array.from(el.querySelectorAll("p")).map(spoken);
+
 describe("Maintenance", () => {
+  it("reads prices as 'per month' and 'per year', not 'slash'", () => {
+    wrap(<Maintenance quote={q(section({ plans: [plan({ yearlyMinor: 440000 })] }))} />);
+    const care = screen.getByRole("heading", { name: "Care" }).closest("li") as HTMLElement;
+    expect(lines(care)).toContain("GHS 400.00 per month");
+    expect(lines(care)).toContain("or GHS 4,400.00 per year");
+  });
+
   it("opens with the free period and the monthly plan sentence", () => {
     wrap(<Maintenance quote={q(section())} />);
     expect(screen.getByRole("heading", { name: "Maintenance and support" })).toBeInTheDocument();
@@ -54,7 +75,7 @@ describe("Maintenance", () => {
     wrap(<Maintenance quote={q(section())} />);
     const care = screen.getByRole("heading", { name: "Care" }).closest("li") as HTMLElement;
     expect(within(care).getByText("GHS 400.00")).toHaveClass("font-bold", "tabular-nums");
-    expect(within(care).getByText("/ month")).toBeInTheDocument();
+    expect(lines(care)).toContain("GHS 400.00 per month");
     expect(
       within(care)
         .getAllByRole("listitem")
@@ -69,8 +90,9 @@ describe("Maintenance", () => {
     wrap(<Maintenance quote={q(section({ plans: [plan({ yearlyMinor: 440000 })] }))} />);
     const care = screen.getByRole("heading", { name: "Care" }).closest("li") as HTMLElement;
     expect(within(care).getByText("GHS 400.00")).toBeInTheDocument();
-    expect(within(care).getByText("/ month")).toBeInTheDocument();
-    expect(within(care).getByText("or GHS 4,400.00 / year")).toBeInTheDocument();
+    expect(lines(care)).toEqual(
+      expect.arrayContaining(["GHS 400.00 per month", "or GHS 4,400.00 per year"]),
+    );
   });
 
   it("shows an old yearly-only plan per year, with no monthly price", () => {
@@ -81,8 +103,8 @@ describe("Maintenance", () => {
     );
     const care = screen.getByRole("heading", { name: "Care" }).closest("li") as HTMLElement;
     expect(within(care).getByText("GHS 5,000.00")).toBeInTheDocument();
-    expect(within(care).getByText("/ year")).toBeInTheDocument();
-    expect(within(care).queryByText("/ month")).toBeNull();
+    expect(lines(care)).toContain("GHS 5,000.00 per year");
+    expect(lines(care).join(" ")).not.toMatch(/month/);
     expect(within(care).queryByText(/^or /)).toBeNull();
   });
 
@@ -101,7 +123,7 @@ describe("Maintenance", () => {
       />,
     );
     const care = screen.getByRole("heading", { name: "Care" }).closest("li") as HTMLElement;
-    expect(within(care).getByText(/^or .*220\.00 \/ year$/)).toBeInTheDocument();
+    expect(lines(care).some((l) => /^or .*220\.00 per year$/.test(l))).toBe(true);
     expect(within(care).queryByText(/GHS/)).toBeNull();
   });
 
