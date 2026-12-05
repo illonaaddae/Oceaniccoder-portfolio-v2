@@ -100,9 +100,12 @@ function Check({
 
 export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => void }) {
   const id = useId();
+  const service = state.data.ai.service || "the AI service";
   const [preview, setPreview] = useState<CvImportPreview | null>(null);
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<"reading" | "adding" | null>(null);
+  // The browser's file box empties itself, so the name is shown while reading.
+  const [fileName, setFileName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const focusLater = useFocusAfterRender();
   const theme = useContext(FinanceThemeContext);
@@ -118,6 +121,7 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
 
   async function read(file: File | undefined) {
     if (!file || busy) return;
+    setFileName(file.name);
     setBusy("reading");
     setError(null);
     let sent = false;
@@ -211,13 +215,15 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
           />
           <p id={`${id}-privacy`} className="max-w-prose text-sm" style={muted}>
             The PDF stays on this computer. Your phone number, email address and links are read
-            here; the rest of the text is sent to the AI service (Google Gemini unless set
-            otherwise, whose free tier may use it to improve Google&apos;s products) to sort into
-            sections.
+            here; the rest of the text is sent to {service} to sort into sections.
+            {service === "Google Gemini" &&
+              " Google Gemini's free tier may use it to improve Google's products."}
           </p>
         </div>
         <p role="status" className="mt-3 text-sm" style={muted}>
-          {busy === "reading" ? "Reading your CV. This can take half a minute…" : ""}
+          {busy === "reading"
+            ? `Reading ${fileName || "your CV"}. This can take half a minute…`
+            : ""}
         </p>
         <FormError message={error} />
         <div className="mt-4">

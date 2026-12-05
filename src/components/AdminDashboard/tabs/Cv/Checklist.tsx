@@ -1,5 +1,6 @@
 // The CV tab's steps, in the order the owner takes them: header, CV text for
 // projects, preview, publish. Each step opens the view where it is done.
+import type React from "react";
 import { createContext, useContext, useId } from "react";
 import { FinanceThemeContext, focusRing, muted, strong } from "../Finance/ui";
 import { Badge } from "./fields";
@@ -19,11 +20,14 @@ function Step({
   label,
   status,
   onOpen,
+  extra,
 }: {
   n: number;
   label: string;
   status?: string;
   onOpen?: () => void;
+  /** Another way to do the step, after the label. */
+  extra?: React.ReactNode;
 }) {
   const theme = useContext(FinanceThemeContext);
   return (
@@ -49,14 +53,25 @@ function Step({
           {label}
         </span>
       )}
+      {extra}
       {status && <span className="sr-only">: </span>}
       {status && <Badge tone={status === "Done" ? "neutral" : "warning"}>{status}</Badge>}
     </li>
   );
 }
 
-export function Checklist({ state, open }: { state: CvState; open: OpenView }) {
+export function Checklist({
+  state,
+  open,
+  onImport,
+}: {
+  state: CvState;
+  open: OpenView;
+  /** Opens the CV import again, offered while the header is empty. */
+  onImport?: () => void;
+}) {
   const id = useId();
+  const theme = useContext(FinanceThemeContext);
   const named = Boolean(state.data.profile?.header.name);
   const waiting = sectionRows(state.data, "projects").filter((r) => r.waiting);
   return (
@@ -70,6 +85,24 @@ export function Checklist({ state, open }: { state: CvState; open: OpenView }) {
           n={1}
           label="Your header"
           status={named ? "Done" : "To do"}
+          extra={
+            !named &&
+            onImport && (
+              <>
+                <span className="text-sm" style={muted}>
+                  or
+                </span>
+                <button
+                  type="button"
+                  onClick={onImport}
+                  className={`min-h-11 rounded text-left text-sm font-semibold underline underline-offset-4 ${focusRing(theme)}`}
+                  style={strong}
+                >
+                  Import my CV
+                </button>
+              </>
+            )
+          }
           onOpen={() =>
             open("profile", () =>
               document.querySelector<HTMLElement>('[data-view="profile"] [name="name"]'),

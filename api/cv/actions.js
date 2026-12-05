@@ -111,7 +111,12 @@ async function load({ repo, sites, ai, store: files }, _input, now) {
   const { warnings } = resolveCv(store, sources);
   const pointer = docs.find((d) => d.id === PUBLISH_ID) ?? null;
   return {
-    ai: { enabled: Boolean(ai?.enabled), used: usedToday(docs, now), cap: ai?.cap ?? 0 },
+    ai: {
+      enabled: Boolean(ai?.enabled),
+      used: usedToday(docs, now),
+      cap: ai?.cap ?? 0,
+      service: ai?.service,
+    },
     profile: store.profile,
     entries: store.entries,
     sources,

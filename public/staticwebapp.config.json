@@ -12,6 +12,11 @@
   },
   "routes": [
     {
+      "route": "/cv",
+      "redirect": "https://oceaniccodermedia.blob.core.windows.net/cv-public/illona-addae-cv.pdf",
+      "statusCode": 302
+    },
+    {
       "route": "/api/manage/*",
       "allowedRoles": [
         "admin"

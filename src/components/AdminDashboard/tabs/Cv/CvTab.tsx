@@ -125,7 +125,18 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
                 </div>
               )}
               <BehindBanner state={state} />
-              {!importing && <Checklist state={state} open={open} />}
+              {!importing && (
+                <Checklist
+                  state={state}
+                  open={open}
+                  onImport={() => {
+                    setImportState("open");
+                    focusLater(() =>
+                      document.querySelector<HTMLElement>("[data-cv-import] input[type=file]"),
+                    );
+                  }}
+                />
+              )}
               {importKept && (
                 <div data-cv-import hidden={!importing}>
                   <ImportFlow

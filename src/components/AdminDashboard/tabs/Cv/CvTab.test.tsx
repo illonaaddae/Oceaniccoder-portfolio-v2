@@ -1151,6 +1151,49 @@ describe("CvTab import", () => {
     expect(await region("Projects and research")).toBeVisible();
   });
 
+  it("names the file while it is read, since the file box empties itself", async () => {
+    readPdfText.mockReturnValue(new Promise<string>(() => {}));
+    renderTab();
+    const start = await region("Get started");
+    await userEvent.upload(within(start).getByLabelText("Import my current CV (PDF)"), pdf());
+    expect(within(start).getByRole("status")).toHaveTextContent(
+      "Reading cv.pdf. This can take half a minute…",
+    );
+  });
+
+  it("names the AI service that is set in the privacy note", async () => {
+    load.mockResolvedValue({
+      ...EMPTY,
+      ai: { enabled: true, used: 0, cap: 30, service: "OpenAI" },
+    });
+    const first = renderTab();
+    const note = () =>
+      within(screen.getByRole("region", { name: "Get started" })).getByText(
+        /stays on this computer/,
+      );
+    await region("Get started");
+    expect(note()).toHaveTextContent("sent to OpenAI to sort into sections");
+    expect(note()).not.toHaveTextContent(/Google/);
+    first.unmount();
+    load.mockResolvedValue({
+      ...EMPTY,
+      ai: { enabled: true, used: 0, cap: 30, service: "Google Gemini" },
+    });
+    renderTab();
+    await region("Get started");
+    expect(note()).toHaveTextContent("Google Gemini");
+    expect(note()).toHaveTextContent(/free tier/);
+  });
+
+  it("offers the import again from the checklist after filling in by hand", async () => {
+    renderTab();
+    await userEvent.click(
+      within(await region("Get started")).getByRole("button", { name: "Fill it in myself" }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Import my CV" }));
+    expect(await region("Get started")).toBeVisible();
+  });
+
   it("leaves the import when the owner opens another view", async () => {
     renderTab();
     await region("Get started");

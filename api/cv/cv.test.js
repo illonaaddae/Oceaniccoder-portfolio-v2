@@ -168,6 +168,19 @@ describe("staticwebapp.config.json", () => {
       );
     for (const path of ["/api/cv", "/api/cv/", "/api/cv/load"]) expect(adminOnly(path)).toBe(true);
   });
+
+  it("sends /cv to the published CV, for anyone", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const config = JSON.parse(
+      await readFile(new URL("../../public/staticwebapp.config.json", import.meta.url), "utf8"),
+    );
+    const route = config.routes.find((r) => r.route === "/cv");
+    expect(route).toEqual({
+      route: "/cv",
+      redirect: "https://oceaniccodermedia.blob.core.windows.net/cv-public/illona-addae-cv.pdf",
+      statusCode: 302,
+    });
+  });
 });
 
 describe("/api/cv auth and dispatch", () => {
@@ -740,6 +753,8 @@ describe("AI drafts", () => {
     });
     const off = setup({ ai: { enabled: false, cap: 30, model: "m" } });
     expect((await off.call({ action: "load" })).body.ai.enabled).toBe(false);
+    const named = setup({ ai: { enabled: true, cap: 30, model: "m", service: "OpenAI" } });
+    expect((await named.call({ action: "load" })).body.ai.service).toBe("OpenAI");
   });
 
   it("drafts a site project from its full record, and counts it", async () => {
