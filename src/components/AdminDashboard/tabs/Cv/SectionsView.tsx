@@ -1,11 +1,20 @@
 // Every CV section in CV order. Education, work experience, projects and
 // certifications list site items and CV-only entries; awards, co-curricular
 // activities and skills are lists in the profile (ProfileLists).
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
+import { FilterPills } from "@/components/ui/FilterPills";
 import { cvApi } from "@/services/api/cv";
 import type { CvSection } from "@/types/cv";
 import { useConfirm } from "../../ConfirmContext";
-import { Button, Card, FormError, muted, strong, useFocusAfterRender } from "../Finance/ui";
+import {
+  Button,
+  Card,
+  FinanceThemeContext,
+  FormError,
+  muted,
+  strong,
+  useFocusAfterRender,
+} from "../Finance/ui";
 import { Badge, ShowSwitch } from "./fields";
 import { EntryEditor } from "./EntryEditor";
 import { DraftPanel } from "./DraftPanel";
@@ -287,16 +296,48 @@ function EntrySection({ section, state }: { section: CvSection; state: CvState }
   );
 }
 
-export function SectionsView({ state }: { state: CvState }) {
+export const SECTION_TABS = [
+  { key: "education", label: "Education" },
+  { key: "awards", label: "Awards" },
+  { key: "experience", label: "Experience" },
+  { key: "projects", label: "Projects" },
+  { key: "certifications", label: "Certifications" },
+  { key: "coCurricular", label: "Activities" },
+  { key: "skills", label: "Skills" },
+] as const;
+export type SectionTab = (typeof SECTION_TABS)[number]["key"];
+
+/**
+ * One section at a time, picked from a row of pills, in CV order. Every
+ * section stays mounted, so a form left half-filled is still there.
+ */
+export function SectionsView({
+  state,
+  tab,
+  onTab,
+}: {
+  state: CvState;
+  tab: SectionTab;
+  onTab: (tab: SectionTab) => void;
+}) {
+  const theme = useContext(FinanceThemeContext);
+  const pane = (key: SectionTab, node: React.ReactNode) => <div hidden={tab !== key}>{node}</div>;
   return (
-    <div className="space-y-4">
-      <EntrySection section="education" state={state} />
-      <ProfileList list="awards" state={state} />
-      <EntrySection section="experience" state={state} />
-      <EntrySection section="projects" state={state} />
-      <EntrySection section="certifications" state={state} />
-      <ProfileList list="coCurricular" state={state} />
-      <ProfileList list="skills" state={state} />
+    <div>
+      <FilterPills
+        tabs={SECTION_TABS.map((t) => ({ key: t.key, label: t.label }))}
+        active={tab}
+        onChange={(k) => onTab(k as SectionTab)}
+        theme={theme}
+        className="mb-4"
+      />
+      {pane("education", <EntrySection section="education" state={state} />)}
+      {pane("awards", <ProfileList list="awards" state={state} />)}
+      {pane("experience", <EntrySection section="experience" state={state} />)}
+      {pane("projects", <EntrySection section="projects" state={state} />)}
+      {pane("certifications", <EntrySection section="certifications" state={state} />)}
+      {pane("coCurricular", <ProfileList list="coCurricular" state={state} />)}
+      {pane("skills", <ProfileList list="skills" state={state} />)}
     </div>
   );
 }

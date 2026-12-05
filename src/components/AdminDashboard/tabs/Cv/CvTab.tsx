@@ -8,7 +8,7 @@ import { ErrorBanner, RefreshControl } from "../shared/controls";
 // The Finance building blocks read the dashboard theme from this context.
 import { Button, FinanceThemeContext, muted, useFocusAfterRender } from "../Finance/ui";
 import { useCv } from "./useCv";
-import { SectionsView } from "./SectionsView";
+import { SectionsView, type SectionTab } from "./SectionsView";
 import { ProfileView } from "./ProfileView";
 import { PreviewView } from "./PreviewView";
 import { ImportFlow } from "./ImportFlow";
@@ -52,14 +52,19 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
     // The open view's first heading, so a screen reader hears where it is.
     focusLater(() => {
       if (focus) return focus();
-      const heading = views.current?.querySelector<HTMLElement>(
-        `[data-view="${next}"] h2, [data-view="${next}"] h3`,
-      );
+      // Sections hides the tabs not open, and a hidden heading can't take focus.
+      const heading = [
+        ...(views.current?.querySelectorAll<HTMLElement>(
+          `[data-view="${next}"] h2, [data-view="${next}"] h3`,
+        ) ?? []),
+      ].find((h) => !h.parentElement?.closest(`[data-view="${next}"] [hidden]`));
       if (heading && !heading.hasAttribute("tabindex")) heading.tabIndex = -1;
       return heading ?? views.current;
     });
   };
-  const open: OpenView = (next, focus) => {
+  const [sectionTab, setSectionTab] = useState<SectionTab>("education");
+  const open: OpenView = (next, focus, section) => {
+    if (section) setSectionTab(section);
     if (importing) setImportState("aside");
     show(next, focus);
   };
@@ -181,7 +186,7 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
                 </div>
               )}
               <div data-view="sections" hidden={importing || view !== "sections"}>
-                <SectionsView state={state} />
+                <SectionsView state={state} tab={sectionTab} onTab={setSectionTab} />
               </div>
               <div data-view="profile" hidden={importing || view !== "profile"}>
                 <ProfileView state={state} />

@@ -1337,6 +1337,107 @@ describe("CV import", () => {
     expect(tool.draft).toMatchObject({ roleLine: "Solo | CLI", bullets: [] });
   });
 
+  describe("as the CV has it", () => {
+    const withJobs = (jobs) =>
+      vi.fn(async () => ({ ...structuredClone(PROPOSAL), experience: jobs }));
+    const job = (org, fields = {}) => ({
+      fields: { org, ...fields },
+      text: { roleLine: "", bullets: [`Worked at ${org}.`] },
+    });
+
+    it("hides site items the CV leaves out; ones added later still show as new", async () => {
+      const OLD_JOB = { ...JOB, $id: "j2", company: "Old Co", role: "Intern" };
+      const CERT = { $id: "c1", $createdAt: "2025-01-01T00:00:00.000Z", title: "Cloud Badge" };
+      const t = setup({ site: { journey: [JOB, OLD_JOB], certifications: [CERT] } });
+      await t.call(applyBody(await previewed(t)));
+      expect(t.repo.docs.get("entry.experience.j2")).toMatchObject({
+        show: false,
+        source: { collection: "journey", id: "j2" },
+      });
+      // The import found no certifications, so that section is left as it was.
+      expect(t.repo.docs.has("entry.certifications.c1")).toBe(false);
+      const body = (await t.call({ action: "load" })).body;
+      expect(body.sections.experience).toEqual(
+        expect.arrayContaining([{ id: "entry.experience.j2", show: false, orphan: false }]),
+      );
+    });
+
+    it("shows an imported item an earlier import or she had hidden", async () => {
+      const t = setup();
+      await t.call(applyBody(await previewed(t)));
+      await t.call({ action: "setShown", id: "entry.experience.j1", show: false });
+      expect(t.repo.docs.get("entry.experience.j1").show).toBe(false);
+      t.later();
+      await t.call(applyBody(await previewed(t)));
+      expect(t.repo.docs.get("entry.experience.j1").show).toBe(true);
+    });
+
+    it("hides an item already on the CV that the new import leaves out", async () => {
+      const t = setup();
+      await t.call(applyBody(await previewed(t)));
+      expect(t.repo.docs.get("entry.experience.j1").show).toBe(true);
+      t.importer.mockImplementation(async () => ({
+        ...structuredClone(PROPOSAL),
+        experience: [job("Acme Ltd")],
+      }));
+      t.later();
+      await t.call(applyBody(await previewed(t)));
+      expect(t.repo.docs.get("entry.experience.j1").show).toBe(false);
+    });
+
+    it("drops CV details an earlier import gave that the new one doesn't", async () => {
+      const t = setup({
+        importer: withJobs([job("Brightpath Software", { location: "Kumasi", period: "2025" })]),
+      });
+      await t.call(applyBody(await previewed(t)));
+      t.importer.mockImplementation(async () => ({
+        ...structuredClone(PROPOSAL),
+        experience: [job("Brightpath Software", { period: "2026" })],
+      }));
+      t.later();
+      await t.call(applyBody(await previewed(t)));
+      expect(t.repo.docs.get("entry.experience.j1").fields).toEqual({
+        org: "Brightpath Software",
+        period: "2026",
+      });
+    });
+
+    it("uses the CV's dates and title for an item also on the site", async () => {
+      const importer = withJobs([
+        job("Brightpath Software", { title: "Frontend Engineer", period: "Nov 2025 – Oct 2026" }),
+      ]);
+      const t = setup({ importer });
+      await t.call(applyBody(await previewed(t)));
+      expect(t.repo.docs.get("entry.experience.j1").fields).toMatchObject({
+        title: "Frontend Engineer",
+        period: "Nov 2025 – Oct 2026",
+      });
+    });
+
+    it.each([[["Acme Ltd", "Brightpath Software"]], [["Brightpath Software", "Acme Ltd"]]])(
+      "puts each section in the CV's order: %j",
+      async (orgs) => {
+        // Imported once in the other order, then again as the CV has it now.
+        const t = setup({ importer: withJobs([...orgs].reverse().map((o) => job(o))) });
+        await t.call(applyBody(await previewed(t)));
+        t.importer.mockImplementation(async () => ({
+          ...structuredClone(PROPOSAL),
+          experience: orgs.map((o) => job(o)),
+        }));
+        t.later();
+        await t.call(applyBody(await previewed(t)));
+        const order = (org) =>
+          entries(t.repo).find(
+            (e) =>
+              e.section === "experience" &&
+              (e.fields?.org === org ||
+                (org === "Brightpath Software" && e.id === "entry.experience.j1")),
+          ).order;
+        expect(order(orgs[0])).toBeLessThan(order(orgs[1]));
+      },
+    );
+  });
+
   it("replaces a draft waiting for approval with the CV's own text", async () => {
     const t = setup();
     await t.call({ action: "draft", id: "entry.projects.p1" });
@@ -1448,7 +1549,9 @@ describe("CV import", () => {
       ],
     });
     expect(res.status).toBe(200);
-    expect(t.repo.docs.has("entry.projects.p1")).toBe(false);
+    // Not linked to the tool: the site project stays as it was, only kept off the CV.
+    expect(t.repo.docs.get("entry.projects.p1")).toMatchObject({ show: false, fields: {} });
+    expect(entries(t.repo).find((e) => e.fields?.title === "Brand New Tool").source).toBeNull();
   });
 
   it("refuses more than 90 writes at once", async () => {
