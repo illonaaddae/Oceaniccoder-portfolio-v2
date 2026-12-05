@@ -15,6 +15,13 @@ const Copyright = React.memo(() => {
         >
           Privacy
         </Link>
+        <span aria-hidden="true"> · </span>
+        <Link
+          to="/maintenance-terms"
+          className="underline underline-offset-2 hover:text-brand-link dark:hover:text-oceanic-400 transition-colors duration-300"
+        >
+          Maintenance terms
+        </Link>
       </p>
       <p className="text-xs text-gray-600 dark:text-gray-200 mt-1">
         Building the future, one line of code at a time.
