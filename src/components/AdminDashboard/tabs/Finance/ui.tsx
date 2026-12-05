@@ -431,15 +431,23 @@ export function focusField(form: HTMLFormElement | null, name: string) {
  * land on something the render brings back, such as the button an inline
  * form hid while it was open.
  */
+// Renders a focus request waits for its target: another update can render
+// first, before the target is on screen.
+const FOCUS_TRIES = 3;
+
 export function useFocusAfterRender() {
-  const pending = useRef<(() => HTMLElement | null | undefined) | null>(null);
+  const pending = useRef<{ find: () => HTMLElement | null | undefined; tries: number } | null>(
+    null,
+  );
   useEffect(() => {
-    const find = pending.current;
-    if (!find) return;
-    pending.current = null;
-    find()?.focus();
+    const request = pending.current;
+    if (!request) return;
+    const target = request.find();
+    request.tries += 1;
+    if (target || request.tries >= FOCUS_TRIES) pending.current = null;
+    target?.focus();
   });
   return useCallback((find: () => HTMLElement | null | undefined) => {
-    pending.current = find;
+    pending.current = { find, tries: 0 };
   }, []);
 }
