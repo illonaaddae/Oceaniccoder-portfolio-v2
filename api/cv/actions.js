@@ -27,6 +27,12 @@ const {
   publishSummary,
 } = require("../shared/cv/publish");
 const { buildMessages } = require("../shared/cv/draft");
+const {
+  draftSubject,
+  reserveDraft,
+  usedToday,
+  examplesFor,
+} = require("../shared/cv/autoText");
 const { splitContacts } = require("../shared/cv/importer");
 const { matchProposal } = require("../shared/cv/importMatch");
 
@@ -91,14 +97,6 @@ function sectionLists(entries, sources) {
     }),
   );
 }
-
-/** Today's AI draft count; a count from an earlier UTC day is 0. */
-function usedToday(docs, now) {
-  const usage = docs.find((d) => d.id === M.USAGE_ID);
-  return usage && usage.day === dayOf(now) ? usage.count : 0;
-}
-
-const dayOf = (now) => now.toISOString().slice(0, 10);
 
 /** Azure's context.log is a function with .info/.warn; tests may pass less. */
 function logLine(log, level, message) {
@@ -306,20 +304,6 @@ async function deleteEntry({ repo, sites }, input) {
   return { deleted: id };
 }
 
-// What an AI draft may read from a site project and its case study.
-const DRAFT_FACTS = [
-  "description",
-  "longDescription",
-  "role",
-  "teamSize",
-  "timeline",
-  "technologies",
-  "keyFeatures",
-  "challenge",
-  "solution",
-  "results",
-];
-
 function projectId(input) {
   const id = M.entryId(input.id);
   if (id.split(".")[1] !== "projects")
@@ -356,44 +340,6 @@ function entryOrNew(entries, id, now) {
 }
 
 /**
- * Counts one of today's AI drafts, or refuses at the cap. The counter is
- * written on its own etag, not the CV version, so counting never makes the
- * owner's open screen stale, and parallel requests can't both take the last
- * slot.
- */
-async function reserveDraft(repo, ai, now) {
-  const counter = await repo.readOne(M.USAGE_ID);
-  const used = usedToday(counter ? [counter.doc] : [], now);
-  if (used >= ai.cap)
-    throw new HttpError(
-      429,
-      `You've used today's ${ai.cap} AI drafts. Write this one by hand or try tomorrow.`,
-    );
-  const counted = { day: dayOf(now), count: used + 1 };
-  await repo.swap(
-    counter
-      ? touch(counter.doc, counted, now)
-      : stamp({ id: M.USAGE_ID, kind: "usage", ...counted }, now),
-    counter?.etag ?? null,
-  );
-}
-
-/** What the model is told: the owner's notes, or the site project's own text. */
-async function draftSubject(entry, id, projects) {
-  if (entry && !entry.source)
-    return { kind: "notes", title: entry.fields.title ?? "", facts: { notes: entry.sourceNotes } };
-  const found = await projects(id.slice("entry.projects.".length));
-  if (!found) throw SITE_ITEM_GONE;
-  const record = { ...found.caseStudy, ...found.project };
-  const facts = {};
-  for (const field of DRAFT_FACTS) {
-    const value = found.caseStudy?.[field] ?? found.project[field];
-    if (value !== undefined && value !== "") facts[field] = value;
-  }
-  return { kind: "site", title: record.title ?? "", facts };
-}
-
-/**
  * Asks the AI for a project's role line and bullets and keeps them as a
  * draft, never as approved text. The day's count goes up before the call,
  * on the counter's own etag, so parallel clicks can't get past the cap: one
@@ -416,11 +362,7 @@ async function draft({ repo, ai, drafter, projects, limiter, log }, input, now) 
     id,
     projects,
   );
-  const examples = entries
-    .filter((e) => e.section === "projects" && e.id !== id && e.approved)
-    .sort((a, b) => b.approved.approvedAt.localeCompare(a.approved.approvedAt))
-    .slice(0, 2)
-    .map((e) => e.approved);
+  const examples = examplesFor(entries, id);
 
   let result;
   try {
