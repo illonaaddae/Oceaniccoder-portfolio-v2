@@ -17,24 +17,27 @@ const { renderPaymentConfirmation } = require("../../send-payment-confirmation/i
 
 /** Plain-text fallback for templates that only build HTML. Preview use only. */
 function htmlToText(html) {
-  return String(html)
-    .replace(/<(style|head|script)[\s\S]*?<\/\1>/gi, "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|tr|h[1-6]|li|table)>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&middot;/g, "·")
-    .replace(/&times;/g, "×")
-    .replace(/&bull;/g, "•")
-    .replace(/&ndash;/g, "–")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&#x27;/g, "'")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n\s*\n\s*\n+/g, "\n\n")
-    .trim();
+  return (
+    String(html)
+      .replace(/<(style|head|script)[\s\S]*?<\/\1>/gi, "")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|tr|h[1-6]|li|table)>/gi, "\n")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&middot;/g, "·")
+      .replace(/&times;/g, "×")
+      .replace(/&bull;/g, "•")
+      .replace(/&ndash;/g, "–")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&#x27;/g, "'")
+      // Last, so "&amp;lt;" stays the text "&lt;" instead of becoming "<".
+      .replace(/&amp;/g, "&")
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n\s*\n\s*\n+/g, "\n\n")
+      .trim()
+  );
 }
 
 const htmlOnly = (subject, html) => ({ subject, html, text: htmlToText(html) });

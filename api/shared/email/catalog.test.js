@@ -62,6 +62,10 @@ describe("email catalog", () => {
     }
   });
 
+  it("decodes &amp; last, so escaped entity text stays literal", () => {
+    expect(htmlToText("<p>a &amp;lt;b&amp;gt; &amp;middot;</p>")).toBe("a &lt;b&gt; &middot;");
+  });
+
   it("decodes the entities the frame writes in the preview's plain text", () => {
     expect(htmlToText("<p>Invoice &middot; INV-1 &times; 2 &ndash; ok</p>")).toBe(
       "Invoice · INV-1 × 2 – ok",

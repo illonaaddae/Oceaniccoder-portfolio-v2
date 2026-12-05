@@ -74,7 +74,7 @@ function itemsTable({ items, money, subtotal, tax, taxRate, total }) {
   const rows = items
     .map(
       (i) =>
-        `<tr><td style="padding:12px 12px 12px 0;border-top:1px solid ${C.line};font-size:14px;color:${C.ink}"><div>${esc(i.description)}</div><div style="font-size:13px;color:${C.ink3};margin-top:2px;${NUM}">${esc(i.quantity)} &times; ${esc(money(i.unitPrice))}</div></td><td align="right" style="padding:12px 0;border-top:1px solid ${C.line};font-size:14px;font-weight:600;color:${C.ink};vertical-align:top;${NUM}">${esc(money(i.quantity * i.unitPrice))}</td></tr>`,
+        `<tr><td style="padding:12px 12px 12px 0;border-top:1px solid ${C.line};font-size:14px;color:${C.ink}"><div style="overflow-wrap:anywhere;word-break:break-word">${esc(i.description)}</div><div style="font-size:13px;color:${C.ink3};margin-top:2px;${NUM}">${esc(i.quantity)} &times; ${esc(money(i.unitPrice))}</div></td><td align="right" style="padding:12px 0;border-top:1px solid ${C.line};font-size:14px;font-weight:600;color:${C.ink};vertical-align:top;${NUM}">${esc(money(i.quantity * i.unitPrice))}</td></tr>`,
     )
     .join("");
   const sum = (label, value, strong) =>
