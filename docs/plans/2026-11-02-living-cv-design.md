@@ -948,13 +948,12 @@ Built as the section above describes, with these details settled in the code:
 
 - `api/shared/cv/draft.js` holds the settings, prompt, answer checks and the call;
   `api/cv/actions.js` adds `draft`, `approveDraft` and `discardDraft`.
-- Each `/api/cv` handler also has a per-instance limit of 3 requests a minute, on top of the
-  daily cap.
+- `draft` is also limited to 3 calls a minute per instance, on top of the daily cap.
 - Contact fields (`email`, `phone`, `lines`, `links`, `address`) are dropped from the facts by
   name before anything is sent, even if a record carries them.
 - Saving the draft after the call retries once if another write landed in between.
-- The case-study lookup queries `project_case_studies` by `projectId` without a partition key
-  option: a small cross-partition query on a tiny container.
+- The case-study lookup filters `project_case_studies` on `projectId`, its partition key, and
+  passes no partition key option; Cosmos routes the filter to that one partition.
 - The tab shows "AI drafts today: N of cap" on the Projects card and "No AI drafts left today."
   in place of the button once the cap is reached. A draft opens as an editable form marked
   "Written by AI. Check every line before approving."; Approve drops empty bullets.
