@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 
-const { CATALOG, findEmail } = await import("./catalog.js");
+const { CATALOG, findEmail, htmlToText } = await import("./catalog.js");
 const { verifyInvoice } = await import("../tokens.js");
 
 describe("email catalog", () => {
@@ -62,6 +62,14 @@ describe("email catalog", () => {
     }
   });
 
+  it("decodes the entities the frame writes in the preview's plain text", () => {
+    expect(htmlToText("<p>Invoice &middot; INV-1 &times; 2 &ndash; ok</p>")).toBe(
+      "Invoice · INV-1 × 2 – ok",
+    );
+    const { text } = findEmail("invoiceSent").render();
+    expect(text).not.toMatch(/&[a-z]+;/);
+  });
+
   it.each(CATALOG.map((e) => [e.id, e]))("%s has the ocean header", (_id, e) => {
     const { html } = e.render();
     expect(html).toContain('bgcolor="#04333B"');
@@ -72,7 +80,7 @@ describe("email catalog", () => {
   it("shows the booking's stored date in the header", () => {
     const { html } = findEmail("bookingConfirmation").render();
     expect(html).toMatch(
-      />Booking<\/span> <span aria-hidden="true" style="color:#7dd3e0">&middot;<\/span> <span [^>]*>2026-10-15</,
+      />Booking<\/span> <span class="oc-ref" aria-hidden="true" style="color:#7dd3e0">&middot;<\/span> <span [^>]*>2026-10-15</,
     );
   });
 

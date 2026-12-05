@@ -3,6 +3,8 @@
 // public/images/email/. Email apps ignore SVG and CSS filters, so each is a PNG
 // drawn at 2x or more. Run after changing a colour, the logo or the stack:
 //   node scripts/email/build-email-images.mjs
+// Run it on macOS: the code marks are drawn in Menlo / SF Mono, so another
+// system's fonts would change their shapes.
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import path from "node:path";
