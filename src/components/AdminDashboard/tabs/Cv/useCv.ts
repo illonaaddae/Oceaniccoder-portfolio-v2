@@ -9,6 +9,7 @@ const EMPTY: CvData = {
   sources: { education: [], journey: [], projects: [], certifications: [] },
   sections: { education: [], experience: [], projects: [], certifications: [] },
   warnings: [],
+  publish: null,
   version: null,
 };
 

@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { CvData, CvEntry, CvProfile } from "@/types/cv";
+import type { CvData, CvEntry, CvProfile, CvPublishSummary } from "@/types/cv";
 import { ConfirmProvider } from "../../ConfirmContext";
 
 const load = vi.fn();
@@ -18,6 +18,10 @@ const discardDraft = vi.fn();
 const importPreview = vi.fn();
 const importApply = vi.fn();
 const readPdfText = vi.fn();
+const publish = vi.fn();
+const rollback = vi.fn();
+const setAutoUpdate = vi.fn();
+const openVersion = vi.fn();
 vi.mock("@/utils/pdfText", () => ({ readPdfText: (f: File) => readPdfText(f) }));
 vi.mock("@/services/api/cv", () => ({
   cvApi: {
@@ -33,6 +37,10 @@ vi.mock("@/services/api/cv", () => ({
     discardDraft: (...args: unknown[]) => discardDraft(...args),
     importPreview: (...args: unknown[]) => importPreview(...args),
     importApply: (...args: unknown[]) => importApply(...args),
+    publish: (...args: unknown[]) => publish(...args),
+    rollback: (...args: unknown[]) => rollback(...args),
+    setAutoUpdate: (...args: unknown[]) => setAutoUpdate(...args),
+    openVersion: (...args: unknown[]) => openVersion(...args),
   },
 }));
 
@@ -114,6 +122,7 @@ const DATA: CvData = {
     certifications: [{ id: "entry.certifications.c9", show: true, orphan: true }],
   },
   warnings: [],
+  publish: null,
   version: '"v1"',
 };
 
@@ -140,6 +149,10 @@ beforeEach(() => {
     draft,
     approveDraft,
     discardDraft,
+    publish,
+    rollback,
+    setAutoUpdate,
+    openVersion,
   ])
     fn.mockReset().mockResolvedValue({});
   load.mockReset().mockResolvedValue(DATA);
@@ -387,7 +400,17 @@ describe("CvTab checklist and labels", () => {
     expect(items[0]).toMatch(/Your header.*Done/);
     expect(items[1]).toMatch(/Projects need CV text \(1 left\)/);
     expect(items[2]).toMatch(/Preview/);
-    expect(items[3]).toMatch(/Publish.*Coming soon/);
+    expect(items[3]).toMatch(/Publish/);
+    expect(items[3]).not.toMatch(/Coming soon|Done/);
+  });
+
+  it("opens Publish, and shows Done once published", async () => {
+    load.mockResolvedValue({ ...DATA, publish: PUBLISHED });
+    renderTab();
+    const list = await steps();
+    expect(list.getAllByRole("listitem")[3].textContent).toMatch(/Publish.*Done/);
+    await userEvent.click(list.getByRole("button", { name: "Publish" }));
+    expect(screen.getByRole("heading", { name: "Public CV" })).toBeVisible();
   });
 
   it("opens Profile and Preview, and goes to the first project needing text", async () => {
@@ -1156,5 +1179,133 @@ describe("CvTab import", () => {
       "The AI's answer couldn't be used. Try again.",
     );
     expect(screen.getByRole("region", { name: "Get started" })).toBeInTheDocument();
+  });
+});
+
+const VERSION = (version: number, trigger: string, day: string) => ({
+  version,
+  file: `v000${version}-202612${day}.pdf`,
+  pages: 2,
+  bytes: 40000,
+  hash: `h${version}`,
+  trigger,
+  publishedAt: `2026-12-${day}T10:00:00.000Z`,
+});
+
+const PUBLISHED: CvPublishSummary = {
+  current: 2,
+  synced: 2,
+  paused: false,
+  behind: null,
+  latestUrl: "https://media.example.com/cv/illona-addae-cv.pdf",
+  versions: [VERSION(2, "Edited a project", "04"), VERSION(1, "You published", "03")],
+};
+
+describe("CvTab publish", () => {
+  async function openPublish() {
+    renderTab();
+    await screen.findByRole("list", { name: "Your CV, step by step" });
+    const pill = screen
+      .getAllByRole("button", { name: "Publish" })
+      .find((b) => b.hasAttribute("aria-pressed")) as HTMLElement;
+    await userEvent.click(pill);
+    return screen.getByRole("heading", { name: "Public CV" }).closest("section") as HTMLElement;
+  }
+  const announced = () =>
+    screen
+      .getAllByRole("status")
+      .map((el) => el.textContent)
+      .join(" ");
+  const confirmWith = async (label: string) =>
+    userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: label }),
+    );
+
+  it("publishes for the first time after a confirm, and says so", async () => {
+    publish.mockResolvedValue({ status: "published", version: 1 });
+    await openPublish();
+    await userEvent.click(screen.getByRole("button", { name: "Publish my CV" }));
+    expect(publish).not.toHaveBeenCalled();
+    await confirmWith("Publish");
+    expect(publish).toHaveBeenCalledWith('"v1"');
+    await waitFor(() => expect(announced()).toMatch(/Published version 1/));
+  });
+
+  it("shows the public link and every version, newest first, the live one marked", async () => {
+    load.mockResolvedValue({ ...DATA, publish: PUBLISHED });
+    await openPublish();
+    const link = screen.getByRole("link", { name: /Open your public CV/ });
+    expect(link.getAttribute("href")).toMatch(/illona-addae-cv\.pdf\?v=2$/);
+    const history = screen.getByRole("list", { name: "Published versions" });
+    const items = within(history).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/Version 2.*Live.*2 pages.*Edited a project/),
+      expect.stringMatching(/Version 1.*2 pages.*You published/),
+    ]);
+    expect(within(items[0]).queryByRole("button", { name: /Roll back/ })).toBeNull();
+    expect(within(items[1]).getByRole("button", { name: "Roll back to version 1" })).toBeVisible();
+  });
+
+  it("rolls back after a confirm and says updates are paused", async () => {
+    load.mockResolvedValue({ ...DATA, publish: PUBLISHED });
+    rollback.mockResolvedValue({ version: 1 });
+    await openPublish();
+    await userEvent.click(screen.getByRole("button", { name: "Roll back to version 1" }));
+    await confirmWith("Roll back");
+    expect(rollback).toHaveBeenCalledWith(1, '"v1"');
+    await waitFor(() =>
+      expect(announced()).toMatch(/Rolled back to version 1\. Automatic updates are paused/),
+    );
+  });
+
+  it("pauses and turns automatic updates back on", async () => {
+    load.mockResolvedValue({ ...DATA, publish: PUBLISHED });
+    await openPublish();
+    await userEvent.click(screen.getByRole("button", { name: "Pause automatic updates" }));
+    expect(setAutoUpdate).toHaveBeenCalledWith(false, '"v1"');
+
+    load.mockResolvedValue({ ...DATA, publish: { ...PUBLISHED, paused: true } });
+    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(
+      await screen.findByText(/Automatic updates are paused\. Version 2 stays live/),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Turn automatic updates back on" }));
+    expect(setAutoUpdate).toHaveBeenLastCalledWith(true, '"v1"');
+  });
+
+  it("opens an old version in a new tab", async () => {
+    load.mockResolvedValue({ ...DATA, publish: PUBLISHED });
+    openVersion.mockResolvedValue({ url: "https://media.example.com/cv-archive/v0001.pdf?sig=x" });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    await openPublish();
+    await userEvent.click(screen.getByRole("button", { name: "Open version 1" }));
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith(
+        "https://media.example.com/cv-archive/v0001.pdf?sig=x",
+        "_blank",
+        "noopener",
+      ),
+    );
+    expect(openVersion).toHaveBeenCalledWith(1);
+    open.mockRestore();
+  });
+
+  it("says when the public CV is behind, and updates it", async () => {
+    load.mockResolvedValue({
+      ...DATA,
+      publish: { ...PUBLISHED, behind: { at: "x", message: "Couldn't update the public CV." } },
+    });
+    publish.mockResolvedValue({ status: "published", version: 3 });
+    renderTab();
+    expect(await screen.findByText("Your public CV is behind.")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Update it now" }));
+    expect(publish).toHaveBeenCalledWith('"v1"');
+  });
+
+  it("is behind when the public file is an older version than the live one", async () => {
+    load.mockResolvedValue({ ...DATA, publish: { ...PUBLISHED, synced: 1 } });
+    renderTab();
+    expect(await screen.findByText("Your public CV is behind.")).toBeVisible();
   });
 });
