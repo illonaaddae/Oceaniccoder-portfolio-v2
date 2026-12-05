@@ -84,6 +84,12 @@ describe("splitContacts", () => {
     );
   });
 
+  it("doesn't read part of an email address as a link", () => {
+    const out = splitContacts("ama.mensah@example.com\nRest of the CV");
+    expect(out.lines).toEqual(["ama.mensah@example.com"]);
+    expect(out.links).toEqual([]);
+  });
+
   it("reads 020 000 0000 as a phone number", () => {
     expect(splitContacts("Call 020 000 0000\nRest").lines).toEqual(["Call 020 000 0000"]);
   });

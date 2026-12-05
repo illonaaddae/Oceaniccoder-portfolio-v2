@@ -25,7 +25,7 @@ const FULL_LINK = /\b(?:https?:\/\/|mailto:)\S+/gi;
 // A bare address on a few hosts and top-level domains, lower case so that
 // "ASP.NET" stays text.
 const BARE_LINK =
-  /(?<![\w@./])(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|dev|io|me|org|net|app)(?:\/\S*)?/g;
+  /(?<![\w@./])(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|dev|io|me|org|net|app)(?![a-z0-9-])(?:\/\S*)?/g;
 const PHONE_RUN = /\+?\d[\d\s().-]{6,}\d/g;
 
 class ImportRejected extends Error {}
@@ -71,7 +71,11 @@ function splitContacts(text) {
     }
   };
   for (const line of text.split(/\r?\n/)) {
-    const found = [...(line.match(FULL_LINK) ?? []), ...(line.match(BARE_LINK) ?? [])];
+    // Full links first; then links and emails are blanked so part of an
+    // email address is never read as a bare link.
+    const full = line.match(FULL_LINK) ?? [];
+    const blanked = line.replace(FULL_LINK, " ").replace(new RegExp(EMAIL.source, "gi"), " ");
+    const found = [...full, ...(blanked.match(BARE_LINK) ?? [])];
     found.forEach(addLink);
     const rest = found.reduce((s, f) => s.replace(f, ""), line).trim();
     if (hasContact(rest)) lines.push(rest.replace(/^[|,;\s]+|[|,;\s]+$/g, ""));

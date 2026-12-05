@@ -17,6 +17,8 @@ const { readForWrite: readVersioned, stamp } = require("../shared/personal");
 const M = require("../shared/cv/model");
 const { resolveCv, sectionItems, shownByDefault } = require("../shared/cv/resolve");
 const { buildMessages } = require("../shared/cv/draft");
+const { splitContacts } = require("../shared/cv/importer");
+const { matchProposal } = require("../shared/cv/importMatch");
 
 const ENTRY_GONE = new HttpError(404, "That CV entry no longer exists. Refresh and try again.");
 const SITE_ITEM_GONE = new HttpError(
@@ -340,6 +342,29 @@ function entryOrNew(entries, id, now) {
   };
 }
 
+/**
+ * Counts one of today's AI drafts, or refuses at the cap. The counter is
+ * written on its own etag, not the CV version, so counting never makes the
+ * owner's open screen stale, and parallel requests can't both take the last
+ * slot.
+ */
+async function reserveDraft(repo, ai, now) {
+  const counter = await repo.readOne(M.USAGE_ID);
+  const used = usedToday(counter ? [counter.doc] : [], now);
+  if (used >= ai.cap)
+    throw new HttpError(
+      429,
+      `You've used today's ${ai.cap} AI drafts. Write this one by hand or try tomorrow.`,
+    );
+  const counted = { day: dayOf(now), count: used + 1 };
+  await repo.swap(
+    counter
+      ? touch(counter.doc, counted, now)
+      : stamp({ id: M.USAGE_ID, kind: "usage", ...counted }, now),
+    counter?.etag ?? null,
+  );
+}
+
 /** What the model is told: the owner's notes, or the site project's own text. */
 async function draftSubject(entry, id, projects) {
   if (entry && !entry.source)
@@ -370,22 +395,7 @@ async function draft({ repo, ai, drafter, projects, limiter, log }, input, now) 
   const id = projectId(input);
 
   const { docs } = await readForWrite(repo, input);
-  // The counter is written on its own etag, not the CV version, so counting a
-  // draft never makes the owner's open screen stale.
-  const counter = await repo.readOne(M.USAGE_ID);
-  const used = usedToday(counter ? [counter.doc] : [], now);
-  if (used >= ai.cap)
-    throw new HttpError(
-      429,
-      `You've used today's ${ai.cap} AI drafts. Write this one by hand or try tomorrow.`,
-    );
-  const counted = { day: dayOf(now), count: used + 1 };
-  await repo.swap(
-    counter
-      ? touch(counter.doc, counted, now)
-      : stamp({ id: M.USAGE_ID, kind: "usage", ...counted }, now),
-    counter?.etag ?? null,
-  );
+  await reserveDraft(repo, ai, now);
 
   const entries = split(docs).entries;
   const subject = await draftSubject(
@@ -457,6 +467,170 @@ async function discardDraft({ repo }, input, now) {
   return { entry };
 }
 
+const IMPORT_TEXT_MIN = 200;
+const IMPORT_TEXT_MAX = 40_000;
+// A transactional batch holds 100 operations, the version document included.
+const IMPORT_MAX_WRITES = 90;
+
+/**
+ * Reads the owner's current CV text into a proposal: contact details taken
+ * out here, the rest read by the AI once, every item matched to what the CV
+ * store and the site already have. Stores nothing but the day's draft count.
+ */
+async function importPreview({ repo, sites, ai, importer, limiter, log }, input, now) {
+  if (!limiter("cv-draft", 1, now.getTime()))
+    throw new HttpError(429, "Wait a moment before importing again.");
+  if (typeof input.text !== "string") throw new HttpError(400, "Send the CV's text.");
+  const raw = input.text.trim();
+  if (raw.length < IMPORT_TEXT_MIN)
+    throw new HttpError(400, "That's too little text to be a CV. Fill it in yourself instead.");
+  if (raw.length > IMPORT_TEXT_MAX)
+    throw new HttpError(400, "That CV is too long to import. Fill it in yourself instead.");
+  if (!ai?.enabled) throw new HttpError(503, "The AI isn't set up. Add CV_AI_API_KEY in Azure.");
+  const { docs } = await readForWrite(repo, input);
+  await reserveDraft(repo, ai, now);
+
+  const { text, lines, links } = splitContacts(raw);
+  let result;
+  try {
+    result = await importer(text);
+  } catch (err) {
+    logLine(log, "warn", `cv.import failed: ${err.status ?? 500}`);
+    throw err;
+  }
+  const { usage: cost, header, ...proposal } = result;
+  logLine(
+    log,
+    "info",
+    `cv.import model=${cost.model} ms=${cost.ms} in=${cost.promptTokens} out=${cost.completionTokens}`,
+  );
+  const sources = await sites();
+  return {
+    header: {
+      name: header.name,
+      title: header.title,
+      lines: [header.location, ...lines].filter(Boolean).slice(0, 6),
+      links: links.slice(0, 6),
+    },
+    awards: proposal.awards,
+    coCurricular: proposal.coCurricular,
+    skills: proposal.skills,
+    footnotes: proposal.footnotes,
+    items: matchProposal(proposal, { sources, entries: split(docs).entries }),
+  };
+}
+
+const EMPTY_PROFILE = {
+  header: { name: "", title: "", lines: [], links: [] },
+  awards: [],
+  coCurricular: [],
+  skills: [],
+  footnotes: [],
+};
+
+/** The profile with only its empty parts filled from the import, and which were filled. */
+function fillProfile(current, imported) {
+  const base = current ?? EMPTY_PROFILE;
+  const next = {
+    header: { ...EMPTY_PROFILE.header, ...base.header },
+    awards: base.awards ?? [],
+    coCurricular: base.coCurricular ?? [],
+    skills: base.skills ?? [],
+    references: base.references,
+    footnotes: base.footnotes ?? [],
+  };
+  const filled = [];
+  for (const key of ["name", "title"])
+    if (!next.header[key] && imported.header[key]) {
+      next.header[key] = imported.header[key];
+      filled.push(key);
+    }
+  for (const key of ["lines", "links"])
+    if (!next.header[key].length && imported.header[key].length) {
+      next.header[key] = imported.header[key];
+      filled.push(key);
+    }
+  for (const key of ["awards", "coCurricular", "skills"])
+    if (!next[key].length && imported[key].length) {
+      next[key] = imported[key].map((item) => ({ ...item, id: newId() }));
+      filled.push(key);
+    }
+  if (!next.footnotes.length && imported.footnotes.length) {
+    next.footnotes = imported.footnotes;
+    filled.push("footnotes");
+  }
+  return { next, filled };
+}
+
+/**
+ * Adds the ticked import items in one write. Only empty profile parts are
+ * filled; matches are worked out again here; experience and project text
+ * becomes a draft only where the entry has neither approved text nor a
+ * draft; nothing is deleted.
+ */
+async function importApply({ repo, sites }, input, now) {
+  const parsed = M.parseImportApply(input);
+  if (parsed.items.length + 1 > IMPORT_MAX_WRITES)
+    throw new HttpError(400, "That's too much to add at once. Untick some items and try again.");
+  const [{ docs, version }, sources] = await Promise.all([readForWrite(repo, input), sites()]);
+  const { profile, entries } = split(docs);
+
+  const proposal = { education: [], experience: [], projects: [], certifications: [] };
+  for (const item of parsed.items) proposal[item.section].push(item);
+  const matched = matchProposal(proposal, { sources, entries });
+
+  const create = [];
+  const replace = [];
+  const fresh = { education: [], experience: [], projects: [], certifications: [] };
+  let added = 0;
+  let drafted = 0;
+  for (const item of matched) {
+    const draft = item.text ? { ...item.text, warnings: [], createdAt: now.toISOString() } : null;
+    const existing = item.match && entries.find((e) => e.id === item.match.entryId);
+    if (existing) {
+      if (draft && !existing.approved && !existing.draft) {
+        replace.push(touch(existing, { draft }, now));
+        drafted += 1;
+      }
+      continue;
+    }
+    if (item.match && !draft) continue; // A site item with nothing new to add.
+    const entry = newEntry(
+      item.match
+        ? { id: item.match.entryId, section: item.section, source: item.match.source, show: true }
+        : {
+            id: M.entryIdFor(item.section, `cv-${newId()}`),
+            section: item.section,
+            source: null,
+            show: true,
+            fields: item.fields,
+          },
+      now,
+    );
+    entry.draft = draft;
+    fresh[item.section].push(entry);
+    if (!item.match) added += 1;
+    if (draft) drafted += 1;
+  }
+  // New entries go above the section's others, in the CV's own order.
+  for (const [section, list] of Object.entries(fresh)) {
+    if (!list.length) continue;
+    if (entries.filter((e) => e.section === section).length + list.length > M.MAX_SECTION_ENTRIES)
+      checkRoom([...entries, ...list], section);
+    const top = topOrder(entries, section);
+    list.forEach((entry, i) => create.push({ ...entry, order: top - 10 * (list.length - i) }));
+  }
+
+  const { next, filled } = fillProfile(profile, parsed);
+  if (filled.length) {
+    const fields = M.parseProfile(next);
+    if (profile) replace.push(touch(profile, fields, now));
+    else create.push(stamp({ id: M.PROFILE_ID, kind: "profile", ...fields }, now));
+  }
+  if (create.length || replace.length) await repo.write({ create, replace }, version);
+  return { added, drafted, profileFilled: filled };
+}
+
 // A 3-page CV with subset fonts is well under 200 KB. The cap keeps a runaway
 // render from sending megabytes of base64 through the SWA proxy.
 const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
@@ -509,4 +683,6 @@ module.exports = {
   draft,
   approveDraft,
   discardDraft,
+  importPreview,
+  importApply,
 };
