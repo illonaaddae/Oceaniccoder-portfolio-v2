@@ -58,9 +58,9 @@ function Step({
           {label}
         </span>
       )}
-      {extra}
       {status && <span className="sr-only">: </span>}
       {status && <Badge tone={status === "Done" ? "neutral" : "warning"}>{status}</Badge>}
+      {extra}
     </li>
   );
 }
