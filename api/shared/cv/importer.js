@@ -132,9 +132,9 @@ const clip = (s, max) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 // Em and en dashes in prose become commas; a range between digits stays.
 const tidy = (s) =>
   s
-    .replace(/(\d)\s*[—–]\s*(\d)/g, "$1\u0000$2")
+    .replace(/(\d)\s*[—–]\s*(\d)/g, "$1\uE000$2")
     .replace(/\s*[—–]\s*/g, ", ")
-    .replace(/\u0000/g, "–")
+    .replace(/\uE000/g, "–")
     .trim();
 
 function list(value) {
