@@ -1375,7 +1375,11 @@ describe("CvTab import", () => {
     await reviewed();
     await userEvent.click(screen.getByRole("button", { name: "Profile" }));
     expect(screen.queryByRole("region", { name: "Here's what we found" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Back to the CV import" }));
+    // Nothing is on the CV until it is added, so every view says so.
+    expect(
+      screen.getByText(/Your CV import isn't added yet\. Your header, awards, skills/),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Review and add" }));
     expect(await region("Here's what we found")).toBeVisible();
     expect(importPreview).toHaveBeenCalledTimes(1);
   });
@@ -1405,14 +1409,20 @@ describe("CvTab import", () => {
     expect(screen.getByRole("region", { name: "Here's what we found" })).toBeVisible();
   });
 
-  it("puts focus on the review after Back to the CV import", async () => {
+  it("puts focus on Add to my CV after Review and add", async () => {
     importPreview.mockResolvedValue(PREVIEW);
     await reviewed();
     await userEvent.click(screen.getByRole("button", { name: "Profile" }));
-    await userEvent.click(screen.getByRole("button", { name: "Back to the CV import" }));
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "Here's what we found" })).toHaveFocus(),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Review and add" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add to my CV" })).toHaveFocus());
+  });
+
+  it("keeps the plain way back when no CV was read yet", async () => {
+    renderTab();
+    await region("Get started");
+    await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+    expect(screen.queryByText(/isn't added yet/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Back to the CV import" })).toBeVisible();
   });
 
   it("keeps the panel and shows why when the import fails", async () => {

@@ -2,7 +2,7 @@
 // server sorts it into sections (importPreview, nothing stored), the owner
 // unticks what she doesn't want, and importApply adds the rest. The PDF
 // itself never leaves the computer.
-import { useContext, useId, useState } from "react";
+import { useContext, useEffect, useId, useState } from "react";
 import { cvApi } from "@/services/api/cv";
 import { readPdfText } from "@/utils/pdfText";
 import type { CvImportApply, CvImportItem, CvImportPreview, CvSection } from "@/types/cv";
@@ -98,7 +98,16 @@ function Check({
   );
 }
 
-export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => void }) {
+export function ImportFlow({
+  state,
+  onDone,
+  onPending,
+}: {
+  state: CvState;
+  onDone: () => void;
+  /** True while a read CV waits for "Add to my CV", so the tab can say so elsewhere. */
+  onPending?: (pending: boolean) => void;
+}) {
   const id = useId();
   const service = state.data.ai.service || "the AI service";
   const [preview, setPreview] = useState<CvImportPreview | null>(null);
@@ -108,6 +117,14 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const focusLater = useFocusAfterRender();
+  // Told in the same update as the preview, not from an effect: an effect's
+  // extra render would use up a focus request before its target is drawn.
+  const showPreview = (next: CvImportPreview | null) => {
+    setPreview(next);
+    onPending?.(next !== null);
+  };
+  // Leaving the import (adding it, or "Fill it in myself") ends the wait.
+  useEffect(() => () => onPending?.(false), [onPending]);
   const theme = useContext(FinanceThemeContext);
 
   const ticked = (key: string) => !skipped.has(key);
@@ -129,7 +146,7 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
       const text = await readPdfText(file);
       sent = true;
       const found = await cvApi.importPreview(text, state.data.version);
-      setPreview(found);
+      showPreview(found);
       setSkipped(new Set());
       focusLater(() => document.getElementById(`${id}-review`));
     } catch (err) {
@@ -314,14 +331,16 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
         </p>
         <FormError message={error} />
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" disabled={busy !== null} onClick={() => void apply()}>
-            Add to my CV
-          </Button>
+          <span data-import-add className="contents">
+            <Button variant="primary" disabled={busy !== null} onClick={() => void apply()}>
+              Add to my CV
+            </Button>
+          </span>
           <Button
             variant="secondary"
             disabled={busy !== null}
             onClick={() => {
-              setPreview(null);
+              showPreview(null);
               focusLater(() => document.getElementById(`${id}-pdf`));
               setError(null);
             }}
