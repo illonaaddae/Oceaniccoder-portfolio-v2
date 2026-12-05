@@ -286,7 +286,9 @@ describe("visitor hash", () => {
   it("never contains the raw IP or UA and differs per visitor", async () => {
     const salt = await createSaltStore(fakeContainer())("2026-10-20");
     const hash = visitorHash(salt, who);
-    expect(hash).not.toContain("203");
+    // Only hex digits, so neither the IP nor the UA can appear in it. (A
+    // fragment such as "203" can, by chance: hex holds digits.)
+    expect(hash).toMatch(/^[0-9a-f]{16}$/);
     expect(visitorHash(salt, { ...who, ip: "203.0.113.8" })).not.toBe(hash);
   });
 

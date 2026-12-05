@@ -66,7 +66,13 @@ describe("publishCv", () => {
     expect(file).toMatch(/^v0001-20261205-[0-9a-f]{6}\.pdf$/);
     expect(t.store.archive.has(file)).toBe(true);
     expect(t.store.latest.version).toBe(1);
-    expect(t.pointer()).toMatchObject({ current: 1, synced: 1, paused: false, behind: null });
+    expect(t.pointer()).toMatchObject({
+      scope: "me",
+      current: 1,
+      synced: 1,
+      paused: false,
+      behind: null,
+    });
     expect(t.pointer().history[0]).toMatchObject({
       version: 1,
       file: expect.stringMatching(/^v0001-20261205-/),
