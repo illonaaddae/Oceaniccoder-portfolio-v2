@@ -1112,3 +1112,26 @@ The owner picked A.
   - deleting versions;
   - the site link and the `/cv` redirect (PR 6);
   - fonts from Blob (they ship with the code).
+
+## Built: publish (PR 5)
+
+Built as the section above describes, with these details settled in the code:
+
+- History lives inside the pointer document (`cv-publish`), newest first and capped at 500, not
+  in separate `cv-pub-NNNN` records. A new version and its history line land in one etag-checked
+  swap, so neither can exist without the other.
+- A rebuild runs only when the resolved CV changed: `contentHash` hashes the CV as it would
+  print (with the renderer revision), not the PDF bytes, which differ on every render.
+- A new version number is the highest in the history plus one, so a version after a rollback
+  never reuses an archive name. Two rebuilds at once retry up to three times; only the newest
+  version writes the public file.
+- When the archive is written but the public file is not, the save still succeeds and the tab
+  shows "Your public CV is behind" with Update it now.
+- `/api/cv` rebuilds after `saveProfile`, `saveEntry`, `setShown`, `reorder`, `deleteEntry`,
+  `approveDraft` and `importApply`, never after drafting or discarding. `/api/manage` rebuilds
+  after a project, job, degree or certificate is added, edited or deleted.
+- The rollback and open-version actions take the version as `number`; `version` stays the
+  store's write token like every other action. An old version opens through a read link that
+  lasts ten minutes.
+- The public link carries `?v=<current>` in the admin so a cached older copy isn't shown; the
+  file itself is cached for five minutes.
