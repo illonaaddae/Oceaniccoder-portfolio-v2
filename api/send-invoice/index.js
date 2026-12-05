@@ -66,19 +66,21 @@ function parties({ clientName, clientEmail, clientPhone }) {
 </tr></table>`;
 }
 
+// Two columns so the table fits a phone: the description with "qty × unit
+// price" under it, then the line total. Four columns overflowed at 390px.
 function itemsTable({ items, money, subtotal, tax, taxRate, total }) {
   const th = (label, align) =>
     `<th align="${align}" style="padding:0 0 10px;${LABEL};color:${C.ink3};text-align:${align}">${label}</th>`;
   const rows = items
     .map(
       (i) =>
-        `<tr><td style="padding:12px 8px 12px 0;border-top:1px solid ${C.line};font-size:14px;color:${C.ink}">${esc(i.description)}</td><td align="center" style="padding:12px 8px;border-top:1px solid ${C.line};font-size:14px;color:${C.ink2};${NUM}">${esc(i.quantity)}</td><td align="right" style="padding:12px 8px;border-top:1px solid ${C.line};font-size:14px;color:${C.ink2};${NUM}">${esc(money(i.unitPrice))}</td><td align="right" style="padding:12px 0 12px 8px;border-top:1px solid ${C.line};font-size:14px;font-weight:600;color:${C.ink};${NUM}">${esc(money(i.quantity * i.unitPrice))}</td></tr>`,
+        `<tr><td style="padding:12px 12px 12px 0;border-top:1px solid ${C.line};font-size:14px;color:${C.ink}"><div>${esc(i.description)}</div><div style="font-size:13px;color:${C.ink3};margin-top:2px;${NUM}">${esc(i.quantity)} &times; ${esc(money(i.unitPrice))}</div></td><td align="right" style="padding:12px 0;border-top:1px solid ${C.line};font-size:14px;font-weight:600;color:${C.ink};vertical-align:top;${NUM}">${esc(money(i.quantity * i.unitPrice))}</td></tr>`,
     )
     .join("");
   const sum = (label, value, strong) =>
-    `<tr><td colspan="3" align="right" style="padding:${strong ? "12px" : "8px"} 8px ${strong ? "4px" : "0"} 0;${strong ? `border-top:1px solid ${C.line};font-size:16px;font-weight:700;color:${C.ink}` : `font-size:14px;color:${C.ink3}`}">${esc(label)}</td><td align="right" style="padding:${strong ? "12px" : "8px"} 0 ${strong ? "4px" : "0"} 8px;${strong ? `border-top:1px solid ${C.line};font-size:16px;font-weight:700;color:${C.tealDark}` : `font-size:14px;color:${C.ink2}`};${NUM}">${esc(value)}</td></tr>`;
+    `<tr><td align="right" style="padding:${strong ? "12px" : "8px"} 12px ${strong ? "4px" : "0"} 0;${strong ? `border-top:1px solid ${C.line};font-size:16px;font-weight:700;color:${C.ink}` : `font-size:14px;color:${C.ink3}`}">${esc(label)}</td><td align="right" style="padding:${strong ? "12px" : "8px"} 0 ${strong ? "4px" : "0"} 0;${strong ? `border-top:1px solid ${C.line};font-size:16px;font-weight:700;color:${C.tealDark}` : `font-size:14px;color:${C.ink2}`};${NUM}">${esc(value)}</td></tr>`;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 24px">
-<tr>${th("Description", "left")}${th("Qty", "center")}${th("Unit price", "right")}${th("Total", "right")}</tr>
+<tr>${th("Description", "left")}${th("Total", "right")}</tr>
 ${rows}
 ${sum("Subtotal", money(subtotal))}
 ${taxRate > 0 ? sum(`Tax (${taxRate}%)`, money(tax)) : ""}

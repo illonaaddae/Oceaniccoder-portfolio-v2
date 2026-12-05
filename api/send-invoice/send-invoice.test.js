@@ -52,6 +52,14 @@ describe("renderInvoiceEmail", () => {
     expect(html).not.toContain("#0a0f1a;padding:40px");
   });
 
+  it("lists items in two columns that fit a phone: description with qty × price, then total", () => {
+    const html = renderInvoiceEmail(base, NOW);
+    expect(html).not.toContain(">Unit price<");
+    expect(html).not.toContain(">Qty<");
+    expect(html).toMatch(/Store build<\/div><div [^>]*>2 &times; GHS 1,500\.00<\/div>/);
+    expect(html).toContain(">GHS 3,000.00</td>");
+  });
+
   it("shows the amount due, dates, parties, line items and totals", () => {
     const html = renderInvoiceEmail(base, NOW);
     expect(html).toContain("GHS 3,413.03");
