@@ -1046,3 +1046,69 @@ Built as the section above describes, with these details settled in the code:
 - Choosing a view pill leaves the Get started panel. The checklist opens Profile on the name
   field, and step 2 goes to the first project that needs CV text.
 - Experience drafts have an optional role line; projects still need one.
+
+## Publish, history and rollback (PR 5), owner approval 2026-12-05
+
+Why: the CV can be built and previewed, but nothing reaches the public link yet. The owner
+decided on 2026-11-02 that normal updates need no Publish button (D5). On 2026-12-05 she chose
+which changes trigger a rebuild: everything that affects the PDF. She also approved creating the
+Blob containers `cv` (public read) and `cv-archive` (private) (D9).
+
+Approaches considered for the trigger:
+
+- (A) Everything: CV tab changes and site edits in the other admin tabs.
+- (B) CV tab only, with an "update the CV" banner when the site changes.
+- (C) A manual Publish button only.
+
+The owner picked A.
+
+### Flow
+
+1. **First publish is manual.** A new **Publish** view shows the current state. **Publish my
+   CV** (confirmed) builds the PDF and puts it at the public link. This first publish turns on
+   automatic updates. The owner checks it against her current PDF first (section 8).
+2. **Automatic updates.** Once on, the PDF rebuilds after every change that affects it:
+   - in `/api/cv`: `saveProfile`, `saveEntry`, `setShown`, `reorder`, `deleteEntry`,
+     `approveDraft`, `importApply`;
+   - in `/api/manage`: creating, editing or deleting a row in `projects`, `journey`,
+     `education` or `certifications`.
+
+   A project still waiting for approval stays off the PDF until approved, as in the preview.
+
+3. **One rebuild.** Resolve and render as `preview` does, then work out the PDF's SHA-256.
+   - The same hash as the current version: nothing is written. This happens when a change
+     doesn't alter the PDF, such as a hidden item or a site field the CV doesn't use.
+   - Otherwise, in the order of section 7.5:
+     - archive `cv-archive/v0007-20261205.pdf` (create only);
+     - move the pointer with IfMatch;
+     - overwrite `cv/illona-addae-cv.pdf` (`Cache-Control: public, max-age=300`,
+       `application/pdf`, `inline; filename="Illona-Addae-CV.pdf"`);
+     - mark it synced.
+4. **A failed rebuild never fails the save.**
+   - The change the owner made is kept and the failure is logged.
+   - The publish record notes the version is behind, and the CV tab shows "Your public CV is
+     behind. Update it now", which runs the same rebuild.
+   - Two rebuilds at once: the one that loses the pointer swap reads again and retries once.
+5. **History.** The Publish view lists every version: number, date, pages and what triggered it
+   ("You published", "Approved Clinic Scheduler", "Edited a project"). Each version has:
+   - **Open**: a short-lived read link to the private archive;
+   - **Roll back**: confirmed; writes that version over the public file and moves the pointer.
+
+   History is never rewritten. A rollback also **pauses automatic updates**, so the next edit
+   doesn't undo it. The view says so and offers "Turn automatic updates back on". The owner can
+   also pause them by hand.
+
+### Data and limits
+
+- The publish pointer (`cv-publish`) and version records (`cv-pub-0007`) are written with their
+  own etags, like the AI usage counter. A rebuild therefore never makes an open CV tab stale.
+- Blocking rules: an empty CV is refused (422). More than 3 pages only warns (D11).
+- The rebuild adds the render plus two small uploads to the save it follows. That's well under
+  the 45 s proxy limit; `preview` already renders in production.
+- The containers are created on the first publish if missing: `cv` with public read for blobs
+  (no listing) and `cv-archive` private. Settings: `CV_BLOB_CONTAINER` (default `cv`) and
+  `CV_ARCHIVE_CONTAINER` (default `cv-archive`), using the existing `AZURE_STORAGE_*` account.
+- Non-goals here:
+  - deleting versions;
+  - the site link and the `/cv` redirect (PR 6);
+  - fonts from Blob (they ship with the code).
