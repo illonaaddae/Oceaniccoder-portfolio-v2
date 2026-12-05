@@ -21,6 +21,7 @@ import {
 import { TextAreaField } from "./fields";
 import { linesOf, moveId } from "./cvItems";
 import type { CvState } from "./useCv";
+import { useOpenView } from "./Checklist";
 
 export type ListKey = "awards" | "coCurricular" | "skills";
 
@@ -330,7 +331,7 @@ function ItemRow({
         <div className="mt-2 flex flex-wrap items-center gap-1">
           <Button
             ref={upRef}
-            variant="quiet"
+            variant="secondary"
             label={`Move ${name} up`}
             disabled={busy || index === 0}
             onClick={() => void move(-1)}
@@ -339,7 +340,7 @@ function ItemRow({
           </Button>
           <Button
             ref={downRef}
-            variant="quiet"
+            variant="secondary"
             label={`Move ${name} down`}
             disabled={busy || index === items.length - 1}
             onClick={() => void move(1)}
@@ -348,7 +349,7 @@ function ItemRow({
           </Button>
           <Button
             ref={editRef}
-            variant="quiet"
+            variant="secondary"
             label={`Edit ${name}`}
             onClick={() => {
               editBasedOn.current = state.data.version;
@@ -373,6 +374,7 @@ function ItemRow({
 }
 
 export function ProfileList({ list, state }: { list: ListKey; state: CvState }) {
+  const openView = useOpenView();
   const def = LISTS[list];
   const profile = state.data.profile;
   const items: Item[] = profile ? profile[list] : [];
@@ -406,7 +408,17 @@ export function ProfileList({ list, state }: { list: ListKey; state: CvState }) 
     >
       {!profile ? (
         <p className="text-sm" style={muted}>
-          Save your name in Profile first. This list is saved with it.
+          <Button
+            variant="quiet"
+            onClick={() =>
+              openView("profile", () =>
+                document.querySelector<HTMLElement>('[data-view="profile"] [name="name"]'),
+              )
+            }
+          >
+            Add your name in Profile first
+          </Button>{" "}
+          This list is saved with it.
         </p>
       ) : (
         <>

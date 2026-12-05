@@ -155,11 +155,12 @@ describe("CvTab sections", () => {
     expect(names).toEqual(["Clinic Scheduler", "Harbour Tracker"]);
 
     const clinic = row(projects, "Clinic Scheduler");
-    expect(within(clinic).getByText("Site")).toBeInTheDocument();
-    expect(within(clinic).getByText("Waiting for approval")).toBeInTheDocument();
+    expect(within(clinic).getByText("From your site")).toBeInTheDocument();
+    expect(within(clinic).getByText("Needs CV text")).toBeInTheDocument();
+    expect(within(clinic).queryByText("Waiting for approval")).toBeNull();
     const harbour = row(projects, "Harbour Tracker");
     expect(within(harbour).getByText("CV only")).toBeInTheDocument();
-    expect(within(harbour).queryByText("Waiting for approval")).toBeNull();
+    expect(within(harbour).queryByText("Needs CV text")).toBeNull();
 
     const jobs = await region("Work experience");
     expect(
@@ -375,6 +376,62 @@ describe("CvTab sections", () => {
   });
 });
 
+describe("CvTab checklist and labels", () => {
+  const steps = async () =>
+    within(await screen.findByRole("list", { name: "Your CV, step by step" }));
+
+  it("lists the steps with what is done and what is left", async () => {
+    renderTab();
+    const list = await steps();
+    const items = list.getAllByRole("listitem").map((li) => li.textContent);
+    expect(items[0]).toMatch(/Your header.*Done/);
+    expect(items[1]).toMatch(/Projects need CV text \(1 left\)/);
+    expect(items[2]).toMatch(/Preview/);
+    expect(items[3]).toMatch(/Publish.*Coming soon/);
+  });
+
+  it("opens Profile and Preview, and goes to the first project needing text", async () => {
+    renderTab();
+    const list = await steps();
+    await userEvent.click(list.getByRole("button", { name: "Your header" }));
+    expect(screen.getByRole("textbox", { name: /^Name/ })).toBeVisible();
+
+    await userEvent.click(list.getByRole("button", { name: "Projects need CV text (1 left)" }));
+    const clinic = screen.getByRole("heading", { level: 3, name: "Clinic Scheduler" });
+    expect(clinic).toBeVisible();
+    await waitFor(() => expect(clinic).toHaveFocus());
+
+    preview.mockResolvedValue({ pdf: "JVBERi0=", pages: 1, warnings: [] });
+    await userEvent.click(list.getByRole("button", { name: "Preview" }));
+    expect(
+      screen.getByRole("region", { name: "Projects and research", hidden: true }),
+    ).not.toBeVisible();
+  });
+
+  it("explains From your site once per section", async () => {
+    renderTab();
+    const projects = await region("Projects and research");
+    expect(
+      within(projects).getAllByText(
+        "Items marked From your site come from your portfolio; edits here change only the CV.",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("gives Up, Down and Edit the bordered style", async () => {
+    renderTab();
+    const harbour = row(await region("Projects and research"), "Harbour Tracker");
+    for (const name of [
+      "Move Harbour Tracker up",
+      "Move Harbour Tracker down",
+      "Edit Harbour Tracker",
+    ])
+      expect(within(harbour).getByRole("button", { name }).className).not.toMatch(
+        /border-transparent/,
+      );
+  });
+});
+
 describe("CvTab profile", () => {
   it("saves the header and footnotes with the lists as they were", async () => {
     renderTab();
@@ -466,10 +523,11 @@ describe("CvTab profile", () => {
     await userEvent.click(
       within(await region("Get started")).getByRole("button", { name: "Fill it in myself" }),
     );
-    expect(
-      within(await region("Skills")).getByText(/Save your name in Profile first/),
-    ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+    await userEvent.click(
+      within(await region("Skills")).getByRole("button", {
+        name: "Add your name in Profile first",
+      }),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
     // The browser's own check stops the empty required name.
     expect(screen.getByRole("textbox", { name: /^Name/ })).toBeInvalid();
