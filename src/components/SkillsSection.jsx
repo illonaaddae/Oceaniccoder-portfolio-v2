@@ -1,4 +1,5 @@
 import React from "react";
+import { useLocation } from "react-router-dom";
 import useSkillsData from "./Skills/useSkillsData";
 import SectionHeader from "./Skills/SectionHeader";
 import CategoryButtons from "./Skills/CategoryButtons";
@@ -15,6 +16,8 @@ const SkillsSection = () => {
     about,
     handleCategoryClick,
   } = useSkillsData();
+  // On "/" the hero holds the page's h1; /skills needs its own.
+  const isOwnRoute = useLocation().pathname === "/skills";
 
   return (
     <section
@@ -26,7 +29,7 @@ const SkillsSection = () => {
       }}
     >
       <div className="container mx-auto px-6 relative z-10">
-        <SectionHeader />
+        <SectionHeader pageTitle={isOwnRoute} />
         <CategoryButtons
           skills={skills}
           activeSkillCategory={activeSkillCategory}
