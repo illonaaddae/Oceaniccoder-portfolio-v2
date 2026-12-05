@@ -239,6 +239,32 @@ function publishSummary(pointer, store) {
   };
 }
 
+let siteDeps;
+/**
+ * The /api/manage hook: a project, job, degree or certificate changed, so
+ * rebuild the public CV if publishing is on. Wired on first use (pdfkit and
+ * the Blob client load only then). Never throws: the site save stands.
+ */
+async function refreshAfterSiteChange(trigger, log) {
+  try {
+    if (!siteDeps) {
+      const { createCosmosCvRepo, createSiteReader } = require("./repo");
+      const { renderCv } = require("./render");
+      const { createBlobCvStore } = require("./store");
+      siteDeps = {
+        repo: createCosmosCvRepo(),
+        sites: createSiteReader(),
+        render: renderCv,
+        store: createBlobCvStore(),
+      };
+    }
+    return await autoPublish({ ...siteDeps, log }, { trigger, now: new Date() });
+  } catch (err) {
+    log?.error?.("cv.publish failed", err?.message ?? String(err));
+    return { status: "failed" };
+  }
+}
+
 module.exports = {
   PUBLISH_ID,
   CV_LISTS,
@@ -250,4 +276,5 @@ module.exports = {
   rollbackCv,
   setAutoUpdate,
   publishSummary,
+  refreshAfterSiteChange,
 };
