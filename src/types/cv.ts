@@ -171,6 +171,8 @@ export interface CvAiStatus {
   enabled: boolean;
   used: number;
   cap: number;
+  /** The AI service the CV text is sent to, e.g. "OpenAI" (from CV_AI_BASE_URL). */
+  service?: string;
 }
 
 export interface CvData {

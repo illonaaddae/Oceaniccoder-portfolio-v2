@@ -40,6 +40,19 @@ function reasoningEffort(value) {
   return v === "" || /^(off|none)$/i.test(v) ? null : v;
 }
 
+/** The AI service's name for the owner, from its address (the import's privacy note). */
+function serviceName(baseUrl) {
+  let host;
+  try {
+    host = new URL(baseUrl).hostname;
+  } catch {
+    return "the AI service";
+  }
+  if (host === "generativelanguage.googleapis.com") return "Google Gemini";
+  if (host === "api.openai.com") return "OpenAI";
+  return host;
+}
+
 /** The AI settings from the environment; `enabled` is false without a key. */
 function aiConfig(env = process.env) {
   const cap = Number(env.CV_DRAFT_DAILY_CAP);
@@ -51,6 +64,7 @@ function aiConfig(env = process.env) {
     model: env.CV_AI_MODEL || DEFAULTS.model,
     reasoningEffort: reasoningEffort(env.CV_AI_REASONING_EFFORT),
     cap: Number.isInteger(cap) && cap > 0 ? cap : DEFAULTS.cap,
+    service: serviceName(base),
   };
 }
 

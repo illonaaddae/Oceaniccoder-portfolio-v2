@@ -2,7 +2,7 @@
 // The published CV on Blob storage: the public file everyone downloads, and
 // a private archive of every version for history and rollback.
 //
-//   cv/illona-addae-cv.pdf         public read (single blobs, no listing),
+//   cv-public/illona-addae-cv.pdf  public read (single blobs, no listing),
 //                                  overwritten on each publish, 5 minute cache
 //   cv-archive/v0007-20261205-3fa9c1.pdf  private, written once, never changed
 
@@ -32,9 +32,10 @@ function archiveName(version, now, tag) {
   return `v${String(version).padStart(4, "0")}-${day}${tag ? `-${tag}` : ""}.pdf`;
 }
 
+// Azure container names are 3 to 63 lowercase letters, digits and hyphens.
 function containers(env) {
   return {
-    latest: env.CV_BLOB_CONTAINER || "cv",
+    latest: env.CV_BLOB_CONTAINER || "cv-public",
     archive: env.CV_ARCHIVE_CONTAINER || "cv-archive",
   };
 }
@@ -127,4 +128,11 @@ function createFakeCvStore({ failLatest = false, failArchive = false } = {}) {
   return fake;
 }
 
-module.exports = { archiveName, createBlobCvStore, createFakeCvStore, ArchiveExists, LATEST_NAME };
+module.exports = {
+  containers,
+  archiveName,
+  createBlobCvStore,
+  createFakeCvStore,
+  ArchiveExists,
+  LATEST_NAME,
+};

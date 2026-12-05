@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 const { createHandler } = await import("./index.js");
 const { createFakeCvRepo } = await import("../shared/cv/repo.js");
 const { renderCv } = await import("../shared/cv/render.js");
-const { createFakeCvStore } = await import("../shared/cv/store.js");
+const { createFakeCvStore, containers, LATEST_NAME } = await import("../shared/cv/store.js");
 // Required, not imported, so it is the same HttpError class the handler checks.
 const { HttpError } = createRequire(import.meta.url)("../shared/http.js");
 
@@ -167,6 +167,21 @@ describe("staticwebapp.config.json", () => {
           (r.route.endsWith("*") ? path.startsWith(r.route.slice(0, -1)) : path === r.route),
       );
     for (const path of ["/api/cv", "/api/cv/", "/api/cv/load"]) expect(adminOnly(path)).toBe(true);
+  });
+
+  it("sends /cv to the published CV, for anyone", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const config = JSON.parse(
+      await readFile(new URL("../../public/staticwebapp.config.json", import.meta.url), "utf8"),
+    );
+    const route = config.routes.find((r) => r.route === "/cv");
+    expect(route).toEqual({
+      route: "/cv",
+      // The account is production's (CLAUDE.md); the container and file are
+      // the store's defaults, so renaming either fails here.
+      redirect: `https://oceaniccodermedia.blob.core.windows.net/${containers({}).latest}/${LATEST_NAME}`,
+      statusCode: 302,
+    });
   });
 });
 
@@ -740,6 +755,8 @@ describe("AI drafts", () => {
     });
     const off = setup({ ai: { enabled: false, cap: 30, model: "m" } });
     expect((await off.call({ action: "load" })).body.ai.enabled).toBe(false);
+    const named = setup({ ai: { enabled: true, cap: 30, model: "m", service: "OpenAI" } });
+    expect((await named.call({ action: "load" })).body.ai.service).toBe("OpenAI");
   });
 
   it("drafts a site project from its full record, and counts it", async () => {
@@ -1143,6 +1160,59 @@ describe("CV import", () => {
     expect((await preview(t.call)).status).toBe(200);
     expect(seen).toBe(1);
     expect((await t.repo.read()).version).toBe(before);
+  });
+
+  describe("when the AI leaves out the name", () => {
+    const nameless = (name = "") =>
+      vi.fn(async () => {
+        const p = structuredClone(PROPOSAL);
+        p.header.name = name;
+        return p;
+      });
+    const withFirstLine = (line) => [line, ...CV_TEXT.split("\n").slice(1)].join("\n");
+
+    it("takes the name from the CV's first line, so the profile can be added", async () => {
+      const t = setup({ importer: nameless() });
+      const body = await previewed(t);
+      expect(body.header.name).toBe("Ama Mensah");
+      const res = await t.call(applyBody(body));
+      expect(res.body.profileFilled).toEqual(expect.arrayContaining(["name", "awards", "skills"]));
+    });
+
+    it("writes a capitalised name the usual way", async () => {
+      const t = setup({ importer: nameless() });
+      const res = await t.call({ action: "importPreview", text: withFirstLine("AMA  MENSAH") });
+      expect(res.body.header.name).toBe("Ama Mensah");
+    });
+
+    it.each([
+      ["a heading", "Curriculum Vitae"],
+      ["a phone number", "+233 20 000 0000"],
+      ["a sentence", "Software engineer building apps for clinics, schools and shops"],
+      ["one word", "Resume"],
+      ["a job title", "Software Engineer"],
+      ["a capitalised heading", "WORK EXPERIENCE"],
+      ["a section heading", "Professional Summary"],
+      ["a CV title with the name", "Curriculum Vitae of Ama Mensah"],
+    ])("leaves it empty when the first line is %s", async (_kind, line) => {
+      const t = setup({ importer: nameless() });
+      const res = await t.call({ action: "importPreview", text: withFirstLine(line) });
+      expect(res.body.header.name).toBe("");
+    });
+
+    it.each([
+      ["an accent stored apart from its letter", "Jose\u0301 Mensah", "José Mensah"],
+      ["initials in capitals", "J.R. MENSAH", "J.R. Mensah"],
+    ])("reads a name with %s", async (_kind, line, name) => {
+      const t = setup({ importer: nameless() });
+      const res = await t.call({ action: "importPreview", text: withFirstLine(line) });
+      expect(res.body.header.name).toBe(name);
+    });
+
+    it("keeps the AI's name when it gave one", async () => {
+      const t = setup({ importer: nameless("Ama K. Mensah") });
+      expect((await previewed(t)).header.name).toBe("Ama K. Mensah");
+    });
   });
 
   it("refuses at the cap without calling the AI", async () => {

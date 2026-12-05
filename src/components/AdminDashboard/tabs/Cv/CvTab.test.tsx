@@ -1151,6 +1151,49 @@ describe("CvTab import", () => {
     expect(await region("Projects and research")).toBeVisible();
   });
 
+  it("names the file while it is read, since the file box empties itself", async () => {
+    readPdfText.mockReturnValue(new Promise<string>(() => {}));
+    renderTab();
+    const start = await region("Get started");
+    await userEvent.upload(within(start).getByLabelText("Import my current CV (PDF)"), pdf());
+    expect(within(start).getByRole("status")).toHaveTextContent(
+      "Reading cv.pdf. This can take half a minute…",
+    );
+  });
+
+  it("names the AI service that is set in the privacy note", async () => {
+    load.mockResolvedValue({
+      ...EMPTY,
+      ai: { enabled: true, used: 0, cap: 30, service: "OpenAI" },
+    });
+    const first = renderTab();
+    const note = () =>
+      within(screen.getByRole("region", { name: "Get started" })).getByText(
+        /stays on this computer/,
+      );
+    await region("Get started");
+    expect(note()).toHaveTextContent("sent to OpenAI to sort into sections");
+    expect(note()).not.toHaveTextContent(/Google/);
+    first.unmount();
+    load.mockResolvedValue({
+      ...EMPTY,
+      ai: { enabled: true, used: 0, cap: 30, service: "Google Gemini" },
+    });
+    renderTab();
+    await region("Get started");
+    expect(note()).toHaveTextContent("Google Gemini");
+    expect(note()).toHaveTextContent(/free tier/);
+  });
+
+  it("offers the import again from the checklist after filling in by hand", async () => {
+    renderTab();
+    await userEvent.click(
+      within(await region("Get started")).getByRole("button", { name: "Fill it in myself" }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Import my CV" }));
+    expect(await region("Get started")).toBeVisible();
+  });
+
   it("leaves the import when the owner opens another view", async () => {
     renderTab();
     await region("Get started");
@@ -1332,7 +1375,11 @@ describe("CvTab import", () => {
     await reviewed();
     await userEvent.click(screen.getByRole("button", { name: "Profile" }));
     expect(screen.queryByRole("region", { name: "Here's what we found" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Back to the CV import" }));
+    // Nothing is on the CV until it is added, so every view says so.
+    expect(
+      screen.getByText(/Your CV import isn't added yet\. Your header, awards, skills/),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Review and add" }));
     expect(await region("Here's what we found")).toBeVisible();
     expect(importPreview).toHaveBeenCalledTimes(1);
   });
@@ -1362,14 +1409,30 @@ describe("CvTab import", () => {
     expect(screen.getByRole("region", { name: "Here's what we found" })).toBeVisible();
   });
 
-  it("puts focus on the review after Back to the CV import", async () => {
+  it("puts focus on the review's heading after Review and add, so it's heard first", async () => {
     importPreview.mockResolvedValue(PREVIEW);
     await reviewed();
     await userEvent.click(screen.getByRole("button", { name: "Profile" }));
-    await userEvent.click(screen.getByRole("button", { name: "Back to the CV import" }));
+    await userEvent.click(screen.getByRole("button", { name: "Review and add" }));
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "Here's what we found" })).toHaveFocus(),
     );
+  });
+
+  it("offers no second import button while a read CV waits", async () => {
+    importPreview.mockResolvedValue(PREVIEW);
+    await reviewed();
+    await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+    expect(screen.getByRole("button", { name: "Review and add" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Import my CV" })).toBeNull();
+  });
+
+  it("keeps the plain way back when no CV was read yet", async () => {
+    renderTab();
+    await region("Get started");
+    await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+    expect(screen.queryByText(/isn't added yet/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Back to the CV import" })).toBeVisible();
   });
 
   it("keeps the panel and shows why when the import fails", async () => {

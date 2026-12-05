@@ -2,7 +2,7 @@
 // server sorts it into sections (importPreview, nothing stored), the owner
 // unticks what she doesn't want, and importApply adds the rest. The PDF
 // itself never leaves the computer.
-import { useContext, useId, useState } from "react";
+import { useContext, useEffect, useId, useState } from "react";
 import { cvApi } from "@/services/api/cv";
 import { readPdfText } from "@/utils/pdfText";
 import type { CvImportApply, CvImportItem, CvImportPreview, CvSection } from "@/types/cv";
@@ -98,13 +98,33 @@ function Check({
   );
 }
 
-export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => void }) {
+export function ImportFlow({
+  state,
+  onDone,
+  onPending,
+}: {
+  state: CvState;
+  onDone: () => void;
+  /** True while a read CV waits for "Add to my CV", so the tab can say so elsewhere. */
+  onPending?: (pending: boolean) => void;
+}) {
   const id = useId();
+  const service = state.data.ai.service || "the AI service";
   const [preview, setPreview] = useState<CvImportPreview | null>(null);
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<"reading" | "adding" | null>(null);
+  // The browser's file box empties itself, so the name is shown while reading.
+  const [fileName, setFileName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const focusLater = useFocusAfterRender();
+  // Told in the same update as the preview, not from an effect: an effect's
+  // extra render would use up a focus request before its target is drawn.
+  const showPreview = (next: CvImportPreview | null) => {
+    setPreview(next);
+    onPending?.(next !== null);
+  };
+  // Leaving the import (adding it, or "Fill it in myself") ends the wait.
+  useEffect(() => () => onPending?.(false), [onPending]);
   const theme = useContext(FinanceThemeContext);
 
   const ticked = (key: string) => !skipped.has(key);
@@ -118,6 +138,7 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
 
   async function read(file: File | undefined) {
     if (!file || busy) return;
+    setFileName(file.name);
     setBusy("reading");
     setError(null);
     let sent = false;
@@ -125,7 +146,7 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
       const text = await readPdfText(file);
       sent = true;
       const found = await cvApi.importPreview(text, state.data.version);
-      setPreview(found);
+      showPreview(found);
       setSkipped(new Set());
       focusLater(() => document.getElementById(`${id}-review`));
     } catch (err) {
@@ -211,13 +232,15 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
           />
           <p id={`${id}-privacy`} className="max-w-prose text-sm" style={muted}>
             The PDF stays on this computer. Your phone number, email address and links are read
-            here; the rest of the text is sent to the AI service (Google Gemini unless set
-            otherwise, whose free tier may use it to improve Google&apos;s products) to sort into
-            sections.
+            here; the rest of the text is sent to {service} to sort into sections.
+            {service === "Google Gemini" &&
+              " Google Gemini's free tier may use it to improve Google's products."}
           </p>
         </div>
         <p role="status" className="mt-3 text-sm" style={muted}>
-          {busy === "reading" ? "Reading your CV. This can take half a minute…" : ""}
+          {busy === "reading"
+            ? `Reading ${fileName || "your CV"}. This can take half a minute…`
+            : ""}
         </p>
         <FormError message={error} />
         <div className="mt-4">
@@ -315,7 +338,7 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
             variant="secondary"
             disabled={busy !== null}
             onClick={() => {
-              setPreview(null);
+              showPreview(null);
               focusLater(() => document.getElementById(`${id}-pdf`));
               setError(null);
             }}

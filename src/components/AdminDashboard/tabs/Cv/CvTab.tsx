@@ -43,6 +43,8 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
   const importStateNow = useRef(importState);
   importStateNow.current = importState;
   const importKept = importing || importState === "aside";
+  // A read CV waiting for "Add to my CV": nothing of it is on the CV yet.
+  const [importPending, setImportPending] = useState(false);
   const views = useRef<HTMLDivElement>(null);
   const focusLater = useFocusAfterRender();
   const show = (next: View, focus?: () => HTMLElement | null) => {
@@ -60,6 +62,11 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
   const open: OpenView = (next, focus) => {
     if (importing) setImportState("aside");
     show(next, focus);
+  };
+
+  const backToImport = (focusSelector: string) => {
+    setImportState("open");
+    focusLater(() => document.querySelector<HTMLElement>(focusSelector));
   };
 
   async function refresh() {
@@ -110,26 +117,59 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
             // Every view stays mounted and only the open one shows, so a form
             // left half-filled is still there when its view opens again.
             <div data-cv-view tabIndex={-1} className="outline-none" ref={views}>
-              {importState === "aside" && (
-                <div className="mb-4">
-                  <Button
-                    onClick={() => {
-                      setImportState("open");
-                      focusLater(() =>
-                        document.querySelector<HTMLElement>("[data-cv-import] h2[tabindex]"),
-                      );
+              {importState === "aside" &&
+                (importPending ? (
+                  <div
+                    className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-4"
+                    style={{
+                      background: "var(--status-pending-bg)",
+                      borderColor: "var(--status-pending-border)",
+                      color: "var(--status-pending-text)",
                     }}
                   >
-                    Back to the CV import
-                  </Button>
-                </div>
-              )}
+                    <p className="text-sm" style={{ color: "var(--text-primary)" }}>
+                      Your CV import isn&apos;t added yet. Your header, awards, skills and the items
+                      it found go on your CV only once you add them.
+                    </p>
+                    <Button
+                      variant="primary"
+                      onClick={() => backToImport("[data-cv-import] h2[tabindex]")}
+                    >
+                      Review and add
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="mb-4">
+                    <Button onClick={() => backToImport("[data-cv-import] h2[tabindex]")}>
+                      Back to the CV import
+                    </Button>
+                  </div>
+                ))}
               <BehindBanner state={state} />
-              {!importing && <Checklist state={state} open={open} />}
+              {!importing && (
+                <Checklist
+                  state={state}
+                  open={open}
+                  // While a read CV waits, the banner's Review and add is the way back.
+                  onImport={
+                    importPending
+                      ? undefined
+                      : () => {
+                          setImportState("open");
+                          focusLater(() =>
+                            document.querySelector<HTMLElement>(
+                              "[data-cv-import] input[type=file]",
+                            ),
+                          );
+                        }
+                  }
+                />
+              )}
               {importKept && (
                 <div data-cv-import hidden={!importing}>
                   <ImportFlow
                     state={state}
+                    onPending={setImportPending}
                     onDone={() => {
                       // An add that lands while the owner is in another view
                       // leaves her there.

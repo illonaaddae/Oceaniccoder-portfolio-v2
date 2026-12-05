@@ -5,6 +5,9 @@ import { SaveButton } from "./SaveButton";
 import ImageUpload from "../../ImageUpload";
 import { getCardClass, getHeadingClass } from "./styles";
 
+/** oceaniccoder.dev/cv: redirects to the published CV (staticwebapp.config.json). */
+const PUBLISHED_CV = "/cv";
+
 interface Props {
   form: AboutForm;
   setForm: React.Dispatch<React.SetStateAction<AboutForm>>;
@@ -77,6 +80,35 @@ export const ResumeSection: React.FC<Props> = ({
         </div>
       </div>
     )}
+
+    {!isReadOnly && (
+      <div className="mb-3">
+        <button
+          type="button"
+          aria-describedby="resume-published-hint"
+          onClick={() => setForm({ ...form, resumeUrl: PUBLISHED_CV })}
+          className={`min-h-11 rounded-lg px-4 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-oceanic-500 ${theme === "dark" ? "bg-oceanic-500/20 text-oceanic-300 hover:bg-oceanic-500/30" : "bg-oceanic-100 text-oceanic-700 hover:bg-oceanic-200"}`}
+        >
+          Use my published CV
+        </button>
+        <p
+          id="resume-published-hint"
+          className={`text-xs mt-1 ${theme === "dark" ? "text-slate-400" : "text-slate-600"}`}
+        >
+          Links your site to the CV you publish from the CV tab, which updates itself. Publish it
+          there first, then press Save CV.
+        </p>
+      </div>
+    )}
+    {/* Always there, so the change is read out when the button sets it. */}
+    <p
+      role="status"
+      className={`text-sm empty:hidden mb-3 ${theme === "dark" ? "text-slate-300" : "text-slate-600"}`}
+    >
+      {form.resumeUrl === PUBLISHED_CV
+        ? "Your site links to your published CV, which updates itself, once you press Save CV. Upload a PDF or paste a link below to use another file instead."
+        : ""}
+    </p>
 
     <ImageUpload
       value={form.resumeUrl}

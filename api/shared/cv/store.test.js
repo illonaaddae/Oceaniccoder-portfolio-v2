@@ -51,12 +51,14 @@ describe("archiveName", () => {
   });
 });
 
+const { containers } = require("./store.js");
+
 describe("createBlobCvStore", () => {
   it("creates the public container for blobs only and the archive private", async () => {
     const { store, calls } = make();
     await store.ensure();
     expect(calls.ensured).toEqual([
-      { containerName: "cv", options: { access: "blob" } },
+      { containerName: "cv-public", options: { access: "blob" } },
       { containerName: "cv-archive", options: undefined },
     ]);
   });
@@ -92,7 +94,7 @@ describe("createBlobCvStore", () => {
     const { store, calls } = make();
     await store.putLatest(Buffer.from("pdf"), 7);
     expect(calls.uploads[0]).toMatchObject({
-      containerName: "cv",
+      containerName: "cv-public",
       blobName: "illona-addae-cv.pdf",
       options: {
         blobHTTPHeaders: {
@@ -105,9 +107,15 @@ describe("createBlobCvStore", () => {
     });
   });
 
+  // Azure container names are 3 to 63 characters: "cv" is refused (OutOfRangeInput).
+  it("uses container names Azure accepts by default", () => {
+    const { latest, archive } = containers({});
+    for (const name of [latest, archive]) expect(name).toMatch(/^[a-z0-9](?:-?[a-z0-9]){2,62}$/);
+  });
+
   it("gives the public URL, following the container setting", () => {
     expect(make().store.latestUrl).toBe(
-      "https://oceaniccodermedia.blob.core.windows.net/cv/illona-addae-cv.pdf",
+      "https://oceaniccodermedia.blob.core.windows.net/cv-public/illona-addae-cv.pdf",
     );
     expect(make({}, { CV_BLOB_CONTAINER: "cv-test" }).store.latestUrl).toBe(
       "https://oceaniccodermedia.blob.core.windows.net/cv-test/illona-addae-cv.pdf",

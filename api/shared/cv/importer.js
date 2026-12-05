@@ -294,8 +294,40 @@ function createImporter({ config, fetch, now = Date.now, deadlineMs = DEADLINE_M
   };
 }
 
+// A first line with any of these is a heading or a job title, not a name.
+const NOT_NAME_WORDS = new Set(
+  (
+    "curriculum vitae resume résumé cv of profile summary professional personal " +
+    "experience work employment history education skills contact details objective " +
+    "about career engineer developer designer manager analyst consultant " +
+    "software senior junior intern student"
+  ).split(" "),
+);
+
+/**
+ * The name on a CV's first line, for when the AI leaves it out: two to five
+ * words of letters, as most CVs open, with no heading or job title word.
+ * Capitals are written the usual way. Anything else gives "", and the owner
+ * types the name herself.
+ */
+function nameFromFirstLine(text) {
+  const first = (text.split(/\r?\n/).find((l) => l.trim()) ?? "")
+    .normalize("NFC")
+    .trim()
+    .replace(/\s+/g, " ");
+  const words = first.split(" ");
+  if (first.length > 60 || words.length < 2 || words.length > 5) return "";
+  if (words.some((w) => NOT_NAME_WORDS.has(w.toLowerCase()))) return "";
+  if (!words.every((w) => /^\p{L}[\p{L}\p{M}.'’-]*$/u.test(w))) return "";
+  if (first !== first.toUpperCase()) return first;
+  return words
+    .map((w) => w.toLowerCase().replace(/(^|[-'’.])\p{L}/gu, (c) => c.toUpperCase()))
+    .join(" ");
+}
+
 module.exports = {
   splitContacts,
+  nameFromFirstLine,
   buildImportMessages,
   parseImport,
   createImporter,

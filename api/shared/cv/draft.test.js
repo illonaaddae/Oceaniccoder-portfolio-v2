@@ -34,6 +34,14 @@ const SUBJECT = {
 };
 
 describe("aiConfig", () => {
+  it("names the AI service from its address, for the import's privacy note", () => {
+    expect(aiConfig({}).service).toBe("Google Gemini");
+    expect(aiConfig({ CV_AI_BASE_URL: "https://api.openai.com/v1/" }).service).toBe("OpenAI");
+    expect(aiConfig({ CV_AI_BASE_URL: "https://ai.example.com/v1" }).service).toBe(
+      "ai.example.com",
+    );
+  });
+
   it("is off without a key", () => {
     expect(aiConfig({}).enabled).toBe(false);
   });
@@ -46,6 +54,7 @@ describe("aiConfig", () => {
       model: "gemini-3.8-flash",
       reasoningEffort: "low",
       cap: 30,
+      service: "Google Gemini",
     });
   });
 
