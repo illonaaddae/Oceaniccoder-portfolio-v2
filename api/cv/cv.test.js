@@ -1309,6 +1309,34 @@ describe("CV import", () => {
     expect(added.every((e) => /^entry\.(education|projects)\.cv-/.test(e.id))).toBe(true);
   });
 
+  it("replaces automatic AI text with the CV's own, but not text she approved", async () => {
+    const t = setup();
+    await t.call({ action: "writeWithAi", id: "entry.projects.p1" });
+    expect(t.repo.docs.get("entry.projects.p1").approved.by).toBe("ai");
+    const res = await t.call(applyBody(await previewed(t)));
+    expect(t.repo.docs.get("entry.projects.p1").approved).toMatchObject({
+      roleLine: "Personal project | Web app",
+      bullets: ["Built a booking flow."],
+    });
+    expect(t.repo.docs.get("entry.projects.p1").approved).not.toHaveProperty("by");
+    expect(res.body.kept).toBe(3);
+  });
+
+  it("keeps a role line without points as a draft", async () => {
+    const importer = vi.fn(async () => {
+      const p = structuredClone(PROPOSAL);
+      p.projects = [
+        { fields: { title: "Brand New Tool" }, text: { roleLine: "Solo | CLI", bullets: [] } },
+      ];
+      return p;
+    });
+    const t = setup({ importer });
+    await t.call(applyBody(await previewed(t)));
+    const tool = entries(t.repo).find((e) => e.fields?.title === "Brand New Tool");
+    expect(tool.approved).toBeNull();
+    expect(tool.draft).toMatchObject({ roleLine: "Solo | CLI", bullets: [] });
+  });
+
   it("replaces a draft waiting for approval with the CV's own text", async () => {
     const t = setup();
     await t.call({ action: "draft", id: "entry.projects.p1" });

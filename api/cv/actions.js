@@ -596,16 +596,24 @@ async function importApply({ repo, sites }, input, now) {
     const own = item.text?.bullets?.length
       ? { roleLine: item.text.roleLine, bullets: item.text.bullets, approvedAt: now.toISOString() }
       : null;
+    // A role line with no points can't be approved text; it waits as a draft.
+    const roleOnly =
+      !own && item.text?.roleLine
+        ? { ...item.text, warnings: [], createdAt: now.toISOString() }
+        : null;
     const existing = item.match && entries.find((e) => e.id === item.match.entryId);
     if (existing) {
-      // Her approved text stays; a draft still waiting is replaced.
-      if (own && !existing.approved) {
+      // Her approved text stays; the AI's own text and a draft still
+      // waiting are replaced.
+      if (own && (!existing.approved || existing.approved.by === "ai")) {
         replace.push(touch(existing, { approved: own, draft: null }, now));
         kept += 1;
+      } else if (roleOnly && !existing.approved && !existing.draft) {
+        replace.push(touch(existing, { draft: roleOnly }, now));
       }
       continue;
     }
-    if (item.match && !own) continue; // A site item with nothing new to add.
+    if (item.match && !own && !roleOnly) continue; // A site item with nothing new to add.
     const entry = newEntry(
       item.match
         ? { id: item.match.entryId, section: item.section, source: item.match.source, show: true }
@@ -619,6 +627,7 @@ async function importApply({ repo, sites }, input, now) {
       now,
     );
     entry.approved = own;
+    entry.draft = roleOnly;
     fresh[item.section].push(entry);
     if (!item.match) added += 1;
     if (own) kept += 1;
