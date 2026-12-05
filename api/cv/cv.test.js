@@ -30,6 +30,8 @@ const PROFILE = {
 };
 
 function setup({ admin = true, docs = [], site = {} } = {}) {
+  const refusal =
+    admin === true ? null : admin === false ? { status: 401, error: "Sign in" } : admin;
   const repo = createFakeCvRepo(docs);
   const records = {
     education: [],
@@ -41,8 +43,7 @@ function setup({ admin = true, docs = [], site = {} } = {}) {
   const sites = vi.fn(async () => structuredClone(records));
   let now = NOW;
   const handler = createHandler({
-    requireAdmin: async () =>
-      admin ? { user: { email: "owner@example.com" } } : { status: 401, error: "Sign in" },
+    requireAdmin: async () => refusal ?? { user: { email: "owner@example.com" } },
     repo: () => repo,
     sites,
     now: () => now,
@@ -83,6 +84,18 @@ describe("/api/cv auth and dispatch", () => {
     for (const action of ["load", "saveProfile", "deleteEntry"]) {
       const res = await call({ action, version: null });
       expect(res.status).toBe(401);
+    }
+    expect(spy).not.toHaveBeenCalled();
+    expect(sites).not.toHaveBeenCalled();
+  });
+
+  it("passes a signed-in non-admin's 403 through, reading nothing", async () => {
+    const { call, repo, sites } = setup({ admin: { status: 403, error: "Not the admin" } });
+    const spy = vi.spyOn(repo, "read");
+    for (const action of ["load", "saveProfile", "saveEntry"]) {
+      const res = await call({ action, version: null });
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe("Not the admin");
     }
     expect(spy).not.toHaveBeenCalled();
     expect(sites).not.toHaveBeenCalled();
@@ -163,6 +176,52 @@ describe("saveProfile", () => {
 });
 
 describe("stale screens", () => {
+  // Each write, given a body that succeeds on a fresh screen. `prepare` runs first.
+  const WRITES = [
+    {
+      action: "saveEntry",
+      body: async () => ({
+        entry: { source: { collection: "journey", id: "j1" }, fields: { location: "Remote" } },
+      }),
+    },
+    {
+      action: "reorder",
+      body: async () => ({ section: "projects", ids: ["entry.projects.p1"] }),
+    },
+    {
+      action: "deleteEntry",
+      body: async (call) => ({
+        id: (
+          await call({
+            action: "saveEntry",
+            entry: { section: "projects", fields: { title: "Ops Suite" } },
+          })
+        ).body.entry.id,
+      }),
+    },
+  ];
+
+  it.each(WRITES)("refuses $action from a stale screen and writes nothing", async (write) => {
+    const { call, repo } = setup();
+    const body = await write.body(call);
+    const stale = (await call({ action: "load" })).body.version;
+    await call({ action: "saveProfile", profile: PROFILE });
+    const before = structuredClone([...repo.docs.values()]);
+    const res = await call({ action: write.action, ...body, version: stale });
+    expect(res.status).toBe(409);
+    expect([...repo.docs.values()]).toEqual(before);
+  });
+
+  it.each(WRITES)("refuses $action with no version and writes nothing", async (write) => {
+    const { call, repo } = setup();
+    const body = await write.body(call);
+    const before = structuredClone([...repo.docs.values()]);
+    const res = await call({ action: write.action, ...body, version: undefined });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/version is missing/);
+    expect([...repo.docs.values()]).toEqual(before);
+  });
+
   it("refuses a write from a screen loaded before another write, and writes nothing", async () => {
     const { call, repo } = setup();
     await call({ action: "saveProfile", profile: PROFILE });
