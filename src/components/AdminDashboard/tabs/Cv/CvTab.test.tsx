@@ -22,6 +22,7 @@ const publish = vi.fn();
 const rollback = vi.fn();
 const setAutoUpdate = vi.fn();
 const openVersion = vi.fn();
+const updatePublic = vi.fn();
 vi.mock("@/utils/pdfText", () => ({ readPdfText: (f: File) => readPdfText(f) }));
 vi.mock("@/services/api/cv", () => ({
   cvApi: {
@@ -41,6 +42,7 @@ vi.mock("@/services/api/cv", () => ({
     rollback: (...args: unknown[]) => rollback(...args),
     setAutoUpdate: (...args: unknown[]) => setAutoUpdate(...args),
     openVersion: (...args: unknown[]) => openVersion(...args),
+    updatePublic: (...args: unknown[]) => updatePublic(...args),
   },
 }));
 
@@ -153,6 +155,7 @@ beforeEach(() => {
     rollback,
     setAutoUpdate,
     openVersion,
+    updatePublic,
   ])
     fn.mockReset().mockResolvedValue({});
   load.mockReset().mockResolvedValue(DATA);
@@ -1229,6 +1232,7 @@ describe("CvTab publish", () => {
     await confirmWith("Publish");
     expect(publish).toHaveBeenCalledWith('"v1"');
     await waitFor(() => expect(announced()).toMatch(/Published version 1/));
+    expect(screen.getByRole("heading", { name: "Public CV" })).toHaveFocus();
   });
 
   it("shows the public link and every version, newest first, the live one marked", async () => {
@@ -1256,6 +1260,7 @@ describe("CvTab publish", () => {
     await waitFor(() =>
       expect(announced()).toMatch(/Rolled back to version 1\. Automatic updates are paused/),
     );
+    expect(screen.getByRole("heading", { name: "Public CV" })).toHaveFocus();
   });
 
   it("pauses and turns automatic updates back on", async () => {
@@ -1263,6 +1268,7 @@ describe("CvTab publish", () => {
     await openPublish();
     await userEvent.click(screen.getByRole("button", { name: "Pause automatic updates" }));
     expect(setAutoUpdate).toHaveBeenCalledWith(false, '"v1"');
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Public CV" })).toHaveFocus());
 
     load.mockResolvedValue({ ...DATA, publish: { ...PUBLISHED, paused: true } });
     await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
@@ -1273,20 +1279,35 @@ describe("CvTab publish", () => {
     expect(setAutoUpdate).toHaveBeenLastCalledWith(true, '"v1"');
   });
 
-  it("opens an old version in a new tab", async () => {
+  it("opens an old version in a tab opened on the click, then points it at the link", async () => {
     load.mockResolvedValue({ ...DATA, publish: PUBLISHED });
     openVersion.mockResolvedValue({ url: "https://media.example.com/cv-archive/v0001.pdf?sig=x" });
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    const open = vi
+      .spyOn(window, "open")
+      .mockReturnValue(tab as unknown as ReturnType<typeof window.open>);
     await openPublish();
     await userEvent.click(screen.getByRole("button", { name: "Open version 1" }));
+    expect(open).toHaveBeenCalledWith("", "_blank");
     await waitFor(() =>
-      expect(open).toHaveBeenCalledWith(
-        "https://media.example.com/cv-archive/v0001.pdf?sig=x",
-        "_blank",
-        "noopener",
-      ),
+      expect(tab.location.href).toBe("https://media.example.com/cv-archive/v0001.pdf?sig=x"),
     );
+    expect(tab.opener).toBeNull();
     expect(openVersion).toHaveBeenCalledWith(1);
+    open.mockRestore();
+  });
+
+  it("closes the new tab and says why when an old version can't be opened", async () => {
+    load.mockResolvedValue({ ...DATA, publish: PUBLISHED });
+    openVersion.mockRejectedValue(new Error("That version doesn't exist."));
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    const open = vi
+      .spyOn(window, "open")
+      .mockReturnValue(tab as unknown as ReturnType<typeof window.open>);
+    await openPublish();
+    await userEvent.click(screen.getByRole("button", { name: "Open version 1" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That version doesn't exist.");
+    expect(tab.close).toHaveBeenCalled();
     open.mockRestore();
   });
 
@@ -1295,12 +1316,16 @@ describe("CvTab publish", () => {
       ...DATA,
       publish: { ...PUBLISHED, behind: { at: "x", message: "Couldn't update the public CV." } },
     });
-    publish.mockResolvedValue({ status: "published", version: 3 });
+    updatePublic.mockResolvedValue({ status: "synced", version: 2 });
     renderTab();
     expect(await screen.findByText("Your public CV is behind.")).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
+    load.mockResolvedValue({ ...DATA, publish: PUBLISHED });
     await userEvent.click(screen.getByRole("button", { name: "Update it now" }));
-    expect(publish).toHaveBeenCalledWith('"v1"');
+    expect(updatePublic).toHaveBeenCalledWith('"v1"');
+    expect(publish).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByText("Your public CV is behind.")).toBeNull());
+    expect(screen.getByRole("heading", { name: "Your CV, step by step" })).toHaveFocus();
   });
 
   it("is behind when the public file is an older version than the live one", async () => {

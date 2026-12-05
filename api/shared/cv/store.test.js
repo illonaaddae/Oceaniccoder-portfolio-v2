@@ -45,6 +45,9 @@ const make = (opts = {}, env = {}) => {
 describe("archiveName", () => {
   it("is the 4-digit version and the UTC date", () => {
     expect(archiveName(7, new Date("2026-12-05T10:00:00Z"))).toBe("v0007-20261205.pdf");
+    expect(archiveName(7, new Date("2026-12-05T10:00:00Z"), "3fa9c1")).toBe(
+      "v0007-20261205-3fa9c1.pdf",
+    );
   });
 });
 

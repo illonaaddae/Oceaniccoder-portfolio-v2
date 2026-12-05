@@ -62,12 +62,14 @@ describe("publishCv", () => {
     const t = setup();
     const out = await manual(t.deps);
     expect(out).toMatchObject({ status: "published", version: 1, pages: 2 });
-    expect(t.store.archive.has("v0001-20261205.pdf")).toBe(true);
+    const file = t.pointer().history[0].file;
+    expect(file).toMatch(/^v0001-20261205-[0-9a-f]{6}\.pdf$/);
+    expect(t.store.archive.has(file)).toBe(true);
     expect(t.store.latest.version).toBe(1);
     expect(t.pointer()).toMatchObject({ current: 1, synced: 1, paused: false, behind: null });
     expect(t.pointer().history[0]).toMatchObject({
       version: 1,
-      file: "v0001-20261205.pdf",
+      file: expect.stringMatching(/^v0001-20261205-/),
       pages: 2,
       trigger: "You published",
       publishedAt: NOW.toISOString(),
@@ -108,7 +110,8 @@ describe("publishCv", () => {
     t.setCompanies(["Harbour Labs", "Coastal Ltd"]);
     await Promise.all([auto(t.deps, "First"), auto(t.deps, "Second")]);
     expect(t.pointer().history.map((h) => h.version)).toEqual([3, 2, 1]);
-    expect(t.store.archive.size).toBe(3);
+    // The losing attempt's copy stays in the private archive, unlisted.
+    for (const h of t.pointer().history) expect(t.store.archive.has(h.file)).toBe(true);
     expect(t.pointer()).toMatchObject({ current: 3, synced: 3 });
     expect(t.store.latest.version).toBe(3);
   });
@@ -200,5 +203,98 @@ describe("publishSummary", () => {
       latestUrl: t.store.latestUrl,
       versions: [{ version: 1 }],
     });
+  });
+});
+
+describe("review fixes", () => {
+  it("a pointer write between archiving and the swap doesn't block later publishes", async () => {
+    const t = setup();
+    await manual(t.deps);
+    const put = t.store.putArchive.bind(t.store);
+    let once = true;
+    t.store.putArchive = async (name, pdf) => {
+      await put(name, pdf);
+      if (once) {
+        once = false;
+        await P.setAutoUpdate(t.deps, { on: true });
+      }
+    };
+    t.setCompanies(["Harbour Labs"]);
+    expect(await auto(t.deps)).toMatchObject({ status: "published", version: 2 });
+    t.setCompanies(["Tidewater Co"]);
+    expect(await manual(t.deps)).toMatchObject({ status: "published", version: 3 });
+    expect(t.pointer()).toMatchObject({ current: 3, synced: 3, behind: null });
+  });
+
+  it("a rollback landing during a rebuild's public write is not silently undone", async () => {
+    const t = setup();
+    await manual(t.deps);
+    t.setCompanies(["Harbour Labs"]);
+    await auto(t.deps);
+    const put = t.store.putLatest.bind(t.store);
+    let rolled = false;
+    t.store.putLatest = async (pdf, version) => {
+      if (version === 3 && !rolled) {
+        rolled = true;
+        await P.rollbackCv(t.deps, { version: 1 });
+      }
+      await put(pdf, version);
+    };
+    t.setCompanies(["Tidewater Co"]);
+    await auto(t.deps);
+    const p = t.pointer();
+    expect(p).toMatchObject({ current: 1, paused: true });
+    // Either the public file is v1, or the pointer knows it isn't.
+    expect(p.synced).toBe(t.store.latest.version);
+    expect(await P.updatePublic(t.deps, { now: NOW })).toMatchObject({ status: "synced" });
+    expect(t.store.latest.version).toBe(1);
+    expect(t.pointer()).toMatchObject({ current: 1, synced: 1, paused: true, behind: null });
+  });
+
+  it("a rollback whose public write fails says so, and Update puts that version out", async () => {
+    const t = setup();
+    await manual(t.deps);
+    t.setCompanies(["Harbour Labs"]);
+    await auto(t.deps);
+    t.store.failLatest = true;
+    await expect(P.rollbackCv(t.deps, { version: 1 })).rejects.toThrow();
+    expect(t.pointer()).toMatchObject({ current: 1, synced: 2, paused: true });
+    t.store.failLatest = false;
+    await P.updatePublic(t.deps, { now: NOW });
+    expect(t.store.latest.version).toBe(1);
+    expect(t.pointer()).toMatchObject({ current: 1, synced: 1, paused: true, behind: null });
+  });
+
+  it("an automatic rebuild that takes too long marks the CV behind and returns", async () => {
+    const t = setup();
+    await manual(t.deps);
+    t.deps.render = () => new Promise(() => {});
+    t.setCompanies(["Harbour Labs"]);
+    const out = await P.autoPublish(t.deps, { trigger: "Edited an item", now: NOW, timeoutMs: 20 });
+    expect(out).toEqual({ status: "failed" });
+    expect(t.pointer().behind).toBeTruthy();
+  });
+
+  it("Update clears a behind flag when nothing changed", async () => {
+    const t = setup();
+    await manual(t.deps);
+    const { doc, etag } = await t.repo.readOne(P.PUBLISH_ID);
+    await t.repo.swap(
+      { ...doc, behind: { at: "x", message: "Couldn't update the public CV." } },
+      etag,
+    );
+    expect(await P.updatePublic(t.deps, { now: NOW })).toMatchObject({ status: "unchanged" });
+    expect(t.pointer().behind).toBeNull();
+  });
+
+  it("a manual publish turns automatic updates back on even when nothing changed", async () => {
+    const t = setup();
+    await manual(t.deps);
+    t.setCompanies(["Harbour Labs"]);
+    await auto(t.deps);
+    await P.rollbackCv(t.deps, { version: 1 });
+    t.setCompanies(["Brightpath Software"]);
+    expect(await manual(t.deps)).toMatchObject({ status: "unchanged", version: 1 });
+    expect(t.pointer().paused).toBe(false);
   });
 });

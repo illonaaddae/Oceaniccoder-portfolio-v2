@@ -23,6 +23,7 @@ const {
   publishCv,
   rollbackCv,
   setAutoUpdate: setAuto,
+  updatePublic: updatePublicCv,
   publishSummary,
 } = require("../shared/cv/publish");
 const { buildMessages } = require("../shared/cv/draft");
@@ -688,6 +689,11 @@ async function publish({ repo, sites, render, store, log }, _input, now) {
   );
 }
 
+/** "Update it now": the live version to the public link, without undoing a rollback. */
+async function updatePublic({ repo, sites, render, store, log }, _input, now) {
+  return updatePublicCv({ repo, sites, render, store, log }, { now });
+}
+
 async function rollback({ repo, store }, input) {
   return rollbackCv({ repo, store }, { version: versionNumber(input) });
 }
@@ -722,5 +728,6 @@ module.exports = {
   publish,
   rollback,
   setAutoUpdate,
+  updatePublic,
   openVersion,
 };

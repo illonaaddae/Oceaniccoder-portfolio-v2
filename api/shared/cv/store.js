@@ -4,7 +4,7 @@
 //
 //   cv/illona-addae-cv.pdf         public read (single blobs, no listing),
 //                                  overwritten on each publish, 5 minute cache
-//   cv-archive/v0007-20261205.pdf  private, written once, never changed
+//   cv-archive/v0007-20261205-3fa9c1.pdf  private, written once, never changed
 
 const { BlobSASPermissions, generateBlobSASQueryParameters } = require("@azure/storage-blob");
 
@@ -18,10 +18,14 @@ const LATEST_HEADERS = {
 /** An archive name that is already taken: another publish got there first. */
 class ArchiveExists extends Error {}
 
-/** `v0007-20261205.pdf`: the version and the UTC day it was published. */
-function archiveName(version, now) {
+/**
+ * `v0007-20261205-3fa9c1.pdf`: the version, the UTC day it was published and
+ * a tag unique to the attempt, so an attempt that lost its pointer swap never
+ * leaves a name a later attempt needs.
+ */
+function archiveName(version, now, tag) {
   const day = now.toISOString().slice(0, 10).replace(/-/g, "");
-  return `v${String(version).padStart(4, "0")}-${day}.pdf`;
+  return `v${String(version).padStart(4, "0")}-${day}${tag ? `-${tag}` : ""}.pdf`;
 }
 
 function containers(env) {

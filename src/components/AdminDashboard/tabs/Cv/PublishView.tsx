@@ -5,7 +5,7 @@ import { useState } from "react";
 import { cvApi } from "@/services/api/cv";
 import type { CvPublishResult, CvVersion } from "@/types/cv";
 import { useConfirm } from "../../ConfirmContext";
-import { Button, Card, FormError, muted, strong } from "../Finance/ui";
+import { Button, Card, FormError, muted, strong, useFocusAfterRender } from "../Finance/ui";
 import { Badge } from "./fields";
 import type { CvState } from "./useCv";
 
@@ -26,13 +26,25 @@ function publishedMessage(result: CvPublishResult): string {
   if (result.status === "published" && result.behind)
     return `Published version ${result.version}, but the public link couldn't be updated. Try Update it now.`;
   if (result.status === "published") return `Published version ${result.version}`;
+  if (result.status === "synced") return `Your public CV now shows version ${result.version}`;
   return "Your public CV is up to date";
 }
 
-/** One request at a time, its error, and the change itself through state.mutate. */
-function useRun(state: CvState) {
+/** A heading made focusable, so focus has somewhere to land after a change. */
+function focusable(el: HTMLElement | null | undefined) {
+  if (el && !el.hasAttribute("tabindex")) el.tabIndex = -1;
+  return el;
+}
+
+/**
+ * One request at a time, its error, and the change itself through
+ * state.mutate. The button pressed often goes once the data reloads, so
+ * `focusAfter` says where keyboard focus goes instead.
+ */
+function useRun(state: CvState, focusAfter: () => HTMLElement | null | undefined) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const focusLater = useFocusAfterRender();
   async function run<T>(
     change: (version: string | null) => Promise<T>,
     done: (result: T) => string,
@@ -44,6 +56,7 @@ function useRun(state: CvState) {
     try {
       const result = await state.mutate(change);
       state.announce(done(result));
+      focusLater(() => focusable(focusAfter()));
     } catch (err) {
       setError(err instanceof Error ? err.message : fallback);
     } finally {
@@ -59,7 +72,13 @@ function useRun(state: CvState) {
  * and the owner can update it when she likes.
  */
 export function BehindBanner({ state }: { state: CvState }) {
-  const { busy, error, run } = useRun(state);
+  // The banner goes once the link is up to date: focus the steps below it.
+  const { busy, error, run } = useRun(
+    state,
+    () =>
+      document.querySelector<HTMLElement>("[data-cv-view] section h2") ??
+      document.querySelector<HTMLElement>("[data-cv-view]"),
+  );
   const p = state.data.publish;
   if (!p || (!p.behind && p.current === p.synced)) return null;
   return (
@@ -78,7 +97,7 @@ export function BehindBanner({ state }: { state: CvState }) {
       <Button
         disabled={busy}
         onClick={() =>
-          void run((v) => cvApi.publish(v), publishedMessage, "Couldn't update the public CV.")
+          void run((v) => cvApi.updatePublic(v), publishedMessage, "Couldn't update the public CV.")
         }
       >
         {busy ? "Updating…" : "Update it now"}
@@ -136,7 +155,9 @@ function VersionItem({
 
 export function PublishView({ state }: { state: CvState }) {
   const confirm = useConfirm();
-  const { busy, error, run } = useRun(state);
+  const { busy, error, run } = useRun(state, () =>
+    document.querySelector<HTMLElement>('[data-view="publish"] h2'),
+  );
   const [openError, setOpenError] = useState<string | null>(null);
   const p = state.data.publish;
 
@@ -169,10 +190,15 @@ export function PublishView({ state }: { state: CvState }) {
 
   async function openVersion(n: number) {
     setOpenError(null);
+    // Opened on the click itself: Safari blocks a tab opened after a request.
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
     try {
       const { url } = await cvApi.openVersion(n);
-      window.open(url, "_blank", "noopener");
+      if (tab) tab.location.href = url;
+      else window.open(url, "_blank", "noopener");
     } catch (err) {
+      tab?.close();
       setOpenError(err instanceof Error ? err.message : "Couldn't open that version.");
     }
   }

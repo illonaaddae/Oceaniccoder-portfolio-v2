@@ -1338,6 +1338,22 @@ describe("Publishing", () => {
     expect(open.body.url).toContain("v0001-");
   });
 
+  it("Update it now puts the live version out and clears behind", async () => {
+    const t = setup({ render: stubRender });
+    await withProfile(t);
+    await t.call({ action: "publish" });
+    t.store.failLatest = true;
+    await t.call({
+      action: "saveProfile",
+      profile: { ...PROFILE, header: { ...PROFILE.header, title: "Lead Engineer" } },
+    });
+    t.store.failLatest = false;
+    const res = await t.call({ action: "updatePublic" });
+    expect(res).toMatchObject({ status: 200, body: { status: "synced", version: 2 } });
+    const { publish } = (await t.call({ action: "load" })).body;
+    expect(publish).toMatchObject({ current: 2, synced: 2, behind: null });
+  });
+
   it("refuses turning automatic updates on or off before publishing", async () => {
     const t = setup({ render: stubRender });
     expect((await t.call({ action: "setAutoUpdate", on: false })).status).toBe(409);

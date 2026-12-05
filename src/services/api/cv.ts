@@ -85,6 +85,8 @@ export const cvApi = {
     call<{ version: number }>("rollback", { number, version }),
   setAutoUpdate: (on: boolean, version: Version) =>
     call<{ paused: boolean }>("setAutoUpdate", { on, version }),
+  /** "Update it now": puts the live version at the public link; a rollback stays. */
+  updatePublic: (version: Version) => call<CvPublishResult>("updatePublic", { version }),
   /** A link to one archived version that works for ten minutes. */
   openVersion: (number: number) => call<{ url: string }>("openVersion", { number }),
 };

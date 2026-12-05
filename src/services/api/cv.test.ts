@@ -110,12 +110,14 @@ describe("cvApi", () => {
     await cvApi.rollback(1, '"v2"');
     await cvApi.setAutoUpdate(true, '"v3"');
     await cvApi.openVersion(2);
+    await cvApi.updatePublic('"v4"');
     const bodies = fetchSpy.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
     expect(bodies).toEqual([
       { action: "publish", version: '"v1"' },
       { action: "rollback", number: 1, version: '"v2"' },
       { action: "setAutoUpdate", on: true, version: '"v3"' },
       { action: "openVersion", number: 2 },
+      { action: "updatePublic", version: '"v4"' },
     ]);
   });
 

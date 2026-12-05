@@ -1122,9 +1122,18 @@ Built as the section above describes, with these details settled in the code:
   swap, so neither can exist without the other.
 - A rebuild runs only when the resolved CV changed: `contentHash` hashes the CV as it would
   print (with the renderer revision), not the PDF bytes, which differ on every render.
-- A new version number is the highest in the history plus one, so a version after a rollback
-  never reuses an archive name. Two rebuilds at once retry up to three times; only the newest
-  version writes the public file.
+- A new version number is the highest in the history plus one. Archive names carry a random
+  tag (`v0007-20261205-3fa9c1.pdf`), so an attempt that loses its pointer swap leaves an unused
+  private file rather than a name the next attempt needs. Two rebuilds at once retry up to three
+  times; only the newest version writes the public file.
+- `synced` always records the version the public file holds, written after each upload. A
+  rollback moves the pointer first and uploads second, so a rebuild running at the same time
+  either stops or shows up as behind; it never silently undoes the rollback.
+- "Update it now" (`updatePublic`) puts the live version at the public link. While paused it
+  does only that, so a rollback stays; otherwise it also publishes any change. A manual publish
+  with nothing changed still clears "behind" and turns automatic updates back on.
+- An automatic rebuild gives up after 20 seconds and marks the CV behind, so a save answers
+  well inside the 45 s proxy limit.
 - When the archive is written but the public file is not, the save still succeeds and the tab
   shows "Your public CV is behind" with Update it now.
 - `/api/cv` rebuilds after `saveProfile`, `saveEntry`, `setShown`, `reorder`, `deleteEntry`,

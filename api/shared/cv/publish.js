@@ -70,19 +70,46 @@ function contentHash(cv) {
 
 const fileOf = (pointer, version) => pointer.history.find((h) => h.version === version)?.file;
 
-async function markSynced(repo, version) {
-  const fresh = await repo.readOne(PUBLISH_ID);
-  // A newer publish has moved on; its own step marks it.
-  if (!fresh || fresh.doc.current !== version) return;
-  await repo.swap({ ...fresh.doc, synced: version, behind: null }, fresh.etag);
+/** Retries a read-then-swap of the pointer when another write got there first. */
+async function withPointer(repo, change) {
+  for (let tries = 0; ; tries += 1) {
+    const fresh = await repo.readOne(PUBLISH_ID);
+    if (!fresh) return;
+    const next = change(fresh.doc);
+    if (!next) return;
+    try {
+      return await repo.swap(next, fresh.etag);
+    } catch (err) {
+      if (err !== STALE || tries >= RETRIES - 1) throw err;
+    }
+  }
+}
+
+/**
+ * Records which version the public file now holds. `synced` always means
+ * that, so when it isn't `current` the tab shows the CV is behind.
+ */
+async function recordSynced(repo, version) {
+  await withPointer(repo, (doc) => ({
+    ...doc,
+    synced: version,
+    behind: version === doc.current ? null : doc.behind,
+  }));
 }
 
 async function markBehind(repo, now) {
-  const fresh = await repo.readOne(PUBLISH_ID);
-  if (!fresh) return;
-  await repo.swap(
-    { ...fresh.doc, behind: { at: now.toISOString(), message: BEHIND_MESSAGE } },
-    fresh.etag,
+  await withPointer(repo, (doc) => ({
+    ...doc,
+    behind: { at: now.toISOString(), message: BEHIND_MESSAGE },
+  }));
+}
+
+/** Clears a stale "behind" and, for the owner's own Publish, unpauses. */
+async function settle(repo, { manual }) {
+  await withPointer(repo, (doc) =>
+    doc.behind || (manual && doc.paused)
+      ? { ...doc, behind: null, paused: manual ? false : doc.paused }
+      : null,
   );
 }
 
@@ -103,17 +130,19 @@ async function attempt({ repo, sites, render, store }, { trigger, manual, now })
 
   if (p && p.doc.hash === hash) {
     const { current } = p.doc;
-    if (p.doc.synced === current) return { status: "unchanged", version: current };
-    // Live already, but the public file never caught up: copy it across.
-    await store.putLatest(await store.readArchive(fileOf(p.doc, current)), current);
-    await markSynced(repo, current);
-    return { status: "synced", version: current };
+    if (p.doc.synced !== current) {
+      // Live already, but the public file never caught up: copy it across.
+      await store.putLatest(await store.readArchive(fileOf(p.doc, current)), current);
+      await recordSynced(repo, current);
+    }
+    await settle(repo, { manual });
+    return { status: p.doc.synced === current ? "unchanged" : "synced", version: current };
   }
 
   const { pdf, pages, warnings } = await render(cv, { creationDate: now });
   // After a rollback the live version isn't the newest, so count from the top.
   const version = Math.max(0, ...(p?.doc.history ?? []).map((h) => h.version)) + 1;
-  const file = archiveName(version, now);
+  const file = archiveName(version, now, crypto.randomBytes(3).toString("hex"));
   await store.ensure();
   try {
     await store.putArchive(file, pdf);
@@ -147,17 +176,20 @@ async function attempt({ repo, sites, render, store }, { trigger, manual, now })
     const latest = await repo.readOne(PUBLISH_ID);
     if (latest?.doc.current !== version) return { status: "published", version, pages, warnings };
     await store.putLatest(pdf, version);
+    // A rollback may have landed meanwhile: record what the file holds, not
+    // what was meant, so a mismatch shows as behind.
+    await recordSynced(repo, version);
   } catch (err) {
     await markBehind(repo, now);
     throw Object.assign(err, {
       published: { status: "published", version, pages, warnings, behind: true },
     });
   }
-  await markSynced(repo, version);
   return { status: "published", version, pages, warnings };
 }
 
 const RETRIES = 3;
+const AUTO_TIMEOUT_MS = 20000;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -182,10 +214,18 @@ async function publishCv(deps, { trigger, manual = false, now }) {
   }
 }
 
-/** A rebuild after a save: never throws, so the save it follows still succeeds. */
-async function autoPublish(deps, { trigger, now }) {
+/**
+ * A rebuild after a save: never throws, so the save it follows still
+ * succeeds, and gives up after `timeoutMs` so the save answers well inside
+ * the 45 s proxy limit. The rebuild may still finish after that.
+ */
+async function autoPublish(deps, { trigger, now, timeoutMs = AUTO_TIMEOUT_MS }) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error("The rebuild took too long.")), timeoutMs);
+  });
   try {
-    return await publishCv(deps, { trigger, manual: false, now });
+    return await Promise.race([publishCv(deps, { trigger, manual: false, now }), timeout]);
   } catch (err) {
     deps.log?.error?.("cv.publish failed", err?.message ?? String(err));
     try {
@@ -194,6 +234,8 @@ async function autoPublish(deps, { trigger, now }) {
       // The log line above is all that is left.
     }
     return { status: "failed" };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -208,16 +250,45 @@ async function pointerOrRefuse(repo) {
  * updates, so the next edit doesn't undo it. History is not rewritten.
  */
 async function rollbackCv({ repo, store }, { version }) {
-  const p = await pointerOrRefuse(repo);
-  const entry = p.doc.history.find((h) => h.version === version);
-  if (!entry) throw new HttpError(404, "That version doesn't exist.");
-  if (version === p.doc.current) throw new HttpError(400, "That version is already live.");
-  await store.putLatest(await store.readArchive(entry.file), version);
-  await repo.swap(
-    { ...p.doc, current: version, synced: version, hash: entry.hash, paused: true, behind: null },
-    p.etag,
-  );
+  let entry;
+  await withPointer(repo, (doc) => {
+    entry = doc.history.find((h) => h.version === version);
+    if (!entry) throw new HttpError(404, "That version doesn't exist.");
+    if (version === doc.current) throw new HttpError(400, "That version is already live.");
+    // The pointer moves first, so a rebuild running now sees it isn't newest.
+    return { ...doc, current: version, hash: entry.hash, paused: true, behind: null };
+  });
+  if (!entry) await pointerOrRefuse(repo);
+  try {
+    await store.putLatest(await store.readArchive(entry.file), version);
+  } catch {
+    await markBehind(repo, new Date()).catch(() => {});
+    throw new HttpError(
+      502,
+      `Rolled back to version ${version}, but the public link couldn't be updated. Try Update it now.`,
+    );
+  }
+  await recordSynced(repo, version);
   return { version };
+}
+
+/**
+ * "Update it now": puts the live version at the public link. While paused it
+ * only does that, so a rollback stays; otherwise it publishes any change too.
+ */
+async function updatePublic(deps, { now }) {
+  const p = await pointerOrRefuse(deps.repo);
+  const { current, synced, paused } = p.doc;
+  if (synced !== current) {
+    await deps.store.putLatest(await deps.store.readArchive(fileOf(p.doc, current)), current);
+    await recordSynced(deps.repo, current);
+    return { status: "synced", version: current };
+  }
+  if (paused) {
+    await settle(deps.repo, { manual: false });
+    return { status: "unchanged", version: current };
+  }
+  return publishCv(deps, { trigger: "You published", manual: true, now });
 }
 
 async function setAutoUpdate({ repo }, { on }) {
@@ -275,6 +346,7 @@ module.exports = {
   autoPublish,
   rollbackCv,
   setAutoUpdate,
+  updatePublic,
   publishSummary,
   refreshAfterSiteChange,
 };
