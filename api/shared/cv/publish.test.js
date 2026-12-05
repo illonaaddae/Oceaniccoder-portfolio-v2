@@ -275,6 +275,48 @@ describe("review fixes", () => {
     expect(t.pointer().behind).toBeTruthy();
   });
 
+  it("doesn't wait long on marking the CV behind when the store is stuck too", async () => {
+    const t = setup();
+    await manual(t.deps);
+    t.deps.render = () => new Promise(() => {});
+    t.repo.swap = () => new Promise(() => {});
+    t.setCompanies(["Harbour Labs"]);
+    const out = await P.autoPublish(t.deps, {
+      trigger: "Edited an item",
+      now: NOW,
+      timeoutMs: 20,
+      behindTimeoutMs: 20,
+    });
+    expect(out).toEqual({ status: "failed" });
+  });
+
+  it("pausing retries when a publish wrote the pointer meanwhile", async () => {
+    const t = setup();
+    await manual(t.deps);
+    const swap = t.repo.swap.bind(t.repo);
+    let raced = false;
+    t.repo.swap = async (doc, etag) => {
+      if (!raced) {
+        raced = true;
+        const fresh = await t.repo.readOne(P.PUBLISH_ID);
+        await swap({ ...fresh.doc, behind: null }, fresh.etag);
+      }
+      return swap(doc, etag);
+    };
+    expect(await P.setAutoUpdate(t.deps, { on: false })).toEqual({ paused: true });
+    expect(t.pointer().paused).toBe(true);
+  });
+
+  it("a failed public write doesn't tag the shared conflict error", async () => {
+    const { STALE } = require("../personal.js");
+    const t = setup();
+    t.store.putLatest = async () => {
+      throw STALE;
+    };
+    expect(await manual(t.deps)).toMatchObject({ status: "published", version: 1, behind: true });
+    expect(STALE.published).toBeUndefined();
+  });
+
   it("Update clears a behind flag when nothing changed", async () => {
     const t = setup();
     await manual(t.deps);

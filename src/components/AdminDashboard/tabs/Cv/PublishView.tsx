@@ -140,7 +140,11 @@ function VersionItem({
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button variant="quiet" label={`Open version ${v.version}`} onClick={onOpen}>
+        <Button
+          variant="quiet"
+          label={`Open version ${v.version} (opens in a new tab)`}
+          onClick={onOpen}
+        >
           Open
         </Button>
         {!live && (
@@ -274,7 +278,7 @@ export function PublishView({ state }: { state: CvState }) {
         <p className="mb-2 text-sm" style={muted}>
           Every published version, newest first. Old versions open for you only.
         </p>
-        <ol aria-label="Published versions">
+        <ol role="list" aria-label="Published versions">
           {p.versions.map((v) => (
             <VersionItem
               key={v.version}

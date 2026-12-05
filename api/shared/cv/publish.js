@@ -181,7 +181,8 @@ async function attempt({ repo, sites, render, store }, { trigger, manual, now })
     await recordSynced(repo, version);
   } catch (err) {
     await markBehind(repo, now);
-    throw Object.assign(err, {
+    // A new object: `err` may be a shared one (STALE) that must stay as it is.
+    throw Object.assign(new Error(err?.message ?? String(err), { cause: err }), {
       published: { status: "published", version, pages, warnings, behind: true },
     });
   }
@@ -190,6 +191,7 @@ async function attempt({ repo, sites, render, store }, { trigger, manual, now })
 
 const RETRIES = 3;
 const AUTO_TIMEOUT_MS = 20000;
+const BEHIND_TIMEOUT_MS = 5000;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -219,7 +221,10 @@ async function publishCv(deps, { trigger, manual = false, now }) {
  * succeeds, and gives up after `timeoutMs` so the save answers well inside
  * the 45 s proxy limit. The rebuild may still finish after that.
  */
-async function autoPublish(deps, { trigger, now, timeoutMs = AUTO_TIMEOUT_MS }) {
+async function autoPublish(
+  deps,
+  { trigger, now, timeoutMs = AUTO_TIMEOUT_MS, behindTimeoutMs = BEHIND_TIMEOUT_MS },
+) {
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new Error("The rebuild took too long.")), timeoutMs);
@@ -228,10 +233,19 @@ async function autoPublish(deps, { trigger, now, timeoutMs = AUTO_TIMEOUT_MS }) 
     return await Promise.race([publishCv(deps, { trigger, manual: false, now }), timeout]);
   } catch (err) {
     deps.log?.error?.("cv.publish failed", err?.message ?? String(err));
+    // Bounded too: if the store is what's stuck, the save still answers.
+    let wait;
     try {
-      await markBehind(deps.repo, now);
+      await Promise.race([
+        markBehind(deps.repo, now),
+        new Promise((resolve) => {
+          wait = setTimeout(resolve, behindTimeoutMs);
+        }),
+      ]);
     } catch {
       // The log line above is all that is left.
+    } finally {
+      clearTimeout(wait);
     }
     return { status: "failed" };
   } finally {
@@ -292,8 +306,8 @@ async function updatePublic(deps, { now }) {
 }
 
 async function setAutoUpdate({ repo }, { on }) {
-  const p = await pointerOrRefuse(repo);
-  await repo.swap({ ...p.doc, paused: !on }, p.etag);
+  await pointerOrRefuse(repo);
+  await withPointer(repo, (doc) => ({ ...doc, paused: !on }));
   return { paused: !on };
 }
 

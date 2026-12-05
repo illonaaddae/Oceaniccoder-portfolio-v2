@@ -87,3 +87,4 @@ module.exports = createHandler({
   now: () => new Date(),
 });
 module.exports.createHandler = createHandler;
+module.exports.AUTO_TRIGGERS = AUTO_TRIGGERS;

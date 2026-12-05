@@ -61,6 +61,13 @@ describe("createBlobCvStore", () => {
     ]);
   });
 
+  it("creates the containers once per instance", async () => {
+    const { store, calls } = make();
+    await store.ensure();
+    await store.ensure();
+    expect(calls.ensured).toHaveLength(2);
+  });
+
   it("writes an archive once, as a PDF", async () => {
     const { store, calls } = make();
     await store.putArchive("v0001-20261205.pdf", Buffer.from("pdf"));
@@ -113,6 +120,7 @@ describe("createBlobCvStore", () => {
     const url = new URL(store.archiveUrl("v0001-x.pdf"));
     expect(url.pathname).toBe("/cv-archive/v0001-x.pdf");
     expect(url.searchParams.get("sp")).toBe("r");
+    expect(url.searchParams.get("spr")).toBe("https");
     expect(url.searchParams.get("sig")).toBeTruthy();
   });
 });

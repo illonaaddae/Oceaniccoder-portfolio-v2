@@ -6,7 +6,11 @@
 //                                  overwritten on each publish, 5 minute cache
 //   cv-archive/v0007-20261205-3fa9c1.pdf  private, written once, never changed
 
-const { BlobSASPermissions, generateBlobSASQueryParameters } = require("@azure/storage-blob");
+const {
+  BlobSASPermissions,
+  SASProtocol,
+  generateBlobSASQueryParameters,
+} = require("@azure/storage-blob");
 
 const LATEST_NAME = "illona-addae-cv.pdf";
 const LATEST_HEADERS = {
@@ -44,11 +48,19 @@ function createBlobCvStore({ service, credential, account, env = process.env } =
   const names = containers(env);
   const latest = service.getContainerClient(names.latest);
   const archive = service.getContainerClient(names.archive);
+  // Once per instance: the containers stay once made. A failure tries again.
+  let ensured = null;
   return {
     latestUrl: latest.getBlockBlobClient(LATEST_NAME).url,
-    async ensure() {
-      await latest.createIfNotExists({ access: "blob" });
-      await archive.createIfNotExists();
+    ensure() {
+      ensured ??= Promise.all([
+        latest.createIfNotExists({ access: "blob" }),
+        archive.createIfNotExists(),
+      ]).catch((err) => {
+        ensured = null;
+        throw err;
+      });
+      return ensured;
     },
     async putArchive(name, pdf) {
       try {
@@ -77,6 +89,7 @@ function createBlobCvStore({ service, credential, account, env = process.env } =
           containerName: names.archive,
           blobName: name,
           permissions: BlobSASPermissions.parse("r"),
+          protocol: SASProtocol.Https,
           startsOn: new Date(Date.now() - 60 * 1000),
           expiresOn: new Date(Date.now() + minutes * 60 * 1000),
         },

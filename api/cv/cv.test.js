@@ -1354,6 +1354,61 @@ describe("Publishing", () => {
     expect(publish).toMatchObject({ current: 2, synced: 2, behind: null });
   });
 
+  it("rebuilds after every action that changes the PDF, and only those", async () => {
+    const { AUTO_TRIGGERS } = await import("./index.js");
+    expect(Object.keys(AUTO_TRIGGERS).sort()).toEqual(
+      [
+        "approveDraft",
+        "deleteEntry",
+        "importApply",
+        "reorder",
+        "saveEntry",
+        "saveProfile",
+        "setShown",
+      ].sort(),
+    );
+  });
+
+  it("refuses a version number that isn't a whole number from 1, and an on that isn't true or false", async () => {
+    const t = setup({ render: stubRender });
+    await withProfile(t);
+    await t.call({ action: "publish" });
+    for (const number of [0, -1, 1.5, "1", undefined]) {
+      expect((await t.call({ action: "rollback", number })).status).toBe(400);
+      expect((await t.call({ action: "openVersion", number })).status).toBe(400);
+    }
+    expect((await t.call({ action: "setAutoUpdate", on: "yes" })).status).toBe(400);
+  });
+
+  it("rolls back through the handler and pauses", async () => {
+    const t = setup({ render: stubRender });
+    await withProfile(t);
+    await t.call({ action: "publish" });
+    await t.call({
+      action: "saveProfile",
+      profile: { ...PROFILE, header: { ...PROFILE.header, title: "Lead Engineer" } },
+    });
+    expect(await t.call({ action: "rollback", number: 1 })).toMatchObject({
+      status: 200,
+      body: { version: 1 },
+    });
+    const { publish } = (await t.call({ action: "load" })).body;
+    expect(publish).toMatchObject({ current: 1, synced: 1, paused: true });
+    expect(t.store.latest.version).toBe(1);
+  });
+
+  it("a manual publish whose public write fails still publishes and says it's behind", async () => {
+    const t = setup({ render: stubRender });
+    await withProfile(t);
+    t.store.failLatest = true;
+    const res = await t.call({ action: "publish" });
+    expect(res).toMatchObject({
+      status: 200,
+      body: { status: "published", version: 1, behind: true },
+    });
+    expect((await t.call({ action: "load" })).body.publish.behind).toBeTruthy();
+  });
+
   it("refuses turning automatic updates on or off before publishing", async () => {
     const t = setup({ render: stubRender });
     expect((await t.call({ action: "setAutoUpdate", on: false })).status).toBe(409);

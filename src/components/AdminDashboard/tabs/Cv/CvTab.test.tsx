@@ -1235,12 +1235,27 @@ describe("CvTab publish", () => {
     expect(screen.getByRole("heading", { name: "Public CV" })).toHaveFocus();
   });
 
+  it("says why a publish failed and keeps focus on the button", async () => {
+    publish.mockRejectedValue(
+      new Error("There is nothing to put on the CV yet. Add your profile first."),
+    );
+    await openPublish();
+    const button = screen.getByRole("button", { name: "Publish my CV" });
+    await userEvent.click(button);
+    await confirmWith("Publish");
+    expect(await screen.findByRole("alert")).toHaveTextContent("nothing to put on the CV yet");
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute("aria-disabled");
+  });
+
   it("shows the public link and every version, newest first, the live one marked", async () => {
     load.mockResolvedValue({ ...DATA, publish: PUBLISHED });
     await openPublish();
     const link = screen.getByRole("link", { name: /Open your public CV/ });
     expect(link.getAttribute("href")).toMatch(/illona-addae-cv\.pdf\?v=2$/);
     const history = screen.getByRole("list", { name: "Published versions" });
+    // Safari drops list semantics from unstyled lists without the role.
+    expect(history).toHaveAttribute("role", "list");
     const items = within(history).getAllByRole("listitem");
     expect(items.map((li) => li.textContent)).toEqual([
       expect.stringMatching(/Version 2.*Live.*2 pages.*Edited a project/),
@@ -1287,7 +1302,9 @@ describe("CvTab publish", () => {
       .spyOn(window, "open")
       .mockReturnValue(tab as unknown as ReturnType<typeof window.open>);
     await openPublish();
-    await userEvent.click(screen.getByRole("button", { name: "Open version 1" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open version 1 (opens in a new tab)" }),
+    );
     expect(open).toHaveBeenCalledWith("", "_blank");
     await waitFor(() =>
       expect(tab.location.href).toBe("https://media.example.com/cv-archive/v0001.pdf?sig=x"),
@@ -1305,9 +1322,17 @@ describe("CvTab publish", () => {
       .spyOn(window, "open")
       .mockReturnValue(tab as unknown as ReturnType<typeof window.open>);
     await openPublish();
-    await userEvent.click(screen.getByRole("button", { name: "Open version 1" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open version 1 (opens in a new tab)" }),
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent("That version doesn't exist.");
     expect(tab.close).toHaveBeenCalled();
+    // A later open that works clears the message.
+    openVersion.mockResolvedValue({ url: "https://media.example.com/cv-archive/v0001.pdf?sig=x" });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open version 1 (opens in a new tab)" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     open.mockRestore();
   });
 
