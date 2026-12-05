@@ -1014,5 +1014,5 @@ guided checklist. The owner picked A. Both get the clarity fixes below.
 - Text sent to the provider is capped at 20,000 characters; `max_tokens` 12,000.
 - One import counts as one draft against `CV_DRAFT_DAILY_CAP`.
 - The CV text minus contact lines goes to the provider (Google free tier may use it to improve
-  its products). The owner accepted that for CV content, which is public once published.
+  its products). To confirm with the owner: CV content is public once published.
 - New dependency: `pdfjs-dist` (Mozilla), admin bundle only, loaded on demand.
