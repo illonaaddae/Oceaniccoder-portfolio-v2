@@ -1160,6 +1160,46 @@ describe("CV import", () => {
     expect((await t.repo.read()).version).toBe(before);
   });
 
+  describe("when the AI leaves out the name", () => {
+    const nameless = (name = "") =>
+      vi.fn(async () => {
+        const p = structuredClone(PROPOSAL);
+        p.header.name = name;
+        return p;
+      });
+    const withFirstLine = (line) => [line, ...CV_TEXT.split("\n").slice(1)].join("\n");
+
+    it("takes the name from the CV's first line, so the profile can be added", async () => {
+      const t = setup({ importer: nameless() });
+      const body = await previewed(t);
+      expect(body.header.name).toBe("Ama Mensah");
+      const res = await t.call(applyBody(body));
+      expect(res.body.profileFilled).toEqual(expect.arrayContaining(["name", "awards", "skills"]));
+    });
+
+    it("writes a capitalised name the usual way", async () => {
+      const t = setup({ importer: nameless() });
+      const res = await t.call({ action: "importPreview", text: withFirstLine("AMA  MENSAH") });
+      expect(res.body.header.name).toBe("Ama Mensah");
+    });
+
+    it.each([
+      ["a heading", "Curriculum Vitae"],
+      ["a phone number", "+233 20 000 0000"],
+      ["a sentence", "Software engineer building apps for clinics, schools and shops"],
+      ["one word", "Resume"],
+    ])("leaves it empty when the first line is %s", async (_kind, line) => {
+      const t = setup({ importer: nameless() });
+      const res = await t.call({ action: "importPreview", text: withFirstLine(line) });
+      expect(res.body.header.name).toBe("");
+    });
+
+    it("keeps the AI's name when it gave one", async () => {
+      const t = setup({ importer: nameless("Ama K. Mensah") });
+      expect((await previewed(t)).header.name).toBe("Ama K. Mensah");
+    });
+  });
+
   it("refuses at the cap without calling the AI", async () => {
     const t = setup({ ai: { enabled: true, cap: 1, model: "m" } });
     await preview(t.call);

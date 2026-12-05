@@ -34,7 +34,7 @@ const {
   examplesFor,
   writeProjectText,
 } = require("../shared/cv/autoText");
-const { splitContacts } = require("../shared/cv/importer");
+const { splitContacts, nameFromFirstLine } = require("../shared/cv/importer");
 const { matchProposal } = require("../shared/cv/importMatch");
 
 const ENTRY_GONE = new HttpError(404, "That CV entry no longer exists. Refresh and try again.");
@@ -507,7 +507,9 @@ async function importPreview({ repo, sites, ai, importer, limiter, log }, input,
   const sources = await sites();
   return {
     header: {
-      name: header.name,
+      // Without a name the profile can't be saved, and with it the awards,
+      // skills and activities the CV gave.
+      name: header.name || nameFromFirstLine(raw),
       title: header.title,
       lines: [header.location, ...lines].filter(Boolean).slice(0, 6),
       links: links.slice(0, 6),
