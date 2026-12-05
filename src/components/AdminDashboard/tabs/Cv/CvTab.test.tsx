@@ -75,6 +75,7 @@ const GONE_CERT = entry({
 });
 
 const DATA: CvData = {
+  ai: { enabled: true, used: 0, cap: 30 },
   profile: PROFILE,
   entries: [HARBOUR, GONE_CERT],
   sources: {
