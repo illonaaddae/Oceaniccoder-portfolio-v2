@@ -587,7 +587,8 @@ async function importApply({ repo, sites }, input, now) {
 
   const create = [];
   const replace = [];
-  const fresh = { education: [], experience: [], projects: [], certifications: [] };
+  // Every CV item, new or already there, in the CV's order per section.
+  const inCvOrder = { education: [], experience: [], projects: [], certifications: [] };
   let added = 0;
   let kept = 0;
   for (const item of matched) {
@@ -602,18 +603,22 @@ async function importApply({ repo, sites }, input, now) {
         ? { ...item.text, warnings: [], createdAt: now.toISOString() }
         : null;
     const existing = item.match && entries.find((e) => e.id === item.match.entryId);
+    // The CV's dates, titles and places win over the site's for the CV.
+    const fields = { ...(existing?.fields ?? {}), ...item.fields };
     if (existing) {
+      const next = { ...existing, fields };
       // Her approved text stays; the AI's own text and a draft still
       // waiting are replaced.
       if (own && (!existing.approved || existing.approved.by === "ai")) {
-        replace.push(touch(existing, { approved: own, draft: null }, now));
+        next.approved = own;
+        next.draft = null;
         kept += 1;
       } else if (roleOnly && !existing.approved && !existing.draft) {
-        replace.push(touch(existing, { draft: roleOnly }, now));
+        next.draft = roleOnly;
       }
+      inCvOrder[item.section].push({ doc: next, existing });
       continue;
     }
-    if (item.match && !own && !roleOnly) continue; // A site item with nothing new to add.
     const entry = newEntry(
       item.match
         ? { id: item.match.entryId, section: item.section, source: item.match.source, show: true }
@@ -622,24 +627,53 @@ async function importApply({ repo, sites }, input, now) {
             section: item.section,
             source: null,
             show: true,
-            fields: item.fields,
           },
       now,
     );
+    entry.fields = fields;
     entry.approved = own;
     entry.draft = roleOnly;
-    fresh[item.section].push(entry);
+    inCvOrder[item.section].push({ doc: entry, existing: null });
     if (!item.match) added += 1;
     if (own) kept += 1;
   }
-  // New entries go above the section's others, in the CV's own order.
-  for (const [section, list] of Object.entries(fresh)) {
+  // A site item the CV leaves out stays off it: an entry saying so means only
+  // items added to the site later show up as new. A section the import found
+  // nothing in is left as it was.
+  for (const [section, list] of Object.entries(inCvOrder)) {
     if (!list.length) continue;
-    if (entries.filter((e) => e.section === section).length + list.length > M.MAX_SECTION_ENTRIES)
-      checkRoom([...entries, ...list], section);
-    const top = topOrder(entries, section);
-    list.forEach((entry, i) => create.push({ ...entry, order: top - 10 * (list.length - i) }));
+    const collection = M.SECTION_COLLECTION[section];
+    for (const record of sources[collection] ?? []) {
+      const id = M.entryIdFor(section, record.$id);
+      if (list.some(({ doc }) => doc.id === id) || entries.some((e) => e.id === id)) continue;
+      const hidden = newEntry(
+        { id, section, source: { collection, id: record.$id }, show: false },
+        now,
+      );
+      create.push({ ...hidden, order: 1_000_000 });
+    }
   }
+  // The CV's items go above the section's others, in the CV's own order.
+  for (const [section, list] of Object.entries(inCvOrder)) {
+    if (!list.length) continue;
+    const others = entries.filter(
+      (e) => e.section === section && !list.some(({ existing }) => existing?.id === e.id),
+    );
+    const fresh = list.filter(({ existing }) => !existing).map(({ doc }) => doc);
+    if (others.length + list.length > M.MAX_SECTION_ENTRIES)
+      checkRoom([...entries, ...fresh], section);
+    const top = topOrder(others, section);
+    list.forEach(({ doc, existing }, i) => {
+      const placed = { ...doc, order: top - 10 * (list.length - 1 - i) };
+      if (!existing) create.push(placed);
+      else if (JSON.stringify(placed) !== JSON.stringify(existing))
+        replace.push({ ...placed, updatedAt: now.toISOString() });
+    });
+  }
+
+  // One batch: these, the profile and the version document.
+  if (create.length + replace.length + 2 > 100)
+    throw new HttpError(400, "That's too much to add at once. Untick some items and try again.");
 
   // A profile needs a name. Without one, from the CV or saved already, the
   // items are still added and the profile waits for the owner to type it.
