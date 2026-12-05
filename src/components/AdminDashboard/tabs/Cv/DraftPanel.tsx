@@ -184,6 +184,8 @@ export function DraftPanel({ row, state }: { row: SectionRow; state: CvState }) 
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't draft that.");
+      // A failed call still used one of today's drafts; show the new count.
+      void state.reload();
     } finally {
       setBusy(false);
     }
@@ -192,7 +194,7 @@ export function DraftPanel({ row, state }: { row: SectionRow; state: CvState }) 
   return (
     <div className="mt-2 space-y-2">
       <div id={draftButtonId(row.id)}>
-        <Button label={`Draft ${row.name} with AI`} disabled={busy} onClick={() => void ask()}>
+        <Button label={`Draft with AI: ${row.name}`} disabled={busy} onClick={() => void ask()}>
           {busy ? "Drafting…" : "Draft with AI"}
         </Button>
       </div>

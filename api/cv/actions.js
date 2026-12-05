@@ -357,9 +357,9 @@ async function draftSubject(entry, id, projects) {
 
 /**
  * Asks the AI for a project's role line and bullets and keeps them as a
- * draft, never as approved text. The day's count goes up in a versioned write
- * before the call, so parallel clicks can't get past the cap: one write wins,
- * the others are refused before they reach the AI. A failed call still
+ * draft, never as approved text. The day's count goes up before the call,
+ * on the counter's own etag, so parallel clicks can't get past the cap: one
+ * write wins, the others are refused before they reach the AI. A failed call still
  * counts. The draft is put on the entry as it is after the call, so changes
  * made meanwhile stay.
  */
@@ -369,20 +369,22 @@ async function draft({ repo, ai, drafter, projects, limiter, log }, input, now) 
   if (!ai?.enabled) throw new HttpError(503, "The AI isn't set up. Add CV_AI_API_KEY in Azure.");
   const id = projectId(input);
 
-  const { docs, version } = await readForWrite(repo, input);
-  const used = usedToday(docs, now);
+  const { docs } = await readForWrite(repo, input);
+  // The counter is written on its own etag, not the CV version, so counting a
+  // draft never makes the owner's open screen stale.
+  const counter = await repo.readOne(M.USAGE_ID);
+  const used = usedToday(counter ? [counter.doc] : [], now);
   if (used >= ai.cap)
     throw new HttpError(
       429,
       `You've used today's ${ai.cap} AI drafts. Write this one by hand or try tomorrow.`,
     );
-  const usage = docs.find((d) => d.id === M.USAGE_ID);
   const counted = { day: dayOf(now), count: used + 1 };
-  await repo.write(
-    usage
-      ? { replace: [touch(usage, counted, now)] }
-      : { create: [stamp({ id: M.USAGE_ID, kind: "usage", ...counted }, now)] },
-    version,
+  await repo.swap(
+    counter
+      ? touch(counter.doc, counted, now)
+      : stamp({ id: M.USAGE_ID, kind: "usage", ...counted }, now),
+    counter?.etag ?? null,
   );
 
   const entries = split(docs).entries;

@@ -779,6 +779,37 @@ describe("AI drafts", () => {
     expect(stored(t.repo)).toMatchObject({ show: false, draft: { roleLine: DRAFT.roleLine } });
   });
 
+  it("keeps an edit sent with the version loaded before the draft", async () => {
+    let t;
+    let before;
+    const drafter = vi.fn(async () => {
+      const res = await t.call({
+        action: "setShown",
+        id: "entry.projects.p1",
+        show: false,
+        version: before,
+      });
+      if (res.status !== 200) throw new Error(`edit refused: ${res.status}`);
+      return structuredClone(DRAFT);
+    });
+    t = setup({ drafter });
+    before = (await t.repo.read()).version;
+    const res = await t.call({ action: "draft", id: "entry.projects.p1", version: before });
+    expect(res.status).toBe(200);
+    expect(stored(t.repo)).toMatchObject({ show: false, draft: { roleLine: DRAFT.roleLine } });
+  });
+
+  it("leaves the CV version alone when the call fails", async () => {
+    const drafter = vi.fn(async () => {
+      throw new HttpError(502, "The AI's answer couldn't be used. Try again.");
+    });
+    const { call, repo } = setup({ drafter });
+    const before = (await repo.read()).version;
+    expect((await call({ action: "draft", id: "entry.projects.p1" })).status).toBe(502);
+    expect((await repo.read()).version).toBe(before);
+    expect(usage(repo).count).toBe(1);
+  });
+
   it("counts a failed call and stores no draft", async () => {
     const drafter = vi.fn(async () => {
       throw new HttpError(503, "The AI didn't answer in time. Try again.");

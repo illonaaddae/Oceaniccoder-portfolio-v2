@@ -125,6 +125,35 @@ function createPersonalRepo({ containerId, versionId, label, container } = {}) {
         .fetchAll();
       return { docs: resources.map(strip), version };
     },
+    /** One record with its own etag, or null. For swap(). */
+    async readOne(id) {
+      const c = await getContainer();
+      try {
+        const { resource } = await c.item(id, SCOPE).read();
+        return resource ? { doc: strip(resource), etag: resource._etag } : null;
+      } catch (err) {
+        if (err?.code === 404) return null;
+        throw err;
+      }
+    },
+    /**
+     * Writes one record on its own etag (from readOne; null creates it),
+     * outside the version: for a counter that must not make the owner's open
+     * screen stale. A changed or already-created record throws STALE.
+     */
+    async swap(doc, etag) {
+      const c = await getContainer();
+      try {
+        if (etag)
+          await c
+            .item(doc.id, SCOPE)
+            .replace(doc, { accessCondition: { type: "IfMatch", condition: etag } });
+        else await c.items.create(doc);
+      } catch (err) {
+        if (err?.code === 412 || err?.code === 409) throw STALE;
+        throw err;
+      }
+    },
     /**
      * Creates, replaces and deletes in one all-or-nothing batch, together with
      * the version bump. A changed version fails the batch (409 "Refresh"), and
@@ -169,19 +198,34 @@ function createPersonalRepo({ containerId, versionId, label, container } = {}) {
  */
 function createFakePersonalRepo(initial = []) {
   const docs = new Map(initial.map((d) => [d.id, structuredClone(d)]));
+  const etags = new Map(initial.map((d) => [d.id, `"e0-${d.id}"`]));
   let version = null;
   let writes = 0;
+  const put = (d) => {
+    docs.set(d.id, structuredClone(d));
+    etags.set(d.id, `"e${(writes += 1)}"`);
+  };
   return {
     docs,
     async read() {
       return { docs: [...docs.values()].map((d) => structuredClone(d)), version };
     },
+    async readOne(id) {
+      return docs.has(id) ? { doc: structuredClone(docs.get(id)), etag: etags.get(id) } : null;
+    },
+    async swap(doc, etag) {
+      if ((etag ?? null) !== (etags.get(doc.id) ?? null)) throw STALE;
+      put(doc);
+    },
     async write({ create = [], replace = [], remove = [] }, expected) {
       if (expected !== version) throw STALE;
       if (create.some((d) => docs.has(d.id))) throw CONFLICT;
       if (replace.some((d) => !docs.has(d.id)) || remove.some((id) => !docs.has(id))) throw GONE;
-      for (const d of [...create, ...replace]) docs.set(d.id, structuredClone(d));
-      for (const id of remove) docs.delete(id);
+      for (const d of [...create, ...replace]) put(d);
+      for (const id of remove) {
+        docs.delete(id);
+        etags.delete(id);
+      }
       writes += 1;
       version = `"v${writes}"`;
     },

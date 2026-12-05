@@ -599,7 +599,7 @@ describe("CvTab AI drafts", () => {
     const projects = await region("Projects and research");
     expect(within(projects).getByText("AI drafts today: 0 of 30")).toBeInTheDocument();
     const button = within(row(projects, "Clinic Scheduler")).getByRole("button", {
-      name: "Draft Clinic Scheduler with AI",
+      name: "Draft with AI: Clinic Scheduler",
     });
     await userEvent.click(button);
     expect(draft).toHaveBeenCalledWith("entry.projects.p1", '"v1"');
@@ -617,6 +617,22 @@ describe("CvTab AI drafts", () => {
     expect(
       await screen.findByRole("region", { name: "AI draft for Clinic Scheduler" }),
     ).toBeInTheDocument();
+  });
+
+  it("reloads after a failed draft so the count and version are current", async () => {
+    draft.mockRejectedValue(new Error("The AI's answer couldn't be used. Try again."));
+    renderTab();
+    const projects = await region("Projects and research");
+    load.mockResolvedValue({ ...DATA, version: '"v2"', ai: { enabled: true, used: 1, cap: 30 } });
+    await userEvent.click(
+      within(row(projects, "Clinic Scheduler")).getByRole("button", {
+        name: "Draft with AI: Clinic Scheduler",
+      }),
+    );
+    expect(await within(projects).findByRole("alert")).toHaveTextContent(
+      "The AI's answer couldn't be used. Try again.",
+    );
+    expect(await within(projects).findByText("AI drafts today: 1 of 30")).toBeInTheDocument();
   });
 
   it("offers no drafting when AI is off", async () => {
@@ -707,7 +723,7 @@ describe("CvTab AI drafts", () => {
     const projects = await region("Projects and research");
     await userEvent.click(
       within(row(projects, "Clinic Scheduler")).getByRole("button", {
-        name: "Draft Clinic Scheduler with AI",
+        name: "Draft with AI: Clinic Scheduler",
       }),
     );
     expect(await within(row(projects, "Clinic Scheduler")).findByRole("alert")).toHaveTextContent(

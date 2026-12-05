@@ -52,3 +52,36 @@ describe("getPersonalContainer", () => {
     expect(create).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("createPersonalRepo swap", () => {
+  const { createPersonalRepo, STALE } = require("./personal");
+  function repoWith({ replace = vi.fn(async () => ({})), create = vi.fn(async () => ({})) } = {}) {
+    const container = { item: vi.fn(() => ({ replace })), items: { create } };
+    const repo = createPersonalRepo({ versionId: "v", label: "test", container: () => container });
+    return { repo, replace, create };
+  }
+
+  it("replaces on the record's own etag", async () => {
+    const { repo, replace } = repoWith();
+    await repo.swap({ id: "c", count: 2 }, '"e1"');
+    expect(replace).toHaveBeenCalledWith(
+      { id: "c", count: 2 },
+      { accessCondition: { type: "IfMatch", condition: '"e1"' } },
+    );
+  });
+
+  it("creates when there is no etag", async () => {
+    const { repo, create } = repoWith();
+    await repo.swap({ id: "c", count: 1 }, null);
+    expect(create).toHaveBeenCalledWith({ id: "c", count: 1 });
+  });
+
+  it.each([412, 409])("turns a %i into STALE", async (code) => {
+    const fail = vi.fn(async () => {
+      throw Object.assign(new Error("x"), { code });
+    });
+    const { repo } = repoWith({ replace: fail, create: fail });
+    await expect(repo.swap({ id: "c" }, '"e1"')).rejects.toBe(STALE);
+    await expect(repo.swap({ id: "c" }, null)).rejects.toBe(STALE);
+  });
+});
