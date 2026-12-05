@@ -133,9 +133,23 @@ export interface CvSources {
 }
 
 export interface CvWarning {
-  code: "no-profile" | "orphan" | "waiting-for-approval";
+  /** From the join (load and preview), or from the page layout (preview only). */
+  code:
+    | "no-profile"
+    | "orphan"
+    | "waiting-for-approval"
+    | "header-overflow"
+    | "link-scheme"
+    | "overflow"
+    | "pages";
   entryId: string | null;
   message: string;
+}
+
+export interface CvSectionItem {
+  id: string;
+  show: boolean;
+  orphan: boolean;
 }
 
 export interface CvData {
@@ -143,10 +157,23 @@ export interface CvData {
   profile: CvProfile | null;
   entries: CvEntry[];
   sources: CvSources;
+  /**
+   * Each section in CV order, shown or not, then its orphans (entries whose
+   * site item is gone). `id` is an entry id, or for a site item with no entry
+   * yet the id its entry would get. `reorder` takes these ids.
+   */
+  sections: Record<CvSection, CvSectionItem[]>;
   warnings: CvWarning[];
   /**
    * The store version this data was read at, sent back with every write so a
    * write from a screen that is behind is refused. Null before the first write.
    */
   version: string | null;
+}
+
+/** A CV built as it would publish now, not stored anywhere. */
+export interface CvPreview {
+  pdfBase64: string;
+  pages: number;
+  warnings: CvWarning[];
 }
