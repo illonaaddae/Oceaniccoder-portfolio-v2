@@ -16,7 +16,15 @@ const { newId } = require("../shared/cosmos");
 const { readForWrite: readVersioned, stamp } = require("../shared/personal");
 const M = require("../shared/cv/model");
 const { resolveCv, sectionItems, shownByDefault } = require("../shared/cv/resolve");
-const { split, hasContent } = require("../shared/cv/publish");
+const {
+  split,
+  hasContent,
+  PUBLISH_ID,
+  publishCv,
+  rollbackCv,
+  setAutoUpdate: setAuto,
+  publishSummary,
+} = require("../shared/cv/publish");
 const { buildMessages } = require("../shared/cv/draft");
 const { splitContacts } = require("../shared/cv/importer");
 const { matchProposal } = require("../shared/cv/importMatch");
@@ -97,10 +105,11 @@ function logLine(log, level, message) {
   else if (typeof log === "function") log(message);
 }
 
-async function load({ repo, sites, ai }, _input, now) {
+async function load({ repo, sites, ai, store: files }, _input, now) {
   const [{ docs, version }, sources] = await Promise.all([repo.read(), sites()]);
   const store = split(docs);
   const { warnings } = resolveCv(store, sources);
+  const pointer = docs.find((d) => d.id === PUBLISH_ID) ?? null;
   return {
     ai: { enabled: Boolean(ai?.enabled), used: usedToday(docs, now), cap: ai?.cap ?? 0 },
     profile: store.profile,
@@ -108,6 +117,7 @@ async function load({ repo, sites, ai }, _input, now) {
     sources,
     sections: sectionLists(store.entries, sources),
     warnings,
+    publish: pointer && files ? publishSummary(pointer, files) : null,
     version,
   };
 }
@@ -663,6 +673,39 @@ async function preview({ repo, sites, render }, _input, now) {
   };
 }
 
+/** A version number from the request: a positive whole number, or 400. */
+function versionNumber(input) {
+  const n = input.number;
+  if (!Number.isInteger(n) || n < 1) throw new HttpError(400, "Choose a version.");
+  return n;
+}
+
+/** Publish now (also "Update it now"): turns automatic updates on. */
+async function publish({ repo, sites, render, store, log }, _input, now) {
+  return publishCv(
+    { repo, sites, render, store, log },
+    { trigger: "You published", manual: true, now },
+  );
+}
+
+async function rollback({ repo, store }, input) {
+  return rollbackCv({ repo, store }, { version: versionNumber(input) });
+}
+
+async function setAutoUpdate({ repo }, input) {
+  if (typeof input.on !== "boolean") throw new HttpError(400, "Say on or off.");
+  return setAuto({ repo }, { on: input.on });
+}
+
+/** A short-lived link to one archived version, for the owner only. */
+async function openVersion({ repo, store }, input) {
+  const number = versionNumber(input);
+  const pointer = (await repo.readOne(PUBLISH_ID))?.doc;
+  const entry = pointer?.history.find((h) => h.version === number);
+  if (!entry) throw new HttpError(404, "That version doesn't exist.");
+  return { url: await store.archiveUrl(entry.file) };
+}
+
 module.exports = {
   load,
   saveProfile,
@@ -676,4 +719,8 @@ module.exports = {
   discardDraft,
   importPreview,
   importApply,
+  publish,
+  rollback,
+  setAutoUpdate,
+  openVersion,
 };

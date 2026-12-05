@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 const { createHandler } = await import("./index.js");
 const { createFakeCvRepo } = await import("../shared/cv/repo.js");
 const { renderCv } = await import("../shared/cv/render.js");
+const { createFakeCvStore } = await import("../shared/cv/store.js");
 // Required, not imported, so it is the same HttpError class the handler checks.
 const { HttpError } = createRequire(import.meta.url)("../shared/http.js");
 
@@ -104,6 +105,7 @@ function setup({
   drafter = vi.fn(async () => structuredClone(DRAFT)),
   projects = vi.fn(async () => structuredClone(SITE_PROJECT)),
   importer = vi.fn(async () => structuredClone(PROPOSAL)),
+  store = createFakeCvStore(),
 } = {}) {
   const refusal =
     admin === true ? null : admin === false ? { status: 401, error: "Sign in" } : admin;
@@ -126,6 +128,7 @@ function setup({
     drafter: () => drafter,
     importer: () => importer,
     projects,
+    store: () => store,
     now: () => now,
   });
   // Like a client that has just loaded: a write without its own `version`
@@ -139,6 +142,7 @@ function setup({
   };
   return {
     repo,
+    store,
     sites,
     records,
     call,
@@ -193,7 +197,7 @@ describe("/api/cv auth and dispatch", () => {
   it("rejects unknown actions, including inherited object keys", async () => {
     const { call } = setup();
     expect((await call({ action: "toString" })).status).toBe(400);
-    expect((await call({ action: "publish" })).status).toBe(400);
+    expect((await call({ action: "unpublish" })).status).toBe(400);
     expect((await call({ action: "draft" })).status).toBe(400);
   });
 
@@ -226,6 +230,7 @@ describe("load", () => {
         expect.objectContaining({ code: "no-profile" }),
         expect.objectContaining({ code: "waiting-for-approval", entryId: "entry.projects.p1" }),
       ],
+      publish: null,
       version: null,
     });
   });
@@ -1271,5 +1276,80 @@ describe("CV import", () => {
       ],
     });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("Publishing", () => {
+  const stubRender = vi.fn(async () => ({ pdf: Buffer.from("%PDF-stub"), pages: 2, warnings: [] }));
+  const withProfile = async (t) => t.call({ action: "saveProfile", profile: PROFILE });
+  const versions = async (t) => (await t.call({ action: "load" })).body.publish?.versions ?? [];
+
+  it("publishes by hand and load shows the version and the public link", async () => {
+    const t = setup({ render: stubRender });
+    await withProfile(t);
+    const res = await t.call({ action: "publish" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: "published", version: 1 });
+    const { publish } = (await t.call({ action: "load" })).body;
+    expect(publish).toMatchObject({ current: 1, synced: 1, latestUrl: t.store.latestUrl });
+    expect(publish.versions).toHaveLength(1);
+  });
+
+  it("rebuilds after a change once published, named by what changed", async () => {
+    const t = setup({ render: stubRender });
+    await withProfile(t);
+    await t.call({ action: "publish" });
+    expect(
+      (await t.call({ action: "setShown", id: "entry.experience.j1", show: false })).status,
+    ).toBe(200);
+    const list = await versions(t);
+    expect(list[0]).toMatchObject({ version: 2, trigger: "Showed or hid an item" });
+  });
+
+  it("writes nothing to Blob before the first publish", async () => {
+    const t = setup({ render: stubRender });
+    await withProfile(t);
+    await t.call({ action: "setShown", id: "entry.experience.j1", show: false });
+    expect(t.store.archive.size).toBe(0);
+    expect((await t.call({ action: "load" })).body.publish).toBeNull();
+  });
+
+  it("keeps the save when the public file can't be written, and says it's behind", async () => {
+    const t = setup({ render: stubRender });
+    await withProfile(t);
+    await t.call({ action: "publish" });
+    t.store.failLatest = true;
+    const res = await t.call({
+      action: "saveProfile",
+      profile: { ...PROFILE, header: { ...PROFILE.header, title: "Lead Engineer" } },
+    });
+    expect(res.status).toBe(200);
+    expect((await t.call({ action: "load" })).body.publish.behind).toBeTruthy();
+  });
+
+  it("refuses rolling back the live version and opening a missing one", async () => {
+    const t = setup({ render: stubRender });
+    await withProfile(t);
+    await t.call({ action: "publish" });
+    expect((await t.call({ action: "rollback", number: 1 })).status).toBe(400);
+    expect((await t.call({ action: "openVersion", number: 9 })).status).toBe(404);
+    const open = await t.call({ action: "openVersion", number: 1 });
+    expect(open.status).toBe(200);
+    expect(open.body.url).toContain("v0001-");
+  });
+
+  it("refuses turning automatic updates on or off before publishing", async () => {
+    const t = setup({ render: stubRender });
+    expect((await t.call({ action: "setAutoUpdate", on: false })).status).toBe(409);
+  });
+
+  it("doesn't rebuild for drafting or discarding", async () => {
+    const t = setup({ render: stubRender });
+    await withProfile(t);
+    await t.call({ action: "publish" });
+    t.records.journey = [{ ...JOB, company: "Harbour Labs" }];
+    await t.call({ action: "draft", id: "entry.projects.p1" });
+    await t.call({ action: "discardDraft", id: "entry.projects.p1" });
+    expect(await versions(t)).toHaveLength(1);
   });
 });

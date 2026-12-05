@@ -9,7 +9,20 @@ const { aiConfig, createDrafter } = require("../shared/cv/draft");
 const { createImporter } = require("../shared/cv/importer");
 const { createRateLimiter } = require("../shared/rateLimit");
 const { renderCv } = require("../shared/cv/render");
+const { createBlobCvStore } = require("../shared/cv/store");
+const { autoPublish } = require("../shared/cv/publish");
 const actions = require("./actions");
+
+/** Actions that change what the PDF shows, and how its history names them. */
+const AUTO_TRIGGERS = {
+  saveProfile: "Edited your profile",
+  saveEntry: "Edited an item",
+  setShown: "Showed or hid an item",
+  reorder: "Reordered a section",
+  deleteEntry: "Deleted an item",
+  approveDraft: "Approved CV text",
+  importApply: "Imported your CV",
+};
 
 function createHandler(deps) {
   // Per instance: stops double clicks; the daily cap is the durable limit.
@@ -24,9 +37,13 @@ function createHandler(deps) {
       const { action, ...input } = readJson(req);
       const fn = Object.prototype.hasOwnProperty.call(actions, action) ? actions[action] : null;
       if (!fn) return send(context, 400, { error: `Unknown action: ${String(action)}` });
+      const repo = deps.repo();
+      const store = deps.store();
+      const now = deps.now();
       const body = await fn(
         {
-          repo: deps.repo(),
+          repo,
+          store,
           sites: deps.sites,
           render: deps.render,
           ai: deps.ai,
@@ -37,8 +54,15 @@ function createHandler(deps) {
           log: context.log,
         },
         input,
-        deps.now(),
+        now,
       );
+      if (Object.prototype.hasOwnProperty.call(AUTO_TRIGGERS, action)) {
+        // Never throws: the save above already happened.
+        await autoPublish(
+          { repo, sites: deps.sites, render: deps.render, store, log: context.log },
+          { trigger: AUTO_TRIGGERS[action], now },
+        );
+      }
       return send(context, 200, body);
     } catch (err) {
       return handleError(context, err, "cv");
@@ -47,11 +71,13 @@ function createHandler(deps) {
 }
 
 let repo;
+let store;
 let drafter;
 let importer;
 module.exports = createHandler({
   requireAdmin,
   repo: () => (repo ??= createCosmosCvRepo()),
+  store: () => (store ??= createBlobCvStore()),
   sites: createSiteReader(),
   render: renderCv,
   ai: aiConfig(),
