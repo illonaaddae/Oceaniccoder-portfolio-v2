@@ -16,6 +16,7 @@ const { newId } = require("../shared/cosmos");
 const { readForWrite: readVersioned, stamp } = require("../shared/personal");
 const M = require("../shared/cv/model");
 const { resolveCv, sectionItems, shownByDefault } = require("../shared/cv/resolve");
+const { split, hasContent } = require("../shared/cv/publish");
 const { buildMessages } = require("../shared/cv/draft");
 const { splitContacts } = require("../shared/cv/importer");
 const { matchProposal } = require("../shared/cv/importMatch");
@@ -28,13 +29,6 @@ const SITE_ITEM_GONE = new HttpError(
 
 function readForWrite(repo, input) {
   return readVersioned(repo, input, "CV");
-}
-
-function split(docs) {
-  return {
-    profile: docs.find((d) => d.kind === "profile" && d.id === M.PROFILE_ID) ?? null,
-    entries: docs.filter((d) => d.kind === "entry"),
-  };
 }
 
 function touch(doc, fields, now) {
@@ -645,20 +639,6 @@ async function importApply({ repo, sites }, input, now) {
 // A 3-page CV with subset fonts is well under 200 KB. The cap keeps a runaway
 // render from sending megabytes of base64 through the SWA proxy.
 const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
-
-const CV_LISTS = [
-  "education",
-  "awards",
-  "experience",
-  "projects",
-  "certifications",
-  "coCurricular",
-  "skills",
-];
-
-function hasContent(cv) {
-  return Boolean(cv.header.name.trim()) || CV_LISTS.some((list) => cv[list].length > 0);
-}
 
 /**
  * Builds the CV as it would publish now, without storing it: the store and
