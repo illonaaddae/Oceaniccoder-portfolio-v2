@@ -72,7 +72,7 @@ export function Checklist({
 }: {
   state: CvState;
   open: OpenView;
-  /** Opens the CV import again, offered while the header is empty. */
+  /** Opens the CV import: offered always, so an updated PDF can be imported again. */
   onImport?: () => void;
 }) {
   const id = useId();
@@ -91,19 +91,20 @@ export function Checklist({
           label="Your header"
           status={named ? "Done" : "To do"}
           extra={
-            !named &&
             onImport && (
               <>
-                <span className="text-sm" style={muted}>
-                  or
-                </span>
+                {!named && (
+                  <span className="text-sm" style={muted}>
+                    or
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={onImport}
                   className={`min-h-11 rounded text-left text-sm font-semibold underline underline-offset-4 ${focusRing(theme)}`}
                   style={strong}
                 >
-                  Import my CV
+                  {named ? "Import my CV again" : "Import my CV"}
                 </button>
               </>
             )

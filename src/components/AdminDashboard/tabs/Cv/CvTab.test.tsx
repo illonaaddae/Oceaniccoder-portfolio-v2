@@ -1263,6 +1263,14 @@ describe("CvTab import", () => {
     expect(await region("Get started")).toBeVisible();
   });
 
+  it("offers to import the CV again once the header is filled", async () => {
+    load.mockResolvedValue(DATA);
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Import my CV again" }));
+    expect(await region("Get started")).toBeVisible();
+    await waitFor(() => expect(screen.getByLabelText("Import my current CV (PDF)")).toHaveFocus());
+  });
+
   it("leaves the import when the owner opens another view", async () => {
     renderTab();
     await region("Get started");
