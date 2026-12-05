@@ -46,14 +46,30 @@ const SITE_TRIGGER = {
 };
 const VERB = { POST: "Added", PATCH: "Edited", DELETE: "Deleted" };
 
-/** After a successful write: rebuild the public CV. The save stands either way. */
-async function refreshCv(context, method, collection) {
-  if (!Object.hasOwn(SITE_TRIGGER, collection)) return;
+/**
+ * The CV change a write makes: the history's name for it and, for a project
+ * or its case study, the project whose CV text the AI should write first.
+ * Deleting a project asks for no text: its entry goes with it.
+ */
+function cvChange(method, collection, row) {
+  if (collection === "project_case_studies")
+    return { trigger: "Edited a project", projectId: row?.projectId };
+  if (!Object.hasOwn(SITE_TRIGGER, collection)) return null;
+  const trigger = `${VERB[method]} ${SITE_TRIGGER[collection]}`;
+  if (collection === "projects" && method !== "DELETE") return { trigger, projectId: row?.id };
+  return { trigger };
+}
+
+/** After a successful write: update the public CV. The save stands either way. */
+async function refreshCv(context, method, collection, row) {
+  const change = cvChange(method, collection, row);
+  if (!change) return;
   try {
-    await autoPublisher.refreshAfterSiteChange(
-      `${VERB[method]} ${SITE_TRIGGER[collection]}`,
-      context.log,
-    );
+    if (change.projectId)
+      await autoPublisher.refreshAfterSiteChange(change.trigger, context.log, {
+        projectId: change.projectId,
+      });
+    else await autoPublisher.refreshAfterSiteChange(change.trigger, context.log);
   } catch (err) {
     context.log.error("cv.publish failed", err?.message ?? String(err));
   }
@@ -102,7 +118,7 @@ module.exports = async function (context, req) {
         collection === "invoices"
           ? await createStandaloneInvoice(container, createCosmosLocks(db), doc)
           : (await container.items.create(doc)).resource;
-      await refreshCv(context, "POST", collection);
+      await refreshCv(context, "POST", collection, resource);
       return reply(context, 201, fromCosmos(resource));
     }
 
@@ -130,13 +146,13 @@ module.exports = async function (context, req) {
       const { resource } = await item.replace(updated, {
         accessCondition: { type: "IfMatch", condition: existing._etag },
       });
-      await refreshCv(context, "PATCH", collection);
+      await refreshCv(context, "PATCH", collection, resource);
       return reply(context, 200, fromCosmos(resource));
     }
 
     if (req.method === "DELETE") {
       await item.delete();
-      await refreshCv(context, "DELETE", collection);
+      await refreshCv(context, "DELETE", collection, existing);
       return reply(context, 204);
     }
 

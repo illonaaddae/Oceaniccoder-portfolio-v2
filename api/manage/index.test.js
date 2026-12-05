@@ -347,6 +347,51 @@ describe("/api/manage", () => {
       ]);
     });
 
+    it("asks for the saved project's CV text, but not on delete", async () => {
+      useContainer([project]);
+      await call("POST", { collection: "projects", headers: json, body: { title: "New" } });
+      await call("PATCH", {
+        collection: "projects",
+        id: "p1",
+        headers: json,
+        body: { title: "R" },
+      });
+      await call("DELETE", { collection: "projects", id: "p1" });
+      const [added, edited, deleted] = refresh.mock.calls.map((c) => c[2]);
+      expect(added).toEqual({ projectId: expect.any(String) });
+      expect(added.projectId).not.toBe("p1");
+      expect(edited).toEqual({ projectId: "p1" });
+      expect(deleted).toBeUndefined();
+    });
+
+    it("a case study change rewrites its project's CV text, named as a project edit", async () => {
+      const study = { id: "c1", projectId: "p1", challenge: "Queues.", _etag: "e" };
+      useContainer([study]);
+      await call("POST", {
+        collection: "project_case_studies",
+        headers: json,
+        body: { projectId: "p2", challenge: "Paper." },
+      });
+      await call("PATCH", {
+        collection: "project_case_studies",
+        id: "c1",
+        headers: json,
+        body: { challenge: "Long queues." },
+      });
+      await call("DELETE", { collection: "project_case_studies", id: "c1" });
+      expect(refresh.mock.calls).toEqual([
+        ["Edited a project", expect.anything(), { projectId: "p2" }],
+        ["Edited a project", expect.anything(), { projectId: "p1" }],
+        ["Edited a project", expect.anything(), { projectId: "p1" }],
+      ]);
+    });
+
+    it("gives jobs, degrees and certificates no project", async () => {
+      useContainer([project]);
+      await call("PATCH", { collection: "journey", id: "p1", headers: json, body: { title: "R" } });
+      expect(refresh.mock.calls[0][2]).toBeUndefined();
+    });
+
     it("names jobs, degrees and certificates", async () => {
       useContainer([project]);
       for (const collection of ["journey", "education", "certifications"]) {
