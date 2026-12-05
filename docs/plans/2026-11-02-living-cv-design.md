@@ -1144,3 +1144,71 @@ Built as the section above describes, with these details settled in the code:
   lasts ten minutes.
 - The public link carries `?v=<current>` in the admin so a cached older copy isn't shown; the
   file itself is cached for five minutes.
+
+## Automatic project text (PR 5b), owner approval 2026-12-05
+
+### Why
+
+The owner wants the CV to follow her site with no manual step. Jobs, degrees and certificates
+already do, but a project only goes on the CV once it has approved text (a role line and
+bullets). So every new project waited as "Needs CV text" until she drafted and approved it.
+
+### Decisions (owner, 2026-12-05)
+
+- When a project is saved, the AI writes its CV text from that project's own details, and the
+  text goes live with no approval step. She picked this over "use the site summary as is" and
+  over "AI writes it, I approve".
+- A project whose text she wrote or approved herself is never rewritten.
+- A one-time button writes the text for the projects she already has.
+- AI-written text is labelled "Written by AI" in the CV tab until she edits it or marks it
+  checked.
+
+### Approaches
+
+- **A. Write the text in the save that changed the project (chosen).** `/api/manage` already
+  rebuilds the CV after a project save, so the text is written just before that rebuild, and
+  the new project appears in the same save. Costs: the AI call is on the save path, so it gets
+  a short deadline; the save itself never fails because of it.
+- **B. Write the text during every rebuild for any project missing it.** One code path, but a
+  rebuild could make up to 16 AI calls, too slow for the 45 s limit.
+- **C. A scheduled job.** Nothing in this app runs on a schedule except the maintenance cron,
+  and a delay of minutes to hours is the opposite of what she asked for.
+
+### Design
+
+- A shared step, `writeProjectText`, drafts the text for one project with the existing prompt
+  and checks, and stores it as approved text marked `by: "ai"`, with a hash of the facts it was
+  written from (`factsHash`).
+  - It is skipped when:
+    - the AI isn't set up;
+    - the entry is hidden;
+    - the entry has approved text without `by: "ai"` (hers);
+    - the facts hash is unchanged.
+  - It counts against the daily AI cap like a manual draft, and stops quietly at the cap.
+  - It writes the entry on its own etag, like the usage counter, so the CV tab open in another
+    window doesn't go stale.
+  - A pending manual draft on the entry is left alone.
+- **`/api/manage` triggers.** After a project is added or edited, or its case study is added or
+  edited, `writeProjectText` runs with a 12 s deadline, then the existing CV rebuild runs. A
+  failure is logged; the project stays "Needs CV text" until the next save.
+- **CV tab:**
+  - A projects-section button, "Write CV text with AI for N projects", runs the new action
+    `writeWithAi` once per waiting project in turn. It shows "Writing 3 of 16…" in the live
+    region and stops at the cap or on an error.
+  - When the loop finishes, if the CV is published, it calls `updatePublic` once, so the run
+    makes one new version, not sixteen.
+  - Rows with AI text show a "Written by AI" badge and a "Mark as checked" button (action
+    `confirmText`).
+  - Editing or approving the text herself also clears the badge, because `parseApproved`
+    stores no `by`.
+- **Not changed:**
+  - manual "Draft with AI" stays as it is;
+  - experience entries keep using the site's achievements;
+  - deleting a project needs no text.
+
+### Limits
+
+- Time on a project save: the AI step gets 12 s, the rebuild 20 s and the "behind" mark 5 s,
+  so the slowest case stays under the 45 s proxy limit. `gpt-4o-mini` answers in a few
+  seconds.
+- Cost: at most the daily cap (30) AI calls a day across drafts, imports and automatic text.
