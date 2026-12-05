@@ -1016,3 +1016,28 @@ guided checklist. The owner picked A. Both get the clarity fixes below.
 - The CV text minus contact lines goes to the provider (Google free tier may use it to improve
   its products). The owner accepted that on 2026-12-05; CV content is public once published.
 - New dependency: `pdfjs-dist` (Mozilla), admin bundle only, loaded on demand.
+
+## Built: CV import (PR 4b)
+
+Built as the section above describes, with these details settled in the code:
+
+- `src/utils/pdfText.ts` reads the PDF in the browser (`pdfjs-dist` 6.5.438, its own chunk,
+  loaded on the import only). Files over 10 MB or 10 pages are refused. Link addresses behind
+  link text are added on their own lines so the server can take them out with the contact lines.
+- `api/shared/cv/importer.js` takes out contact lines and links (`splitContacts`), sends the rest
+  once and checks the answer (`parseImport`). An answer that still holds an email address or a
+  phone number is refused. Overlong values are shortened with "…" rather than refused. Dashes in
+  bullets and role lines become commas; a range between digits keeps its dash.
+- `api/shared/cv/importMatch.js` matches items. CV-only entries are tried before site records, a
+  record whose degree or role also matches is preferred, and no record is matched twice, so two
+  degrees at one school match two records.
+- `importPreview` takes 200 to 40,000 characters and shares the `draft` rate limit.
+  `importApply` matches again on the server, adds at most 89 items in one batch, keeps an
+  existing draft as well as approved text, and keeps the CV order (new items go above the rest
+  in the order the CV has them).
+- The header's location from the AI is put first among the header lines.
+- On the review screen the profile lists (skills, awards, co-curricular, footnotes) are ticked as
+  whole lists; an item matching an earlier CV-only entry reads "Already on your CV as X".
+- Choosing a view pill leaves the Get started panel. The checklist opens Profile on the name
+  field, and step 2 goes to the first project that needs CV text.
+- Experience drafts have an optional role line; projects still need one.
