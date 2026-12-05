@@ -120,19 +120,26 @@ describe("frame", () => {
 
   it("shows the reference under the logo, kept light in Gmail", () => {
     expect(html).toMatch(/class="gmail-screen"[\s\S]*Quote[\s\S]*Q-2026-0007/);
-    expect(html).toContain('<span aria-hidden="true"');
+    expect(html).toContain('aria-hidden="true"');
   });
 
   it("colours the separator for the band and keeps the spaces readable", () => {
     // The spaces sit outside the hidden span, so a screen reader hears "Quote Q-…", not "QuoteQ-…".
     expect(html).toContain(
-      '</span> <span aria-hidden="true" style="color:#7dd3e0">&middot;</span> <span',
+      '</span> <span class="oc-ref" aria-hidden="true" style="color:#7dd3e0">&middot;</span> <span',
     );
+  });
+
+  it("shows the reference near-neutral in Gmail, whose dark mode flips teal to coral", () => {
+    expect(html.match(/<span class="oc-ref"/g)).toHaveLength(3);
+    expect(html).toContain("u + .body .oc-ref{color:#cbd5e1!important}");
   });
 
   it("keeps a long reference number on one line", () => {
     const h = ui.shell({ body: "", meta: { label: "Receipt", number: "Q-2026-0007-1-K7Q2X9PL" } });
-    expect(h).toMatch(/<span style="[^"]*white-space:nowrap[^"]*">Q-2026-0007-1-K7Q2X9PL<\/span>/);
+    expect(h).toMatch(
+      /<span class="oc-ref" style="[^"]*white-space:nowrap[^"]*">Q-2026-0007-1-K7Q2X9PL<\/span>/,
+    );
   });
 
   it("keeps the logo's alt text readable on the band with images off", () => {
@@ -145,9 +152,9 @@ describe("frame", () => {
     expect(h).toContain("&lt;n&gt;");
   });
 
-  it("leaves the reference out without a number", () => {
-    for (const meta of [undefined, { label: "Quote" }]) {
-      expect(ui.shell({ body: "", meta })).not.toContain('<span aria-hidden="true"');
+  it("leaves the reference out without both a label and a number", () => {
+    for (const meta of [undefined, { label: "Quote" }, { number: "Q-1" }]) {
+      expect(ui.shell({ body: "", meta })).not.toContain('aria-hidden="true"');
     }
   });
 

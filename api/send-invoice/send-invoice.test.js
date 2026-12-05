@@ -52,6 +52,29 @@ describe("renderInvoiceEmail", () => {
     expect(html).not.toContain("#0a0f1a;padding:40px");
   });
 
+  it("lists items in two columns that fit a phone: description with qty × price, then total", () => {
+    const html = renderInvoiceEmail(base, NOW);
+    expect(html).not.toContain(">Unit price<");
+    expect(html).not.toContain(">Qty<");
+    expect(html).toMatch(/Store build<\/div><div [^>]*>2 &times; GHS 1,500\.00<\/div>/);
+    expect(html).toContain(">GHS 3,000.00</td>");
+  });
+
+  it("wraps a long unbroken item description instead of widening the email", () => {
+    const html = renderInvoiceEmail(
+      {
+        ...base,
+        items: [
+          { description: "https://example.com/" + "a".repeat(80), quantity: 1, unitPrice: 1 },
+        ],
+      },
+      NOW,
+    );
+    expect(html).toMatch(
+      /<div style="overflow-wrap:anywhere;word-break:break-word">https:\/\/example\.com\//,
+    );
+  });
+
   it("shows the amount due, dates, parties, line items and totals", () => {
     const html = renderInvoiceEmail(base, NOW);
     expect(html).toContain("GHS 3,413.03");
