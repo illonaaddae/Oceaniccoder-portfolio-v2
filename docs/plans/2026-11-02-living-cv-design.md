@@ -1022,20 +1022,25 @@ guided checklist. The owner picked A. Both get the clarity fixes below.
 Built as the section above describes, with these details settled in the code:
 
 - `src/utils/pdfText.ts` reads the PDF in the browser (`pdfjs-dist` 6.5.438, its own chunk,
-  loaded on the import only). Files over 10 MB or 10 pages are refused. Link addresses behind
+  loaded on the import only). Files over 10 MB are refused, and only the first 10 pages are read. Link addresses behind
   link text are added on their own lines so the server can take them out with the contact lines.
 - `api/shared/cv/importer.js` takes out contact lines and links (`splitContacts`), sends the rest
   once and checks the answer (`parseImport`). An answer that still holds an email address or a
-  phone number is refused. Overlong values are shortened with "…" rather than refused. Dashes in
+  phone number is refused. A phone number is 9 to 15 digits starting with +, 0 or a bracket, or
+  reading 555-123-4567; year ranges and other numbers are not. `http:` links become `https:` and
+  one of each page is kept. A bare address is taken out only when it is a LinkedIn or GitHub
+  profile or alone on its line. Overlong values are shortened with "…" rather than refused. Dashes in
   bullets and role lines become commas; a range between digits keeps its dash.
 - `api/shared/cv/importMatch.js` matches items. CV-only entries are tried before site records, a
-  record whose degree or role also matches is preferred, and no record is matched twice, so two
-  degrees at one school match two records.
+  record whose degree or role matches exactly is taken first, then the one sharing the most words,
+  and no record is matched twice, so two degrees at one school match two records. When two
+  records share a name and neither fits, the item stays new rather than guessing.
 - `importPreview` takes 200 to 40,000 characters and shares the `draft` rate limit.
   `importApply` matches again on the server, adds at most 89 items in one batch, keeps an
   existing draft as well as approved text, and keeps the CV order (new items go above the rest
   in the order the CV has them).
-- The header's location from the AI is put first among the header lines.
+- The header's location from the AI is put first among the header lines. With no name from the
+  CV or saved already, apply adds the items and leaves the profile for the owner to fill.
 - On the review screen the profile lists (skills, awards, co-curricular, footnotes) are ticked as
   whole lists; an item matching an earlier CV-only entry reads "Already on your CV as X".
 - Choosing a view pill leaves the Get started panel. The checklist opens Profile on the name

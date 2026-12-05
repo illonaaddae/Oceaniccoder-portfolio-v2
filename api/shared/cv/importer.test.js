@@ -2,8 +2,14 @@
 // Made-up people and places only.
 import { describe, it, expect, vi } from "vitest";
 
-const { splitContacts, buildImportMessages, parseImport, createImporter, ImportRejected } =
-  await import("./importer.js");
+const {
+  splitContacts,
+  buildImportMessages,
+  parseImport,
+  createImporter,
+  hasContact,
+  ImportRejected,
+} = await import("./importer.js");
 const { aiConfig } = await import("./draft.js");
 
 const CONFIG = aiConfig({ CV_AI_API_KEY: "k" });
@@ -95,7 +101,61 @@ describe("splitContacts", () => {
   });
 });
 
+describe("hasContact", () => {
+  it.each([
+    "BSc Computer Science 2019 - 2023 (4 years)",
+    "Sep 2020 - 2021 (12 months)",
+    "09.2019 - 06.2023",
+    "ISBN 978-3-16-148410-0",
+    "Grew to 250 000 000 views",
+  ])("doesn't read %s as a phone number", (text) => {
+    expect(hasContact(text)).toBe(false);
+  });
+
+  it.each(["+233 20 000 0000", "020 000 0000", "(555) 123-4567", "555-123-4567"])(
+    "reads %s as a phone number",
+    (text) => {
+      expect(hasContact(text)).toBe(true);
+    },
+  );
+});
+
+describe("splitContacts, real CVs", () => {
+  it("keeps a degree line with a year range in the text", () => {
+    const out = splitContacts("BSc Computer Science 2019 - 2023 (4 years)");
+    expect(out.lines).toEqual([]);
+    expect(out.text).toBe("BSc Computer Science 2019 - 2023 (4 years)");
+  });
+
+  it("turns http links into https and keeps one of each", () => {
+    const out = splitContacts("www.linkedin.com/in/ama-m\nhttp://www.linkedin.com/in/ama-m");
+    expect(out.links).toEqual([{ label: "LinkedIn", url: "https://www.linkedin.com/in/ama-m" }]);
+  });
+
+  it("leaves a tool name or project address inside a sentence alone", () => {
+    const out = splitContacts("Skills: React, socket.io, Node.js\nBuilt it on myapp.vercel.app");
+    expect(out.text).toBe("Skills: React, socket.io, Node.js\nBuilt it on myapp.vercel.app");
+    expect(out.links).toEqual([]);
+  });
+
+  it("shortens a long contact line to 160 characters and drops overlong links", () => {
+    const out = splitContacts(
+      `+233 20 000 0000 | ${"Accra ".repeat(40)}\nhttps://example.com/${"x".repeat(320)}`,
+    );
+    expect(out.lines[0]).toHaveLength(160);
+    expect(out.links).toEqual([]);
+  });
+});
+
 describe("parseImport", () => {
+  it("puts a value the AI split over lines back on one line", () => {
+    const out = parseImport(
+      JSON.stringify({ projects: [{ title: "P\tQ", bullets: ["Built it\nfast."] }] }),
+    );
+    expect(out.projects[0].fields.title).toBe("P Q");
+    expect(out.projects[0].text.bullets).toEqual(["Built it fast."]);
+  });
+
   it("accepts a fenced object and fills missing lists", () => {
     const out = parseImport("```json\n" + JSON.stringify({ header: { name: "Ama" } }) + "\n```");
     expect(out.header).toEqual({ name: "Ama", title: "", location: "" });

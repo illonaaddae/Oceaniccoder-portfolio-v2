@@ -214,11 +214,11 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
         bullet points become drafts for you to approve.
       </p>
 
-      {header.name && (
+      {(header.name || header.title || header.lines.length > 0 || header.links.length > 0) && (
         <ul className="mt-4">
           <Check
             id={`${id}-header`}
-            label={`Header: ${header.name}`}
+            label={header.name ? `Header: ${header.name}` : "Header (no name found)"}
             note={headerNote || undefined}
             checked={ticked("header")}
             onChange={(on) => tick("header", on)}
@@ -284,6 +284,7 @@ export function ImportFlow({ state, onDone }: { state: CvState; onDone: () => vo
             disabled={busy !== null}
             onClick={() => {
               setPreview(null);
+              focusLater(() => document.getElementById(`${id}-pdf`));
               setError(null);
             }}
           >

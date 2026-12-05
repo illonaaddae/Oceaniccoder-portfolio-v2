@@ -1024,6 +1024,42 @@ describe("CvTab import", () => {
     });
   });
 
+  it("lets the owner untick a header that has no name", async () => {
+    readPdfText.mockResolvedValue("The CV text");
+    importPreview.mockResolvedValue({
+      ...PREVIEW,
+      header: { name: "", title: "", lines: ["Kumasi, Ghana"], links: [] },
+    });
+    importApply.mockResolvedValue({ added: 0, drafted: 0, profileFilled: [] });
+    renderTab();
+    await userEvent.upload(
+      within(await region("Get started")).getByLabelText("Import my current CV (PDF)"),
+      pdf(),
+    );
+    const review = await region("Here's what we found");
+    await userEvent.click(within(review).getByRole("checkbox", { name: "Header (no name found)" }));
+    await userEvent.click(within(review).getByRole("button", { name: "Add to my CV" }));
+    expect(importApply.mock.calls[0][0].header).toEqual({
+      name: "",
+      title: "",
+      lines: [],
+      links: [],
+    });
+  });
+
+  it("puts focus on the file picker after Choose another PDF", async () => {
+    readPdfText.mockResolvedValue("The CV text");
+    importPreview.mockResolvedValue(PREVIEW);
+    renderTab();
+    await userEvent.upload(
+      within(await region("Get started")).getByLabelText("Import my current CV (PDF)"),
+      pdf(),
+    );
+    const review = await region("Here's what we found");
+    await userEvent.click(within(review).getByRole("button", { name: "Choose another PDF" }));
+    await waitFor(() => expect(screen.getByLabelText("Import my current CV (PDF)")).toHaveFocus());
+  });
+
   it("keeps the panel and shows why when the import fails", async () => {
     readPdfText.mockResolvedValue("The CV text");
     importPreview.mockRejectedValue(new Error("The AI's answer couldn't be used. Try again."));

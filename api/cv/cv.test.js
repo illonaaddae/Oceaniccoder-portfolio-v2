@@ -1159,6 +1159,16 @@ describe("CV import", () => {
     }
   });
 
+  it("adds the items and skips the profile when the import has no name", async () => {
+    const t = setup();
+    const body = applyBody(await previewed(t));
+    const res = await t.call({ ...body, header: { name: "", title: "", lines: [], links: [] } });
+    expect(res.status).toBe(200);
+    expect(res.body.profileFilled).toEqual([]);
+    expect(t.repo.docs.has("profile")).toBe(false);
+    expect(entries(t.repo).length).toBeGreaterThan(0);
+  });
+
   it("leaves approved text alone", async () => {
     const t = setup();
     await t.call({ action: "draft", id: "entry.projects.p1" });

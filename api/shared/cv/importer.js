@@ -27,14 +27,27 @@ const FULL_LINK = /\b(?:https?:\/\/|mailto:)\S+/gi;
 const BARE_LINK =
   /(?<![\w@./])(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|dev|io|me|org|net|app)(?![a-z0-9-])(?:\/\S*)?/g;
 const PHONE_RUN = /\+?\d[\d\s().-]{6,}\d/g;
+const PROFILE_HOST = /(?:^|\.)(?:linkedin|github)\.com(?:\/|$)/i;
+const LINK_MAX = 300;
 
 class ImportRejected extends Error {}
 
-/** True when the text holds a phone number: a run of 9 to 15 digits. */
+const YEAR = /(?<!\d)(?:19|20)\d\d(?!\d)/;
+const NANP = /^\d{3}[-.\s]\d{3}[-.\s]\d{4}$/;
+
+/**
+ * True when the text holds a phone number: 9 to 15 digits that start with +,
+ * 0 or a bracket, or read 555-123-4567. Year ranges, ISBNs and big numbers
+ * in a CV's prose are not phone numbers.
+ */
 function hasPhone(text) {
-  return (text.match(PHONE_RUN) ?? []).some((run) => {
+  return [...text.matchAll(PHONE_RUN)].some((m) => {
+    const run = m[0];
     const digits = run.replace(/\D/g, "").length;
-    return digits >= 9 && digits <= 15;
+    if (digits < 9 || digits > 15) return false;
+    if (run.startsWith("+")) return true;
+    if (YEAR.test(run)) return false;
+    return run.startsWith("0") || text[m.index - 1] === "(" || NANP.test(run.trim());
   });
 }
 
@@ -60,12 +73,19 @@ function splitContacts(text) {
   const links = [];
   const seen = new Set();
   const addLink = (raw) => {
-    const url = /^(https?:|mailto:)/i.test(raw) ? raw : `https://${raw}`;
+    const url = /^(https?:|mailto:)/i.test(raw)
+      ? raw.replace(/^http:/i, "https:")
+      : `https://${raw}`;
     const clean = url.replace(/[.,;)]+$/, "");
-    if (seen.has(clean)) return;
+    // The same page typed bare and kept as a link, with or without www.
+    const key = clean
+      .toLowerCase()
+      .replace(/^https:\/\/(www\.)?/, "")
+      .replace(/\/$/, "");
+    if (clean.length > LINK_MAX || seen.has(key)) return;
     try {
       links.push({ label: linkLabel(clean), url: clean });
-      seen.add(clean);
+      seen.add(key);
     } catch {
       // Not a URL after all; it is dropped with its line.
     }
@@ -75,13 +95,24 @@ function splitContacts(text) {
     // email address is never read as a bare link.
     const full = line.match(FULL_LINK) ?? [];
     const blanked = line.replace(FULL_LINK, " ").replace(new RegExp(EMAIL.source, "gi"), " ");
-    const found = [...full, ...(blanked.match(BARE_LINK) ?? [])];
+    const bare = blanked.match(BARE_LINK) ?? [];
+    const hasWords = (text) =>
+      /[a-z]{3,}/i.test(
+        text
+          .replace(new RegExp(EMAIL.source, "gi"), "")
+          .replace(/\b(linkedin|github|portfolio)\b/gi, ""),
+      );
+    const without = (text, parts) => parts.reduce((t, f) => t.replace(f, ""), text);
+    // A bare address is a contact link when it is a profile site or alone on
+    // its line; inside a sentence ("built on myapp.vercel.app", "socket.io")
+    // it is CV text.
+    const alone = !hasWords(without(line, [...full, ...bare]));
+    const found = [...full, ...bare.filter((b) => alone || PROFILE_HOST.test(b))];
     found.forEach(addLink);
-    const rest = found.reduce((s, f) => s.replace(f, ""), line).trim();
-    if (hasContact(rest)) lines.push(rest.replace(/^[|,;\s]+|[|,;\s]+$/g, ""));
+    const rest = without(line, found).trim();
+    if (hasContact(rest)) lines.push(clip(rest.replace(/^[|,;\s]+|[|,;\s]+$/g, ""), FIELD_MAX));
     else if (found.length === 0) kept.push(line);
-    else if (/[a-z]{3,}/i.test(rest.replace(/\b(linkedin|github|portfolio)\b/gi, "")))
-      kept.push(rest);
+    else if (hasWords(rest)) kept.push(rest);
   }
   return { text: kept.join("\n").trim(), lines, links };
 }
@@ -131,7 +162,8 @@ function buildImportMessages(text) {
   ];
 }
 
-const str = (v) => (typeof v === "string" ? v.trim() : "");
+// One line each: a value the AI split over lines or with tabs is joined.
+const str = (v) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
 const clip = (s, max) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 // Em and en dashes in prose become commas; a range between digits stays.
 const tidy = (s) =>

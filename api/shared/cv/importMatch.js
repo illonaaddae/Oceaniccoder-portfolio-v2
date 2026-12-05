@@ -34,6 +34,7 @@ function candidates(section, { sources, entries }) {
       id: e.id,
       key: normKey(e.fields?.[KEY_FIELD[section]]),
       second: normKey(e.fields?.[SECOND_FIELD[section]]),
+      secondText: e.fields?.[SECOND_FIELD[section]] ?? "",
       match: { entryId: e.id, label: e.fields?.[KEY_FIELD[section]] ?? "", source: null },
     }));
   const collection = SECTION_COLLECTION[section];
@@ -41,6 +42,7 @@ function candidates(section, { sources, entries }) {
     id: `${collection}:${r.$id}`,
     key: normKey(SITE[section].key(r)),
     second: normKey(SITE[section].second(r)),
+    secondText: SITE[section].second(r),
     match: {
       entryId: entryIdFor(section, r.$id),
       label: SITE[section].key(r) ?? "",
@@ -50,31 +52,65 @@ function candidates(section, { sources, entries }) {
   return [...fromEntries, ...fromSite];
 }
 
+const FILLER = new Set(["in", "of", "and", "the", "a", "an"]);
+/** The words of a degree or role, for a loose comparison. */
+const wordsOf = (value) =>
+  new Set(
+    (typeof value === "string" ? value.toLowerCase().split(/[^a-z0-9]+/) : []).filter(
+      (w) => w && !FILLER.has(w),
+    ),
+  );
+const shared = (a, b) => [...a].filter((w) => b.has(w)).length;
+
 /**
  * Each proposal item with its key (`section:index`) and its match, or null.
- * CV-only entries are tried before site records, a same-named record whose
- * second field (degree, role) also matches is preferred, and no record is
- * matched twice.
+ * CV-only entries are tried before site records, and no record is matched
+ * twice. Within a name, first every item whose degree or role matches a
+ * record exactly takes it; then the rest take the record sharing the most
+ * words with their degree or role, or the only record left with that name.
+ * With two or more left and none sharing a word, the item stays unmatched
+ * rather than guessing.
  */
 function matchProposal(proposal, { sources, entries }) {
   const out = [];
   for (const section of Object.keys(KEY_FIELD)) {
     const pool = candidates(section, { sources, entries });
     const used = new Set();
-    (proposal[section] ?? []).forEach((item, index) => {
-      const key = normKey(item.fields[KEY_FIELD[section]]);
-      const second = normKey(item.fields[SECOND_FIELD[section]]);
-      const named = pool.filter((c) => c.key && c.key === key && !used.has(c.id));
-      const pick = named.find((c) => second && c.second === second) ?? named[0] ?? null;
-      if (pick) used.add(pick.id);
+    const items = (proposal[section] ?? []).map((item, index) => ({
+      item,
+      index,
+      key: normKey(item.fields[KEY_FIELD[section]]),
+      second: item.fields[SECOND_FIELD[section]] ?? "",
+      pick: null,
+    }));
+    const open = (it) => pool.filter((c) => c.key && c.key === it.key && !used.has(c.id));
+    const take = (it, c) => {
+      it.pick = c;
+      used.add(c.id);
+    };
+    for (const it of items) {
+      const exact = normKey(it.second) && open(it).find((c) => c.second === normKey(it.second));
+      if (exact) take(it, exact);
+    }
+    for (const it of items.filter((i) => !i.pick)) {
+      const left = open(it);
+      if (left.length === 1) take(it, left[0]);
+      else if (left.length > 1) {
+        const words = wordsOf(it.second);
+        const scored = left.map((c) => ({ c, n: shared(words, wordsOf(c.secondText)) }));
+        const best = Math.max(...scored.map((x) => x.n));
+        const top = scored.filter((x) => x.n === best);
+        if (best > 0 && top.length === 1) take(it, top[0].c);
+      }
+    }
+    for (const it of items)
       out.push({
-        key: `${section}:${index}`,
+        key: `${section}:${it.index}`,
         section,
-        fields: item.fields,
-        text: item.text,
-        match: pick ? pick.match : null,
+        fields: it.item.fields,
+        text: it.item.text,
+        match: it.pick ? it.pick.match : null,
       });
-    });
   }
   return out;
 }

@@ -76,6 +76,36 @@ describe("matchProposal", () => {
     expect(out.map((i) => i.match.source.id)).toEqual(["e2", "e1"]);
   });
 
+  it("matches roles worded differently from the site to the right records", () => {
+    const out = matchProposal(
+      proposal({
+        experience: [
+          { fields: { org: "Harbour Labs", title: "Software Engineer" }, text: null },
+          { fields: { org: "Harbour Labs", title: "Intern" }, text: null },
+        ],
+        education: [
+          { fields: { org: "Accra Tech", subtitle: "BTech, Computer Science" }, text: null },
+          { fields: { org: "Accra Tech", subtitle: "HND, Computer Science" }, text: null },
+        ],
+      }),
+      { sources: SOURCES, entries: [] },
+    );
+    expect(out.map((i) => [i.key, i.match?.source.id])).toEqual([
+      ["education:0", "e2"],
+      ["education:1", "e1"],
+      ["experience:0", "j2"],
+      ["experience:1", "j1"],
+    ]);
+  });
+
+  it("leaves an item unmatched when two records share its name and neither fits", () => {
+    const out = matchProposal(
+      proposal({ experience: [{ fields: { org: "Harbour Labs", title: "Manager" }, text: null }] }),
+      { sources: SOURCES, entries: [] },
+    );
+    expect(out[0].match).toBeNull();
+  });
+
   it("never uses a record twice", () => {
     const out = matchProposal(
       proposal({

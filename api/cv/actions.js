@@ -629,7 +629,10 @@ async function importApply({ repo, sites }, input, now) {
     list.forEach((entry, i) => create.push({ ...entry, order: top - 10 * (list.length - i) }));
   }
 
-  const { next, filled } = fillProfile(profile, parsed);
+  // A profile needs a name. Without one, from the CV or saved already, the
+  // items are still added and the profile waits for the owner to type it.
+  const { next, filled: tried } = fillProfile(profile, parsed);
+  const filled = next.header.name ? tried : [];
   if (filled.length) {
     const fields = M.parseProfile(next);
     if (profile) replace.push(touch(profile, fields, now));
