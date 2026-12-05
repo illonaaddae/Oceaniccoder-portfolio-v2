@@ -1,20 +1,20 @@
 import React from "react";
 import { Helmet } from "react-helmet-async";
-import { useLocation } from "react-router-dom";
 import useProjectsData from "./Projects/useProjectsData";
 import SectionHeader from "./Projects/SectionHeader";
 import CategoryFilter from "./Projects/CategoryFilter";
 import ProjectGrid from "./Projects/ProjectGrid";
 import CTASection from "./Projects/CTASection";
 
-const ProjectsSection = () => {
+// pageTitle: set by the /projects route, which owns the page's h1 and head.
+/** @param {{ pageTitle?: boolean }} props */
+const ProjectsSection = ({ pageTitle = false }) => {
   const { filteredProjects, projectFilters, activeProjectFilter, handleFilterClick } =
     useProjectsData();
   // "/" stacks Home, Skills, Projects and Testimonials in one route, and
   // react-helmet-async lets the last mounted Helmet win — so this one was
   // overwriting the hero's title and description on the landing page. Only the
   // standalone /projects route owns the document head.
-  const isOwnRoute = useLocation().pathname === "/projects";
 
   return (
     <section
@@ -25,7 +25,7 @@ const ProjectsSection = () => {
           "linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-primary) 50%, var(--bg-tertiary) 100%)",
       }}
     >
-      {isOwnRoute && (
+      {pageTitle && (
         <Helmet>
           <title>Projects | OceanicCoder Portfolio</title>
           <meta
@@ -41,7 +41,7 @@ const ProjectsSection = () => {
         </Helmet>
       )}
       <div className="container mx-auto px-6 relative z-10">
-        <SectionHeader pageTitle={isOwnRoute} />
+        <SectionHeader pageTitle={pageTitle} />
         <CategoryFilter
           filters={projectFilters}
           activeFilter={activeProjectFilter}

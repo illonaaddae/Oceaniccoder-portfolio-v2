@@ -55,7 +55,7 @@ const publicRoutes = (
       path="/skills"
       element={
         <PageWrapper>
-          <Skills />
+          <Skills pageTitle />
         </PageWrapper>
       }
     />
@@ -63,7 +63,7 @@ const publicRoutes = (
       path="/projects"
       element={
         <PageWrapper>
-          <Projects />
+          <Projects pageTitle />
         </PageWrapper>
       }
     />
