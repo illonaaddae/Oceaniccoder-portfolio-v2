@@ -202,6 +202,9 @@ function createFakePersonalRepo(initial = []) {
   let version = null;
   let writes = 0;
   const put = (d) => {
+    // Cosmos files a record without scope "me" under another partition, where
+    // reads never find it; fail loudly instead.
+    if (d.scope !== SCOPE) throw new Error(`Record ${d.id} has no scope "${SCOPE}".`);
     docs.set(d.id, structuredClone(d));
     etags.set(d.id, `"e${(writes += 1)}"`);
   };

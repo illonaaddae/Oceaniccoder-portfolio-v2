@@ -39,6 +39,7 @@ function setup({ docs = [], project = PROJECT, drafter, cap = 30 } = {}) {
 
 const mine = {
   id: ID,
+  scope: "me",
   kind: "entry",
   section: "projects",
   source: { collection: "projects", id: "p1" },
