@@ -5,7 +5,9 @@ import CategoryButtons from "./Skills/CategoryButtons";
 import SkillGrid from "./Skills/SkillGrid";
 import SkillsSummary from "./Skills/SkillsSummary";
 
-const SkillsSection = () => {
+// pageTitle: set by the /skills route. On "/" the hero holds the page's h1.
+/** @param {{ pageTitle?: boolean }} props */
+const SkillsSection = ({ pageTitle = false }) => {
   const {
     skills,
     activeSkillCategory,
@@ -26,7 +28,7 @@ const SkillsSection = () => {
       }}
     >
       <div className="container mx-auto px-6 relative z-10">
-        <SectionHeader />
+        <SectionHeader pageTitle={pageTitle} />
         <CategoryButtons
           skills={skills}
           activeSkillCategory={activeSkillCategory}
