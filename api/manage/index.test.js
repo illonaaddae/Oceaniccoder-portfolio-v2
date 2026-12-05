@@ -364,7 +364,7 @@ describe("/api/manage", () => {
       expect(deleted).toBeUndefined();
     });
 
-    it("a case study change rewrites its project's CV text, named as a project edit", async () => {
+    it("a case study save writes its project's CV text, named as a project edit", async () => {
       const study = { id: "c1", projectId: "p1", challenge: "Queues.", _etag: "e" };
       useContainer([study]);
       await call("POST", {
@@ -379,11 +379,32 @@ describe("/api/manage", () => {
         body: { challenge: "Long queues." },
       });
       await call("DELETE", { collection: "project_case_studies", id: "c1" });
+      // Deleting a case study asks for no text: deleting a project deletes
+      // its case study first, and the project is about to go.
       expect(refresh.mock.calls).toEqual([
         ["Edited a project", expect.anything(), { projectId: "p2" }],
         ["Edited a project", expect.anything(), { projectId: "p1" }],
-        ["Edited a project", expect.anything(), { projectId: "p1" }],
+        ["Edited a project", expect.anything()],
       ]);
+    });
+
+    it("leaves the text to the case study save that follows a project save", async () => {
+      useContainer([project]);
+      const later = { cvText: "later" };
+      await call("POST", {
+        collection: "projects",
+        headers: json,
+        body: { title: "N" },
+        query: later,
+      });
+      await call("PATCH", {
+        collection: "projects",
+        id: "p1",
+        headers: json,
+        body: { title: "R" },
+        query: later,
+      });
+      expect(refresh.mock.calls.map((c) => c.length)).toEqual([2, 2]);
     });
 
     it("gives jobs, degrees and certificates no project", async () => {

@@ -91,7 +91,15 @@ export interface CvEntry extends Stamped {
    * AI rewrites it when the project's facts change, and never touches text
    * without it.
    */
-  approved: (CvApprovedText & { approvedAt: string; by?: "ai"; factsHash?: string }) | null;
+  approved:
+    | (CvApprovedText & {
+        approvedAt: string;
+        by?: "ai";
+        factsHash?: string;
+        /** What the AI flagged in its own text (claims it couldn't ground). */
+        warnings?: string[];
+      })
+    | null;
   /** An AI draft waiting for approval; never on the CV. */
   draft: (CvApprovedText & { warnings: string[]; createdAt: string }) | null;
   sourceNotes: string;

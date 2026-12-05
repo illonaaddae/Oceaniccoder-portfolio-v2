@@ -389,6 +389,26 @@ describe("refreshAfterSiteChange", () => {
     expect(t.log.error).toHaveBeenCalledWith("cv.autoText failed", "Cosmos down");
   });
 
+  it("bounds the whole text step, not just the AI call, and still rebuilds", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = setup();
+      await manual(t.deps);
+      t.setCompanies(["Harbour Labs"]);
+      const projects = vi.fn(() => new Promise(() => {}));
+      const { deps } = hook(t, { projects });
+      const done = P.refreshAfterSiteChange("Edited a project", t.log, { projectId: "p1" }, deps);
+      await vi.advanceTimersByTimeAsync(P.AUTO_TEXT_DEADLINE_MS);
+      expect(await done).toMatchObject({ status: "published", version: 2 });
+      expect(t.log.error).toHaveBeenCalledWith(
+        "cv.autoText failed",
+        "The AI didn't answer in time.",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("asks the AI nothing without a project", async () => {
     const t = setup();
     await manual(t.deps);

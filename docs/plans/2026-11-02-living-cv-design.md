@@ -1224,14 +1224,25 @@ Built as the section above describes, with these details settled in the code:
 - The facts hash covers what the AI reads: the project's own fields and its case study. Saving
   a project without changing any of them (a featured flag, say) makes no AI call and spends
   nothing.
-- `/api/manage` passes the project for a project add or edit, and for a case study add, edit
-  or delete (named "Edited a project" in the history). Deleting a project asks for nothing.
+- `/api/manage` writes the text once per save. The admin saves a project in two requests (the
+  project, then its case study) and marks the first `?cvText=later` when the second follows,
+  so the AI runs on the case study request with all the facts (named "Edited a project").
+  Without a case study it runs on the project request. Deleting a project or a case study asks
+  for nothing: a project's case study is deleted just before the project.
+- The 12 s limit covers the whole text step on a save (reads and writes too), not only the AI
+  call.
+- The AI's own text is never used as a style example; only her text is, so it can't drift by
+  copying itself.
+- The AI's warnings (claims it couldn't ground) are kept with its text and shown on the row
+  under "Written by AI", with "Read it, then mark it as checked."
+- A bulk run and a project save reserving the daily count at the same moment both get a slot
+  (the loser re-reads and retries); a manual "Draft with AI" double click still makes one call.
 - `writeWithAi` has its own per-instance limit of 20 a minute, because the shared drafting
   limit (3 a minute) would stop a bulk run at the fourth project. The daily cap is still the
   real limit. It answers 429 at the cap, 502 when the AI fails and 503 when it isn't set up.
 - The bulk button lists only shown site projects with no CV text; CV-only projects have no
   site page to write from and keep "Draft with AI". It hides once today's AI use is spent. A
   stopped run says how far it got ("Wrote 3 of 16.") and still makes its one public update.
-- "Mark as checked" (`confirmText`) drops `by` and `factsHash`. Saving the entry's edit form
+- "Mark as checked" (`confirmText`) drops `by`, `factsHash` and `warnings`. Saving the entry's edit form
   does the same, even with the text unchanged: the form shows the text, so saving it counts as
   checking it.

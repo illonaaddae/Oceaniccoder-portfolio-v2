@@ -2,7 +2,7 @@
 // site project that has none, one project at a time, and it goes straight on
 // the CV marked "Written by AI". New and edited projects get theirs when they
 // are saved (api/manage), so this is for the ones that were already there.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { cvApi } from "@/services/api/cv";
 import { Button, FormError, muted, useFocusAfterRender } from "../Finance/ui";
 import type { SectionRow } from "./cvItems";
@@ -14,6 +14,8 @@ export function AutoTextButton({ rows, state }: { rows: SectionRow[]; state: CvS
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const focusLater = useFocusAfterRender();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const { ai, publish, version } = state.data;
   // CV-only projects have no site page to write from; they keep "Draft with AI".
   const waiting = rows.filter((r) => r.waiting && r.record);
@@ -25,22 +27,24 @@ export function AutoTextButton({ rows, state }: { rows: SectionRow[]; state: CvS
     if (progress) return;
     const list = waiting;
     setError(null);
-    let wrote = 0;
+    const written: string[] = [];
     let problem: string | null = null;
     try {
       for (const [i, row] of list.entries()) {
         const text = `Writing ${i + 1} of ${list.length}…`;
         setProgress(text);
         state.announce(text);
-        await cvApi.writeWithAi(row.id);
-        wrote += 1;
+        // "kept", "hidden" or "unchanged": another window got there first.
+        const result = await cvApi.writeWithAi(row.id);
+        if (result.status === "written") written.push(row.id);
       }
     } catch (err) {
-      problem = `${err instanceof Error ? err.message : "Couldn't write that."} Wrote ${wrote} of ${list.length}.`;
+      problem = `${err instanceof Error ? err.message : "Couldn't write that."} Wrote ${written.length} of ${list.length}.`;
     }
+    const stopped = problem !== null;
     // One rebuild for the whole run, not one per project. While paused (after
     // a rollback) the public CV stays as it is.
-    if (wrote > 0 && publish && !publish.paused) {
+    if (written.length > 0 && publish && !publish.paused) {
       try {
         await cvApi.updatePublic(version);
       } catch {
@@ -50,20 +54,32 @@ export function AutoTextButton({ rows, state }: { rows: SectionRow[]; state: CvS
     await state.reload();
     setProgress(null);
     setError(problem);
-    if (!problem) state.announce(`Wrote CV text for ${projectCount(wrote)}`);
-    // The button goes once nothing is waiting; focus the first written row.
-    if (list[0]) focusLater(() => document.getElementById(`cv-row-${list[0].id}-name`));
+    if (!problem) state.announce(`Wrote CV text for ${projectCount(written.length)}`);
+    // A stopped run leaves focus on the button to try again (or on the message
+    // when the cap took the button away). A finished one takes the button away,
+    // so focus goes to the first project it wrote.
+    if (stopped) focusLater(() => buttonRef.current ?? boxRef.current);
+    else
+      focusLater(
+        () =>
+          (written[0] && document.getElementById(`cv-row-${written[0]}-name`)) || boxRef.current,
+      );
   }
 
   return (
-    <div className="mb-3 space-y-2">
+    <div ref={boxRef} tabIndex={-1} className="mb-3 space-y-2 outline-none">
       {(offer || progress) && (
         <>
           <p className="text-xs" style={muted}>
             Projects without CV text are left off your CV. The AI can write it from each project's
             page; you can edit any of it.
           </p>
-          <Button variant="primary" disabled={progress !== null} onClick={() => void run()}>
+          <Button
+            ref={buttonRef}
+            variant="primary"
+            disabled={progress !== null}
+            onClick={() => void run()}
+          >
             {progress ?? `Write CV text with AI for ${projectCount(waiting.length)}`}
           </Button>
         </>

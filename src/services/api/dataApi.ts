@@ -101,6 +101,10 @@ export function getRow<T = Record<string, unknown>>(collection: string, id: stri
 
 // ── Admin writes (/api/manage, admin role only) ─────────────────────────────
 
+function withQuery(path: string, query?: Record<string, string>): string {
+  return query ? `${path}?${new URLSearchParams(query)}` : path;
+}
+
 async function manage<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(apiUrl(`/api/manage/${path}`), {
     method,
@@ -130,13 +134,22 @@ export function manageList<T = Record<string, unknown>>(
 }
 
 /** Creates a row; the server assigns $id and timestamps. */
-export function manageCreate<T>(collection: string, fields: object): Promise<T> {
-  return manage("POST", collection, fields);
+export function manageCreate<T>(
+  collection: string,
+  fields: object,
+  query?: Record<string, string>,
+): Promise<T> {
+  return manage("POST", withQuery(collection, query), fields);
 }
 
 /** Merges `fields` into a row and returns the updated row. */
-export function manageUpdate<T>(collection: string, id: string, fields: object): Promise<T> {
-  return manage("PATCH", `${collection}/${encodeURIComponent(id)}`, fields);
+export function manageUpdate<T>(
+  collection: string,
+  id: string,
+  fields: object,
+  query?: Record<string, string>,
+): Promise<T> {
+  return manage("PATCH", withQuery(`${collection}/${encodeURIComponent(id)}`, query), fields);
 }
 
 export function manageDelete(collection: string, id: string): Promise<void> {

@@ -445,7 +445,7 @@ async function confirmText({ repo }, input, now) {
   if (!existing) throw ENTRY_GONE;
   if (existing.approved?.by !== "ai")
     throw new HttpError(409, "There is no AI text to mark as checked. Refresh and try again.");
-  const { by: _by, factsHash: _hash, ...text } = existing.approved;
+  const { by: _by, factsHash: _hash, warnings: _warnings, ...text } = existing.approved;
   const entry = touch(existing, { approved: text }, now);
   await repo.write({ replace: [entry] }, version);
   return { entry };

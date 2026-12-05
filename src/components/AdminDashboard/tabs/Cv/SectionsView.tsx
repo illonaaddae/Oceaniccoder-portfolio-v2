@@ -24,6 +24,26 @@ function detailOf(row: SectionRow): string {
     .join(" · ");
 }
 
+/** Under a row whose CV text the AI wrote by itself: what to do, and what it flagged. */
+function AiTextNote({ warnings }: { warnings: string[] }) {
+  return (
+    <div className="mt-2 text-xs" style={muted}>
+      <p>The AI wrote this from the project's page. Read it, then mark it as checked.</p>
+      {warnings.length > 0 && (
+        <>
+          <p className="mt-1 font-semibold">The AI flagged</p>
+          <ul className="list-disc pl-5" style={strong}>
+            {warnings.map((w, i) => (
+              // eslint-disable-next-line react/no-array-index-key
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 function EntryRow({
   row,
   index,
@@ -149,6 +169,7 @@ function EntryRow({
           />
         )}
       </div>
+      {aiText && <AiTextNote warnings={row.entry?.approved?.warnings ?? []} />}
       {/* Hidden, not unmounted, while editing, so unsaved draft edits survive. */}
       <div hidden={editing}>
         <DraftPanel row={row} state={state} />

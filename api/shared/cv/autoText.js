@@ -43,21 +43,32 @@ function usedToday(docs, now) {
  * owner's open screen stale, and parallel requests can't both take the last
  * slot.
  */
-async function reserveDraft(repo, ai, now) {
-  const counter = await repo.readOne(M.USAGE_ID);
-  const used = usedToday(counter ? [counter.doc] : [], now);
-  if (used >= ai.cap)
-    throw new HttpError(
-      429,
-      `You've used today's ${ai.cap} AI drafts. Write this one by hand or try tomorrow.`,
-    );
-  const counted = { day: dayOf(now), count: used + 1 };
-  await repo.swap(
-    counter
-      ? { ...counter.doc, ...counted, updatedAt: now.toISOString() }
-      : stamp({ id: M.USAGE_ID, kind: "usage", ...counted }, now),
-    counter?.etag ?? null,
-  );
+async function reserveDraft(repo, ai, now, { retry = false } = {}) {
+  // Two calls at once race on the counter's etag. A manual draft refuses the
+  // loser (a double click makes one call). Automatic text (`retry`: a bulk run
+  // and a project save at once) reads the new count and tries again, so
+  // neither is lost and the cap still holds.
+  for (let tries = 1; ; tries += 1) {
+    const counter = await repo.readOne(M.USAGE_ID);
+    const used = usedToday(counter ? [counter.doc] : [], now);
+    if (used >= ai.cap)
+      throw new HttpError(
+        429,
+        `You've used today's ${ai.cap} AI drafts. Write this one by hand or try tomorrow.`,
+      );
+    const counted = { day: dayOf(now), count: used + 1 };
+    try {
+      await repo.swap(
+        counter
+          ? { ...counter.doc, ...counted, updatedAt: now.toISOString() }
+          : stamp({ id: M.USAGE_ID, kind: "usage", ...counted }, now),
+        counter?.etag ?? null,
+      );
+      return;
+    } catch (err) {
+      if (!retry || err !== STALE || tries >= 3) throw err;
+    }
+  }
 }
 
 /** What the model is told: the owner's notes, or the site project's own text. */
@@ -77,11 +88,16 @@ async function draftSubject(entry, id, projects) {
 
 /** Up to two approved project texts, newest first, as examples of her style. */
 function examplesFor(entries, id) {
-  return entries
-    .filter((e) => e.section === "projects" && e.id !== id && e.approved)
-    .sort((a, b) => b.approved.approvedAt.localeCompare(a.approved.approvedAt))
-    .slice(0, 2)
-    .map((e) => e.approved);
+  return (
+    entries
+      // Her own text only: the AI's would make it copy itself, drifting further each time.
+      .filter(
+        (e) => e.section === "projects" && e.id !== id && e.approved && e.approved.by !== "ai",
+      )
+      .sort((a, b) => b.approved.approvedAt.localeCompare(a.approved.approvedAt))
+      .slice(0, 2)
+      .map((e) => e.approved)
+  );
 }
 
 /** JSON with object keys sorted, so the same facts always hash the same. */
@@ -105,7 +121,7 @@ function withDeadline(promise, ms) {
   return Promise.race([
     promise,
     new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error("The AI didn't answer in time.")), ms);
+      timer = setTimeout(() => reject(new HttpError(504, "The AI didn't answer in time.")), ms);
     }),
   ]).finally(() => clearTimeout(timer));
 }
@@ -144,6 +160,11 @@ function newProjectEntry(id, entries, now) {
  */
 async function writeProjectText({ repo, ai, drafter, projects, log }, { id, now, deadlineMs }) {
   if (!ai?.enabled) return { status: "off" };
+  try {
+    M.entryId(id);
+  } catch {
+    return { status: "invalid" };
+  }
   const { docs } = await repo.read();
   const entries = docs.filter((d) => d.kind === "entry");
   const existing = entries.find((e) => e.id === id);
@@ -161,7 +182,7 @@ async function writeProjectText({ repo, ai, drafter, projects, log }, { id, now,
   if (existing?.approved?.factsHash === hash) return { status: "unchanged" };
 
   try {
-    await reserveDraft(repo, ai, now);
+    await reserveDraft(repo, ai, now, { retry: true });
   } catch (err) {
     if (err?.status === 429) return { status: "capped", message: err.message };
     throw err;
@@ -174,13 +195,17 @@ async function writeProjectText({ repo, ai, drafter, projects, log }, { id, now,
     );
   } catch (err) {
     logLine(log, "warn", `cv.autoText failed: ${err?.status ?? ""} ${err?.message ?? err}`);
-    return { status: "failed", message: err?.message ?? "The AI couldn't write this one." };
+    const message =
+      err instanceof HttpError ? err.message : "The AI couldn't write this one. Try again.";
+    return { status: "failed", message };
   }
   const approved = {
     roleLine: result.roleLine,
     bullets: result.bullets,
     approvedAt: now.toISOString(),
     by: "ai",
+    // What the AI flagged (claims it couldn't ground), for the owner to check.
+    warnings: Array.isArray(result.warnings) ? result.warnings : [],
     factsHash: hash,
   };
 
@@ -202,6 +227,7 @@ async function writeProjectText({ repo, ai, drafter, projects, log }, { id, now,
 }
 
 module.exports = {
+  withDeadline,
   DRAFT_FACTS,
   SITE_ITEM_GONE,
   dayOf,

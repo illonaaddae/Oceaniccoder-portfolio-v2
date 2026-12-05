@@ -1069,6 +1069,7 @@ describe("AI project text", () => {
     expect(res.status).toBe(200);
     expect(stored(repo).approved).toMatchObject({ roleLine: DRAFT.roleLine });
     expect(stored(repo).approved).not.toHaveProperty("by");
+    expect(stored(repo).approved).not.toHaveProperty("warnings");
     expect(stored(repo).approved).not.toHaveProperty("factsHash");
   });
 
@@ -1081,6 +1082,7 @@ describe("AI project text", () => {
     expect(stored(repo).approved).toMatchObject({ roleLine, bullets });
     expect(stored(repo).approved).not.toHaveProperty("by");
     expect(stored(repo).approved).not.toHaveProperty("factsHash");
+    expect(stored(repo).approved).not.toHaveProperty("warnings");
   });
 
   it("refuses to mark text that isn't AI text", async () => {

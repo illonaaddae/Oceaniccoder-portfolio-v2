@@ -1011,6 +1011,82 @@ describe("CvTab AI project text", () => {
     expect(screen.queryByRole("button", { name: /Write CV text with AI/ })).toBeNull();
   });
 
+  const PUBLISHED = {
+    current: 1,
+    synced: 1,
+    paused: false,
+    behind: null,
+    latestUrl: "https://example.com/cv.pdf",
+    versions: [],
+  };
+
+  it("shows what the AI flagged on its text", async () => {
+    load.mockResolvedValue({
+      ...DATA,
+      entries: [
+        ...DATA.entries,
+        entry({
+          id: "entry.projects.p1",
+          section: "projects",
+          source: { collection: "projects", id: "p1" },
+          approved: {
+            roleLine: "Solo project",
+            bullets: ["Built it."],
+            approvedAt: "x",
+            by: "ai",
+            warnings: ["No user numbers were given."],
+          },
+        }),
+      ],
+    });
+    renderTab();
+    const item = row(await region("Projects and research"), "Clinic Scheduler");
+    expect(within(item).getByText("No user numbers were given.")).toBeInTheDocument();
+  });
+
+  it("keeps focus on the button when the first project fails", async () => {
+    load.mockResolvedValue(TWO_WAITING);
+    writeWithAi.mockRejectedValue(new Error("The AI service had a problem. Try again."));
+    renderTab();
+    const button = await bulk();
+    await userEvent.click(button);
+    await screen.findByText(/Wrote 0 of 2\./);
+    expect(
+      screen.getByRole("button", { name: "Write CV text with AI for 2 projects" }),
+    ).toHaveFocus();
+    expect(updatePublic).not.toHaveBeenCalled();
+  });
+
+  it("counts only the projects it wrote", async () => {
+    load.mockResolvedValue(TWO_WAITING);
+    writeWithAi
+      .mockResolvedValueOnce({ status: "written" })
+      .mockResolvedValueOnce({ status: "kept" });
+    renderTab();
+    await userEvent.click(await bulk());
+    await waitFor(() => expect(announced()).toMatch(/Wrote CV text for 1 project\b/));
+  });
+
+  it("leaves a paused public CV alone", async () => {
+    load.mockResolvedValue({ ...TWO_WAITING, publish: { ...PUBLISHED, paused: true } });
+    writeWithAi.mockResolvedValue({ status: "written" });
+    renderTab();
+    await userEvent.click(await bulk());
+    await waitFor(() => expect(announced()).toMatch(/Wrote CV text for 2 projects/));
+    expect(updatePublic).not.toHaveBeenCalled();
+  });
+
+  it("says when the public CV couldn't be updated", async () => {
+    load.mockResolvedValue({ ...TWO_WAITING, publish: PUBLISHED });
+    writeWithAi.mockResolvedValue({ status: "written" });
+    updatePublic.mockRejectedValue(new Error("Blob down"));
+    renderTab();
+    await userEvent.click(await bulk());
+    expect(
+      await within(await region("Projects and research")).findByRole("alert"),
+    ).toHaveTextContent("Couldn't update the public CV; use Update it now.");
+  });
+
   it("names one project in the singular", async () => {
     renderTab();
     expect(await bulk("Write CV text with AI for 1 project")).toBeInTheDocument();

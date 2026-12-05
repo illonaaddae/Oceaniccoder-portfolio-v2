@@ -366,13 +366,19 @@ async function refreshAfterSiteChange(trigger, log, { projectId } = {}, deps) {
   const { repo, sites, render, store, ai, drafter, projects } = wired;
   if (projectId) {
     try {
-      const { writeProjectText } = require("./autoText");
-      const result = await writeProjectText(
-        { repo, ai, drafter, projects, log },
-        { id: `entry.projects.${projectId}`, now: new Date(), deadlineMs: AUTO_TEXT_DEADLINE_MS },
+      const { writeProjectText, withDeadline } = require("./autoText");
+      // The whole step, reads and writes too, not only the AI call: Cosmos
+      // throttling must not push the save past the 45 s proxy limit. A write
+      // that lands after this gives up still checks for her text first.
+      const result = await withDeadline(
+        writeProjectText(
+          { repo, ai, drafter, projects, log },
+          { id: `entry.projects.${projectId}`, now: new Date(), deadlineMs: AUTO_TEXT_DEADLINE_MS },
+        ),
+        AUTO_TEXT_DEADLINE_MS,
       );
-      if (result.status === "failed" || result.status === "capped")
-        log?.warn?.(`cv.autoText ${result.status}`, result.message);
+      if (["failed", "capped", "invalid"].includes(result.status))
+        log?.warn?.(`cv.autoText ${result.status}`, result.message ?? projectId);
     } catch (err) {
       log?.error?.("cv.autoText failed", err?.message ?? String(err));
     }
