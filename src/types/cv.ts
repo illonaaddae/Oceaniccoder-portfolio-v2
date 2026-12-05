@@ -185,3 +185,40 @@ export interface CvPreview {
   pages: number;
   warnings: CvWarning[];
 }
+
+/** An item the import found, as importPreview returns it (api/shared/cv/importMatch.js). */
+export interface CvImportItem {
+  /** `section:index`, stable within one preview. */
+  key: string;
+  section: CvSection;
+  fields: CvEntryFields;
+  /** Experience and projects only; becomes a draft. */
+  text: CvApprovedText | null;
+  /** What it already is: an entry or a site record, or null for a new CV-only item. */
+  match: {
+    entryId: string;
+    label: string;
+    source: { collection: CvSourceCollection; id: string } | null;
+  } | null;
+}
+
+/** What the import read from the CV, before anything is stored. */
+export interface CvImportPreview {
+  header: CvProfileInput["header"];
+  awards: Omit<CvAward, "id">[];
+  coCurricular: Omit<CvActivity, "id">[];
+  skills: Omit<CvSkillLine, "id">[];
+  footnotes: string[];
+  items: CvImportItem[];
+}
+
+/** The ticked parts of a preview, sent to importApply. */
+export type CvImportApply = Omit<CvImportPreview, "items"> & {
+  items: Pick<CvImportItem, "section" | "fields" | "text">[];
+};
+
+export interface CvImportResult {
+  added: number;
+  drafted: number;
+  profileFilled: string[];
+}

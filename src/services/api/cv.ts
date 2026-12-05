@@ -5,6 +5,9 @@ import type {
   CvData,
   CvEntry,
   CvEntryInput,
+  CvImportApply,
+  CvImportPreview,
+  CvImportResult,
   CvPreview,
   CvProfile,
   CvProfileInput,
@@ -61,6 +64,12 @@ export const cvApi = {
     call<{ deleted: string }>("deleteEntry", { id, version }),
   /** Renders the CV from what is stored now; writes nothing. */
   preview: () => call<CvPreview>("preview"),
+  /** Reads a CV's text into a proposal; uses one AI draft and stores nothing else. */
+  importPreview: (text: string, version: Version) =>
+    call<CvImportPreview>("importPreview", { text, version }),
+  /** Adds the ticked parts of a preview: empty profile fields, entries and drafts. */
+  importApply: (body: CvImportApply, version: Version) =>
+    call<CvImportResult>("importApply", { ...body, version }),
   /** Asks the AI for a project's role line and bullets, kept as a draft. */
   draft: (id: string, version: Version) => call<{ entry: CvEntry }>("draft", { id, version }),
   /** Stores the edited draft as the approved text and clears the draft. */
