@@ -38,10 +38,12 @@
 ### Task 1: `writeProjectText`
 
 **Files:**
+
 - Create: `api/shared/cv/autoText.js` (+ `autoText.test.js`).
 - Modify: `api/cv/actions.js` to import `DRAFT_FACTS`, `draftSubject`, `reserveDraft`, `entryOrNew` and `examplesFor` from the new module (move, don't duplicate).
 
 **Interfaces:**
+
 - Produces: `writeProjectText({ repo, ai, drafter, projects, log }, { id, now, deadlineMs })`. It returns `{ status }`:
   - `written`, with `entry`;
   - `kept` when the text is hers;
@@ -71,6 +73,7 @@
 **Files:** `api/cv/actions.js`, `api/cv/cv.test.js`.
 
 **Interfaces:**
+
 - `writeWithAi({id})` runs `writeProjectText` with a 25 s deadline and returns its result. It shares the `cv-draft` limiter, but bulk calls come one at a time, so the per-instance limiter is not raised; the limit stays 3 a minute per instance (`createRateLimiter({limit: 3})`, keyed per action call). **Ruling to check:** if the limiter blocks a sequential bulk run, key `writeWithAi` separately with a limit of 20.
   - `capped` becomes HttpError 429 with the cap message.
   - `failed` becomes 502 with the message.
@@ -85,6 +88,7 @@
 **Files:** `api/manage/index.js`, `api/manage/index.test.js`, `api/shared/cv/publish.js` (`refreshAfterSiteChange`).
 
 **Interfaces:**
+
 - `refreshAfterSiteChange(trigger, log, { projectId } = {})`. When `projectId` is set, it first awaits `writeProjectText(..., { id: "entry.projects." + projectId, deadlineMs: 12000 })` inside try/catch, then `autoPublish`.
 - The manage handler passes `projectId`:
   - projects POST/PATCH: the row's id;
@@ -97,6 +101,7 @@
 ### Task 4: CV tab
 
 **Files:**
+
 - `src/types/cv.ts` (`CvApprovedText` gets `by?: "ai"`);
 - `src/services/api/cv.ts` (+ test): `writeWithAi(id)`, `confirmText(id, version)`;
 - `SectionsView.tsx` or the row component, plus a new `AutoTextButton.tsx`;
