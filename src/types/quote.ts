@@ -35,14 +35,13 @@ export interface NeedsTables {
   groups: NeedsGroup[];
 }
 
-export type MaintenancePeriod = "month" | "year";
-
 export interface MaintenancePlan {
   id: string;
   name: string;
-  /** Price per period in minor units, same currency as the quote. */
-  priceMinor: number;
-  period: MaintenancePeriod;
+  /** Price per month in minor units, same currency as the quote. Null only on an old yearly-only plan. */
+  monthlyMinor: number | null;
+  /** Price per year, or null when the plan isn't offered yearly. */
+  yearlyMinor: number | null;
   /** One item per line. */
   includes: string;
 }

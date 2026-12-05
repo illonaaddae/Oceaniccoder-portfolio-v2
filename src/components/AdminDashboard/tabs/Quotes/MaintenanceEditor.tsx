@@ -1,17 +1,12 @@
 import { FaArrowDown, FaArrowUp, FaPlus, FaTrash } from "react-icons/fa";
-import type {
-  MaintenancePeriod,
-  MaintenancePlan,
-  MaintenanceSection,
-  QuoteDraft,
-} from "@/types/quote";
+import type { MaintenancePlan, MaintenanceSection, QuoteDraft } from "@/types/quote";
 import {
   MAINTENANCE_MAX as MAX,
   defaultMaintenance,
   newId,
   standardMaintenancePlans,
+  yearlyFromMonthly,
 } from "@/utils/quoteMath";
-import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useConfirm } from "../../ConfirmContext";
 import { PriceInput } from "./PriceInput";
 
@@ -37,12 +32,16 @@ function move<T>(list: T[], i: number, by: -1 | 1): T[] {
 const emptyPlan = (): MaintenancePlan => ({
   id: newId("plan"),
   name: "",
-  priceMinor: 0,
-  period: "month",
+  monthlyMinor: 0,
+  yearlyMinor: null,
   includes: "",
 });
 
-const isBlankPlan = (p: MaintenancePlan) => !p.name.trim() && !p.priceMinor && !p.includes.trim();
+const isBlankPlan = (p: MaintenancePlan) =>
+  !p.name.trim() && !p.monthlyMinor && !p.yearlyMinor && !p.includes.trim();
+
+const YEARLY_HINT =
+  "Filled in as 11 months, so a year costs one month less. Change it if you like.";
 
 /**
  * "Maintenance and support" (`draft.extras.maintenance`): a free period after
@@ -130,8 +129,8 @@ export function MaintenanceEditor({
         </button>
       </div>
       <p className="text-xs" style={hint}>
-        A free period after launch and optional monthly plans. Shown after Running costs; not part
-        of the total or the payments.
+        A free period after launch and optional plans, monthly or yearly. Shown after Running costs;
+        not part of the total or the payments.
       </p>
 
       {m && (
@@ -236,7 +235,7 @@ export function MaintenanceEditor({
                     </button>
                   </div>
                 </div>
-                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_9rem] items-start">
+                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem] items-start">
                   <div className="min-w-0">
                     <input
                       aria-label={`Name for plan ${n}`}
@@ -249,26 +248,45 @@ export function MaintenanceEditor({
                     {err(`${key}.name`)}
                   </div>
                   <PriceInput
-                    id={`${p.id}-price`}
-                    label={`Price for plan ${n}`}
-                    minor={p.priceMinor}
+                    id={`${p.id}-monthly`}
+                    label={`Monthly price for plan ${n}`}
+                    minor={p.monthlyMinor ?? 0}
                     onValidity={onValidity}
-                    onChange={(minor) => setPlan(i, { priceMinor: minor })}
-                    error={errors[`${key}.priceMinor`]}
+                    onChange={(minor) => setPlan(i, { monthlyMinor: minor })}
+                    error={errors[`${key}.monthlyMinor`]}
                   />
-                  <div className="min-w-0">
-                    <CustomSelect
-                      value={p.period}
-                      onChange={(value) => setPlan(i, { period: value as MaintenancePeriod })}
-                      options={[
-                        { value: "month", label: "per month" },
-                        { value: "year", label: "per year" },
-                      ]}
-                      theme={theme === "light" ? "light" : "dark"}
-                      ariaLabel={`Period for plan ${n}`}
+                </div>
+                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem] items-start">
+                  <label
+                    className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"
+                    style={primaryText}
+                  >
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 shrink-0 accent-[var(--accent-teal)]"
+                      aria-label={`Also offer yearly for plan ${n}`}
+                      checked={p.yearlyMinor !== null}
+                      onChange={(e) =>
+                        setPlan(i, {
+                          yearlyMinor: e.target.checked
+                            ? yearlyFromMonthly(p.monthlyMinor ?? 0)
+                            : null,
+                        })
+                      }
                     />
-                    {err(`${key}.period`)}
-                  </div>
+                    Also offer yearly
+                  </label>
+                  {p.yearlyMinor !== null && (
+                    <PriceInput
+                      id={`${p.id}-yearly`}
+                      label={`Yearly price for plan ${n}`}
+                      minor={p.yearlyMinor}
+                      onValidity={onValidity}
+                      onChange={(minor) => setPlan(i, { yearlyMinor: minor })}
+                      error={errors[`${key}.yearlyMinor`]}
+                      hint={YEARLY_HINT}
+                    />
+                  )}
                 </div>
                 <div>
                   <textarea

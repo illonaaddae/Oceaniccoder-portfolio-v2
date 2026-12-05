@@ -60,8 +60,9 @@ describe("MaintenanceEditor", () => {
     await userEvent.click(within(box).getByRole("button", { name: /use my standard plans/i }));
     expect(within(box).getByLabelText("Name for plan 1")).toHaveValue("Care");
     expect(within(box).getByLabelText("Name for plan 2")).toHaveValue("Care Plus");
-    expect(within(box).getByLabelText("Price for plan 1")).toHaveValue("400.00");
-    expect(within(box).getByLabelText("Price for plan 2")).toHaveValue("900.00");
+    expect(within(box).getByLabelText("Monthly price for plan 1")).toHaveValue("400.00");
+    expect(within(box).getByLabelText("Monthly price for plan 2")).toHaveValue("900.00");
+    expect(within(box).getByLabelText("Yearly price for plan 1")).toHaveValue("4400.00");
     await userEvent.type(within(box).getByLabelText(/note/i), "Plans are optional.");
     await userEvent.click(screen.getByRole("button", { name: /save draft/i }));
     const m = lastDraft().extras.maintenance;
@@ -70,30 +71,28 @@ describe("MaintenanceEditor", () => {
       freeText: "Any defect found is fixed at no cost.",
       note: "Plans are optional.",
     });
-    expect(m?.plans.map((p) => [p.name, p.priceMinor, p.period])).toEqual([
-      ["Care", 40000, "month"],
-      ["Care Plus", 90000, "month"],
+    expect(m?.plans.map((p) => [p.name, p.monthlyMinor, p.yearlyMinor])).toEqual([
+      ["Care", 40000, 440000],
+      ["Care Plus", 90000, 990000],
     ]);
     expect(m?.plans[0].includes).toContain("Uptime monitoring");
   });
 
-  it("adds, moves and removes plans, and picks the period", async () => {
+  it("adds, moves and removes plans", async () => {
     const box = await openExtras();
     await userEvent.click(within(box).getByRole("switch", { name: /include in this quote/i }));
     await userEvent.click(within(box).getByRole("button", { name: /add plan/i }));
     await userEvent.type(within(box).getByLabelText("Name for plan 1"), "Basic");
     await userEvent.click(within(box).getByRole("button", { name: /add plan/i }));
     await userEvent.type(within(box).getByLabelText("Name for plan 2"), "Pro");
-    await userEvent.click(within(box).getByRole("combobox", { name: "Period for plan 2" }));
-    await userEvent.click(screen.getByRole("option", { name: "per year" }));
     await userEvent.click(within(box).getByRole("button", { name: "Move plan 2 up" }));
     expect(within(box).getByLabelText("Name for plan 1")).toHaveValue("Pro");
     await userEvent.click(within(box).getByRole("button", { name: "Remove plan 2" }));
     expect(within(box).queryByLabelText("Name for plan 2")).toBeNull();
-    await userEvent.type(within(box).getByLabelText("Price for plan 1"), "1,200");
+    await userEvent.type(within(box).getByLabelText("Monthly price for plan 1"), "1,200");
     await userEvent.click(screen.getByRole("button", { name: /save draft/i }));
     expect(lastDraft().extras.maintenance?.plans).toEqual([
-      expect.objectContaining({ name: "Pro", period: "year", priceMinor: 120000 }),
+      expect.objectContaining({ name: "Pro", monthlyMinor: 120000, yearlyMinor: null }),
     ]);
   });
 
@@ -101,11 +100,11 @@ describe("MaintenanceEditor", () => {
     const box = await openExtras();
     await userEvent.click(within(box).getByRole("switch", { name: /include in this quote/i }));
     await userEvent.click(within(box).getByRole("button", { name: /add plan/i }));
-    await userEvent.type(within(box).getByLabelText("Price for plan 1"), "four hundred");
+    await userEvent.type(within(box).getByLabelText("Monthly price for plan 1"), "four hundred");
     expect(within(box).getByText(/enter a valid amount/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /save draft/i })).toBeDisabled();
-    await userEvent.clear(within(box).getByLabelText("Price for plan 1"));
-    await userEvent.type(within(box).getByLabelText("Price for plan 1"), "400");
+    await userEvent.clear(within(box).getByLabelText("Monthly price for plan 1"));
+    await userEvent.type(within(box).getByLabelText("Monthly price for plan 1"), "400");
     expect(screen.getByRole("button", { name: /save draft/i })).toBeEnabled();
   });
 
@@ -113,7 +112,7 @@ describe("MaintenanceEditor", () => {
     const box = await openExtras();
     await userEvent.click(within(box).getByRole("switch", { name: /include in this quote/i }));
     await userEvent.click(within(box).getByRole("button", { name: /add plan/i }));
-    await userEvent.type(within(box).getByLabelText("Price for plan 1"), "abc");
+    await userEvent.type(within(box).getByLabelText("Monthly price for plan 1"), "abc");
     expect(screen.getByRole("button", { name: /save draft/i })).toBeDisabled();
     await userEvent.click(within(box).getByRole("switch", { name: /include in this quote/i }));
     expect(screen.getByRole("button", { name: /save draft/i })).toBeEnabled();
@@ -123,7 +122,7 @@ describe("MaintenanceEditor", () => {
     const { QuoteApiError } = await import("@/services/api/quotes");
     quoteAdmin.mockRejectedValueOnce(
       new QuoteApiError("Fix the highlighted fields.", 400, {
-        "maintenance.plans.0.priceMinor": "Enter a price above zero.",
+        "maintenance.plans.0.monthlyMinor": "Enter a monthly price above zero.",
       }),
     );
     const box = await openExtras();
@@ -131,7 +130,7 @@ describe("MaintenanceEditor", () => {
     await userEvent.click(within(box).getByRole("button", { name: /add plan/i }));
     await userEvent.type(within(box).getByLabelText("Name for plan 1"), "Care");
     await userEvent.click(screen.getByRole("button", { name: /save draft/i }));
-    expect(await screen.findByText("Enter a price above zero.")).toBeInTheDocument();
+    expect(await screen.findByText("Enter a monthly price above zero.")).toBeInTheDocument();
   });
 
   it("is disabled in read-only mode", async () => {
@@ -146,7 +145,9 @@ describe("MaintenanceEditor", () => {
           maintenance: {
             freeDays: 30,
             freeText: "Free fixes.",
-            plans: [{ id: "care", name: "Care", priceMinor: 40000, period: "month", includes: "" }],
+            plans: [
+              { id: "care", name: "Care", monthlyMinor: 40000, yearlyMinor: null, includes: "" },
+            ],
             note: "",
           },
         },
@@ -156,5 +157,72 @@ describe("MaintenanceEditor", () => {
     expect(within(box).getByLabelText("Name for plan 1")).toBeDisabled();
     expect(within(box).getByLabelText("Name for plan 1")).toHaveValue("Care");
     expect(within(box).getByRole("button", { name: /use my standard plans/i })).toBeDisabled();
+  });
+
+  describe("yearly price", () => {
+    async function onePlan() {
+      const box = await openExtras();
+      await userEvent.click(within(box).getByRole("switch", { name: /include in this quote/i }));
+      await userEvent.click(within(box).getByRole("button", { name: /add plan/i }));
+      await userEvent.type(within(box).getByLabelText("Name for plan 1"), "Care");
+      return box;
+    }
+    const yearlyBox = (box: HTMLElement) =>
+      within(box).getByRole("checkbox", { name: "Also offer yearly for plan 1" });
+
+    it("each plan has a monthly price and no yearly price until ticked", async () => {
+      const box = await onePlan();
+      expect(within(box).getByLabelText("Monthly price for plan 1")).toBeInTheDocument();
+      expect(yearlyBox(box)).not.toBeChecked();
+      expect(within(box).queryByLabelText("Yearly price for plan 1")).toBeNull();
+    });
+
+    it("ticking yearly fills 11 × the monthly price", async () => {
+      const box = await onePlan();
+      await userEvent.type(within(box).getByLabelText("Monthly price for plan 1"), "400");
+      await userEvent.click(yearlyBox(box));
+      expect(within(box).getByLabelText("Yearly price for plan 1")).toHaveValue("4400.00");
+      await userEvent.click(screen.getByRole("button", { name: /save draft/i }));
+      expect(lastDraft().extras.maintenance?.plans[0]).toMatchObject({
+        monthlyMinor: 40000,
+        yearlyMinor: 440000,
+      });
+    });
+
+    it("unticking yearly saves no yearly price", async () => {
+      const box = await onePlan();
+      await userEvent.type(within(box).getByLabelText("Monthly price for plan 1"), "400");
+      await userEvent.click(yearlyBox(box));
+      await userEvent.click(yearlyBox(box));
+      expect(within(box).queryByLabelText("Yearly price for plan 1")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: /save draft/i }));
+      expect(lastDraft().extras.maintenance?.plans[0].yearlyMinor).toBeNull();
+    });
+
+    it("ticking yearly with no monthly price leaves yearly blank, and ties its error to it", async () => {
+      const { QuoteApiError } = await import("@/services/api/quotes");
+      quoteAdmin.mockRejectedValueOnce(
+        new QuoteApiError("Fix the highlighted fields.", 400, {
+          "maintenance.plans.0.yearlyMinor": "Enter a yearly price above zero, or untick yearly.",
+        }),
+      );
+      const box = await onePlan();
+      await userEvent.click(yearlyBox(box));
+      const yearly = within(box).getByLabelText("Yearly price for plan 1");
+      expect(yearly).toHaveValue("");
+      await userEvent.click(screen.getByRole("button", { name: /save draft/i }));
+      expect(lastDraft().extras.maintenance?.plans[0].yearlyMinor).toBe(0);
+      const message = await screen.findByText("Enter a yearly price above zero, or untick yearly.");
+      expect(yearly.getAttribute("aria-describedby")?.split(" ")).toContain(message.id);
+    });
+
+    it("says a year costs one month less by default", async () => {
+      const box = await onePlan();
+      await userEvent.click(yearlyBox(box));
+      const yearly = within(box).getByLabelText("Yearly price for plan 1");
+      expect(yearly).toHaveAccessibleDescription(
+        "Filled in as 11 months, so a year costs one month less. Change it if you like.",
+      );
+    });
   });
 });

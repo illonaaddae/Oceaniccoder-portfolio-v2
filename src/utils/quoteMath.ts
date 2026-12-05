@@ -44,22 +44,27 @@ export function defaultMaintenance(): MaintenanceSection {
   return { freeDays: 30, freeText: DEFAULT_MAINTENANCE_FREE_TEXT, plans: [], note: "" };
 }
 
+/** The yearly price a plan starts with: 11 months, so a year costs one month less. */
+export function yearlyFromMonthly(monthlyMinor: number): number {
+  return monthlyMinor * 11;
+}
+
 /** "Use my standard plans": amounts are in the quote's currency; edit per client. */
 export function standardMaintenancePlans(): MaintenancePlan[] {
   return [
     {
       id: newId("plan"),
       name: "Care",
-      priceMinor: 40000,
-      period: "month",
+      monthlyMinor: 40000,
+      yearlyMinor: yearlyFromMonthly(40000),
       includes:
         "Security and dependency updates\nUptime monitoring\nMonthly backups check\nUp to 3 hours a month for changes, such as new sections, layout tweaks or fixes",
     },
     {
       id: newId("plan"),
       name: "Care Plus",
-      priceMinor: 90000,
-      period: "month",
+      monthlyMinor: 90000,
+      yearlyMinor: yearlyFromMonthly(90000),
       includes:
         "Everything in Care\nUp to 8 hours a month for changes and small new features\nPriority response within 1 working day\nMonthly performance report",
     },
