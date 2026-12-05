@@ -13,7 +13,7 @@ describe("paystack-webhook invoice emails", () => {
       amount: "GHS 100.00",
     });
     expect(html).toContain("Ysabeau Office");
-    expect(html).toContain("Oceaniccoder-logo@3x.png");
+    expect(html).toContain("images/email/logo-dark.png");
   });
 
   it("tells the client which invoice was paid and how much", () => {

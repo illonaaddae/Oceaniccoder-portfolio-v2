@@ -6,7 +6,7 @@ const { SAMPLES, SAMPLE_VIEWS } = require("./samples");
 const quoteEmails = require("./quoteEmails");
 const booking = require("../../create-booking/index.js");
 const { welcomeEmailHtml } = require("../../newsletter-signup/index.js");
-const { inquiryEmail } = require("../../notify-inquiry/index.js");
+const { inquiryAlertEmail } = require("../../submit/inquiryAlert.js");
 const { messageAlertEmail } = require("../../submit/messageAlert.js");
 const webhook = require("../../paystack-webhook/emails.js");
 const { buildStatusEmail } = require("../../send-inquiry-status/index.js");
@@ -17,20 +17,27 @@ const { renderPaymentConfirmation } = require("../../send-payment-confirmation/i
 
 /** Plain-text fallback for templates that only build HTML. Preview use only. */
 function htmlToText(html) {
-  return String(html)
-    .replace(/<(style|head|script)[\s\S]*?<\/\1>/gi, "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|tr|h[1-6]|li|table)>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&#x27;/g, "'")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n\s*\n\s*\n+/g, "\n\n")
-    .trim();
+  return (
+    String(html)
+      .replace(/<(style|head|script)[\s\S]*?<\/\1>/gi, "")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|tr|h[1-6]|li|table)>/gi, "\n")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&middot;/g, "·")
+      .replace(/&times;/g, "×")
+      .replace(/&bull;/g, "•")
+      .replace(/&ndash;/g, "–")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&#x27;/g, "'")
+      // Last, so "&amp;lt;" stays the text "&lt;" instead of becoming "<".
+      .replace(/&amp;/g, "&")
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n\s*\n\s*\n+/g, "\n\n")
+      .trim()
+  );
 }
 
 const htmlOnly = (subject, html) => ({ subject, html, text: htmlToText(html) });
@@ -41,7 +48,8 @@ const bookingSample = {
   phone: "+233 24 123 4567",
   label: "Discovery call",
   duration: 30,
-  preferredDate: "Thursday, 15 October 2026",
+  // Production passes the stored YYYY-MM-DD (api/create-booking), so the preview does too.
+  preferredDate: "2026-10-15",
   preferredTime: "10:00 AM",
   timezone: "Africa/Accra",
   message: "I'd like to talk about an online store for my crafts business.",
@@ -273,14 +281,11 @@ const CATALOG = [
     name: "New inquiry",
     when: "Someone sends the project form",
     render: () =>
-      htmlOnly(
-        "New project inquiry from Kofi Mensah",
-        inquiryEmail({
-          name: "Kofi Mensah",
-          email: "kofi@example.com",
-          projectType: "E-commerce Website",
-        }),
-      ),
+      inquiryAlertEmail({
+        name: "Kofi Mensah",
+        email: "kofi@example.com",
+        projectType: "E-commerce Website",
+      }),
   },
   {
     id: "messageReceivedAlert",
