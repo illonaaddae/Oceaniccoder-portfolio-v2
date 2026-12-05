@@ -17,6 +17,8 @@ export function PriceInput({
   onChange,
   onValidity,
   error,
+  hint,
+  caption,
 }: {
   id: string;
   label: string;
@@ -24,17 +26,30 @@ export function PriceInput({
   onChange: (m: number) => void;
   onValidity?: (id: string, ok: boolean) => void;
   error?: string;
+  /** Help shown under the box and read with it. */
+  hint?: string;
+  /** Short text shown above the box; the start of `label`, which screen readers hear. */
+  caption?: string;
 }) {
   const [text, setText] = useState(minor ? fromMinor(minor) : "");
   const [bad, setBad] = useState(false);
   // A box that disappears (item removed) must not keep blocking the editor.
   useEffect(() => () => onValidity?.(id, true), [id, onValidity]);
   const shown = bad ? INVALID_AMOUNT : error;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [hint ? hintId : "", shown ? errorId : ""].filter(Boolean).join(" ");
   return (
     <div>
+      {caption && (
+        <span aria-hidden className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
+          {caption}
+        </span>
+      )}
       <input
         aria-label={label}
-        aria-invalid={bad || undefined}
+        aria-invalid={shown ? true : undefined}
+        aria-describedby={describedBy || undefined}
         inputMode="decimal"
         placeholder={label === "Discount" ? "Discount" : "0.00"}
         className={inputCls}
@@ -48,8 +63,13 @@ export function PriceInput({
           if (m !== null) onChange(m);
         }}
       />
+      {hint && (
+        <p id={hintId} className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
+          {hint}
+        </p>
+      )}
       {shown && (
-        <p className="text-xs mt-1" style={{ color: "var(--status-failed-text)" }}>
+        <p id={errorId} className="text-xs mt-1" style={{ color: "var(--status-failed-text)" }}>
           {shown}
         </p>
       )}

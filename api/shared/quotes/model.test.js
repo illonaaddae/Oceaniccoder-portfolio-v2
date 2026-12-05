@@ -490,3 +490,97 @@ describe("canArchivePayment", () => {
     expect(can({ status: "failed", paystackId: "9" })).toBe(false);
   });
 });
+
+describe("maintenance plan prices", () => {
+  const parse = (plan) => {
+    const errors = {};
+    const value = M.parseMaintenance({ plans: [{ id: "care", includes: "", ...plan }] }, errors);
+    return { plan: value && value.plans[0], errors };
+  };
+
+  it("keeps a monthly and an optional yearly price", () => {
+    const { plan, errors } = parse({ name: "Care", monthlyMinor: 40000, yearlyMinor: 440000 });
+    expect(errors).toEqual({});
+    expect(plan).toEqual({
+      id: "care",
+      name: "Care",
+      monthlyMinor: 40000,
+      yearlyMinor: 440000,
+      includes: "",
+    });
+  });
+
+  it.each([null, ""])("reads yearlyMinor %j as no yearly price", (yearly) => {
+    const { plan, errors } = parse({ name: "Care", monthlyMinor: 40000, yearlyMinor: yearly });
+    expect(errors).toEqual({});
+    expect(plan.yearlyMinor).toBeNull();
+  });
+
+  it("refuses a missing monthly price", () => {
+    const { errors } = parse({ name: "Care", monthlyMinor: 0 });
+    expect(errors["maintenance.plans.0.monthlyMinor"]).toBe("Enter a monthly price above zero.");
+  });
+
+  it("refuses a yearly price of zero or less when one is set", () => {
+    for (const yearly of [-5, 0]) {
+      const { errors } = parse({ name: "Care", monthlyMinor: 40000, yearlyMinor: yearly });
+      expect(errors["maintenance.plans.0.yearlyMinor"]).toBe(
+        "Enter a yearly price above zero, or untick yearly.",
+      );
+    }
+  });
+
+  it("drops plan rows that aren't objects instead of throwing", () => {
+    const errors = {};
+    const value = M.parseMaintenance({ freeDays: 1, plans: ["x", 5, true, null] }, errors);
+    expect(errors).toEqual({});
+    expect(value.plans).toEqual([]);
+  });
+
+  it("gives the yearly error, not the twelve-month one, when the monthly price is missing", () => {
+    const { errors } = parse({ name: "Care", monthlyMinor: 0, yearlyMinor: 0 });
+    expect(errors["maintenance.plans.0.monthlyMinor"]).toBe("Enter a monthly price above zero.");
+    expect(errors["maintenance.plans.0.yearlyMinor"]).toBe(
+      "Enter a yearly price above zero, or untick yearly.",
+    );
+    expect(parse({ name: "Care", monthlyMinor: 0, yearlyMinor: 900000 }).errors).not.toHaveProperty(
+      "maintenance.plans.0.yearlyMinor",
+    );
+  });
+
+  it("refuses a yearly price that isn't below twelve monthly payments", () => {
+    for (const yearly of [480000, 500000]) {
+      const { errors } = parse({ name: "Care", monthlyMinor: 40000, yearlyMinor: yearly });
+      expect(errors["maintenance.plans.0.yearlyMinor"]).toBe(
+        "Make the yearly price less than 12 monthly payments, or untick yearly.",
+      );
+    }
+    expect(parse({ name: "Care", monthlyMinor: 40000, yearlyMinor: 479999 }).errors).toEqual({});
+  });
+
+  it("asks an old yearly-only plan saved again for a monthly price, and keeps the row", () => {
+    const errors = {};
+    const value = M.parseMaintenance(
+      { plans: [{ id: "plus", name: "Plus", priceMinor: 500000, period: "year", includes: "" }] },
+      errors,
+    );
+    expect(errors["maintenance.plans.0.monthlyMinor"]).toBe("Enter a monthly price above zero.");
+    expect(value.plans).toHaveLength(1);
+    expect(value.plans[0].yearlyMinor).toBe(500000);
+  });
+
+  it("reads old rows through planPrices", () => {
+    expect(M.planPrices({ priceMinor: 40000, period: "month" })).toEqual({
+      monthlyMinor: 40000,
+      yearlyMinor: null,
+    });
+    expect(M.planPrices({ priceMinor: 500000, period: "year" })).toEqual({
+      monthlyMinor: null,
+      yearlyMinor: 500000,
+    });
+    expect(M.planPrices({ monthlyMinor: 1, yearlyMinor: null })).toEqual({
+      monthlyMinor: 1,
+      yearlyMinor: null,
+    });
+  });
+});

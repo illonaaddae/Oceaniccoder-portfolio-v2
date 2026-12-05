@@ -145,6 +145,22 @@ describe("quote email templates", () => {
       expect(mail.text).toContain("ends on 20 Dec 2026");
     });
 
+    it("adds an 'or … per year' line when a plan has a yearly price", () => {
+      const mail = T.maintenanceOffer(view);
+      expect(mail.html).toContain("or GHS 4,400.00 per year");
+      expect(mail.text).toContain("Care: GHS 400.00 per month, or GHS 4,400.00 per year");
+      expect(mail.text).toContain("Care Plus: GHS 900.00 per month\n");
+    });
+
+    it("shows an old yearly-only plan per year, with no monthly line", () => {
+      const plans = [{ name: "Old", monthly: null, yearly: "GHS 5,000.00", includes: [] }];
+      const mail = T.maintenanceOffer({ ...view, plans });
+      expect(mail.html).toContain("per year");
+      expect(mail.html).not.toContain("per month");
+      expect(mail.html).not.toContain("or GHS");
+      expect(mail.text).toContain("Old: GHS 5,000.00 per year");
+    });
+
     it("has no payment link", () => {
       const mail = T.maintenanceOffer(view);
       expect(mail.html).not.toContain("/pay/");

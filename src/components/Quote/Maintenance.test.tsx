@@ -19,8 +19,8 @@ const wrap = (ui: React.ReactNode) =>
 const plan = (over: Partial<MaintenancePlan> = {}): MaintenancePlan => ({
   id: "care",
   name: "Care",
-  priceMinor: 40000,
-  period: "month",
+  monthlyMinor: 40000,
+  yearlyMinor: null,
   includes: "Security and dependency updates\nUptime monitoring",
   ...over,
 });
@@ -30,7 +30,7 @@ const section = (over: Partial<MaintenanceSection> = {}): MaintenanceSection => 
   freeText: "Any defect found is fixed at no cost.",
   plans: [
     plan(),
-    plan({ id: "plus", name: "Care Plus", priceMinor: 90000, includes: "- Everything in Care" }),
+    plan({ id: "plus", name: "Care Plus", monthlyMinor: 90000, includes: "- Everything in Care" }),
   ],
   note: "",
   ...over,
@@ -39,7 +39,28 @@ const section = (over: Partial<MaintenanceSection> = {}): MaintenanceSection => 
 const q = (maintenance: MaintenanceSection | null | undefined) =>
   ({ currency: "GHS", extras: { needs: null, maintenance } }) as ClientQuote;
 
+/** Text a screen reader hears: skips aria-hidden parts, keeps sr-only ones. */
+const heard = (el: Element): string =>
+  Array.from(el.childNodes)
+    .map((n) =>
+      n.nodeType === 3 // a text node
+        ? (n.textContent ?? "")
+        : (n as Element).getAttribute("aria-hidden") === "true"
+          ? ""
+          : heard(n as Element),
+    )
+    .join("");
+const spoken = (el: Element) => heard(el).replace(/\s+/g, " ").trim();
+const lines = (el: Element) => Array.from(el.querySelectorAll("p")).map(spoken);
+
 describe("Maintenance", () => {
+  it("reads prices as 'per month' and 'per year', not 'slash'", () => {
+    wrap(<Maintenance quote={q(section({ plans: [plan({ yearlyMinor: 440000 })] }))} />);
+    const care = screen.getByRole("heading", { name: "Care" }).closest("li") as HTMLElement;
+    expect(lines(care)).toContain("GHS 400.00 per month");
+    expect(lines(care)).toContain("or GHS 4,400.00 per year");
+  });
+
   it("opens with the free period and the monthly plan sentence", () => {
     wrap(<Maintenance quote={q(section())} />);
     expect(screen.getByRole("heading", { name: "Maintenance and support" })).toBeInTheDocument();
@@ -54,7 +75,7 @@ describe("Maintenance", () => {
     wrap(<Maintenance quote={q(section())} />);
     const care = screen.getByRole("heading", { name: "Care" }).closest("li") as HTMLElement;
     expect(within(care).getByText("GHS 400.00")).toHaveClass("font-bold", "tabular-nums");
-    expect(within(care).getByText("/ month")).toBeInTheDocument();
+    expect(lines(care)).toContain("GHS 400.00 per month");
     expect(
       within(care)
         .getAllByRole("listitem")
@@ -63,6 +84,47 @@ describe("Maintenance", () => {
     const plus = screen.getByRole("heading", { name: "Care Plus" }).closest("li") as HTMLElement;
     expect(within(plus).getByText("GHS 900.00")).toBeInTheDocument();
     expect(within(plus).getByText("Everything in Care")).toBeInTheDocument();
+  });
+
+  it("adds 'or <yearly> / year' under a plan offered yearly", () => {
+    wrap(<Maintenance quote={q(section({ plans: [plan({ yearlyMinor: 440000 })] }))} />);
+    const care = screen.getByRole("heading", { name: "Care" }).closest("li") as HTMLElement;
+    expect(within(care).getByText("GHS 400.00")).toBeInTheDocument();
+    expect(lines(care)).toEqual(
+      expect.arrayContaining(["GHS 400.00 per month", "or GHS 4,400.00 per year"]),
+    );
+  });
+
+  it("shows an old yearly-only plan per year, with no monthly price", () => {
+    wrap(
+      <Maintenance
+        quote={q(section({ plans: [plan({ monthlyMinor: null, yearlyMinor: 500000 })] }))}
+      />,
+    );
+    const care = screen.getByRole("heading", { name: "Care" }).closest("li") as HTMLElement;
+    expect(within(care).getByText("GHS 5,000.00")).toBeInTheDocument();
+    expect(lines(care)).toContain("GHS 5,000.00 per year");
+    expect(lines(care).join(" ")).not.toMatch(/month/);
+    expect(within(care).queryByText(/^or /)).toBeNull();
+  });
+
+  it("formats a USD quote's yearly price in USD", () => {
+    wrap(
+      <Maintenance
+        quote={
+          {
+            currency: "USD",
+            extras: {
+              needs: null,
+              maintenance: section({ plans: [plan({ monthlyMinor: 2000, yearlyMinor: 22000 })] }),
+            },
+          } as ClientQuote
+        }
+      />,
+    );
+    const care = screen.getByRole("heading", { name: "Care" }).closest("li") as HTMLElement;
+    expect(lines(care).some((l) => /^or .*220\.00 per year$/.test(l))).toBe(true);
+    expect(within(care).queryByText(/GHS/)).toBeNull();
   });
 
   it("states the plans are optional and outside the total", () => {
@@ -101,12 +163,16 @@ describe("Maintenance", () => {
 
 describe("maintenanceIntro", () => {
   it("words yearly, mixed, single-day and no-free-period cases", () => {
-    expect(maintenanceIntro(section({ plans: [plan({ period: "year" })] }))).toContain(
+    const yearlyOnly = plan({ monthlyMinor: null, yearlyMinor: 500000 });
+    expect(maintenanceIntro(section({ plans: [yearlyOnly] }))).toContain(
       "After that, a yearly plan keeps",
     );
-    expect(
-      maintenanceIntro(section({ plans: [plan(), plan({ id: "y", period: "year" })] })),
-    ).toContain("After that, a plan keeps");
+    expect(maintenanceIntro(section({ plans: [plan(), { ...yearlyOnly, id: "y" }] }))).toContain(
+      "After that, a plan keeps",
+    );
+    expect(maintenanceIntro(section({ plans: [plan({ yearlyMinor: 440000 })] }))).toContain(
+      "After that, a plan keeps",
+    );
     expect(maintenanceIntro(section({ freeDays: 1, plans: [] }))).toBe(
       "The first day after launch is included free: any defect found is fixed at no cost.",
     );

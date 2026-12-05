@@ -152,9 +152,7 @@ describe("quoteToDraft", () => {
     const maintenance = {
       freeDays: 30,
       freeText: "Fixed free.",
-      plans: [
-        { id: "care", name: "Care", priceMinor: 40000, period: "month" as const, includes: "" },
-      ],
+      plans: [{ id: "care", name: "Care", monthlyMinor: 40000, yearlyMinor: null, includes: "" }],
       note: "",
     };
     const d = Q.quoteToDraft({ extras: { needs: null, maintenance } });
@@ -175,13 +173,19 @@ describe("maintenance defaults", () => {
 
   it("offers the two standard plans with valid, distinct ids", () => {
     const plans = Q.standardMaintenancePlans();
-    expect(plans.map((p) => [p.name, p.priceMinor, p.period])).toEqual([
-      ["Care", 40000, "month"],
-      ["Care Plus", 90000, "month"],
+    expect(plans.map((p) => [p.name, p.monthlyMinor, p.yearlyMinor])).toEqual([
+      ["Care", 40000, 440000],
+      ["Care Plus", 90000, 990000],
     ]);
     expect(plans[0].includes.split("\n")).toHaveLength(4);
     expect(plans[1].includes).toContain("Priority response within 1 working day");
     expect(new Set(plans.map((p) => p.id)).size).toBe(2);
     for (const p of plans) expect(p.id).toMatch(/^[a-z0-9-]{1,24}$/);
+  });
+});
+
+describe("yearlyFromMonthly", () => {
+  it("is 11 times the monthly price", () => {
+    expect(Q.yearlyFromMonthly(40000)).toBe(440000);
   });
 });

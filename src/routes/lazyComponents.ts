@@ -27,6 +27,10 @@ const AdminDashboard = lazyWithReload(
 );
 const NotFound = lazyWithReload("NotFound", () => import("@/components/NotFound"));
 const Privacy = lazyWithReload("PrivacyPage", () => import("@/components/Privacy/PrivacyPage"));
+const MaintenanceTerms = lazyWithReload(
+  "MaintenanceTermsPage",
+  () => import("@/components/MaintenanceTerms/MaintenanceTermsPage"),
+);
 const Booking = lazyWithReload("BookingSection", () => import("@/components/BookingSection"));
 const ClientInquiry = lazyWithReload(
   "InquiryPage",
@@ -84,6 +88,7 @@ export {
   AdminDashboard,
   NotFound,
   Privacy,
+  MaintenanceTerms,
   Booking,
   ClientInquiry,
   PaymentPage,

@@ -150,13 +150,9 @@ export function maintenanceIntro(m: MaintenanceSection): string {
     parts.push(extra ? `${lead}: ${extra}` : `${lead}.`);
   }
   if (m.plans.length) {
-    const periods = new Set(m.plans.map((p) => p.period));
-    const kind =
-      periods.size > 1
-        ? "a plan"
-        : m.plans[0].period === "year"
-          ? "a yearly plan"
-          : "a monthly plan";
+    const monthlyOnly = m.plans.every((p) => p.monthlyMinor !== null && p.yearlyMinor === null);
+    const yearlyOnly = m.plans.every((p) => p.monthlyMinor === null);
+    const kind = monthlyOnly ? "a monthly plan" : yearlyOnly ? "a yearly plan" : "a plan";
     const sentence = `${kind} keeps the platform safe and up to date.`;
     parts.push(
       m.freeDays > 0
@@ -167,7 +163,14 @@ export function maintenanceIntro(m: MaintenanceSection): string {
   return parts.join(" ");
 }
 
-const PER = { month: "month", year: "year" } as const;
+/** "/ month" on screen; screen readers hear "per month". */
+const Per = ({ unit }: { unit: "month" | "year" }) => (
+  <>
+    <span aria-hidden="true">/ </span>
+    <span className="sr-only">per </span>
+    {unit}
+  </>
+);
 
 /**
  * "Maintenance and support": the free period after launch and the optional
@@ -206,10 +209,18 @@ export function Maintenance({ quote }: { quote: ClientQuote }) {
                     className="text-lg font-bold tabular-nums"
                     style={{ color: "var(--text-primary)" }}
                   >
-                    {formatMinor(p.priceMinor, quote.currency)}
+                    {formatMinor(p.monthlyMinor ?? p.yearlyMinor ?? 0, quote.currency)}
                   </span>
-                  <span className="text-sm"> / {PER[p.period] ?? "month"}</span>
+                  <span className="text-sm">
+                    {" "}
+                    <Per unit={p.monthlyMinor !== null ? "month" : "year"} />
+                  </span>
                 </p>
+                {p.monthlyMinor !== null && p.yearlyMinor !== null && (
+                  <p className="text-sm break-words" style={{ color: "var(--text-secondary)" }}>
+                    or {formatMinor(p.yearlyMinor, quote.currency)} <Per unit="year" />
+                  </p>
+                )}
                 {p.includes.trim() && (
                   <div
                     className="mt-3 border-t pt-3 [&_ul]:text-sm"

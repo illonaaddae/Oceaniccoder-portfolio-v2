@@ -16,13 +16,13 @@ describe("services FAQ", () => {
   it("quotes each standard maintenance plan at its real price", () => {
     const text = answer(/maintenance/i);
     for (const plan of standardMaintenancePlans()) {
-      expect(text).toContain(`${plan.name} (${ghs(plan.priceMinor)}/month)`);
+      expect(text).toContain(`${plan.name} (${ghs(plan.monthlyMinor ?? 0)}/month)`);
     }
     expect(text).not.toMatch(/\$\s?\d/);
   });
 
   it("starts the maintenance add-on at the cheapest standard plan", () => {
-    const cheapest = Math.min(...standardMaintenancePlans().map((p) => p.priceMinor));
+    const cheapest = Math.min(...standardMaintenancePlans().map((p) => p.monthlyMinor ?? 0));
     const addon = addonServices.find((a) => a.name === "Website Maintenance");
     expect(addon?.price).toBe(`From ${ghs(cheapest)}/month`);
   });

@@ -16,6 +16,7 @@ import {
   BlogPost,
   NotFound,
   Privacy,
+  MaintenanceTerms,
   Booking,
   ClientInquiry,
   PaymentPage,
@@ -141,6 +142,16 @@ const publicRoutes = (
         <React.Suspense fallback={<Fallback />}>
           <PageWrapper>
             <Privacy />
+          </PageWrapper>
+        </React.Suspense>
+      }
+    />
+    <Route
+      path="/maintenance-terms"
+      element={
+        <React.Suspense fallback={<Fallback />}>
+          <PageWrapper>
+            <MaintenanceTerms />
           </PageWrapper>
         </React.Suspense>
       }

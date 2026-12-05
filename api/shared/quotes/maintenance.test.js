@@ -22,8 +22,8 @@ describe("extras.maintenance", () => {
   const plan = (over = {}) => ({
     id: "care",
     name: "Care",
-    priceMinor: 40000,
-    period: "month",
+    monthlyMinor: 40000,
+    yearlyMinor: null,
     includes: "Updates\nMonitoring",
     ...over,
   });
@@ -45,8 +45,8 @@ describe("extras.maintenance", () => {
         {
           id: "care",
           name: "Care",
-          priceMinor: 40000,
-          period: "month",
+          monthlyMinor: 40000,
+          yearlyMinor: null,
           includes: "Updates\nMonitoring",
         },
       ],
@@ -64,10 +64,10 @@ describe("extras.maintenance", () => {
   it("drops blank plan rows and keys errors by the editor position", () => {
     const r = withM({
       freeDays: 30,
-      plans: [{ name: "", priceMinor: 0, includes: "" }, plan({ priceMinor: 0 })],
+      plans: [{ name: "", monthlyMinor: 0, includes: "" }, plan({ monthlyMinor: 0 })],
     });
     expect(r.value.extras.maintenance.plans).toHaveLength(1);
-    expect(r.errors["maintenance.plans.1.priceMinor"]).toBeDefined();
+    expect(r.errors["maintenance.plans.1.monthlyMinor"]).toBeDefined();
   });
 
   it("checks each limit", () => {
@@ -90,27 +90,33 @@ describe("extras.maintenance", () => {
       plans: [
         plan({ name: "" }),
         plan({ name: "x".repeat(L.maintenancePlanName + 1) }),
-        plan({ priceMinor: -5 }),
-        plan({ priceMinor: 12.5 }),
+        plan({ monthlyMinor: -5 }),
+        plan({ monthlyMinor: 12.5 }),
       ],
     });
     expect(bad.errors["maintenance.plans.0.name"]).toBeDefined();
     expect(bad.errors["maintenance.plans.1.name"]).toBeDefined();
-    expect(bad.errors["maintenance.plans.2.priceMinor"]).toBeDefined();
-    expect(bad.errors["maintenance.plans.3.priceMinor"]).toBeDefined();
+    expect(bad.errors["maintenance.plans.2.monthlyMinor"]).toBeDefined();
+    expect(bad.errors["maintenance.plans.3.monthlyMinor"]).toBeDefined();
     const more = withM({
       plans: [
-        plan({ period: "week" }),
+        plan({ yearlyMinor: 12.5 }),
         plan({ includes: "x".repeat(L.maintenancePlanIncludes + 1) }),
       ],
     });
-    expect(more.errors["maintenance.plans.0.period"]).toBeDefined();
+    expect(more.errors["maintenance.plans.0.yearlyMinor"]).toBeDefined();
     expect(more.errors["maintenance.plans.1.includes"]).toBeDefined();
   });
 
-  it("defaults a missing period to month and a bad id to its position", () => {
-    const r = withM({ plans: [plan({ id: "Not Valid!", period: undefined })] });
-    expect(r.value.extras.maintenance.plans[0]).toMatchObject({ id: "plan-1", period: "month" });
+  it("gives a bad id its position, and reads an old price with no period as monthly", () => {
+    const r = withM({
+      plans: [{ id: "Not Valid!", name: "Care", priceMinor: 40000, includes: "" }],
+    });
+    expect(r.value.extras.maintenance.plans[0]).toMatchObject({
+      id: "plan-1",
+      monthlyMinor: 40000,
+      yearlyMinor: null,
+    });
   });
 
   it("keeps needs and maintenance side by side", () => {

@@ -75,7 +75,6 @@ const LIMITS = {
   extras: 100000,
 };
 const NEEDS_DETAIL_LABELS = ["Used for", "Notes"];
-const MAINTENANCE_PERIODS = ["month", "year"];
 // The offer email goes out this many days before the free period ends.
 const MAINTENANCE_LEAD_DAYS = 7;
 const REF_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -218,9 +217,31 @@ function parseNeedsTables(raw, errors) {
   return intro || groups.length ? { intro, groups } : null;
 }
 
+const validPrice = (n) => Number.isInteger(n) && n > 0 && n <= 1e11;
+
+/** A price field as a number, or null when blank. */
+function priceOrNull(v) {
+  return v == null || v === "" ? null : Number(v);
+}
+
+/**
+ * A plan's prices as { monthlyMinor, yearlyMinor }. Plans saved before
+ * yearly prices had one `priceMinor` and a `period`: a monthly one reads as
+ * monthly only, a yearly one as yearly only.
+ */
+function planPrices(p) {
+  if (!p || typeof p !== "object") p = {};
+  if ("monthlyMinor" in p || "yearlyMinor" in p)
+    return { monthlyMinor: priceOrNull(p.monthlyMinor), yearlyMinor: priceOrNull(p.yearlyMinor) };
+  const price = priceOrNull(p.priceMinor);
+  return p.period === "year"
+    ? { monthlyMinor: null, yearlyMinor: price }
+    : { monthlyMinor: price, yearlyMinor: null };
+}
+
 // extras.maintenance: a free period after launch and up to four optional
 // paid plans. Blank plan rows are dropped; error keys use the row's position
-// in the editor (e.g. `maintenance.plans.1.priceMinor`). Returns null unless
+// in the editor (e.g. `maintenance.plans.1.monthlyMinor`). Returns null unless
 // the section is set (a free period or at least one plan).
 function parseMaintenance(raw, errors) {
   if (!raw || typeof raw !== "object") return null;
@@ -239,27 +260,33 @@ function parseMaintenance(raw, errors) {
   const planRows = keptRows(raw.plans, (p) => ({
     id: str(p && p.id),
     name: str(p && p.name),
-    priceMinor: p && p.priceMinor != null && p.priceMinor !== "" ? Number(p.priceMinor) : 0,
-    period: p && p.period,
+    ...planPrices(p || {}),
     includes: str(p && p.includes),
-  })).filter(({ row: p }) => p.name || p.priceMinor || p.includes);
+  })).filter(({ row: p }) => p.name || p.monthlyMinor || p.yearlyMinor || p.includes);
   if (planRows.length > LIMITS.maintenancePlans)
     errors["maintenance.plans"] = `Use up to ${LIMITS.maintenancePlans} plans.`;
   const plans = planRows.map(({ row: p, index: i }) => {
     const key = `maintenance.plans.${i}`;
     if (!p.name || p.name.length > LIMITS.maintenancePlanName)
       errors[`${key}.name`] = `Name the plan (up to ${LIMITS.maintenancePlanName} characters).`;
-    if (!Number.isInteger(p.priceMinor) || p.priceMinor <= 0 || p.priceMinor > 1e11)
-      errors[`${key}.priceMinor`] = "Enter a price above zero.";
-    const period = p.period == null || p.period === "" ? "month" : p.period;
-    if (!MAINTENANCE_PERIODS.includes(period))
-      errors[`${key}.period`] = "Choose per month or per year.";
+    if (!validPrice(p.monthlyMinor))
+      errors[`${key}.monthlyMinor`] = "Enter a monthly price above zero.";
+    if (p.yearlyMinor !== null && !validPrice(p.yearlyMinor))
+      errors[`${key}.yearlyMinor`] = "Enter a yearly price above zero, or untick yearly.";
+    // The terms page promises a year costs less than twelve months.
+    else if (
+      validPrice(p.monthlyMinor) &&
+      p.yearlyMinor !== null &&
+      p.yearlyMinor >= 12 * p.monthlyMinor
+    )
+      errors[`${key}.yearlyMinor`] =
+        "Make the yearly price less than 12 monthly payments, or untick yearly.";
     tooLong(`${key}.includes`, p.includes, LIMITS.maintenancePlanIncludes);
     return {
       id: ID_RE.test(p.id) ? p.id : `plan-${i + 1}`,
       name: p.name,
-      priceMinor: p.priceMinor,
-      period: MAINTENANCE_PERIODS.includes(period) ? period : "month",
+      monthlyMinor: p.monthlyMinor,
+      yearlyMinor: p.yearlyMinor,
       includes: p.includes,
     };
   });
@@ -570,9 +597,9 @@ module.exports = {
   LIMITS,
   NEEDS_DETAIL_LABELS,
   parseNeedsTables,
-  MAINTENANCE_PERIODS,
   MAINTENANCE_LEAD_DAYS,
   parseMaintenance,
+  planPrices,
   maintenancePlans,
   maintenanceOffer,
   computeTotals,
