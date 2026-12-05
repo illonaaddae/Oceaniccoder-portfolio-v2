@@ -1123,6 +1123,29 @@ describe("CvTab import", () => {
     expect(document.activeElement?.tagName).toBe("H2");
   });
 
+  it("keeps the review and its error when the reload after a refused add brings a name", async () => {
+    importPreview.mockResolvedValue(PREVIEW);
+    importApply.mockRejectedValue(
+      new Error("Your CV changed in another tab. Refresh and try again."),
+    );
+    const review = await reviewed();
+    load.mockResolvedValue(DATA);
+    await userEvent.click(within(review).getByRole("button", { name: "Add to my CV" }));
+    expect(await within(review).findByRole("alert")).toHaveTextContent("changed in another tab");
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("region", { name: "Here's what we found" })).toBeVisible();
+  });
+
+  it("puts focus on the review after Back to the CV import", async () => {
+    importPreview.mockResolvedValue(PREVIEW);
+    await reviewed();
+    await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to the CV import" }));
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Here's what we found" })).toHaveFocus(),
+    );
+  });
+
   it("keeps the panel and shows why when the import fails", async () => {
     readPdfText.mockResolvedValue("The CV text");
     importPreview.mockRejectedValue(new Error("The AI's answer couldn't be used. Try again."));

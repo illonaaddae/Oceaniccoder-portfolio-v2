@@ -47,7 +47,12 @@ export async function readPdfText(file: File): Promise<string> {
   try {
     doc = await task.promise;
   } catch {
-    await task.destroy();
+    // Freeing it must not hide the reason the owner sees.
+    try {
+      await task.destroy();
+    } catch {
+      // Already the worse failure; the owner sees the one below.
+    }
     throw new Error("Couldn't read that PDF. It may be damaged or have a password.");
   }
   try {

@@ -1,7 +1,7 @@
 // The owner's living CV. Admin only, like Finance: the sidebar hides it on the
 // public read-only dashboard, TabContentExtra never renders it there, and
 // /api/cv refuses anyone without the admin session.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TabHeader } from "@/components/ui/TabHeader";
 import { FilterPills } from "@/components/ui/FilterPills";
 import { ErrorBanner, RefreshControl } from "../shared/controls";
@@ -33,6 +33,13 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
   const [importState, setImportState] = useState<"auto" | "aside" | "open" | "done">("auto");
   const unnamed = state.loaded && !state.data.profile?.header.name;
   const importing = importState === "open" || (importState === "auto" && unnamed);
+  // Once shown, the import stays until the owner ends it, even if a reload
+  // brings a name in from another tab.
+  useEffect(() => {
+    if (importState === "auto" && unnamed) setImportState("open");
+  }, [importState, unnamed]);
+  const importStateNow = useRef(importState);
+  importStateNow.current = importState;
   const importKept = importing || importState === "aside";
   const views = useRef<HTMLDivElement>(null);
   const focusLater = useFocusAfterRender();
@@ -103,17 +110,29 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
             <div data-cv-view tabIndex={-1} className="outline-none" ref={views}>
               {importState === "aside" && (
                 <div className="mb-4">
-                  <Button onClick={() => setImportState("open")}>Back to the CV import</Button>
+                  <Button
+                    onClick={() => {
+                      setImportState("open");
+                      focusLater(() =>
+                        document.querySelector<HTMLElement>("[data-cv-import] h2[tabindex]"),
+                      );
+                    }}
+                  >
+                    Back to the CV import
+                  </Button>
                 </div>
               )}
               {!importing && <Checklist state={state} open={open} />}
               {importKept && (
-                <div hidden={!importing}>
+                <div data-cv-import hidden={!importing}>
                   <ImportFlow
                     state={state}
                     onDone={() => {
+                      // An add that lands while the owner is in another view
+                      // leaves her there.
+                      const aside = importStateNow.current === "aside";
                       setImportState("done");
-                      show("sections");
+                      if (!aside) show("sections");
                     }}
                   />
                 </div>
