@@ -958,3 +958,91 @@ Built as the section above describes, with these details settled in the code:
   in place of the button once the cap is reached. A draft opens as an editable form marked
   "Written by AI. Check every line before approving."; Approve drops empty bullets.
 - `CLAUDE.md` lists the settings. `ANTHROPIC_API_KEY` is marked unused.
+
+## Import the current CV and a clearer CV tab (PR 4b), owner approval 2026-12-05
+
+Why: the owner opened the CV tab, found the Profile empty and every project "Waiting for
+approval", and expected the CV she already has to be there. Section "Migration of content"
+planned 30 to 60 minutes of typing; nothing on screen said so. This replaces that step.
+
+Approaches considered: (A) import the current PDF, then review; (B) keep manual entry with a
+guided checklist. The owner picked A. Both get the clarity fixes below.
+
+### Flow
+
+1. While the profile has no name, the CV tab opens with a **Get started** panel: "Import my
+   current CV (PDF)" or "Fill it in myself".
+2. The owner picks a PDF from her computer. The browser reads its text with pdf.js (loaded only
+   on that click). The file is never uploaded or stored. A PDF with no text (a scan) gets "This
+   PDF has no text to read. Fill it in yourself, or export the CV as a PDF from Word or Docs."
+3. The browser sends the text to `/api/cv` action `importPreview`. The server:
+   - checks the version and reserves one draft from the daily cap, as `draft` does;
+   - takes contact details out itself: every line holding an email address, a phone number or a
+     link is removed from the text and returned as header contact lines and links. These lines
+     never reach the provider;
+   - sends the rest to the provider once and validates the answer strictly. No retry: the call
+     has to fit in the 45 s SWA proxy limit, so the timeout is 38 s and a bad answer is a 502
+     "The AI's answer couldn't be used. Try again.";
+   - matches each item to a site record (education and experience by organisation, projects and
+     certifications by title, case and punctuation ignored) and returns the proposal. Nothing is
+     stored.
+4. A **"Here's what we found"** screen lists the header and every item by section, each with a
+   tick box (ticked by default) and a note: "Matches your site's X" or "New, CV only".
+5. **Add to my CV** sends the ticked items to action `importApply`, which re-validates
+   everything and writes in one batch:
+   - profile: fills only empty fields and empty lists; nothing already saved is replaced;
+   - an item matching a site record: its entry gets the imported text as a **draft** (experience
+     and projects) unless it already has approved text; site fields aren't overridden;
+   - a new item: a CV-only entry with its fields, plus the text as a draft for experience and
+     projects;
+   - the import never deletes anything. Running it twice adds nothing that is already there
+     (items match the earlier CV-only entries by the same rule).
+6. The owner then approves each draft in place. Experience rows get the same draft editor as
+   projects, without the "Draft with AI" button.
+
+### The clearer tab
+
+- A checklist at the top: 1 Your header, 2 Projects need CV text (N left), 3 Preview, 4 Publish
+  (PR 5). Each step links to its view or row.
+- "Waiting for approval" becomes "Needs CV text". The "Site" badge reads "From your site", with
+  a short explanation once under the section title.
+- Up, Down and Edit use the bordered button style.
+- "Save your name in Profile first" becomes a link to the Profile view.
+
+### Limits and data
+
+- Text sent to the provider is capped at 20,000 characters; `max_tokens` 12,000.
+- One import counts as one draft against `CV_DRAFT_DAILY_CAP`.
+- The CV text minus contact lines goes to the provider (Google free tier may use it to improve
+  its products). The owner accepted that on 2026-12-05; CV content is public once published.
+- New dependency: `pdfjs-dist` (Mozilla), admin bundle only, loaded on demand.
+
+## Built: CV import (PR 4b)
+
+Built as the section above describes, with these details settled in the code:
+
+- `src/utils/pdfText.ts` reads the PDF in the browser (`pdfjs-dist` 6.5.438, its own chunk,
+  loaded on the import only). Files over 10 MB are refused, and only the first 10 pages are read. Link addresses behind
+  link text are added on their own lines so the server can take them out with the contact lines.
+- `api/shared/cv/importer.js` takes out contact lines and links (`splitContacts`), sends the rest
+  once and checks the answer (`parseImport`). An answer that still holds an email address or a
+  phone number is refused. A phone number is 9 to 15 digits starting with +, 0 or a bracket, or
+  reading 555-123-4567; year ranges and other numbers are not. `http:` links become `https:` and
+  one of each page is kept. A bare address is taken out only when it is a LinkedIn or GitHub
+  profile or alone on its line. Overlong values are shortened with "…" rather than refused. Dashes in
+  bullets and role lines become commas; a range between digits keeps its dash.
+- `api/shared/cv/importMatch.js` matches items. CV-only entries are tried before site records, a
+  record whose degree or role matches exactly is taken first, then the one sharing the most words,
+  and no record is matched twice, so two degrees at one school match two records. When two
+  records share a name and neither fits, the item stays new rather than guessing.
+- `importPreview` takes 200 to 40,000 characters and shares the `draft` rate limit.
+  `importApply` matches again on the server, adds at most 89 items in one batch, keeps an
+  existing draft as well as approved text, and keeps the CV order (new items go above the rest
+  in the order the CV has them).
+- The header's location from the AI is put first among the header lines. With no name from the
+  CV or saved already, apply adds the items and leaves the profile for the owner to fill.
+- On the review screen the profile lists (skills, awards, co-curricular, footnotes) are ticked as
+  whole lists; an item matching an earlier CV-only entry reads "Already on your CV as X".
+- Choosing a view pill leaves the Get started panel. The checklist opens Profile on the name
+  field, and step 2 goes to the first project that needs CV text.
+- Experience drafts have an optional role line; projects still need one.

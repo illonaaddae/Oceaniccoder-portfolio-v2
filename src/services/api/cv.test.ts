@@ -40,6 +40,38 @@ describe("cvApi", () => {
     expect(preview.pages).toBe(1);
   });
 
+  it("posts an import preview and an import apply with the version", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => Response.json({ added: 0, drafted: 0, profileFilled: [] }));
+    await cvApi.importPreview("CV text", '"v1"');
+    await cvApi.importApply(
+      {
+        header: { name: "Ama", title: "", lines: [], links: [] },
+        awards: [],
+        coCurricular: [],
+        skills: [],
+        footnotes: [],
+        items: [{ section: "projects", fields: { title: "P" }, text: null }],
+      },
+      '"v2"',
+    );
+    const bodies = fetchSpy.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+    expect(bodies).toEqual([
+      { action: "importPreview", text: "CV text", version: '"v1"' },
+      {
+        action: "importApply",
+        header: { name: "Ama", title: "", lines: [], links: [] },
+        awards: [],
+        coCurricular: [],
+        skills: [],
+        footnotes: [],
+        items: [{ section: "projects", fields: { title: "P" }, text: null }],
+        version: '"v2"',
+      },
+    ]);
+  });
+
   it("throws the server's message and status on an error answer", async () => {
     respond(409, { error: "Something changed since this loaded. Refresh to see the latest." });
 

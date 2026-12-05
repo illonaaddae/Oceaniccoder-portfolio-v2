@@ -287,6 +287,55 @@ function parseEntry(input) {
   };
 }
 
+/**
+ * The items the owner ticked on the import review screen, checked like
+ * hand-made ones. Profile lists come without ids; the apply step adds them.
+ */
+function parseImportApply(input) {
+  object(input, "The import");
+  const header = input.header === undefined || input.header === null ? {} : input.header;
+  object(header, "The header");
+  return {
+    header: {
+      name: line(header.name, "Name", 80),
+      title: line(header.title, "Title", 120),
+      lines: list(header.lines, "Contact lines", 6)
+        .map((l, i) => line(l, `Contact line ${i + 1}`, FIELD_MAX))
+        .filter(Boolean),
+      links: list(header.links, "Links", 6).map((raw, i) => {
+        object(raw, `Link ${i + 1}`);
+        return {
+          label: line(raw.label, `Link ${i + 1} label`, 60, { required: true }),
+          url: link(raw.url, `Link ${i + 1}`),
+        };
+      }),
+    },
+    awards: list(input.awards, "Awards", 30),
+    coCurricular: list(input.coCurricular, "Co-curricular activities", 20),
+    skills: list(input.skills, "Skills lines", 20),
+    footnotes: list(input.footnotes, "Footnotes", 6)
+      .map((f, i) => line(f, `Footnote ${i + 1}`, 300))
+      .filter(Boolean),
+    items: list(input.items, "Items", 200).map((raw, i) => {
+      const name = `Item ${i + 1}`;
+      object(raw, name);
+      const sec = section(raw.section);
+      const fields = parseFields(raw.fields, sec);
+      const [required, requiredName] = REQUIRED_FIELD[sec];
+      if (!fields[required]) throw invalid(`${name} needs ${requiredName}.`);
+      let text = null;
+      if (raw.text !== undefined && raw.text !== null) {
+        if (!TEXT_SECTIONS.has(sec)) throw invalid(`A ${sec} entry has no role line or bullets.`);
+        object(raw.text, `${name} text`);
+        const roleLine = line(raw.text.roleLine, `${name} role line`, ROLE_LINE_MAX);
+        const kept = bullets(raw.text.bullets, `${name} bullet`);
+        if (roleLine || kept.length) text = { roleLine, bullets: kept };
+      }
+      return { section: sec, fields, text };
+    }),
+  };
+}
+
 function parseReorder(input) {
   const sec = section(input.section);
   const ids = list(input.ids, "The new order", MAX_SECTION_ENTRIES).map(entryId);
@@ -316,4 +365,5 @@ module.exports = {
   parseEntry,
   parseReorder,
   parseDraftApproval,
+  parseImportApply,
 };

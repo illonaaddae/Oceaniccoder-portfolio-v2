@@ -41,6 +41,49 @@ const DRAFT = {
   usage: { model: "m", ms: 5, promptTokens: 10, completionTokens: 20, attempts: 1 },
 };
 
+// What the importer returns for a made-up CV (already checked).
+const PROPOSAL = {
+  header: { name: "Ama Mensah", title: "Software Engineer", location: "Kumasi, Ghana" },
+  education: [{ fields: { org: "Coastal University", subtitle: "BSc" }, text: null }],
+  experience: [
+    {
+      fields: { org: "Brightpath Software", title: "Software Engineer" },
+      text: { roleLine: "", bullets: ["Built the scheduling app."] },
+    },
+  ],
+  projects: [
+    {
+      fields: { title: "Clinic Scheduler" },
+      text: { roleLine: "Personal project | Web app", bullets: ["Built a booking flow."] },
+    },
+    {
+      fields: { title: "Brand New Tool" },
+      text: { roleLine: "Personal project | CLI", bullets: ["Made a tool."] },
+    },
+  ],
+  certifications: [],
+  awards: [{ title: "Best Project", issuer: "", year: "2024" }],
+  coCurricular: [],
+  skills: [{ label: "Languages", items: "TypeScript, Python" }],
+  footnotes: [],
+  usage: { model: "m", ms: 5, promptTokens: 10, completionTokens: 20 },
+};
+
+// A made-up CV's text as the browser reads it, contact lines included.
+const CV_TEXT = [
+  "Ama Mensah",
+  "Software Engineer",
+  "Kumasi, Ghana",
+  "+233 20 000 0000",
+  "ama.mensah@example.com",
+  "https://github.com/ama-m",
+  "WORK EXPERIENCE",
+  "Brightpath Software, Software Engineer, November 2025 – Present",
+  "Built the scheduling app for clinics across the region, with reminders and payments.",
+  "PROJECTS",
+  "Clinic Scheduler: Personal project | Web app. Built a booking flow for clinic visits.",
+].join("\n");
+
 const SITE_PROJECT = {
   project: {
     $id: "p1",
@@ -60,6 +103,7 @@ function setup({
   ai = { enabled: true, cap: 30, model: "m" },
   drafter = vi.fn(async () => structuredClone(DRAFT)),
   projects = vi.fn(async () => structuredClone(SITE_PROJECT)),
+  importer = vi.fn(async () => structuredClone(PROPOSAL)),
 } = {}) {
   const refusal =
     admin === true ? null : admin === false ? { status: 401, error: "Sign in" } : admin;
@@ -80,6 +124,7 @@ function setup({
     render,
     ai,
     drafter: () => drafter,
+    importer: () => importer,
     projects,
     now: () => now,
   });
@@ -92,7 +137,16 @@ function setup({
     await handler(context, { method: "POST", body, headers: {} });
     return { status: context.res.status, body: JSON.parse(context.res.body), context };
   };
-  return { repo, sites, records, call, drafter, projects, later: () => (now = LATER) };
+  return {
+    repo,
+    sites,
+    records,
+    call,
+    drafter,
+    importer,
+    projects,
+    later: () => (now = LATER),
+  };
 }
 
 describe("staticwebapp.config.json", () => {
@@ -942,5 +996,280 @@ describe("AI drafts", () => {
     await call({ action: "draft", id: "entry.projects.p1" });
     expect((await call({ action: "discardDraft", id: "entry.projects.p1" })).status).toBe(200);
     expect(stored(repo)).toMatchObject({ draft: null, approved: { roleLine: "R" } });
+  });
+});
+
+describe("CV import", () => {
+  const usage = (repo) => repo.docs.get("cv-ai-usage");
+  const entries = (repo) => [...repo.docs.values()].filter((d) => d.kind === "entry");
+  const preview = (call, extra = {}) => call({ action: "importPreview", text: CV_TEXT, ...extra });
+
+  async function previewed(t) {
+    const res = await preview(t.call);
+    expect(res.status).toBe(200);
+    return res.body;
+  }
+  // The apply body the review screen sends with every item ticked.
+  const applyBody = (p) => ({
+    action: "importApply",
+    header: p.header,
+    awards: p.awards,
+    coCurricular: p.coCurricular,
+    skills: p.skills,
+    footnotes: p.footnotes,
+    items: p.items.map(({ section, fields, text }) => ({ section, fields, text })),
+  });
+
+  it.each([
+    ["too short", "x".repeat(150)],
+    ["too long", "x".repeat(40_001)],
+    ["not text", 42],
+  ])("refuses text that is %s", async (_name, text) => {
+    const t = setup();
+    const res = await t.call({ action: "importPreview", text });
+    expect(res.status).toBe(400);
+    expect(t.importer).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 with AI off and counts nothing", async () => {
+    const t = setup({ ai: { enabled: false, cap: 30 } });
+    expect((await preview(t.call)).status).toBe(503);
+    expect(usage(t.repo)).toBeUndefined();
+  });
+
+  it("counts one draft before the call and leaves the CV version alone", async () => {
+    let seen;
+    const importer = vi.fn(async () => {
+      seen = usage(t.repo)?.count;
+      return structuredClone(PROPOSAL);
+    });
+    const t = setup({ importer });
+    const before = (await t.repo.read()).version;
+    expect((await preview(t.call)).status).toBe(200);
+    expect(seen).toBe(1);
+    expect((await t.repo.read()).version).toBe(before);
+  });
+
+  it("refuses at the cap without calling the AI", async () => {
+    const t = setup({ ai: { enabled: true, cap: 1, model: "m" } });
+    await preview(t.call);
+    const res = await preview(t.call);
+    expect(res.status).toBe(429);
+    expect(t.importer).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends no contact lines, returns them itself, matches items and stores nothing", async () => {
+    const t = setup();
+    const body = await previewed(t);
+    const sent = t.importer.mock.calls[0][0];
+    expect(sent).not.toMatch(/233|ama\.mensah@|github/);
+    expect(body.header).toEqual({
+      name: "Ama Mensah",
+      title: "Software Engineer",
+      lines: ["Kumasi, Ghana", "+233 20 000 0000", "ama.mensah@example.com"],
+      links: [{ label: "GitHub", url: "https://github.com/ama-m" }],
+    });
+    const byTitle = Object.fromEntries(
+      body.items.map((i) => [i.fields.org ?? i.fields.title, i.match?.entryId ?? null]),
+    );
+    expect(byTitle).toEqual({
+      "Coastal University": null,
+      "Brightpath Software": "entry.experience.j1",
+      "Clinic Scheduler": "entry.projects.p1",
+      "Brand New Tool": null,
+    });
+    expect(body.skills).toEqual(PROPOSAL.skills);
+    expect(entries(t.repo)).toEqual([]);
+    expect(t.repo.docs.has("profile")).toBe(false);
+  });
+
+  it("fills only empty profile fields and lists", async () => {
+    const t = setup();
+    await t.call({ action: "saveProfile", profile: { header: { name: "Ama A. Mensah" } } });
+    const p = await previewed(t);
+    const res = await t.call(applyBody(p));
+    expect(res.status).toBe(200);
+    const profile = t.repo.docs.get("profile");
+    expect(profile.header.name).toBe("Ama A. Mensah");
+    expect(profile.header.title).toBe("Software Engineer");
+    expect(profile.header.lines).toEqual(p.header.lines);
+    expect(profile.skills).toMatchObject([{ label: "Languages", items: "TypeScript, Python" }]);
+    expect(profile.skills[0].id).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(res.body.profileFilled).toEqual(
+      expect.arrayContaining(["title", "lines", "links", "awards", "skills"]),
+    );
+    expect(res.body.profileFilled).not.toContain("name");
+  });
+
+  it("drafts matched and new experience and projects, adds new items, never drafts education", async () => {
+    const t = setup();
+    const res = await t.call(applyBody(await previewed(t)));
+    expect(res.body).toMatchObject({ added: 2, drafted: 3 });
+    expect(t.repo.docs.get("entry.projects.p1")).toMatchObject({
+      source: { collection: "projects", id: "p1" },
+      draft: {
+        roleLine: "Personal project | Web app",
+        bullets: ["Built a booking flow."],
+        warnings: [],
+        createdAt: NOW.toISOString(),
+      },
+    });
+    expect(t.repo.docs.get("entry.experience.j1").draft.bullets).toEqual([
+      "Built the scheduling app.",
+    ]);
+    const added = entries(t.repo).filter((e) => !e.source);
+    expect(added.map((e) => [e.section, e.fields])).toEqual(
+      expect.arrayContaining([
+        ["education", { org: "Coastal University", subtitle: "BSc" }],
+        ["projects", { title: "Brand New Tool" }],
+      ]),
+    );
+    expect(added.find((e) => e.section === "education").draft).toBeNull();
+    expect(added.every((e) => /^entry\.(education|projects)\.cv-/.test(e.id))).toBe(true);
+  });
+
+  it("approves an imported experience draft with no role line", async () => {
+    const t = setup();
+    await t.call(applyBody(await previewed(t)));
+    expect(t.repo.docs.get("entry.experience.j1").draft).toBeTruthy();
+    const res = await t.call({
+      action: "approveDraft",
+      id: "entry.experience.j1",
+      roleLine: "",
+      bullets: ["Built the scheduling app.", "Ran the release."],
+    });
+    expect(res.status).toBe(200);
+    expect(t.repo.docs.get("entry.experience.j1")).toMatchObject({
+      approved: { roleLine: "", bullets: ["Built the scheduling app.", "Ran the release."] },
+      draft: null,
+    });
+    expect((await t.call({ action: "discardDraft", id: "entry.experience.j1" })).status).toBe(200);
+  });
+
+  it("refuses to approve or discard a draft on a section without text", async () => {
+    const t = setup();
+    for (const action of ["approveDraft", "discardDraft"]) {
+      const res = await t.call({
+        action,
+        id: "entry.education.e1",
+        roleLine: "",
+        bullets: ["B"],
+      });
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it("adds the items and skips the profile when the import has no name", async () => {
+    const t = setup();
+    const body = applyBody(await previewed(t));
+    const res = await t.call({ ...body, header: { name: "", title: "", lines: [], links: [] } });
+    expect(res.status).toBe(200);
+    expect(res.body.profileFilled).toEqual([]);
+    expect(t.repo.docs.has("profile")).toBe(false);
+    expect(entries(t.repo).length).toBeGreaterThan(0);
+  });
+
+  it("refuses a header link that isn't https or mailto, and writes nothing", async () => {
+    const t = setup();
+    const body = applyBody(await previewed(t));
+    for (const url of ["javascript:alert(1)", "http://example.com"]) {
+      const res = await t.call({
+        ...body,
+        header: { ...body.header, links: [{ label: "Site", url }] },
+      });
+      expect(res.status).toBe(400);
+    }
+    expect(entries(t.repo)).toEqual([]);
+    expect(t.repo.docs.has("profile")).toBe(false);
+  });
+
+  it("passes on the AI's failure, keeps the count and stores nothing else", async () => {
+    const importer = vi.fn(async () => {
+      throw new HttpError(502, "The AI's answer couldn't be used. Try again.");
+    });
+    const t = setup({ importer });
+    const res = await preview(t.call);
+    expect(res.status).toBe(502);
+    expect(usage(t.repo).count).toBe(1);
+    expect(entries(t.repo)).toEqual([]);
+  });
+
+  it("leaves approved text alone", async () => {
+    const t = setup();
+    await t.call({ action: "draft", id: "entry.projects.p1" });
+    await t.call({
+      action: "approveDraft",
+      id: "entry.projects.p1",
+      roleLine: "Mine | Web app",
+      bullets: ["My words."],
+    });
+    await t.call(applyBody(await previewed(t)));
+    expect(t.repo.docs.get("entry.projects.p1")).toMatchObject({
+      approved: { roleLine: "Mine | Web app" },
+      draft: null,
+    });
+  });
+
+  it("a second import adds nothing new", async () => {
+    const t = setup();
+    const body = applyBody(await previewed(t));
+    await t.call(body);
+    const first = entries(t.repo).map((e) => [e.id, e.draft?.createdAt ?? null]);
+    t.later();
+    const res = await t.call(body);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ added: 0, drafted: 0 });
+    expect(entries(t.repo).map((e) => [e.id, e.draft?.createdAt ?? null])).toEqual(first);
+  });
+
+  it("apply from a stale screen writes nothing", async () => {
+    const t = setup();
+    const p = await previewed(t);
+    const version = (await t.repo.read()).version;
+    await t.call({ action: "saveProfile", profile: { header: { name: "Other" } } });
+    const res = await t.call({ ...applyBody(p), version });
+    expect(res.status).toBe(409);
+    expect(entries(t.repo)).toEqual([]);
+  });
+
+  it("ignores a match sent by the browser", async () => {
+    const t = setup();
+    const res = await t.call({
+      action: "importApply",
+      items: [
+        {
+          section: "projects",
+          fields: { title: "Brand New Tool" },
+          text: null,
+          match: { entryId: "entry.projects.p1" },
+        },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(t.repo.docs.has("entry.projects.p1")).toBe(false);
+  });
+
+  it("refuses more than 90 writes at once", async () => {
+    const t = setup();
+    const items = Array.from({ length: 91 }, (_, i) => ({
+      section: "certifications",
+      fields: { title: `Cert ${i}` },
+      text: null,
+    }));
+    const res = await t.call({ action: "importApply", items });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("That's too much to add at once. Untick some items and try again.");
+    expect(entries(t.repo)).toEqual([]);
+  });
+
+  it("checks every item like a hand-made entry", async () => {
+    const t = setup();
+    const res = await t.call({
+      action: "importApply",
+      items: [
+        { section: "projects", fields: { title: "P" }, text: { bullets: ["x".repeat(301)] } },
+      ],
+    });
+    expect(res.status).toBe(400);
   });
 });

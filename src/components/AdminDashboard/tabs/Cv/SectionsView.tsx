@@ -118,9 +118,9 @@ function EntryRow({
             {row.orphan ? (
               <Badge tone="warning">Site item deleted</Badge>
             ) : (
-              <Badge>{row.record ? "Site" : "CV only"}</Badge>
+              <Badge>{row.record ? "From your site" : "CV only"}</Badge>
             )}
-            {row.waiting && <Badge tone="warning">Waiting for approval</Badge>}
+            {row.waiting && <Badge tone="warning">Needs CV text</Badge>}
             {row.entry?.draft && <Badge>Draft</Badge>}
           </div>
           {detailOf(row) && (
@@ -148,7 +148,7 @@ function EntryRow({
         <div className="mt-2 flex flex-wrap items-center gap-1">
           <Button
             ref={upRef}
-            variant="quiet"
+            variant="secondary"
             label={`Move ${row.name} up`}
             disabled={busy || index === 0}
             onClick={() => void move(-1)}
@@ -157,7 +157,7 @@ function EntryRow({
           </Button>
           <Button
             ref={downRef}
-            variant="quiet"
+            variant="secondary"
             label={`Move ${row.name} down`}
             disabled={busy || index === ids.length - 1}
             onClick={() => void move(1)}
@@ -167,7 +167,7 @@ function EntryRow({
           {!row.orphan && (
             <Button
               ref={editRef}
-              variant="quiet"
+              variant="secondary"
               label={`Edit ${row.name}`}
               onClick={() => setEditing(true)}
             >
@@ -216,6 +216,11 @@ function EntrySection({ section, state }: { section: CvSection; state: CvState }
       {section === "projects" && state.data.ai.enabled && (
         <p className="mb-3 text-xs tabular-nums" style={muted}>
           AI drafts today: {state.data.ai.used} of {state.data.ai.cap}
+        </p>
+      )}
+      {rows.some((r) => r.record) && (
+        <p className="mb-3 text-xs" style={muted}>
+          Items marked From your site come from your portfolio; edits here change only the CV.
         </p>
       )}
       {adding && <EntryEditor section={section} row={null} state={state} onDone={closeAdd} />}

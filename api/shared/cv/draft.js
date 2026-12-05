@@ -126,14 +126,15 @@ function parseDraft(answer) {
 const UNUSABLE = "The AI's answer couldn't be used. Try again.";
 
 /**
- * Returns `draft(messages)`, which asks the model and returns the checked
- * draft with what it cost. Transport errors are not retried; an answer that
- * fails the checks is asked for once more.
+ * One chat completions request: `{ content, usage }`, or an HttpError the
+ * admin can act on. The deadline covers sending, waiting and reading the
+ * answer. An answer that isn't JSON comes back as empty content.
  */
-function createDrafter({ config, fetch, now = Date.now }) {
-  async function ask(messages) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+async function requestCompletion({ config, fetch, messages, maxTokens, deadlineMs }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), deadlineMs);
+  const late = () => new HttpError(503, "The AI didn't answer in time. Try again.");
+  try {
     let res;
     try {
       res = await fetch(`${config.baseUrl}chat/completions`, {
@@ -142,15 +143,13 @@ function createDrafter({ config, fetch, now = Date.now }) {
         body: JSON.stringify({
           model: config.model,
           messages,
-          max_tokens: MAX_TOKENS,
+          max_tokens: maxTokens,
           ...(config.reasoningEffort ? { reasoning_effort: config.reasoningEffort } : {}),
         }),
         signal: controller.signal,
       });
     } catch {
-      throw new HttpError(503, "The AI didn't answer in time. Try again.");
-    } finally {
-      clearTimeout(timer);
+      throw late();
     }
     if (res.status === 429)
       throw new HttpError(
@@ -164,10 +163,23 @@ function createDrafter({ config, fetch, now = Date.now }) {
     try {
       body = await res.json();
     } catch {
+      if (controller.signal.aborted) throw late();
       return { content: "", usage: {} };
     }
     return { content: body?.choices?.[0]?.message?.content ?? "", usage: body?.usage ?? {} };
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+/**
+ * Returns `draft(messages)`, which asks the model and returns the checked
+ * draft with what it cost. Transport errors are not retried; an answer that
+ * fails the checks is asked for once more.
+ */
+function createDrafter({ config, fetch, now = Date.now }) {
+  const ask = (messages) =>
+    requestCompletion({ config, fetch, messages, maxTokens: MAX_TOKENS, deadlineMs: TIMEOUT_MS });
 
   return async function draft(messages) {
     if (!config.enabled)
@@ -199,4 +211,11 @@ function createDrafter({ config, fetch, now = Date.now }) {
   };
 }
 
-module.exports = { aiConfig, buildMessages, parseDraft, createDrafter, DraftRejected };
+module.exports = {
+  aiConfig,
+  buildMessages,
+  parseDraft,
+  createDrafter,
+  requestCompletion,
+  DraftRejected,
+};

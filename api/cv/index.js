@@ -6,6 +6,7 @@ const { requireAdmin } = require("../shared/adminAuth");
 const { send, readJson, handleError } = require("../shared/http");
 const { createCosmosCvRepo, createSiteReader, createProjectReader } = require("../shared/cv/repo");
 const { aiConfig, createDrafter } = require("../shared/cv/draft");
+const { createImporter } = require("../shared/cv/importer");
 const { createRateLimiter } = require("../shared/rateLimit");
 const { renderCv } = require("../shared/cv/render");
 const actions = require("./actions");
@@ -30,6 +31,7 @@ function createHandler(deps) {
           render: deps.render,
           ai: deps.ai,
           drafter: deps.drafter(),
+          importer: deps.importer(),
           projects: deps.projects,
           limiter,
           log: context.log,
@@ -46,6 +48,7 @@ function createHandler(deps) {
 
 let repo;
 let drafter;
+let importer;
 module.exports = createHandler({
   requireAdmin,
   repo: () => (repo ??= createCosmosCvRepo()),
@@ -53,6 +56,7 @@ module.exports = createHandler({
   render: renderCv,
   ai: aiConfig(),
   drafter: () => (drafter ??= createDrafter({ config: aiConfig(), fetch })),
+  importer: () => (importer ??= createImporter({ config: aiConfig(), fetch })),
   projects: createProjectReader(),
   now: () => new Date(),
 });
