@@ -1,16 +1,15 @@
 // The CV tab's steps, in the order the owner takes them: header, CV text for
 // projects, preview, publish. Each step opens the view where it is done.
-import type { SectionTab } from "./SectionsView";
 import type React from "react";
 import { createContext, useContext, useId } from "react";
 import { FinanceThemeContext, focusRing, muted, strong } from "../Finance/ui";
 import { Badge } from "./fields";
 import { sectionRows } from "./cvItems";
 import type { CvState } from "./useCv";
+import type { SectionTab } from "./SectionsView";
 
 export type CvView = "sections" | "profile" | "preview" | "publish";
 
-/** Opens a view of the CV tab, and focuses what `focus` finds once it shows. */
 /** Opens a CV view; `section` picks the Sections tab to show. */
 export type OpenView = (
   view: CvView,

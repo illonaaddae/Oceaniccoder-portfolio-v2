@@ -52,9 +52,12 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
     // The open view's first heading, so a screen reader hears where it is.
     focusLater(() => {
       if (focus) return focus();
-      const heading = views.current?.querySelector<HTMLElement>(
-        `[data-view="${next}"] h2, [data-view="${next}"] h3`,
-      );
+      // Sections hides the tabs not open, and a hidden heading can't take focus.
+      const heading = [
+        ...(views.current?.querySelectorAll<HTMLElement>(
+          `[data-view="${next}"] h2, [data-view="${next}"] h3`,
+        ) ?? []),
+      ].find((h) => !h.parentElement?.closest(`[data-view="${next}"] [hidden]`));
       if (heading && !heading.hasAttribute("tabindex")) heading.tabIndex = -1;
       return heading ?? views.current;
     });

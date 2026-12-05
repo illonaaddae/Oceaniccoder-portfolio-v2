@@ -603,10 +603,11 @@ async function importApply({ repo, sites }, input, now) {
         ? { ...item.text, warnings: [], createdAt: now.toISOString() }
         : null;
     const existing = item.match && entries.find((e) => e.id === item.match.entryId);
-    // The CV's dates, titles and places win over the site's for the CV.
-    const fields = { ...(existing?.fields ?? {}), ...item.fields };
+    // The CV's dates, titles and places win over the site's for the CV, and
+    // replace what an earlier import gave.
+    const fields = { ...item.fields };
     if (existing) {
-      const next = { ...existing, fields };
+      const next = { ...existing, fields, show: true };
       // Her approved text stays; the AI's own text and a draft still
       // waiting are replaced.
       if (own && (!existing.approved || existing.approved.by === "ai")) {
@@ -637,11 +638,16 @@ async function importApply({ repo, sites }, input, now) {
     if (!item.match) added += 1;
     if (own) kept += 1;
   }
-  // A site item the CV leaves out stays off it: an entry saying so means only
-  // items added to the site later show up as new. A section the import found
-  // nothing in is left as it was.
+  // What the CV leaves out stays off it: entries are hidden, and site items
+  // with none get a hidden entry, so only items added to the site later show
+  // up as new. A section the import found nothing in is left as it was.
   for (const [section, list] of Object.entries(inCvOrder)) {
     if (!list.length) continue;
+    for (const entry of entries) {
+      if (entry.section !== section || entry.show === false) continue;
+      if (list.some(({ existing }) => existing?.id === entry.id)) continue;
+      replace.push(touch(entry, { show: false }, now));
+    }
     const collection = M.SECTION_COLLECTION[section];
     for (const record of sources[collection] ?? []) {
       const id = M.entryIdFor(section, record.$id);
@@ -671,9 +677,13 @@ async function importApply({ repo, sites }, input, now) {
     });
   }
 
-  // One batch: these, the profile and the version document.
+  // One batch: these, the profile and the version document. Items kept off
+  // the CV count too, so unticking doesn't help here.
   if (create.length + replace.length + 2 > 100)
-    throw new HttpError(400, "That's too much to add at once. Untick some items and try again.");
+    throw new HttpError(
+      400,
+      "Your CV and portfolio together have too many items to import in one go.",
+    );
 
   // A profile needs a name. Without one, from the CV or saved already, the
   // items are still added and the profile waits for the owner to type it.

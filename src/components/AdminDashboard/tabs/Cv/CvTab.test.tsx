@@ -1402,6 +1402,26 @@ describe("CvTab import", () => {
     expect(within(review).queryByText(/drafts for you to approve/)).toBeNull();
   });
 
+  it("lands on the open section tab's heading after adding", async () => {
+    readPdfText.mockResolvedValue("The CV text");
+    importPreview.mockResolvedValue(PREVIEW);
+    importApply.mockResolvedValue({ added: 1, kept: 1, profileFilled: ["name"] });
+    renderTab();
+    await region("Get started");
+    await userEvent.click(screen.getByRole("button", { name: "Sections" }));
+    await openTab("Projects");
+    await userEvent.click(screen.getByRole("button", { name: "Back to the CV import" }));
+    await userEvent.upload(
+      within(await region("Get started")).getByLabelText("Import my current CV (PDF)"),
+      pdf(),
+    );
+    const review = await region("Here's what we found");
+    await userEvent.click(within(review).getByRole("button", { name: "Add to my CV" }));
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Projects and research" })).toHaveFocus(),
+    );
+  });
+
   it("puts focus on the file picker after Choose another PDF", async () => {
     readPdfText.mockResolvedValue("The CV text");
     importPreview.mockResolvedValue(PREVIEW);

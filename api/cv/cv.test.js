@@ -1362,6 +1362,46 @@ describe("CV import", () => {
       );
     });
 
+    it("shows an imported item an earlier import or she had hidden", async () => {
+      const t = setup();
+      await t.call(applyBody(await previewed(t)));
+      await t.call({ action: "setShown", id: "entry.experience.j1", show: false });
+      expect(t.repo.docs.get("entry.experience.j1").show).toBe(false);
+      t.later();
+      await t.call(applyBody(await previewed(t)));
+      expect(t.repo.docs.get("entry.experience.j1").show).toBe(true);
+    });
+
+    it("hides an item already on the CV that the new import leaves out", async () => {
+      const t = setup();
+      await t.call(applyBody(await previewed(t)));
+      expect(t.repo.docs.get("entry.experience.j1").show).toBe(true);
+      t.importer.mockImplementation(async () => ({
+        ...structuredClone(PROPOSAL),
+        experience: [job("Acme Ltd")],
+      }));
+      t.later();
+      await t.call(applyBody(await previewed(t)));
+      expect(t.repo.docs.get("entry.experience.j1").show).toBe(false);
+    });
+
+    it("drops CV details an earlier import gave that the new one doesn't", async () => {
+      const t = setup({
+        importer: withJobs([job("Brightpath Software", { location: "Kumasi", period: "2025" })]),
+      });
+      await t.call(applyBody(await previewed(t)));
+      t.importer.mockImplementation(async () => ({
+        ...structuredClone(PROPOSAL),
+        experience: [job("Brightpath Software", { period: "2026" })],
+      }));
+      t.later();
+      await t.call(applyBody(await previewed(t)));
+      expect(t.repo.docs.get("entry.experience.j1").fields).toEqual({
+        org: "Brightpath Software",
+        period: "2026",
+      });
+    });
+
     it("uses the CV's dates and title for an item also on the site", async () => {
       const importer = withJobs([
         job("Brightpath Software", { title: "Frontend Engineer", period: "Nov 2025 – Oct 2026" }),
