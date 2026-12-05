@@ -370,7 +370,7 @@ export function Button({
       aria-label={label}
       aria-expanded={expanded}
       aria-controls={controls}
-      className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 ${ring} ${look}`}
+      className={`flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 ${ring} ${look}`}
       style={colours[variant]}
     >
       {children}

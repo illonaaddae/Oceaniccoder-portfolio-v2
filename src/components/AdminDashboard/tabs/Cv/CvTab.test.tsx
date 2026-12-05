@@ -319,6 +319,31 @@ describe("CvTab sections", () => {
     );
   });
 
+  it("shows a refused move next to the item", async () => {
+    reorder.mockRejectedValue(
+      new Error(
+        "This section changed since it loaded, so it can't be reordered. Refresh and try again.",
+      ),
+    );
+    renderTab();
+    const projects = await region("Projects and research");
+    await userEvent.click(
+      within(row(projects, "Clinic Scheduler")).getByRole("button", {
+        name: "Move Clinic Scheduler down",
+      }),
+    );
+    expect(await within(row(projects, "Clinic Scheduler")).findByRole("alert")).toHaveTextContent(
+      "can't be reordered",
+    );
+  });
+
+  it("gives every action button a 44px target", async () => {
+    renderTab();
+    const projects = await region("Projects and research");
+    for (const button of within(projects).getAllByRole("button"))
+      expect(button.className).toMatch(/\bmin-h-11\b/);
+  });
+
   it("shows a failed load with a way to retry", async () => {
     load.mockReset().mockRejectedValue(new Error("Couldn't reach the server."));
     renderTab();
@@ -349,6 +374,67 @@ describe("CvTab profile", () => {
       },
       '"v1"',
     );
+  });
+
+  it("keeps an unsaved profile edit while another view is open", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Profile" }));
+    const title = screen.getByLabelText(/^Title/);
+    await userEvent.clear(title);
+    await userEvent.type(title, "Staff Engineer");
+    await userEvent.click(screen.getByRole("button", { name: "Sections" }));
+    await userEvent.click(screen.getByRole("button", { name: "Profile" }));
+    expect(screen.getByLabelText(/^Title/)).toHaveValue("Staff Engineer");
+  });
+
+  it("keeps an unsaved profile edit through a reload that left the header alone, and saves on the new version", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Profile" }));
+    const title = screen.getByLabelText(/^Title/);
+    await userEvent.clear(title);
+    await userEvent.type(title, "Staff Engineer");
+    // Another change (an award, say) moved the store on; the header is as it was.
+    load.mockResolvedValue({
+      ...DATA,
+      profile: { ...PROFILE, awards: [] },
+      version: '"v2"',
+    });
+    await userEvent.click(screen.getByRole("button", { name: /Refresh/ }));
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("status").some((el) => el.textContent?.startsWith("Updated")),
+      ).toBe(true),
+    );
+    expect(screen.getByLabelText(/^Title/)).toHaveValue("Staff Engineer");
+
+    await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    const [saved, version] = saveProfile.mock.calls[0];
+    expect(version).toBe('"v2"');
+    expect(saved.header.title).toBe("Staff Engineer");
+    expect(saved.awards).toEqual([]);
+  });
+
+  it("refills the profile form when the saved header changed", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Profile" }));
+    load.mockResolvedValue({
+      ...DATA,
+      profile: { ...PROFILE, header: { ...PROFILE.header, title: "Principal Engineer" } },
+      version: '"v2"',
+    });
+    await userEvent.click(screen.getByRole("button", { name: /Refresh/ }));
+    await waitFor(() => expect(screen.getByLabelText(/^Title/)).toHaveValue("Principal Engineer"));
+  });
+
+  it("shows a refused profile save", async () => {
+    saveProfile.mockRejectedValue(
+      new Error("Something changed since this loaded. Refresh to see the latest."),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Profile" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Refresh to see the latest.");
   });
 
   it("needs a name before the first profile save, and the lists wait for it", async () => {
@@ -406,6 +492,37 @@ describe("CvTab preview", () => {
 
     unmount();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:cv-preview");
+  });
+
+  it("reads the warnings out when a build finishes", async () => {
+    preview.mockResolvedValue({
+      pdfBase64: window.btoa("%PDF-1.3 made up"),
+      pages: 2,
+      warnings: [
+        { code: "pages", entryId: null, message: "The CV runs to 4 pages; the current one is 3." },
+      ],
+    });
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    await userEvent.click(screen.getByRole("button", { name: "Build preview" }));
+    await screen.findByTitle("CV preview");
+    const status = screen
+      .getAllByRole("status")
+      .find((el) => el.textContent?.startsWith("Preview built"));
+    expect(status).toHaveTextContent(
+      "Preview built: 2 pages, 1 warning. The CV runs to 4 pages; the current one is 3.",
+    );
+  });
+
+  it("frees a PDF that arrives after the tab has closed", async () => {
+    let finish: (value: unknown) => void = () => {};
+    preview.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { unmount } = renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    await userEvent.click(screen.getByRole("button", { name: "Build preview" }));
+    unmount();
+    finish({ pdfBase64: window.btoa("%PDF-1.3 made up"), pages: 1, warnings: [] });
+    await waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith("blob:cv-preview"));
   });
 
   it("shows why a preview couldn't be built", async () => {

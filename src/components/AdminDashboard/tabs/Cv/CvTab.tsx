@@ -67,10 +67,18 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
           </p>
         ) : (
           // Focus lands here when a change takes away the last row of a list.
+          // Every view stays mounted and only the open one shows, so a form
+          // left half-filled is still there when its view opens again.
           <div data-cv-view tabIndex={-1} className="outline-none">
-            {view === "sections" && <SectionsView state={state} />}
-            {view === "profile" && <ProfileView state={state} />}
-            {view === "preview" && <PreviewView state={state} />}
+            <div hidden={view !== "sections"}>
+              <SectionsView state={state} />
+            </div>
+            <div hidden={view !== "profile"}>
+              <ProfileView state={state} />
+            </div>
+            <div hidden={view !== "preview"}>
+              <PreviewView state={state} />
+            </div>
           </div>
         )}
       </div>

@@ -29,12 +29,16 @@ export function PreviewView({ state }: { state: CvState }) {
   const [error, setError] = useState<string | null>(null);
   // The blob URL on screen, revoked when it is replaced and when the view goes.
   const urlRef = useRef<string | null>(null);
-  useEffect(
-    () => () => {
+  // False once the view has gone, so a build that lands later frees its PDF.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    },
-    [],
-  );
+      urlRef.current = null;
+    };
+  }, []);
 
   async function build() {
     if (building) return;
@@ -43,16 +47,22 @@ export function PreviewView({ state }: { state: CvState }) {
     try {
       const preview = await cvApi.preview();
       const url = pdfUrl(preview.pdfBase64);
+      if (!mounted.current) return URL.revokeObjectURL(url);
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
       urlRef.current = url;
       setBuilt({ url, pages: preview.pages, warnings: preview.warnings, at: new Date() });
+      // The warnings are read out too: focus stays on Build, above them.
       state.announce(
-        `Preview built: ${plural(preview.pages, "page")}, ${plural(preview.warnings.length, "warning")}`,
+        [
+          `Preview built: ${plural(preview.pages, "page")}, ${plural(preview.warnings.length, "warning")}.`,
+          ...preview.warnings.map((w) => w.message),
+        ].join(" "),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't build the preview.");
+      if (mounted.current)
+        setError(err instanceof Error ? err.message : "Couldn't build the preview.");
     } finally {
-      setBuilding(false);
+      if (mounted.current) setBuilding(false);
     }
   }
 

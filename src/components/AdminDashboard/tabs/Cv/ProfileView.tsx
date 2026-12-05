@@ -51,8 +51,6 @@ function ProfileForm({
   const formRef = useRef<HTMLFormElement>(null);
   const addLinkRef = useRef<HTMLButtonElement>(null);
   const focusLater = useFocusAfterRender();
-  // The store version the form was filled from; see `basedOn` in useCv.
-  const basedOn = useRef(state.data.version);
 
   const setLink = (index: number, patch: Partial<CvLink>) =>
     setLinks((all) => all.map((l, i) => (i === index ? { ...l, ...patch } : l)));
@@ -96,10 +94,11 @@ function ProfileForm({
     setSaving(true);
     setError(null);
     try {
-      await state.mutate(
-        (version) =>
-          cvApi.saveProfile(profileInput(base, { header, footnotes: footnoteList }), version),
-        { basedOn: basedOn.current },
+      // Saved on the version on screen: ProfileView refills this form whenever
+      // the stored header or footnotes change, so they are still what it
+      // opened on, and the lists come from the latest load.
+      await state.mutate((version) =>
+        cvApi.saveProfile(profileInput(base, { header, footnotes: footnoteList }), version),
       );
       state.announce("Saved your CV profile");
       onSaved();
@@ -210,6 +209,11 @@ function ProfileForm({
   );
 }
 
+/** What the profile form shows, so it is refilled only when that changes. */
+function formKey(profile: CvState["data"]["profile"]): string {
+  return profile ? JSON.stringify([profile.header, profile.footnotes]) : "new";
+}
+
 export function ProfileView({ state }: { state: CvState }) {
   const focusLater = useFocusAfterRender();
   const saveRef = useRef<HTMLButtonElement>(null);
@@ -220,10 +224,12 @@ export function ProfileView({ state }: { state: CvState }) {
       <p className="text-sm" style={muted}>
         Awards, co-curricular activities and skills are CV sections; edit them in Sections.
       </p>
-      {/* Refilled from the store after every change, so it never saves over
-          a newer profile; focus goes back to Save once the new form is in. */}
+      {/* Refilled from the store when the saved header or footnotes change
+          (a save here, or another screen), so it never saves over newer ones.
+          Other changes leave typed text alone. Focus goes back to Save once
+          the new form is in. */}
       <ProfileForm
-        key={state.data.version ?? "new"}
+        key={formKey(state.data.profile)}
         state={state}
         saveRef={saveRef}
         onSaved={() => {
