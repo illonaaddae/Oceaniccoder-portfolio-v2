@@ -20,6 +20,7 @@ function Harness() {
       <button type="button" onClick={() => setShown(true)}>
         show
       </button>
+      <input aria-label="elsewhere" />
       {shown && <input id="target" aria-label="target" />}
     </div>
   );
@@ -40,5 +41,14 @@ describe("useFocusAfterRender", () => {
     for (let i = 0; i < 5; i += 1) act(() => screen.getByRole("button", { name: "other" }).click());
     act(() => screen.getByRole("button", { name: "show" }).click());
     expect(screen.getByLabelText("target")).not.toHaveFocus();
+  });
+
+  it("leaves focus alone when the owner moved it while the request waited", () => {
+    render(<Harness />);
+    act(() => screen.getByRole("button", { name: "ask" }).click());
+    act(() => screen.getByRole("button", { name: "other" }).click());
+    act(() => screen.getByLabelText("elsewhere").focus());
+    act(() => screen.getByRole("button", { name: "show" }).click());
+    expect(screen.getByLabelText("elsewhere")).toHaveFocus();
   });
 });
