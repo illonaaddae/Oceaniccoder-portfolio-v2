@@ -156,6 +156,16 @@ function createCosmosQuoteRepo(db, { locks } = {}) {
       return newestFirst(rows).slice(0, 500).map(toQuote);
     },
 
+    // Quotes whose maintenance plan the daily billing run looks at.
+    async listOpenPlans() {
+      const rows = await queryAll(
+        quotes,
+        "SELECT * FROM c WHERE IS_DEFINED(c.maintenancePlan) AND ARRAY_CONTAINS(@open, c.maintenancePlan.status)",
+        [{ name: "@open", value: ["scheduled", "active", "overdue"] }],
+      );
+      return newestFirst(rows).map(toQuote);
+    },
+
     async update(id, patch) {
       return toQuote(await mergeAndReplace(quotes, id, patch));
     },

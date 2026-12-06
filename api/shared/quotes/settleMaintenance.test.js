@@ -258,4 +258,71 @@ describe("settleMaintenancePayment", () => {
     expect(t.notify.planPaid).toHaveBeenCalledTimes(1);
     expect((await t.repo.get("q1")).maintenancePlan.periodsPaid).toBe(1);
   });
+
+  it("ends the reminders when an overdue period is paid", async () => {
+    const q = quote({
+      maintenancePlan: plan({
+        status: "overdue",
+        periodsPaid: 1,
+        paidThrough: "2027-02-25",
+        method: "invoice",
+        dunning: { period: 2, since: "2027-02-26", reminders: 1 },
+      }),
+    });
+    const t = setup({ q, payments: [row("REF-2", { period: 2 })] });
+    await t.settle("REF-2");
+    expect((await t.repo.get("q1")).maintenancePlan).toMatchObject({
+      status: "active",
+      periodsPaid: 2,
+      paidThrough: "2027-03-25",
+      dunning: null,
+    });
+  });
+
+  it("keeps a card plan on card when a missed period is paid by Mobile Money", async () => {
+    const saved = { code: "AUTH_old", signature: "S", email: "kofi@example.com" };
+    const q = quote({
+      maintenancePlan: plan({
+        status: "overdue",
+        periodsPaid: 1,
+        paidThrough: "2027-02-25",
+        card: { brand: "visa", last4: "1111", expMonth: "01", expYear: "2027" },
+        cardAuth: saved,
+      }),
+    });
+    const t = setup({
+      q,
+      payments: [row("REF-2", { period: 2, method: "momo" })],
+      verify: () => tx({ channel: "mobile_money", authorization: { reusable: false } }),
+    });
+    await t.settle("REF-2");
+    expect((await t.repo.get("q1")).maintenancePlan).toMatchObject({
+      method: "card",
+      cardAuth: saved,
+      status: "active",
+    });
+    expect(t.notify.planPaid.mock.calls[0][3]).toEqual({ movedToInvoice: false });
+  });
+
+  it("keeps the saved card when a later period is paid with a card that can't be reused", async () => {
+    const saved = { code: "AUTH_old", signature: "S", email: "kofi@example.com" };
+    const q = quote({
+      maintenancePlan: plan({
+        status: "overdue",
+        periodsPaid: 1,
+        paidThrough: "2027-02-25",
+        cardAuth: saved,
+      }),
+    });
+    const t = setup({
+      q,
+      payments: [row("REF-2", { period: 2 })],
+      verify: () => tx({ authorization: { ...tx().authorization, reusable: false } }),
+    });
+    await t.settle("REF-2");
+    expect((await t.repo.get("q1")).maintenancePlan).toMatchObject({
+      method: "card",
+      cardAuth: saved,
+    });
+  });
 });

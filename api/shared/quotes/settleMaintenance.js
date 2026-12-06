@@ -36,13 +36,17 @@ async function activate({ repo, notify, payment, tx, quoteId }) {
     problem = planProblem(current, payment);
     if (problem || current.periodsPaid >= payment.period) return null;
     const card = current.method === "card" ? P.cardFromTransaction(tx) : null;
-    movedToInvoice = Boolean(card && !card.reusable);
+    // A card that can't be reused moves the plan to invoices only when no
+    // card is saved yet; a missed period paid by MoMo or another card keeps
+    // the saved card, which is tried again next period.
+    movedToInvoice = Boolean(card && card.card && !card.reusable && !current.cardAuth);
     activated = {
       ...current,
       status: "active",
       periodsPaid: payment.period,
       paidThrough: P.periodEnd(current.startsOn, current.period, payment.period),
       startedAt: current.startedAt || payment.paidAt,
+      dunning: null,
       ...(card && card.reusable ? { card: card.card, cardAuth: card.auth } : {}),
       ...(movedToInvoice ? { method: "invoice", note: CARD_NOT_REUSABLE } : {}),
     };

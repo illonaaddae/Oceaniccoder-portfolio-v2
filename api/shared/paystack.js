@@ -53,4 +53,30 @@ function verifyTransaction(reference) {
   return call(`/transaction/verify/${encodeURIComponent(reference)}`);
 }
 
-module.exports = { initializeTransaction, verifyTransaction };
+/**
+ * Charges a saved card (a reusable authorization from an earlier payment).
+ * Returns the transaction, whose status is success, failed or pending.
+ * A repeat of the same reference is refused by Paystack.
+ */
+function chargeAuthorization({
+  authorizationCode,
+  email,
+  amountMinor,
+  currency,
+  reference,
+  metadata,
+}) {
+  return call("/transaction/charge_authorization", {
+    method: "POST",
+    body: {
+      authorization_code: authorizationCode,
+      email,
+      amount: amountMinor,
+      currency,
+      reference,
+      metadata,
+    },
+  });
+}
+
+module.exports = { initializeTransaction, verifyTransaction, chargeAuthorization };
