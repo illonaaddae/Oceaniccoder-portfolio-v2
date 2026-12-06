@@ -183,3 +183,20 @@ These would make it a failure even if it worked:
 - **Rent after renewal.** The rent goal is the existing `rent` fund, using its `targetMinor` and
   `targetDate`. Once the renewal is paid, the target date moves a year ahead with the same amount,
   and the app asks her to confirm the new amount, since rent can rise.
+
+## Decided while building PR 1 (for her review)
+
+- **Late client money still counts toward rent.** West Africa Wander's balance (due since 29 Nov)
+  stays in the rent plan, but the rent card says "Rent is at risk", names the late payment, and
+  shows what each payday would need if it never comes.
+- **The plan shows the next payday:** this month's until it has passed, then next month's.
+- **A rent renewal date that has passed** asks for the next date on the rent fund, instead of
+  asking for the whole rent at once. Rolling the date forward by itself comes in PR 2.
+- **Defaults she can change in Plan settings:** payday 25, savings 20%, emergency fund 3 months,
+  investing split 50/50 between the short-term and long-term pots, the "Transport" spending
+  category for transport (every other category counts as upkeep).
+- **Averages:** the last 3 months with any spending before the payday's month; with fewer than 2,
+  the rough figures from settings, marked "starting figure".
+- **When the salary doesn't cover the lines,** savings shrinks first, then upkeep, then transport;
+  rent is never cut, and the shortfall is shown.
+- **A fund used in Plan settings** can't be deleted (it can still be archived).
