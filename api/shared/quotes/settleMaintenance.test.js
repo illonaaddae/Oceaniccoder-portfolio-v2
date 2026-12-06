@@ -258,4 +258,106 @@ describe("settleMaintenancePayment", () => {
     expect(t.notify.planPaid).toHaveBeenCalledTimes(1);
     expect((await t.repo.get("q1")).maintenancePlan.periodsPaid).toBe(1);
   });
+
+  it("ends the reminders when an overdue period is paid", async () => {
+    const q = quote({
+      maintenancePlan: plan({
+        status: "overdue",
+        periodsPaid: 1,
+        paidThrough: "2027-02-25",
+        method: "invoice",
+        dunning: { period: 2, since: "2027-02-26", reminders: 1 },
+      }),
+    });
+    const t = setup({ q, payments: [row("REF-2", { period: 2 })] });
+    await t.settle("REF-2");
+    expect((await t.repo.get("q1")).maintenancePlan).toMatchObject({
+      status: "active",
+      periodsPaid: 2,
+      paidThrough: "2027-03-25",
+      dunning: null,
+    });
+  });
+
+  it("keeps a card plan on card when a missed period is paid by Mobile Money", async () => {
+    const saved = { code: "AUTH_old", signature: "S", email: "kofi@example.com" };
+    const q = quote({
+      maintenancePlan: plan({
+        status: "overdue",
+        periodsPaid: 1,
+        paidThrough: "2027-02-25",
+        card: { brand: "visa", last4: "1111", expMonth: "01", expYear: "2027" },
+        cardAuth: saved,
+      }),
+    });
+    const t = setup({
+      q,
+      payments: [row("REF-2", { period: 2, method: "momo" })],
+      verify: () => tx({ channel: "mobile_money", authorization: { reusable: false } }),
+    });
+    await t.settle("REF-2");
+    expect((await t.repo.get("q1")).maintenancePlan).toMatchObject({
+      method: "card",
+      cardAuth: saved,
+      status: "active",
+    });
+    expect(t.notify.planPaid.mock.calls[0][3]).toEqual({ movedToInvoice: false });
+  });
+
+  it("keeps the saved card when a later period is paid with a card that can't be reused", async () => {
+    const saved = { code: "AUTH_old", signature: "S", email: "kofi@example.com" };
+    const q = quote({
+      maintenancePlan: plan({
+        status: "overdue",
+        periodsPaid: 1,
+        paidThrough: "2027-02-25",
+        cardAuth: saved,
+      }),
+    });
+    const t = setup({
+      q,
+      payments: [row("REF-2", { period: 2 })],
+      verify: () => tx({ authorization: { ...tx().authorization, reusable: false } }),
+    });
+    await t.settle("REF-2");
+    expect((await t.repo.get("q1")).maintenancePlan).toMatchObject({
+      method: "card",
+      cardAuth: saved,
+    });
+  });
+
+  it("keeps a paid period when the client cancelled while its charge was pending", async () => {
+    const q = quote({
+      maintenancePlan: plan({
+        status: "active",
+        periodsPaid: 1,
+        paidThrough: "2027-02-25",
+        cancelAt: "2027-02-25",
+      }),
+    });
+    const t = setup({ q, payments: [row("mnt-mp-1-2", { period: 2 })] });
+    await t.settle("mnt-mp-1-2");
+    expect((await t.repo.get("q1")).maintenancePlan).toMatchObject({
+      periodsPaid: 2,
+      paidThrough: "2027-03-25",
+      cancelAt: "2027-03-25",
+    });
+  });
+
+  it("alerts the owner, with no receipt, when the plan stopped while the payment was being recorded", async () => {
+    const t = setup();
+    const real = t.repo.updateWith.bind(t.repo);
+    let raced = false;
+    t.repo.updateWith = vi.fn(async (id, decide) => {
+      if (!raced) {
+        raced = true;
+        decide(await t.repo.get(id));
+        await real(id, (q) => ({ maintenancePlan: { ...q.maintenancePlan, status: "stopped" } }));
+      }
+      return real(id, decide);
+    });
+    await t.settle("REF-1");
+    expect(t.notify.planPaid).not.toHaveBeenCalled();
+    expect(t.notify.paymentProblem.mock.calls[0][2]).toBe("plan cancelled");
+  });
 });

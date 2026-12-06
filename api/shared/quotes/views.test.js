@@ -554,6 +554,21 @@ describe("maintenance in the views", () => {
       expect(JSON.stringify(v)).not.toContain("AUTH_secret");
     });
 
+    it("says which period a payment covers and what the next one owes", () => {
+      const paid = { ...plan, periodsPaid: 2, paidThrough: "2027-03-12", seq: 1 };
+      const v = V.planEmailView(q, paid, {
+        payment: { paystackReference: "R", paidAt: "2027-02-12T10:00:00.000Z", period: 2 },
+        reason: "declined",
+      });
+      expect(v.covers).toBe("12 Feb 2027 to 12 Mar 2027");
+      expect(v.dueOn).toBe("12 Mar 2027");
+      expect(v.invoiceNumber).toBe(`${q.quoteNumber}-M1-3`);
+      expect(v.reason).toBe("declined");
+      expect(v.firstPeriod).toBe(false);
+      const overdue = { ...paid, dunning: { period: 3, since: "2027-03-13", reminders: 0 } };
+      expect(V.planEmailView(q, overdue).stopsOn).toBe("20 Mar 2027");
+    });
+
     it("passes the plan link to the offer email view", () => {
       const v = V.maintenanceOfferEmailView(q, M.stageStates(q, []), {
         planUrl: "https://x.test/p",

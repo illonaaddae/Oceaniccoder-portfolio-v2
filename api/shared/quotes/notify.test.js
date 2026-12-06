@@ -303,6 +303,40 @@ describe("notify plan emails", () => {
     expect(r).toEqual({ ok: false, error: "Resend down" });
   });
 
+  it("sends the billing run's emails with a pay link, and alerts the owner when a payment is missed or a plan stops", async () => {
+    const send = vi.fn().mockResolvedValue({ ok: true });
+    const n = make(send);
+    const overdue = {
+      ...plan,
+      status: "overdue",
+      dunning: { period: 2, since: "2027-02-13", reminders: 0 },
+    };
+    await n.planFirstPay(quote("accepted"), { ...plan, periodsPaid: 0, paidThrough: null });
+    await n.planInvoice(quote("accepted"), plan);
+    await n.planReminder(quote("accepted"), overdue);
+    expect(send.mock.calls.map((c) => c[0].to)).toEqual([
+      "plan@example.com",
+      "plan@example.com",
+      "plan@example.com",
+    ]);
+    send.mockClear();
+    const missed = await n.planMissed(quote("accepted"), overdue, { reason: "expired" });
+    expect(missed.ok).toBe(true);
+    await n.planStopped(quote("accepted"), { ...overdue, status: "stopped" });
+    expect(send.mock.calls.map((c) => c[0].to).sort()).toEqual([
+      "owner@example.com",
+      "owner@example.com",
+      "plan@example.com",
+      "plan@example.com",
+    ]);
+    const client = send.mock.calls.find((c) => c[0].to === "plan@example.com")[0];
+    expect(client.text).toContain("has expired");
+    expect(client.html).toContain("https://oceaniccoder.dev/plan/q1?s=");
+    expect(client.text).toContain("20 Feb 2027");
+    for (const [mail] of send.mock.calls)
+      expect(mail.html + mail.text).not.toContain("AUTH_secret");
+  });
+
   it("leaves the plan link out without a signing secret", async () => {
     const send = vi.fn().mockResolvedValue({ ok: true });
     const n = createNotifier({ send, base: "https://oceaniccoder.dev", receiptSecret: "" });

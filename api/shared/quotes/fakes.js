@@ -117,6 +117,16 @@ function createFakeRepo({ quotes = [], payments = [], invoices = [] } = {}) {
         .filter((x) => x.status === "accepted" && !x.maintenanceOfferSentAt)
         .map(toQuote);
     },
+    // Same filter as repo.cosmos.js: a plan that is scheduled, active or overdue.
+    async listOpenPlans() {
+      return newestFirst(q)
+        .filter(
+          (x) =>
+            x.maintenancePlan &&
+            ["scheduled", "active", "overdue"].includes(x.maintenancePlan.status),
+        )
+        .map(toQuote);
+    },
     async updateWith(id, decide) {
       const current = q.get(id);
       if (!current) throw notFound();
@@ -157,7 +167,12 @@ function createFakeRepo({ quotes = [], payments = [], invoices = [] } = {}) {
     async getPayment(id) {
       return toPayment(p.get(id));
     },
+    // As Cosmos (the id comes from the reference): a second row for one
+    // reference fails with code 409.
     async createPayment(fields) {
+      const ref = fields.paystackReference;
+      if (ref && [...p.values()].some((x) => x.paystackReference === ref))
+        throw Object.assign(new Error("Conflict"), { code: 409 });
       const id = freshId(p, "p");
       const doc = { ...cleanPatch(fields), id, createdAt: fields.createdAt || now() };
       p.set(id, doc);

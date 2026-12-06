@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import MomoNetworkPicker, { type MomoNetwork } from "@/components/Payment/MomoNetworkPicker";
-import type { ClientPlan, PlanPage } from "@/services/api/maintenancePlan";
+import type { ClientPlan, PlanMethod, PlanPage } from "@/services/api/maintenancePlan";
+import PlanMethodSwitch from "./PlanMethodSwitch";
 import { day, fieldCls, money, primaryBtn, secondaryBtn } from "./planUi";
 
 export interface PayRequest {
@@ -10,8 +11,9 @@ export interface PayRequest {
 }
 
 /**
- * A plan the client already chose: when it starts, paying the first period
- * when it is due, what happens next, and cancelling (with a confirm step).
+ * A plan the client already chose: when it starts, paying a period when it
+ * is due (the first, an invoice or a missed one), what happens next,
+ * switching card or invoice, and cancelling (each with a confirm step).
  */
 export default function PlanStatus({
   page,
@@ -19,8 +21,10 @@ export default function PlanStatus({
   busy,
   payDisabled,
   preview,
+  paused,
   onPay,
   onCancel,
+  onSwitch,
 }: {
   page: PlanPage;
   plan: ClientPlan;
@@ -29,8 +33,11 @@ export default function PlanStatus({
   payDisabled: boolean;
   /** Admin preview: no cancelling either (cancelling works while billing is paused). */
   preview: boolean;
+  /** Billing paused: no switching to card. */
+  paused: boolean;
   onPay: (req: PayRequest) => void;
   onCancel: () => void;
+  onSwitch: (method: PlanMethod, consent?: boolean) => void;
 }) {
   const [email, setEmail] = useState(page.clientEmail);
   const [channel, setChannel] = useState<"card" | "momo">("card");
@@ -49,19 +56,32 @@ export default function PlanStatus({
   const price = `${plan.name}, ${amount} a ${plan.period}`;
   const cancelled = Boolean(plan.cancelAt);
 
+  // A card plan with no card saved yet pays by card, which saves it.
+  const cardOnly = plan.method === "card" && !page.savedCard;
+  const overdue = plan.status === "overdue";
+
   const next = () => {
+    if (page.chargePending)
+      return plan.card
+        ? `Your card ending ${plan.card.last4} is being charged ${amount}. This can take up to a day.`
+        : `Your card is being charged ${amount}. This can take up to a day.`;
     if (cancelled)
       return `Cancelled. Your plan runs until ${day(plan.cancelAt)}, with no more charges.`;
     if (plan.status === "scheduled" && !page.payable)
       return `Your plan starts on ${day(plan.startsOn)}. I'll email you that day to pay your first ${plan.period}.`;
     if (plan.status === "scheduled") return `Your first ${plan.period} is due now.`;
-    return plan.card
-      ? `Your card ending ${plan.card.last4} will be charged ${amount} on ${day(plan.paidThrough)}.`
+    if (overdue)
+      return `Your payment of ${amount} is overdue. Pay by ${day(page.stopsOn)} to keep your plan.`;
+    if (page.savedCard && plan.card)
+      return `Your card ending ${plan.card.last4} will be charged ${amount} on ${day(plan.paidThrough)}.`;
+    if (page.payable) return `Your next ${plan.period} is due on ${day(page.dueOn)}.`;
+    return plan.method === "card"
+      ? `I'll email you a link to pay by card before ${day(plan.paidThrough)}. Paying saves the card.`
       : `I'll email you an invoice for ${amount} before ${day(plan.paidThrough)}.`;
   };
 
   const pay = () => {
-    if (plan.method === "card") onPay({ email: email.trim() });
+    if (cardOnly) onPay({ email: email.trim() });
     else
       onPay({
         email: email.trim(),
@@ -101,7 +121,7 @@ export default function PlanStatus({
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
-          {plan.method === "invoice" && (
+          {!cardOnly && (
             <fieldset className="space-y-3">
               <legend className="mb-2 font-semibold text-[var(--text-primary)]">Pay with</legend>
               <div className="flex flex-wrap gap-3">
@@ -115,7 +135,11 @@ export default function PlanStatus({
                       onChange={() => setChannel(c)}
                     />
                     <span className="text-[var(--text-primary)]">
-                      {c === "card" ? "Card, this time only" : "Mobile Money"}
+                      {c === "momo"
+                        ? "Mobile Money"
+                        : plan.method === "invoice"
+                          ? "Card, this time only"
+                          : "Card"}
                     </span>
                   </label>
                 ))}
@@ -126,23 +150,35 @@ export default function PlanStatus({
           <button
             type="button"
             onClick={pay}
-            disabled={
-              busy || payDisabled || (channel === "momo" && plan.method === "invoice" && !network)
-            }
+            disabled={busy || payDisabled || (channel === "momo" && !cardOnly && !network)}
             className={primaryBtn}
             style={{ background: "var(--quote-cta)" }}
           >
             {busy
               ? "Opening the secure window…"
-              : plan.method === "card"
+              : cardOnly && plan.periodsPaid === 0
                 ? `Pay ${amount} now`
                 : `Pay ${amount}`}
           </button>
-          {plan.method === "card" && (
+          {cardOnly && (
             <p className="text-sm text-[var(--text-secondary)]">
               Paystack saves your card for the next payments. We never see your full card number.
             </p>
           )}
+        </div>
+      )}
+
+      {!cancelled && !page.chargePending && (
+        <div className="border-t pt-4 border-[var(--border-subtle)]">
+          <PlanMethodSwitch
+            key={plan.method}
+            plan={plan}
+            consentText={page.switchConsent}
+            busy={busy}
+            disabled={preview}
+            cardDisabled={paused}
+            onSwitch={onSwitch}
+          />
         </div>
       )}
 
@@ -151,7 +187,7 @@ export default function PlanStatus({
           {confirming ? (
             <div className="space-y-3">
               <p className="font-semibold text-[var(--text-primary)]">
-                {plan.periodsPaid > 0
+                {plan.periodsPaid > 0 && !overdue
                   ? `Cancel your plan? It keeps running until ${day(plan.paidThrough)}, then stops. Nothing is refunded.`
                   : "Cancel your plan? It ends now."}
               </p>

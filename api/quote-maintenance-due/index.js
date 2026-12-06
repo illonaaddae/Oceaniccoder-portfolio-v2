@@ -9,8 +9,8 @@
 // shared/access/core.js; receipts share the quote rows). A clean-up failure
 // is logged and never stops or fails the offers.
 
-const crypto = require("crypto");
 const { send, handleError } = require("../shared/http");
+const { cronRefusal } = require("../shared/cronAuth");
 const M = require("../shared/quotes/model");
 const { createServices } = require("../shared/quotes/service");
 const { sendMaintenanceOffer } = require("../shared/quotes/maintenance");
@@ -20,27 +20,10 @@ const { invoiceAccess } = require("../shared/invoices/access");
 const { getDatabase } = require("../shared/cosmos");
 const { createCosmosInvoiceStore } = require("../shared/invoices/store.cosmos");
 
-// Hashing both sides first gives equal-length buffers, so the comparison
-// takes the same time whatever the caller sent.
-function sameSecret(given, expected) {
-  const digest = (v) => crypto.createHash("sha256").update(String(v)).digest();
-  return crypto.timingSafeEqual(digest(given), digest(expected));
-}
-
-function header(req, name) {
-  const headers = req.headers || {};
-  if (typeof headers.get === "function") return headers.get(name) || "";
-  return headers[name] || headers[name.toLowerCase()] || "";
-}
-
 function createHandler(deps) {
   return async function (context, req) {
-    if (req.method && req.method.toUpperCase() !== "POST")
-      return send(context, 405, { error: "Use POST." });
-    const secret = deps.secret();
-    if (!secret) return send(context, 503, { error: "CRON_SECRET is not configured." });
-    const given = header(req, "x-cron-key");
-    if (!given || !sameSecret(given, secret)) return send(context, 401, { error: "Unauthorized." });
+    const refused = cronRefusal(req, deps.secret());
+    if (refused) return send(context, refused[0], { error: refused[1] });
 
     try {
       const svc = deps.services();

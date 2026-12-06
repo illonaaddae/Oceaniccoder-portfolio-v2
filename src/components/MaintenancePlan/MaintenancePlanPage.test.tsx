@@ -12,6 +12,7 @@ const svc = vi.hoisted(() => ({
   payPlan: vi.fn(),
   cancelPlan: vi.fn(),
   checkPlanPayment: vi.fn(),
+  switchPlanMethod: vi.fn(),
 }));
 vi.mock("@/services/api/maintenancePlan", () => svc);
 const checkout = vi.hoisted(() => ({ openPaystack: vi.fn() }));
@@ -43,6 +44,11 @@ const page = (over: Partial<PlanPage> = {}): PlanPage => ({
   startsOn: "2027-01-19",
   plan: null,
   payable: false,
+  dueOn: null,
+  savedCard: false,
+  stopsOn: null,
+  switchConsent: null,
+  chargePending: false,
   billing: "on",
   consentTexts: {
     care: {
@@ -152,7 +158,7 @@ describe("MaintenancePlanPage", () => {
         "Your plan starts on 19 Jan 2027. I'll email you that day to pay your first month.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Pay/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Pay GHS/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Cancel plan" })).toBeInTheDocument();
   });
 
@@ -185,7 +191,7 @@ describe("MaintenancePlanPage", () => {
       card: { brand: "visa", last4: "4081", expMonth: "12", expYear: "2030" },
     });
     svc.fetchPlanPage
-      .mockResolvedValueOnce(page({ plan: active }))
+      .mockResolvedValueOnce(page({ plan: active, savedCard: true }))
       .mockResolvedValueOnce(page({ plan: { ...active, cancelAt: "2027-02-19" } }));
     svc.cancelPlan.mockResolvedValue({ plan: { ...active, cancelAt: "2027-02-19" } });
     open();
@@ -286,5 +292,175 @@ describe("MaintenancePlanPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Tick the box to agree to automatic charges.",
     );
+  });
+
+  it("shows an overdue card plan's stop date and lets it pay by Mobile Money", async () => {
+    const overdue = plan({
+      status: "overdue",
+      periodsPaid: 1,
+      paidThrough: "2027-02-19",
+      card: { brand: "visa", last4: "4081", expMonth: "12", expYear: "2030" },
+    });
+    svc.fetchPlanPage.mockResolvedValue(
+      page({
+        plan: overdue,
+        payable: true,
+        savedCard: true,
+        dueOn: "2027-02-19",
+        stopsOn: "2027-02-27",
+      }),
+    );
+    svc.payPlan.mockResolvedValue({ accessCode: "AC", authorizationUrl: "u", reference: "R" });
+    open();
+    expect(await screen.findByText(/overdue/)).toHaveTextContent("27 Feb 2027");
+    await userEvent.click(screen.getByRole("radio", { name: "Mobile Money" }));
+    expect(screen.getByRole("button", { name: "Pay GHS 400.00" })).toBeDisabled();
+  });
+
+  it("asks an invoice plan to pay its next period once it is due", async () => {
+    const invoice = plan({
+      method: "invoice",
+      status: "active",
+      periodsPaid: 1,
+      paidThrough: "2027-02-19",
+    });
+    svc.fetchPlanPage.mockResolvedValue(
+      page({ plan: invoice, payable: true, dueOn: "2027-02-19" }),
+    );
+    open();
+    expect(await screen.findByText("Your next month is due on 19 Feb 2027.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pay GHS 400.00" })).toBeInTheDocument();
+  });
+
+  it("switches a card plan to invoices after a confirm", async () => {
+    const active = plan({
+      status: "active",
+      periodsPaid: 1,
+      paidThrough: "2027-02-19",
+      card: { brand: "visa", last4: "4081", expMonth: "12", expYear: "2030" },
+    });
+    svc.fetchPlanPage.mockResolvedValue(page({ plan: active, savedCard: true }));
+    svc.switchPlanMethod.mockResolvedValue({ plan: { ...active, method: "invoice", card: null } });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Pay by invoice instead" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, switch to invoices" }));
+    expect(svc.switchPlanMethod).toHaveBeenCalledWith(
+      { id: "q1", s: "sig" },
+      { method: "invoice" },
+    );
+  });
+
+  it("needs the consent box to switch an invoice plan to card", async () => {
+    const invoice = plan({
+      method: "invoice",
+      status: "active",
+      periodsPaid: 1,
+      paidThrough: "2027-02-19",
+    });
+    const words = "Charge GHS 400.00 to this card every month until I cancel.";
+    svc.fetchPlanPage.mockResolvedValue(page({ plan: invoice, switchConsent: words }));
+    svc.switchPlanMethod.mockResolvedValue({ plan: { ...invoice, method: "card" } });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Pay by card automatically" }));
+    await userEvent.click(screen.getByRole("button", { name: "Switch to card" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Tick the box");
+    expect(svc.switchPlanMethod).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("checkbox", { name: words }));
+    await userEvent.click(screen.getByRole("button", { name: "Switch to card" }));
+    expect(svc.switchPlanMethod).toHaveBeenCalledWith(
+      { id: "q1", s: "sig" },
+      { method: "card", consent: true },
+    );
+  });
+
+  it("offers a new plan after one stopped", async () => {
+    svc.fetchPlanPage.mockResolvedValue(page({ plan: plan({ status: "stopped" }) }));
+    open();
+    expect(
+      await screen.findByText(
+        "Your previous plan stopped because a payment wasn't made. You can choose a plan again.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start plan" })).toBeInTheDocument();
+  });
+
+  it("announces a switch, closes the confirm, and asks for the box again next time", async () => {
+    const invoice = plan({
+      method: "invoice",
+      status: "active",
+      periodsPaid: 1,
+      paidThrough: "2027-02-19",
+    });
+    const asCard = { ...invoice, method: "card" as const };
+    const words = "Charge GHS 400.00 to this card every month until I cancel.";
+    svc.fetchPlanPage
+      .mockResolvedValueOnce(page({ plan: invoice, switchConsent: words }))
+      .mockResolvedValueOnce(page({ plan: asCard }));
+    svc.switchPlanMethod.mockResolvedValue({ plan: asCard });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Pay by card automatically" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: words }));
+    await userEvent.click(screen.getByRole("button", { name: "Switch to card" }));
+    expect(
+      await screen.findByText(
+        "Done. Your next payment is made by card on this page, which saves the card.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yes, switch to invoices" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Pay by invoice instead" })).toBeInTheDocument();
+  });
+
+  it("forgets the tick when the switch is closed, and links the plan terms", async () => {
+    const invoice = plan({
+      method: "invoice",
+      status: "active",
+      periodsPaid: 1,
+      paidThrough: "2027-02-19",
+    });
+    const words = "Charge GHS 400.00 to this card every month until I cancel.";
+    svc.fetchPlanPage.mockResolvedValue(page({ plan: invoice, switchConsent: words }));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Pay by card automatically" }));
+    expect(
+      screen.getByRole("group", { name: /Switch to automatic card payments/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Plan terms" })).toHaveAttribute(
+      "href",
+      "/maintenance-terms",
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: words }));
+    await userEvent.click(screen.getByRole("button", { name: "Keep as it is" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pay by card automatically" }));
+    expect(screen.getByRole("checkbox", { name: words })).not.toBeChecked();
+  });
+
+  it("moves focus to the error when a switch fails", async () => {
+    const active = plan({ status: "active", periodsPaid: 1, paidThrough: "2027-02-19" });
+    svc.fetchPlanPage.mockResolvedValue(page({ plan: active, savedCard: true }));
+    svc.switchPlanMethod.mockRejectedValue(new Error("Something went wrong."));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Pay by invoice instead" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, switch to invoices" }));
+    const alert = await screen.findByText("Something went wrong.");
+    await waitFor(() => expect(alert).toHaveFocus());
+  });
+
+  it("says when the card charge is still being processed", async () => {
+    const active = plan({
+      status: "active",
+      periodsPaid: 1,
+      paidThrough: "2027-02-19",
+      card: { brand: "visa", last4: "4081", expMonth: "12", expYear: "2030" },
+    });
+    svc.fetchPlanPage.mockResolvedValue(
+      page({ plan: active, savedCard: true, chargePending: true }),
+    );
+    open();
+    expect(
+      await screen.findByText(
+        "Your card ending 4081 is being charged GHS 400.00. This can take up to a day.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay by invoice instead" })).toBeNull();
   });
 });

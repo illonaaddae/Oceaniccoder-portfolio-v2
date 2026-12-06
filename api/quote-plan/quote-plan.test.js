@@ -564,3 +564,161 @@ describe("quote-plan limits", () => {
     });
   });
 });
+
+describe("quote-plan renewals", () => {
+  const LATER = new Date("2027-02-23T09:00:00.000Z");
+  const withPlan = (over = {}, { now = LATER, env = ENV } = {}) => {
+    const quote = {
+      ...base,
+      maintenancePlan: {
+        id: "mp-1",
+        seq: 1,
+        planId: "care",
+        name: "Care",
+        period: "month",
+        amountMinor: 40000,
+        currency: "GHS",
+        method: "card",
+        status: "active",
+        startsOn: "2027-01-25",
+        periodsPaid: 1,
+        paidThrough: "2027-02-25",
+        clientEmail: "kofi@example.com",
+        card: { brand: "visa", last4: "4081", expMonth: "12", expYear: "2030" },
+        cardAuth: { code: "AUTH_secret", email: "kofi@example.com" },
+        consent: { text: "old", at: "2027-01-20T00:00:00.000Z", amountMinor: 40000 },
+        cancelAt: null,
+        dunning: null,
+        ...over,
+      },
+    };
+    const t = setup({ quote, payments: paidPayments(quote), now, env });
+    // A session unlocked today: one from before launch has expired by now.
+    const cookie = A.sessionCookie(SECRET, quote, 0, now.getTime()).split(";")[0];
+    return { ...t, get: (q = {}) => t.get(q, { cookie }), post: (b) => t.post(b, { cookie }) };
+  };
+  const stored = async (t) => (await t.repo.get("q1")).maintenancePlan;
+
+  it("lets an invoice plan pay its next period from 3 days before it is due", async () => {
+    const t = withPlan({ method: "invoice", card: null, cardAuth: null, consent: null });
+    const page = await t.get();
+    expect(page.body.page).toMatchObject({
+      payable: true,
+      dueOn: "2027-02-25",
+      savedCard: false,
+      switchConsent: "Charge GHS 400.00 to this card every month until I cancel.",
+    });
+    const r = await t.post({ action: "pay", email: "kofi@example.com", channel: "card" });
+    expect(r.status).toBe(200);
+    expect(r.body.reference).toMatch(/^Q-2026-0007-M1-2-/);
+    expect(t.services.initialize.mock.calls[0][0].metadata.period).toBe(2);
+  });
+
+  it("never lets a client pay a period the saved card will be charged for", async () => {
+    const t = withPlan();
+    expect((await t.get()).body.page).toMatchObject({ payable: false, savedCard: true });
+    expect((await t.post({ action: "pay", email: "kofi@example.com" })).status).toBe(409);
+  });
+
+  it("lets an overdue card plan pay by Mobile Money and keeps it on card", async () => {
+    const t = withPlan(
+      { status: "overdue", dunning: { period: 2, since: "2027-02-25", reminders: 0 } },
+      { now: new Date("2027-02-26T09:00:00.000Z") },
+    );
+    const network = Object.keys(M.MOMO_NETWORKS)[0];
+    const r = await t.post({ action: "pay", email: "kofi@example.com", channel: "momo", network });
+    expect(r.status).toBe(200);
+    expect(t.services.initialize.mock.calls[0][0].channels).toEqual(["mobile_money"]);
+    expect((await stored(t)).method).toBe("card");
+  });
+
+  it("ends an overdue plan at once when cancelled, and forgets the card", async () => {
+    const t = withPlan({
+      status: "overdue",
+      dunning: { period: 2, since: "2027-02-25", reminders: 0 },
+    });
+    const r = await t.post({ action: "cancel" });
+    expect(r.body.plan).toMatchObject({ status: "cancelled" });
+    expect(await stored(t)).toMatchObject({ status: "cancelled", cardAuth: null });
+  });
+
+  it("switches a card plan to invoices and forgets the card", async () => {
+    const t = withPlan();
+    const r = await t.post({ action: "method", method: "invoice" });
+    expect(r.status).toBe(200);
+    expect(r.body.plan).toMatchObject({ method: "invoice", card: null, consent: null });
+    expect(await stored(t)).toMatchObject({ method: "invoice", cardAuth: null });
+    expect(JSON.stringify(r.body)).not.toContain("AUTH_secret");
+  });
+
+  it("needs the box ticked again to switch to card, and records the new consent", async () => {
+    const t = withPlan({ method: "invoice", card: null, cardAuth: null, consent: null });
+    const refused = await t.post({ action: "method", method: "card" });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toBe("Tick the box to agree to automatic charges.");
+    const r = await t.post({ action: "method", method: "card", consent: true });
+    expect(r.status).toBe(200);
+    expect(await stored(t)).toMatchObject({
+      method: "card",
+      consent: {
+        text: "Charge GHS 400.00 to this card every month until I cancel.",
+        at: LATER.toISOString(),
+        amountMinor: 40000,
+      },
+      methodChangedAt: LATER.toISOString(),
+    });
+    // No card saved yet: the next period is paid on the page, by card, which saves it.
+    const page = (await t.get()).body.page;
+    expect(page).toMatchObject({ payable: true, savedCard: false });
+    await t.post({ action: "pay", email: "kofi@example.com", channel: "momo" });
+    expect(t.services.initialize.mock.calls[0][0].channels).toEqual(["card"]);
+  });
+
+  it("refuses a switch to the same method, after cancelling, or by the admin preview", async () => {
+    expect(
+      (await withPlan().post({ action: "method", method: "card", consent: true })).status,
+    ).toBe(409);
+    const cancelled = withPlan({ cancelAt: "2027-02-25", cardAuth: null });
+    expect((await cancelled.post({ action: "method", method: "invoice" })).status).toBe(409);
+    expect((await withPlan().post({ action: "method", method: "cash" })).status).toBe(400);
+  });
+
+  it("switches to invoices while billing is paused, but not to card", async () => {
+    const env = { ...ENV, MAINTENANCE_BILLING: "off" };
+    expect((await withPlan({}, { env }).post({ action: "method", method: "invoice" })).status).toBe(
+      200,
+    );
+    const inv = withPlan({ method: "invoice", card: null, cardAuth: null }, { env });
+    expect((await inv.post({ action: "method", method: "card", consent: true })).status).toBe(503);
+  });
+
+  it("refuses to switch or pay while the card charge for this period is still pending", async () => {
+    const t = withPlan({}, { now: new Date("2027-02-25T12:00:00.000Z") });
+    await t.repo.createPayment({
+      kind: "maintenance",
+      automatic: true,
+      quoteId: "q1",
+      quoteNumber: "Q-2026-0007",
+      planRecordId: "mp-1",
+      period: 2,
+      amountMinor: 40000,
+      currency: "GHS",
+      status: "pending",
+      paystackReference: "mnt-mp-1-2",
+    });
+    const r = await t.post({ action: "method", method: "invoice" });
+    expect(r.status).toBe(409);
+    expect(r.body.error).toBe(
+      "Your card payment for this period is still being processed. Please try again tomorrow.",
+    );
+    expect((await stored(t)).cardAuth).toMatchObject({ code: "AUTH_secret" });
+    expect((await t.get()).body.page).toMatchObject({ payable: false, chargePending: true });
+  });
+
+  it("refuses to switch while the daily run is charging the card", async () => {
+    const t = withPlan({ charging: 2 }, { now: new Date("2027-02-25T12:00:00.000Z") });
+    const r = await t.post({ action: "method", method: "invoice" });
+    expect(r.status).toBe(409);
+    expect((await stored(t)).cardAuth).toMatchObject({ code: "AUTH_secret" });
+  });
+});

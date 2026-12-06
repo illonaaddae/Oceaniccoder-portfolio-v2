@@ -337,6 +337,13 @@ describe("quote email templates", () => {
         "planCancelled",
         "planNewAlert",
         "planPaymentAlert",
+        "planFirstPay",
+        "planInvoice",
+        "planMissed",
+        "planReminder",
+        "planStopped",
+        "planMissedAlert",
+        "planStoppedAlert",
         "paymentAlert",
         "paymentAlertProblem",
         "paymentReceipt",
@@ -405,5 +412,69 @@ describe("maintenance plan emails", () => {
       const mail = T[id]({ ...view(id), planName: "<b>Care</b>" });
       expect(mail.html).not.toContain("<b>Care</b>");
     }
+  });
+});
+
+describe("maintenance billing run emails", () => {
+  const base = SAMPLE_VIEWS.planMissed.view;
+
+  it.each([
+    [
+      "declined",
+      "We couldn't charge your card: Care plan",
+      "card ending 4081",
+      "The card was declined.",
+    ],
+    [
+      "expired",
+      "We couldn't charge your card: Care plan",
+      "ending 4081 has expired",
+      "The saved card has expired.",
+    ],
+    [
+      "unpaid",
+      "Payment missed: Care plan",
+      "due 20 Jan 2027",
+      "The invoice wasn't paid by its due date.",
+    ],
+  ])("explains a %s payment to the client and the owner", (reason, subject, why, ownerWhy) => {
+    const mail = T.planMissed({ ...base, reason });
+    expect(mail.subject).toBe(subject);
+    expect(mail.text).toContain(why);
+    expect(mail.text).toContain("Please pay GHS 400.00 by 28 Jan 2027");
+    expect(mail.text).toContain(base.planUrl);
+    expect(T.planMissedAlert({ ...base, reason }).text).toContain(ownerWhy);
+  });
+
+  it("never prints a missing card number", () => {
+    const mail = T.planMissed({ ...base, reason: "expired", card: null });
+    expect(mail.text + mail.html).not.toContain("undefined");
+    expect(mail.text).toContain("Your card has expired");
+  });
+
+  it("falls back to the unpaid wording for an unknown reason", () => {
+    expect(T.planMissed({ ...base, reason: "odd" }).subject).toBe("Payment missed: Care plan");
+  });
+
+  it("words a first-period reminder differently", () => {
+    const first = T.planReminder({ ...base, firstPeriod: true, period: "month" });
+    const later = T.planReminder({ ...base, firstPeriod: false });
+    expect(first.text).toContain("your first month");
+    expect(later.text).not.toContain("first month");
+  });
+
+  it("offers to save the card only for a card plan with none saved", () => {
+    const invoice = SAMPLE_VIEWS.planInvoice.view;
+    expect(T.planInvoice(invoice).text).not.toContain("saves it");
+    expect(T.planInvoice({ ...invoice, method: "card", card: null }).text).toContain(
+      "Paying by card saves it",
+    );
+    const first = T.planFirstPay(SAMPLE_VIEWS.planFirstPay.view);
+    expect(first.text).toContain("Q-2026-0007-M1-1");
+    expect(first.text).toContain("GHS 400.00");
+  });
+
+  it("tells a stopped client nothing more will be charged", () => {
+    expect(T.planStopped(base).text).toContain("nothing more will be charged");
   });
 });

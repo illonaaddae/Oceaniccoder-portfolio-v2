@@ -2,6 +2,7 @@
 // reaches the browser only if it is listed here.
 
 const M = require("./model");
+const MP = require("./maintenancePlan");
 const { signReceipt, signPlan } = require("../tokens");
 const { money } = require("../email/ui");
 
@@ -494,7 +495,7 @@ function maintenanceOfferEmailView(q, stages, { now = new Date(), whatsapp, plan
 function planEmailView(
   q,
   plan,
-  { base = siteBase(), planUrl = null, payment = null, movedToInvoice = false } = {},
+  { base = siteBase(), planUrl = null, payment = null, movedToInvoice = false, reason = null } = {},
 ) {
   const paidThrough = plan.paidThrough ? formatDate(plan.paidThrough) : "";
   return {
@@ -517,7 +518,21 @@ function planEmailView(
     adminLink: `${base}/admin/dashboard`,
     reference: payment ? payment.paystackReference || "" : "",
     paidAt: payment ? formatDate(payment.paidAt) : "",
+    // The period a payment covers, and what the next unpaid period owes.
+    covers: payment ? periodCovers(plan, payment.period) : "",
+    firstPeriod: plan.periodsPaid === 0,
+    dueOn: formatDate(MP.dueOn(plan)),
+    invoiceNumber: MP.periodInvoiceNumber(q.quoteNumber, plan.seq, plan.periodsPaid + 1),
+    stopsOn: plan.dunning ? formatDate(MP.addDays(plan.dunning.since, MP.STOP_DAY)) : "",
+    reason: reason || "",
   };
+}
+
+function periodCovers(plan, n) {
+  if (!n) return "";
+  const from = MP.periodStart(plan, n);
+  const to = MP.periodEnd(plan.startsOn, plan.period, n);
+  return `${formatDate(from)} to ${formatDate(to)}`;
 }
 
 function alertView(q, p, stages, kind, problem, base = siteBase()) {

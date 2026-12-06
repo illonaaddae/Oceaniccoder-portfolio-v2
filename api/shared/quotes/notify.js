@@ -63,6 +63,16 @@ function createNotifier({
       ? send({ to: address, ...mail })
       : Promise.resolve({ ok: false, error: "no recipient" });
 
+  // One email to the client and its alert to the owner.
+  const both = async (q, plan, clientMail, ownerMail, extra = {}) => {
+    const v = planView(q, plan, extra);
+    const [client, admin] = await Promise.all([
+      to(plan.clientEmail || q.clientEmail, clientMail(v)),
+      to(adminEmail, ownerMail(v)),
+    ]);
+    return client.ok && admin.ok ? { ok: true } : { ok: false, error: client.error || admin.error };
+  };
+
   return {
     quoteSent: (q, token, linkCode = null) =>
       safe(() => to(q.clientEmail, T.quoteSent(V.quoteSentView(q, token, base, linkCode)))),
@@ -132,6 +142,16 @@ function createNotifier({
           ? { ok: true }
           : { ok: false, error: client.error || admin.error };
       }),
+    // The daily billing run (billingRun.js).
+    planFirstPay: (q, plan) =>
+      safe(() => to(plan.clientEmail || q.clientEmail, T.planFirstPay(planView(q, plan)))),
+    planInvoice: (q, plan) =>
+      safe(() => to(plan.clientEmail || q.clientEmail, T.planInvoice(planView(q, plan)))),
+    planReminder: (q, plan) =>
+      safe(() => to(plan.clientEmail || q.clientEmail, T.planReminder(planView(q, plan)))),
+    planMissed: (q, plan, { reason = "unpaid" } = {}) =>
+      safe(() => both(q, plan, T.planMissed, T.planMissedAlert, { reason })),
+    planStopped: (q, plan) => safe(() => both(q, plan, T.planStopped, T.planStoppedAlert)),
     paymentProblem: (q, p, problem) =>
       safe(() => to(adminEmail, T.paymentAlert(V.alertView(q, p, null, "problem", problem, base)))),
   };

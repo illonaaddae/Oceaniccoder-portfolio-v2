@@ -11,7 +11,11 @@ const { HttpError } = require("../http");
 const { newId } = require("../cosmos");
 
 const REF_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const OPEN_STATUSES = ["scheduled", "active"];
+const OPEN_STATUSES = ["scheduled", "active", "overdue"];
+const INVOICE_DAYS_BEFORE = 3;
+const REMINDER_DAYS = [3, 6];
+const STOP_DAY = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const UNAVAILABLE = "Maintenance billing is unavailable right now. Please try again later.";
 
 let billingErrorLogged = false;
@@ -120,11 +124,82 @@ function newPlan({ quote, offer, choice, now, seq }) {
   };
 }
 
-/** The client may pay the first period: it is scheduled, unpaid and has started. */
+const dayMs = (iso) => Date.parse(`${iso}T00:00:00Z`);
+const addDays = (iso, n) => isoDay(new Date(dayMs(iso) + n * DAY_MS));
+const daysBetween = (from, to) => Math.round((dayMs(to) - dayMs(from)) / DAY_MS);
+
+/** The day the next unpaid period is due: the start, then the paid-through day. */
+const dueOn = (plan) => (plan.periodsPaid > 0 ? plan.paidThrough : plan.startsOn);
+
+/** The first day of period n (1-based). */
+const periodStart = (plan, n) =>
+  n <= 1 ? plan.startsOn : periodEnd(plan.startsOn, plan.period, n - 1);
+
+/** A card Paystack can charge automatically is saved on the plan. */
+const hasSavedCard = (plan) => Boolean(plan && plan.method === "card" && plan.cardAuth);
+
+/** Cards expire at the end of their expiry month. Unknown expiry: not expired. */
+function cardExpired(card, onDay) {
+  const month = Number(card && card.expMonth);
+  let year = Number(card && card.expYear);
+  if (!month || !year) return false;
+  if (year < 100) year += 2000;
+  const [y, m] = onDay.split("-").map(Number);
+  return year < y || (year === y && month < m);
+}
+
+/** The fixed Paystack reference of the automatic charge for period n. */
+const autoReference = (planRecordId, n) => `mnt-${planRecordId}-${n}`;
+
+/**
+ * The one thing the daily run does to a plan today ("YYYY-MM-DD"), or null:
+ *   end      its cancel date has come;
+ *   stop     7 days after the first ask or the missed email, still unpaid;
+ *   remind   days 3 and 6 of that (a late run sends only the latest);
+ *   firstPay the first period is due: the "pay your first month" email;
+ *   charge   a saved card, on or after the due date;
+ *   invoice  no saved card: from 3 days before the due date;
+ *   missed   that invoice is still unpaid the day after its due date.
+ */
+function billingStep(plan, today) {
+  if (!plan || !OPEN_STATUSES.includes(plan.status)) return null;
+  const period = plan.periodsPaid + 1;
+  if (plan.cancelAt) {
+    // A charge sent before the cancel is settled first; the plan ends after.
+    if (plan.charging === period) return { type: "charge", period };
+    return today >= plan.cancelAt ? { type: "end" } : null;
+  }
+  const dunning = plan.dunning && plan.dunning.period === period ? plan.dunning : null;
+  if (dunning) {
+    const age = daysBetween(dunning.since, today);
+    if (age >= STOP_DAY) return { type: "stop" };
+    for (let i = REMINDER_DAYS.length; i > 0; i--) {
+      if (age >= REMINDER_DAYS[i - 1])
+        return dunning.reminders < i ? { type: "remind", reminders: i } : null;
+    }
+    return null;
+  }
+  const due = dueOn(plan);
+  if (plan.periodsPaid === 0) return today >= plan.startsOn ? { type: "firstPay", period } : null;
+  if (hasSavedCard(plan)) return today >= due ? { type: "charge", period } : null;
+  if (plan.invoicedPeriod !== period)
+    return today >= addDays(due, -INVOICE_DAYS_BEFORE) ? { type: "invoice", period } : null;
+  return today > due ? { type: "missed", period } : null;
+}
+
+/**
+ * The client may pay now: the first period from its start date, an overdue
+ * period, or (no saved card) a renewal from 3 days before it is due. A
+ * saved card is charged by the daily run, and a cancelled plan owes nothing.
+ */
 function payable(plan, now) {
-  return Boolean(
-    plan && plan.status === "scheduled" && plan.periodsPaid === 0 && plan.startsOn <= isoDay(now),
-  );
+  if (!plan || plan.cancelAt) return false;
+  const today = isoDay(now);
+  if (plan.status === "overdue") return true;
+  if (plan.status === "scheduled") return plan.periodsPaid === 0 && plan.startsOn <= today;
+  const due = dueOn(plan);
+  if (plan.status !== "active" || hasSavedCard(plan) || !due) return false;
+  return today >= addDays(due, -INVOICE_DAYS_BEFORE);
 }
 
 function paymentReference(quoteNumber, seq, n) {
@@ -181,5 +256,14 @@ module.exports = {
   periodInvoiceNumber,
   cardFromTransaction,
   publicPlan,
+  addDays,
+  daysBetween,
+  dueOn,
+  periodStart,
+  hasSavedCard,
+  cardExpired,
+  autoReference,
+  billingStep,
   OPEN_STATUSES,
+  STOP_DAY,
 };

@@ -11,7 +11,9 @@ import {
   choosePlan,
   fetchPlanPage,
   payPlan,
+  switchPlanMethod,
   type PlanChoice,
+  type PlanMethod,
   type PlanPage,
   type PlanPaymentState,
   type PlanRef,
@@ -38,11 +40,14 @@ const PAYMENT_WORDS: Record<PlanPaymentState | "checking" | "slow", string> = {
   slow: "We haven't seen the payment yet. If you were charged, it will show here within a few minutes.",
 };
 
-const OPEN = ["scheduled", "active"];
+const OPEN = ["scheduled", "active", "overdue"];
+const SWITCHED_TO_CARD =
+  "Done. Your next payment is made by card on this page, which saves the card.";
+const SWITCHED_TO_INVOICE = "Done. You'll get an invoice by email before each payment.";
 
 /**
- * /plan/:quoteId?s= — the client chooses a maintenance plan and pays its
- * first period. Behind the quote's emailed code; ?preview=admin shows it to
+ * /plan/:quoteId?s= — the client chooses a maintenance plan, pays its
+ * periods when they are due, switches card or invoice and cancels. Behind the quote's emailed code; ?preview=admin shows it to
  * the owner without acting.
  */
 export default function MaintenancePlanPage() {
@@ -55,6 +60,8 @@ export default function MaintenancePlanPage() {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const problemRef = useRef<ComponentRef<"p">>(null);
   const [payment, setPayment] = useState<keyof typeof PAYMENT_WORDS | null>(null);
   const [checkRef, setCheckRef] = useState<string | null>(params.get("reference"));
   const attemptRef = useRef<CheckoutAttempt | null>(null);
@@ -92,6 +99,12 @@ export default function MaintenancePlanPage() {
   useEffect(() => {
     if (focusTitle) titleRef.current?.focus();
   }, [focusTitle]);
+
+  // A failed action disables then re-enables its button, which drops focus:
+  // take it to the error instead.
+  useEffect(() => {
+    if (problem) problemRef.current?.focus();
+  }, [problem]);
 
   const ready = load.kind === "ok";
   // Back from Paystack (or its window said paid): watch the payment settle.
@@ -134,6 +147,7 @@ export default function MaintenancePlanPage() {
   const choose = async (choice: PlanChoice) => {
     setBusy(true);
     setProblem(null);
+    setNotice(null);
     try {
       await choosePlan(ref, choice);
       await reload();
@@ -147,6 +161,7 @@ export default function MaintenancePlanPage() {
   const pay = async (req: PayRequest) => {
     setBusy(true);
     setProblem(null);
+    setNotice(null);
     if (attemptRef.current) attemptRef.current.stopped = true;
     const attempt: CheckoutAttempt = { stopped: false };
     attemptRef.current = attempt;
@@ -183,6 +198,7 @@ export default function MaintenancePlanPage() {
   const cancel = async () => {
     setBusy(true);
     setProblem(null);
+    setNotice(null);
     try {
       await cancelPlan(ref);
       await reload();
@@ -190,6 +206,21 @@ export default function MaintenancePlanPage() {
       setFocusTitle((n) => n + 1);
     } catch (err) {
       fail(err, "We couldn't cancel your plan.");
+    }
+  };
+
+  const switchMethod = async (method: PlanMethod, consent?: boolean) => {
+    setBusy(true);
+    setProblem(null);
+    setNotice(null);
+    try {
+      await switchPlanMethod(ref, consent ? { method, consent } : { method });
+      await reload();
+      setNotice(method === "card" ? SWITCHED_TO_CARD : SWITCHED_TO_INVOICE);
+      setBusy(false);
+      setFocusTitle((n) => n + 1);
+    } catch (err) {
+      fail(err, "We couldn't change how you pay.");
     }
   };
 
@@ -255,12 +286,23 @@ export default function MaintenancePlanPage() {
             </p>
           )}
           <div aria-live="polite">
+            {notice && (
+              <p className="rounded-xl p-3 font-semibold bg-[var(--bg-tertiary)] text-[var(--text-primary)]">
+                {notice}
+              </p>
+            )}
             {payment && (
               <p className="rounded-xl p-3 font-semibold bg-[var(--bg-tertiary)] text-[var(--text-primary)]">
                 {PAYMENT_WORDS[payment]}
               </p>
             )}
           </div>
+          {page.plan && page.plan.status === "stopped" && !plan && (
+            <p className="text-[var(--text-secondary)]">
+              Your previous plan stopped because a payment wasn&apos;t made. You can choose a plan
+              again.
+            </p>
+          )}
           {page.plan && page.plan.status === "cancelled" && !plan && (
             <p className="text-[var(--text-secondary)]">
               Your previous plan is cancelled. You can choose a plan again.
@@ -274,8 +316,10 @@ export default function MaintenancePlanPage() {
               busy={busy}
               payDisabled={admin || paused || checking}
               preview={admin}
+              paused={paused}
               onPay={pay}
               onCancel={cancel}
+              onSwitch={switchMethod}
             />
           ) : paused ? null : (
             <PlanChooser page={page} busy={busy} disabled={admin} onChoose={choose} />
@@ -283,7 +327,12 @@ export default function MaintenancePlanPage() {
 
           <div>
             {problem && (
-              <p role="alert" className="font-semibold text-[var(--status-failed-text)]">
+              <p
+                ref={problemRef}
+                tabIndex={-1}
+                role="alert"
+                className="font-semibold text-[var(--status-failed-text)] focus:outline-none"
+              >
                 {problem}
               </p>
             )}

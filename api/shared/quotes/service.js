@@ -8,7 +8,7 @@ const { HttpError } = require("../http");
 const { createCosmosQuoteRepo } = require("./repo.cosmos");
 const { createCosmosLocks } = require("../locks");
 const { createNotifier, receiptCodeMinter } = require("./notify");
-const { initializeTransaction, verifyTransaction } = require("../paystack");
+const { initializeTransaction, verifyTransaction, chargeAuthorization } = require("../paystack");
 const { settleQuotePayment } = require("./settle");
 const { settleMaintenancePayment } = require("./settleMaintenance");
 
@@ -31,6 +31,7 @@ function createServices() {
     ...stores,
     verify: verifyTransaction,
     initialize: initializeTransaction,
+    charge: chargeAuthorization,
     notify: createNotifier({ mintReceiptCode: receiptCodeMinter({ locks: stores.locks }) }),
     now: () => new Date(),
   };
