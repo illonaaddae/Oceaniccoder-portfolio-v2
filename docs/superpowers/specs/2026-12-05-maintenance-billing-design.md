@@ -205,6 +205,9 @@ These would make it a failure even if it worked:
   - **Mark paid** records bank, MoMo or cash for the next unpaid period with its reference, takes
     the same period lock as a Paystack payment, sends the receipt, and keeps a card plan on card.
     It waits while the card is being charged for that period.
+  - Mark paid marks the plan before the row is written, so the daily run doesn't charge that
+    period. If the plan then fails to start, the owner's retry or the next daily run starts it; a
+    mark with no row behind it is cleared by the next run, which bills the period as usual.
 - **Order of work, as separate PRs:**
   1. plan prices in the editor, the offer email link, and the terms page (draft for her approval);
   2. the plan page and the first payment;

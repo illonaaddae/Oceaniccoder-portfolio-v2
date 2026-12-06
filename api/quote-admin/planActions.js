@@ -185,7 +185,16 @@ const planActions = {
         recordedBy: (admin && (admin.email || admin.userDetails || admin.name)) || "admin",
       });
     } catch (err) {
-      // No row was written: the period is still unpaid, so free it.
+      // No row was written: the period is still unpaid, so take the mark off
+      // (or the daily run would skip it) and free the period.
+      await svc.repo
+        .updateWith(quote.id, (fresh) => {
+          const p = fresh.maintenancePlan;
+          return p && p.id === plan.id && p.manualPeriod === period && p.periodsPaid + 1 === period
+            ? { maintenancePlan: { ...p, manualPeriod: null } }
+            : null;
+        })
+        .catch(() => {});
       await svc.locks.release(periodKey).catch(() => {});
       throw err;
     }

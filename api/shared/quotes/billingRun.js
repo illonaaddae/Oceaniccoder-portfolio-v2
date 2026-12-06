@@ -10,7 +10,7 @@
 // Spec: docs/superpowers/specs/2026-12-05-maintenance-billing-design.md.
 
 const P = require("./maintenancePlan");
-const { settleMaintenancePayment } = require("./settleMaintenance");
+const { settleMaintenancePayment, activate } = require("./settleMaintenance");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOT_RECEIVED = "charge not received";
@@ -73,6 +73,33 @@ function createRunner(deps, today, nowIso) {
     return null;
   }
 
+  // A period the owner marked as paid by hand (admin Mark paid). If the
+  // payment row exists, the write that starts the plan failed: finish it.
+  // If not, the row was never written: clear the mark so the plan is billed
+  // again from the next run.
+  async function finishManual(listed, period) {
+    const plan = listed.maintenancePlan;
+    const row = (await repo.listPayments(listed.quoteNumber)).find(
+      (r) =>
+        r.kind === "maintenance" &&
+        r.manual &&
+        r.status === "success" &&
+        r.planRecordId === plan.id &&
+        r.period === period,
+    );
+    if (row) {
+      await activate({ repo, notify, payment: row, tx: null, quoteId: listed.id });
+      return null;
+    }
+    await repo.updateWith(listed.id, (fresh) => {
+      const p = fresh.maintenancePlan;
+      return p && p.id === plan.id && p.manualPeriod === period && p.periodsPaid + 1 === period
+        ? { maintenancePlan: { ...p, manualPeriod: null } }
+        : null;
+    });
+    return null;
+  }
+
   const settle = (reference) =>
     settleMaintenancePayment({
       repo,
@@ -97,21 +124,27 @@ function createRunner(deps, today, nowIso) {
     // longer "charge") or the switch is refused until the charge settles.
     let quote = null;
     let plan = null;
+    let manual = false;
     await repo.updateWith(listed.id, (fresh) => {
       quote = null;
       plan = null;
+      manual = false;
       const p = fresh.maintenancePlan;
       if (!p || p.id !== listed.maintenancePlan.id) return null;
       const current = P.billingStep(p, today);
       if (!current || current.type !== "charge" || current.period !== step.period) return null;
       // The owner is recording this period as paid outside Paystack.
-      if (p.manualPeriod === step.period) return null;
+      if (p.manualPeriod === step.period) {
+        manual = true;
+        return null;
+      }
       quote = fresh;
       plan = p;
       return p.charging === step.period
         ? null
         : { maintenancePlan: { ...p, charging: step.period } };
     });
+    if (manual) return finishManual(listed, step.period);
     if (!plan) return null;
 
     const reference = P.autoReference(plan.id, step.period);

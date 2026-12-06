@@ -377,6 +377,7 @@ describe("admin: planMarkPaid", () => {
       .mockImplementation(create);
     const input = { quoteId: "q1", planRecordId: "mp-1", method: "bank", reference: "R" };
     await expect(t.act("planMarkPaid", input)).rejects.toThrow("down");
+    expect((await t.stored()).manualPeriod ?? null).toBeNull();
     await t.act("planMarkPaid", input);
     expect((await t.stored()).periodsPaid).toBe(2);
   });

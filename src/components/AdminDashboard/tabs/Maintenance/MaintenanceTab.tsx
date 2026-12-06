@@ -29,6 +29,7 @@ export default function MaintenanceTab({ theme }: { theme: "light" | "dark" }) {
   // its panel mounts again there.
   const [notice, setNotice] = useState<{ planId: string; text: string } | null>(null);
 
+  const focusAfterLoad = useRef<string | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -38,6 +39,8 @@ export default function MaintenanceTab({ theme }: { theme: "light" | "dark" }) {
       setUpdatedAt(new Date());
       setError(null);
     } catch (err) {
+      // The list didn't change, so a later reload must not move focus.
+      focusAfterLoad.current = null;
       setError(err instanceof Error ? err.message : "Couldn't load the plans.");
     } finally {
       setLoading(false);
@@ -50,7 +53,6 @@ export default function MaintenanceTab({ theme }: { theme: "light" | "dark" }) {
 
   // After an action the list reloads; focus goes back to the plan's toggle,
   // which may now sit under Ended plans.
-  const focusAfterLoad = useRef<string | null>(null);
   const done = async (planId: string, text: string) => {
     setNotice({ planId, text });
     focusAfterLoad.current = planId;
