@@ -14,6 +14,7 @@ export interface PlanRef {
 
 export type PlanPeriod = "month" | "year";
 export type PlanMethod = "card" | "invoice";
+export type PlanStatusName = "scheduled" | "active" | "overdue" | "stopped" | "cancelled";
 
 /** The plan as the server shows it: never the card authorization or the email. */
 export interface ClientPlan {
@@ -25,7 +26,7 @@ export interface ClientPlan {
   amountMinor: number;
   currency: "GHS" | "USD";
   method: PlanMethod;
-  status: "scheduled" | "active" | "cancelled";
+  status: PlanStatusName;
   startsOn: string;
   periodsPaid: number;
   paidThrough: string | null;
@@ -36,6 +37,10 @@ export interface ClientPlan {
   startedAt: string | null;
   note: string | null;
   createdAt: string;
+  /** The current period's reminders: since = the day the first ask went out. */
+  dunning?: { period: number; since: string; reminders: number } | null;
+  stoppedAt?: string | null;
+  methodChangedAt?: string | null;
 }
 
 export interface PlanPage {
@@ -49,6 +54,14 @@ export interface PlanPage {
   startsOn: string;
   plan: ClientPlan | null;
   payable: boolean;
+  /** The day the next unpaid period is due ("YYYY-MM-DD"). */
+  dueOn: string | null;
+  /** A card the daily run charges automatically is saved. */
+  savedCard: boolean;
+  /** An unpaid plan stops on this day. */
+  stopsOn: string | null;
+  /** The box's words to switch an invoice plan to card. */
+  switchConsent: string | null;
   billing: "on" | "off";
   consentTexts: Record<string, { month: string | null; year: string | null }>;
 }
@@ -93,3 +106,6 @@ export const checkPlanPayment = (ref: PlanRef, reference: string) =>
   call<{ state: PlanPaymentState }>(
     `/api/quote-plan?${refQuery(ref)}&reference=${encodeURIComponent(reference)}`,
   );
+
+export const switchPlanMethod = (ref: PlanRef, body: { method: PlanMethod; consent?: boolean }) =>
+  act<{ plan: ClientPlan }>(ref, { action: "method", ...body });

@@ -11,7 +11,9 @@ import {
   choosePlan,
   fetchPlanPage,
   payPlan,
+  switchPlanMethod,
   type PlanChoice,
+  type PlanMethod,
   type PlanPage,
   type PlanPaymentState,
   type PlanRef,
@@ -38,11 +40,11 @@ const PAYMENT_WORDS: Record<PlanPaymentState | "checking" | "slow", string> = {
   slow: "We haven't seen the payment yet. If you were charged, it will show here within a few minutes.",
 };
 
-const OPEN = ["scheduled", "active"];
+const OPEN = ["scheduled", "active", "overdue"];
 
 /**
- * /plan/:quoteId?s= — the client chooses a maintenance plan and pays its
- * first period. Behind the quote's emailed code; ?preview=admin shows it to
+ * /plan/:quoteId?s= — the client chooses a maintenance plan, pays its
+ * periods when they are due, switches card or invoice and cancels. Behind the quote's emailed code; ?preview=admin shows it to
  * the owner without acting.
  */
 export default function MaintenancePlanPage() {
@@ -193,6 +195,19 @@ export default function MaintenancePlanPage() {
     }
   };
 
+  const switchMethod = async (method: PlanMethod, consent?: boolean) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await switchPlanMethod(ref, consent ? { method, consent } : { method });
+      await reload();
+      setBusy(false);
+      setFocusTitle((n) => n + 1);
+    } catch (err) {
+      fail(err, "We couldn't change how you pay.");
+    }
+  };
+
   if (load.kind === "loading")
     return (
       <QuoteShell title="Maintenance plan" width="narrow">
@@ -261,6 +276,12 @@ export default function MaintenancePlanPage() {
               </p>
             )}
           </div>
+          {page.plan && page.plan.status === "stopped" && !plan && (
+            <p className="text-[var(--text-secondary)]">
+              Your previous plan stopped because a payment wasn&apos;t made. You can choose a plan
+              again.
+            </p>
+          )}
           {page.plan && page.plan.status === "cancelled" && !plan && (
             <p className="text-[var(--text-secondary)]">
               Your previous plan is cancelled. You can choose a plan again.
@@ -274,8 +295,10 @@ export default function MaintenancePlanPage() {
               busy={busy}
               payDisabled={admin || paused || checking}
               preview={admin}
+              paused={paused}
               onPay={pay}
               onCancel={cancel}
+              onSwitch={switchMethod}
             />
           ) : paused ? null : (
             <PlanChooser page={page} busy={busy} disabled={admin} onChoose={choose} />

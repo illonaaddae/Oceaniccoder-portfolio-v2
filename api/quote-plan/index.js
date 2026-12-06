@@ -83,6 +83,11 @@ function pageView(quote, offer, now, billingOn) {
     payable: P.payable(plan, now),
     dueOn: plan && P.OPEN_STATUSES.includes(plan.status) ? P.dueOn(plan) : null,
     savedCard: P.hasSavedCard(plan),
+    // The words of the box a client ticks to switch an open plan to card.
+    switchConsent:
+      plan && P.OPEN_STATUSES.includes(plan.status) && plan.method === "invoice"
+        ? P.consentText(plan.amountMinor, plan.currency, plan.period)
+        : null,
     stopsOn: plan && plan.dunning ? P.addDays(plan.dunning.since, P.STOP_DAY) : null,
     billing: billingOn ? "on" : "off",
     consentTexts: consentTexts(plans, quote.currency),

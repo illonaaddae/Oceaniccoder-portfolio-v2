@@ -602,7 +602,12 @@ describe("quote-plan renewals", () => {
   it("lets an invoice plan pay its next period from 3 days before it is due", async () => {
     const t = withPlan({ method: "invoice", card: null, cardAuth: null, consent: null });
     const page = await t.get();
-    expect(page.body.page).toMatchObject({ payable: true, dueOn: "2027-02-25", savedCard: false });
+    expect(page.body.page).toMatchObject({
+      payable: true,
+      dueOn: "2027-02-25",
+      savedCard: false,
+      switchConsent: "Charge GHS 400.00 to this card every month until I cancel.",
+    });
     const r = await t.post({ action: "pay", email: "kofi@example.com", channel: "card" });
     expect(r.status).toBe(200);
     expect(r.body.reference).toMatch(/^Q-2026-0007-M1-2-/);

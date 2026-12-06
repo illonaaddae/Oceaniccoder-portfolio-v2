@@ -5,6 +5,7 @@ import {
   choosePlan,
   fetchPlanPage,
   payPlan,
+  switchPlanMethod,
 } from "./maintenancePlan";
 import { planAccessTarget } from "./access";
 
@@ -34,6 +35,7 @@ describe("maintenance plan service", () => {
     });
     await payPlan(ref, { email: "a@b.co", channel: "momo", network: "mtn" });
     await cancelPlan(ref);
+    await switchPlanMethod(ref, { method: "card", consent: true });
     const bodies = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body));
     expect(bodies).toEqual([
       {
@@ -48,6 +50,7 @@ describe("maintenance plan service", () => {
       },
       { action: "pay", email: "a@b.co", channel: "momo", network: "mtn", id: "q1", s: "sig/+=" },
       { action: "cancel", id: "q1", s: "sig/+=" },
+      { action: "method", method: "card", consent: true, id: "q1", s: "sig/+=" },
     ]);
   });
 
