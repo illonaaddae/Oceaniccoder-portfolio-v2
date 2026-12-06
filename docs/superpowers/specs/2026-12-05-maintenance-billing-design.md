@@ -192,6 +192,19 @@ These would make it a failure even if it worked:
     missed, and a late success is still recorded (or flagged as a duplicate to refund). A charge
     that was out when the client cancelled is settled before the plan ends, and a success keeps
     the paid period.
+- **Decided while building PR 4 (owner away, 2026-12-06; builder's calls for her review):**
+  - The tab lists every plan from the quotes (current plans overdue first, then scheduled and
+    active by their next date; ended plans apart). Its actions go through `/api/quote-admin`
+    behind the admin role, and never return the card authorization.
+  - "What happened" is worked out from the plan and its payments; there is no separate event log.
+    Reminders sent for a period that was later paid no longer show.
+  - **Cancel** follows the client's rules (a paid plan runs to the end of its period; anything
+    else ends at once) and emails the client the same cancel email.
+  - **Send pay link again** sends the reminder for a missed period, the first-payment email
+    before anything is paid, or the invoice for a renewal; it refuses when nothing is due.
+  - **Mark paid** records bank, MoMo or cash for the next unpaid period with its reference, takes
+    the same period lock as a Paystack payment, sends the receipt, and keeps a card plan on card.
+    It waits while the card is being charged for that period.
 - **Order of work, as separate PRs:**
   1. plan prices in the editor, the offer email link, and the terms page (draft for her approval);
   2. the plan page and the first payment;

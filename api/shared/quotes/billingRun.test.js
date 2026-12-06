@@ -116,6 +116,13 @@ describe("runBilling: card renewals", () => {
     expect(t.charges).toHaveLength(1);
   });
 
+  it("doesn't charge a period the owner is recording as paid by hand", async () => {
+    const t = setup({ quotes: [quote(plan({ manualPeriod: 2 }))] });
+    await t.run();
+    expect(t.charges).toHaveLength(0);
+    expect((await t.stored()).charging || null).toBeNull();
+  });
+
   it("never charges twice when two runs start at once", async () => {
     const t = setup({ quotes: [quote(plan())] });
     await Promise.all([t.run(), t.run()]);

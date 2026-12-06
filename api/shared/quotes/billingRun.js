@@ -104,6 +104,8 @@ function createRunner(deps, today, nowIso) {
       if (!p || p.id !== listed.maintenancePlan.id) return null;
       const current = P.billingStep(p, today);
       if (!current || current.type !== "charge" || current.period !== step.period) return null;
+      // The owner is recording this period as paid outside Paystack.
+      if (p.manualPeriod === step.period) return null;
       quote = fresh;
       plan = p;
       return p.charging === step.period

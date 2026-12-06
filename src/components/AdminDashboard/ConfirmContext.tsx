@@ -19,6 +19,8 @@ interface ConfirmOptions {
   message: string;
   description?: string;
   confirmLabel?: string;
+  /** The button that closes without acting (default "Cancel"). */
+  cancelLabel?: string;
   confirmClass?: string;
   variant?: "danger" | "success";
   // Optional radio group shown above the buttons, for confirmations that need
@@ -50,6 +52,7 @@ interface State {
   message: string;
   description?: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   variant?: "danger" | "success";
   choices?: ConfirmChoice[];
   choiceLabel?: string;
@@ -238,7 +241,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                     color: "var(--text-secondary)",
                   }}
                 >
-                  Cancel
+                  {state.cancelLabel ?? "Cancel"}
                 </button>
                 <button
                   type="button"

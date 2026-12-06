@@ -14,6 +14,8 @@ const NOTHING_TO_CANCEL = "This plan is already cancelled or ended.";
 const NOTHING_DUE = "Nothing is due on this plan right now.";
 const ALREADY_PAID = "This period is already paid.";
 const CHARGING = "The card is being charged for this period. Try again tomorrow.";
+const STARTED_NOT =
+  "The payment was recorded, but this plan was cancelled or replaced, so it didn't start. Check the plan and refund if needed.";
 
 /** The plan as the owner sees it: the client's email, never the card authorization. */
 function adminPlan(plan) {
@@ -119,6 +121,9 @@ const planActions = {
   // A payment made outside Paystack (bank transfer, MoMo to the owner, cash)
   // for the plan's next period. The period lock (mperiod:) is the one the
   // Paystack settlement takes, so the same period can't also be paid there.
+  // Before the row is written the plan is marked (manualPeriod, on its etag):
+  // a card charge the daily run started first refuses this, and the run
+  // won't start one for a marked period.
   async planMarkPaid(svc, input, { admin } = {}) {
     if (!MANUAL_METHODS.includes(input.method))
       throw new HttpError(400, "Method must be bank, momo or cash.");
@@ -128,10 +133,36 @@ const planActions = {
     if (!current || !isOpen(plan) || plan.cancelAt) throw new HttpError(409, NOTHING_DUE);
     const period = plan.periodsPaid + 1;
     if (plan.charging === period) throw new HttpError(409, CHARGING);
+    const paymentRef = P.paymentReference(quote.quoteNumber, plan.seq, period);
     const periodKey = `mperiod:${plan.id}:${period}`;
-    if (!(await svc.locks.take(periodKey))) throw new HttpError(409, ALREADY_PAID);
+
+    if (!(await svc.locks.take(periodKey))) {
+      // Recorded by hand earlier, but the write that starts the plan failed:
+      // this retry finishes it. Anything else already paid the period.
+      const earlier = (await svc.repo.listPayments(quote.quoteNumber)).find(
+        (r) =>
+          r.kind === "maintenance" &&
+          r.manual &&
+          r.status === "success" &&
+          r.planRecordId === plan.id &&
+          r.period === period,
+      );
+      if (earlier) return started(svc, quote.id, plan.id, earlier);
+      throw new HttpError(409, ALREADY_PAID);
+    }
+
     let payment;
     try {
+      let refusal = null;
+      const { changed } = await svc.repo.updateWith(quote.id, (fresh) => {
+        refusal = null;
+        const p = fresh.maintenancePlan;
+        if (!p || p.id !== plan.id || !isOpen(p) || p.cancelAt || p.periodsPaid + 1 !== period)
+          refusal = NOTHING_DUE;
+        else if (p.charging === period) refusal = CHARGING;
+        return refusal ? null : { maintenancePlan: { ...p, manualPeriod: period } };
+      });
+      if (refusal || !changed) throw new HttpError(409, refusal || NOTHING_DUE);
       payment = await svc.repo.createPayment({
         kind: "maintenance",
         manual: true,
@@ -147,7 +178,7 @@ const planActions = {
         currency: plan.currency,
         method: input.method,
         status: "success",
-        paystackReference: P.paymentReference(quote.quoteNumber, plan.seq, period),
+        paystackReference: paymentRef,
         bankReference: reference,
         paidAt: svc.now().toISOString(),
         note: str(input.note, 300) || null,
@@ -158,12 +189,20 @@ const planActions = {
       await svc.locks.release(periodKey).catch(() => {});
       throw err;
     }
-    // Starts the period and sends the receipt; a failure here is finished by
-    // nothing automatic, so it surfaces to the owner as an error to retry.
-    await activate({ repo: svc.repo, notify: svc.notify, payment, tx: null, quoteId: quote.id });
-    const after = await svc.repo.get(quote.id);
-    return detail(svc, after, after.maintenancePlan, true);
+    return started(svc, quote.id, plan.id, payment);
   },
 };
+
+// Starts the period a manual payment paid for and sends the receipt. If that
+// write throws, the row stays and a retry of planMarkPaid finishes it.
+async function started(svc, quoteId, planId, payment) {
+  await activate({ repo: svc.repo, notify: svc.notify, payment, tx: null, quoteId });
+  const after = await svc.repo.get(quoteId);
+  const p = after && after.maintenancePlan;
+  if (!p || p.id !== planId || p.periodsPaid < payment.period)
+    // activate told the owner (paymentProblem); the money is in, the plan isn't.
+    throw new HttpError(409, STARTED_NOT);
+  return detail(svc, after, p, true);
+}
 
 module.exports = { planActions, adminPlan };

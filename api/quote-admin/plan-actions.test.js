@@ -308,4 +308,134 @@ describe("admin: planMarkPaid", () => {
       }),
     ).rejects.toMatchObject({ status: 409 });
   });
+
+  it("refuses when the card charge started after the plan was read, and frees the period", async () => {
+    const t = overdue();
+    const take = t.svc.locks.take.bind(t.svc.locks);
+    // The daily run marks the plan as charging between the read and the lock.
+    t.svc.locks.take = async (key) => {
+      const q = await t.repo.get("q1");
+      await t.repo.update("q1", { maintenancePlan: { ...q.maintenancePlan, charging: 2 } });
+      return take(key);
+    };
+    await expect(
+      t.act("planMarkPaid", {
+        quoteId: "q1",
+        planRecordId: "mp-1",
+        method: "bank",
+        reference: "R",
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect((await t.repo.listPayments("Q-2026-0001")).filter((p) => p.manual)).toHaveLength(0);
+    expect(await take("mperiod:mp-1:2")).toBe(true);
+  });
+
+  it("marks the period as paid by hand, so the daily run won't charge it", async () => {
+    const t = overdue();
+    const update = t.repo.updateWith.bind(t.repo);
+    let calls = 0;
+    // The write that starts the plan fails; the mark written before it stays.
+    t.repo.updateWith = async (id, decide) => {
+      calls += 1;
+      if (calls === 2) throw Object.assign(new Error("Cosmos down"), { status: 503 });
+      return update(id, decide);
+    };
+    await expect(
+      t.act("planMarkPaid", {
+        quoteId: "q1",
+        planRecordId: "mp-1",
+        method: "bank",
+        reference: "R",
+      }),
+    ).rejects.toThrow("Cosmos down");
+    expect(await t.stored()).toMatchObject({ periodsPaid: 1, manualPeriod: 2 });
+  });
+
+  it("finishes starting the plan when the owner retries after that write failed", async () => {
+    const t = overdue();
+    const update = t.repo.updateWith.bind(t.repo);
+    let calls = 0;
+    t.repo.updateWith = async (id, decide) => {
+      calls += 1;
+      if (calls === 2) throw Object.assign(new Error("Cosmos down"), { status: 503 });
+      return update(id, decide);
+    };
+    const input = { quoteId: "q1", planRecordId: "mp-1", method: "bank", reference: "R" };
+    await expect(t.act("planMarkPaid", input)).rejects.toThrow("Cosmos down");
+    const r = await t.act("planMarkPaid", input);
+    expect(await t.stored()).toMatchObject({ status: "active", periodsPaid: 2 });
+    expect(r.payments.filter((p) => p.manual)).toHaveLength(1);
+    expect(t.notify.planPaid).toHaveBeenCalledTimes(1);
+  });
+
+  it("frees the period when the payment row can't be written", async () => {
+    const t = overdue();
+    const create = t.repo.createPayment.bind(t.repo);
+    t.repo.createPayment = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockImplementation(create);
+    const input = { quoteId: "q1", planRecordId: "mp-1", method: "bank", reference: "R" };
+    await expect(t.act("planMarkPaid", input)).rejects.toThrow("down");
+    await t.act("planMarkPaid", input);
+    expect((await t.stored()).periodsPaid).toBe(2);
+  });
+
+  it("says so when the plan was replaced before it could start, instead of showing another plan", async () => {
+    const t = overdue();
+    const create = t.repo.createPayment.bind(t.repo);
+    t.repo.createPayment = async (row) => {
+      const made = await create(row);
+      const q = await t.repo.get("q1");
+      await t.repo.update("q1", {
+        maintenancePlan: { ...q.maintenancePlan, id: "mp-9", seq: 2, status: "scheduled" },
+      });
+      return made;
+    };
+    await expect(
+      t.act("planMarkPaid", {
+        quoteId: "q1",
+        planRecordId: "mp-1",
+        method: "bank",
+        reference: "R",
+      }),
+    ).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/recorded, but/) });
+    expect(t.notify.paymentProblem).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a plan that is ending or ended, and records nothing", async () => {
+    for (const over of [
+      { cancelAt: "2027-02-25" },
+      { status: "cancelled" },
+      { status: "stopped" },
+    ]) {
+      const t = setup({ quotes: [quote("q1", plan(over))] });
+      await expect(
+        t.act("planMarkPaid", {
+          quoteId: "q1",
+          planRecordId: "mp-1",
+          method: "bank",
+          reference: "R",
+        }),
+      ).rejects.toMatchObject({ status: 409 });
+      expect((await t.repo.listPayments("Q-2026-0001")).filter((p) => p.manual)).toHaveLength(0);
+    }
+  });
+});
+
+describe("admin: planSendLink before the start date", () => {
+  it("sends nothing for a scheduled plan whose first period hasn't started", async () => {
+    const t = setup({
+      quotes: [
+        quote(
+          "q1",
+          plan({ status: "scheduled", periodsPaid: 0, paidThrough: null, startsOn: "2027-03-10" }),
+        ),
+      ],
+    });
+    await expect(
+      t.act("planSendLink", { quoteId: "q1", planRecordId: "mp-1" }),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(t.notify.planFirstPay).not.toHaveBeenCalled();
+  });
 });

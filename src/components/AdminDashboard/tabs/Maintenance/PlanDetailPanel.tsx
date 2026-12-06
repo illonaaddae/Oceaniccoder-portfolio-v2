@@ -35,29 +35,43 @@ const PAYMENT_TONE: Record<string, "success" | "pending" | "failed" | "neutral">
 /**
  * One plan opened in the Maintenance tab: its payments, what happened, and
  * the owner's actions (send the pay link again, mark a period paid, cancel).
- * Buttons use aria-disabled while busy, so focus stays on them.
+ * Buttons use aria-disabled while busy, so focus stays on them. The result of
+ * an action is kept by the tab (`notice`, `onDone`): a cancelled plan moves to
+ * Ended and this panel mounts again there.
  */
 export default function PlanDetailPanel({
   row,
   id,
-  onChanged,
+  labelledBy,
+  notice,
+  onDone,
+  onStale,
 }: {
   row: PlanRow;
   id: string;
-  onChanged: () => void;
+  /** The row's heading, which names this panel. */
+  labelledBy: string;
+  /** What the last action on this plan did. */
+  notice: string | null;
+  onDone: (message: string) => void;
+  /** The plan changed under the owner: reload the list. */
+  onStale: () => void;
 }) {
   const key: PlanKey = { quoteId: row.quoteId, planRecordId: row.plan.id };
   const confirm = useConfirm();
   const [detail, setDetail] = useState<PlanDetail | null>(null);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [refError, setRefError] = useState(false);
   const [paying, setPaying] = useState(false);
   const [method, setMethod] = useState<ManualMethod>("bank");
   const [reference, setReference] = useState("");
   const errorRef = useRef<HTMLDivElement>(null);
+  const refInput = useRef<HTMLInputElement>(null);
   const refId = useId();
+  const refErrorId = useId();
   const methodId = useId();
+  const formId = useId();
 
   const load = useCallback(async () => {
     try {
@@ -76,18 +90,25 @@ export default function PlanDetailPanel({
   }, [error]);
 
   /** Runs one action; true when it worked. */
-  const run = async (action: () => Promise<PlanDetail>, done: string): Promise<boolean> => {
+  const run = async (
+    action: () => Promise<PlanDetail>,
+    done: (result: PlanDetail) => string,
+  ): Promise<boolean> => {
     if (busy) return false;
     setBusy(true);
     setError(null);
-    setStatus(null);
     try {
-      setDetail(await action());
-      setStatus(done);
-      onChanged();
+      const result = await action();
+      setDetail(result);
+      onDone(done(result));
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "That didn't work. Try again.");
+      // Refused because the plan changed (paid, cancelled, charging): show it as it is now.
+      if ((err as { status?: number }).status === 409) {
+        void load();
+        onStale();
+      }
       return false;
     } finally {
       setBusy(false);
@@ -99,6 +120,7 @@ export default function PlanDetailPanel({
   const cancellable = open && !plan.cancelAt;
 
   const cancel = async () => {
+    if (busy) return;
     const ok = await confirm({
       message: `Cancel ${row.clientName}'s ${plan.name} plan?`,
       description:
@@ -106,20 +128,31 @@ export default function PlanDetailPanel({
           ? `It keeps running until ${day(plan.paidThrough)}, then ends. The saved card is forgotten and the client is emailed.`
           : "It ends now. The saved card is forgotten and the client is emailed.",
       confirmLabel: "Cancel plan",
+      cancelLabel: "Keep plan",
       variant: "danger",
     });
-    if (ok) await run(() => cancelPlanAdmin(key), "Plan cancelled. The client was emailed.");
+    if (ok)
+      await run(
+        () => cancelPlanAdmin(key),
+        (r) =>
+          r.emailed === false
+            ? "Plan cancelled, but the email to the client didn't send. Let them know."
+            : "Plan cancelled. The client was emailed.",
+      );
   };
 
   const markPaid = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (!reference.trim()) {
-      setError("Enter the transfer reference.");
+      setRefError(true);
+      refInput.current?.focus();
       return;
     }
+    setRefError(false);
     const ok = await run(
       () => markPlanPaid(key, { method, reference: reference.trim() }),
-      "Payment recorded. The client was sent a receipt.",
+      () => "Payment recorded and the plan restarted.",
     );
     if (ok) {
       setPaying(false);
@@ -128,15 +161,17 @@ export default function PlanDetailPanel({
   };
 
   return (
-    <div id={id} className="space-y-5 border-t pt-4 border-[var(--border-subtle)]">
-      <div aria-live="polite" className="text-sm font-semibold text-[var(--text-primary)]">
-        {status}
-      </div>
+    <div
+      id={id}
+      role="group"
+      aria-labelledby={labelledBy}
+      className="space-y-5 border-t pt-4 border-[var(--border-subtle)]"
+    >
+      {notice && <p className="text-sm font-semibold text-[var(--text-primary)]">{notice}</p>}
       {error && (
         <div
           ref={errorRef}
           tabIndex={-1}
-          role="alert"
           className="text-sm font-semibold text-[var(--status-failed-text)] focus:outline-none"
         >
           {error}
@@ -150,7 +185,12 @@ export default function PlanDetailPanel({
             className={btn}
             style={btnStyle}
             aria-disabled={busy}
-            onClick={() => run(() => sendPlanLink(key), "Pay link sent to the client.")}
+            onClick={() =>
+              run(
+                () => sendPlanLink(key),
+                () => "Pay link sent to the client.",
+              )
+            }
           >
             Send pay link again
           </button>
@@ -161,7 +201,10 @@ export default function PlanDetailPanel({
               style={btnStyle}
               aria-disabled={busy}
               aria-expanded={paying}
-              onClick={() => setPaying((v) => !v)}
+              aria-controls={formId}
+              onClick={() => {
+                if (!busy) setPaying((v) => !v);
+              }}
             >
               Mark paid
             </button>
@@ -181,7 +224,12 @@ export default function PlanDetailPanel({
       )}
 
       {open && paying && (
-        <form onSubmit={markPaid} className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
+        <form
+          id={formId}
+          onSubmit={markPaid}
+          noValidate
+          className="grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end"
+        >
           <div className="space-y-1">
             <label
               htmlFor={methodId}
@@ -211,11 +259,22 @@ export default function PlanDetailPanel({
             </label>
             <input
               id={refId}
+              ref={refInput}
+              aria-invalid={refError || undefined}
+              aria-describedby={refError ? refErrorId : undefined}
               className={field}
               value={reference}
               maxLength={80}
-              onChange={(e) => setReference(e.target.value)}
+              onChange={(e) => {
+                setReference(e.target.value);
+                if (e.target.value.trim()) setRefError(false);
+              }}
             />
+            {refError && (
+              <p id={refErrorId} className="text-sm font-semibold text-[var(--status-failed-text)]">
+                Enter the transfer reference.
+              </p>
+            )}
           </div>
           <button type="submit" className={btn} style={btnStyle} aria-disabled={busy}>
             Record {formatMinor(plan.amountMinor, plan.currency)} for period {plan.periodsPaid + 1}
@@ -252,6 +311,9 @@ export default function PlanDetailPanel({
 
       <section className="space-y-2">
         <h4 className="text-sm font-semibold text-[var(--text-primary)]">What happened</h4>
+        {detail && detail.events.length === 0 && (
+          <p className="text-sm text-[var(--text-secondary)]">Nothing yet.</p>
+        )}
         {detail && detail.events.length > 0 && (
           <ol className="space-y-1 text-sm">
             {detail.events.map((e) => (

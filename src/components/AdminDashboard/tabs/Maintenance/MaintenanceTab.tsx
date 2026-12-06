@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FaTools } from "react-icons/fa";
 import { TabHeader } from "@/components/ui/TabHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -25,6 +25,9 @@ export default function MaintenanceTab({ theme }: { theme: "light" | "dark" }) {
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  // What the last action did, kept here: a cancelled plan moves to Ended and
+  // its panel mounts again there.
+  const [notice, setNotice] = useState<{ planId: string; text: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -45,6 +48,20 @@ export default function MaintenanceTab({ theme }: { theme: "light" | "dark" }) {
     void load();
   }, [load]);
 
+  // After an action the list reloads; focus goes back to the plan's toggle,
+  // which may now sit under Ended plans.
+  const focusAfterLoad = useRef<string | null>(null);
+  const done = async (planId: string, text: string) => {
+    setNotice({ planId, text });
+    focusAfterLoad.current = planId;
+    await load();
+  };
+  useEffect(() => {
+    if (!focusAfterLoad.current) return;
+    document.getElementById(`plan-toggle-${focusAfterLoad.current}`)?.focus();
+    focusAfterLoad.current = null;
+  }, [rows]);
+
   const current = (rows || []).filter(
     (r) => r.current && ["scheduled", "active", "overdue"].includes(r.plan.status),
   );
@@ -54,6 +71,7 @@ export default function MaintenanceTab({ theme }: { theme: "light" | "dark" }) {
     const status = statusOf(r);
     const panelId = `plan-${r.plan.id}`;
     const isOpen = openId === r.plan.id;
+    const headingId = `plan-name-${r.plan.id}`;
     return (
       <li
         key={r.plan.id}
@@ -61,7 +79,9 @@ export default function MaintenanceTab({ theme }: { theme: "light" | "dark" }) {
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <h3 className="font-semibold text-[var(--text-primary)]">{r.clientName}</h3>
+            <h3 id={headingId} className="font-semibold text-[var(--text-primary)]">
+              {r.clientName}
+            </h3>
             <p className="text-sm text-[var(--text-secondary)]">
               {r.quoteNumber} · {r.title}
             </p>
@@ -73,11 +93,15 @@ export default function MaintenanceTab({ theme }: { theme: "light" | "dark" }) {
           <div className="flex w-full flex-row-reverse items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end">
             <StatusPill tone={status.tone} label={status.label} />
             <button
+              id={`plan-toggle-${r.plan.id}`}
               type="button"
               aria-expanded={isOpen}
               aria-controls={panelId}
               aria-label={`${isOpen ? "Hide details" : "Details"} for ${r.clientName}, ${r.plan.name}`}
-              onClick={() => setOpenId(isOpen ? null : r.plan.id)}
+              onClick={() => {
+                setOpenId(isOpen ? null : r.plan.id);
+                setNotice(null);
+              }}
               className="inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-semibold transition hover:bg-[var(--accent-teal-subtle)]"
               style={{ borderColor: "var(--border-subtle)", color: "var(--text-primary)" }}
             >
@@ -85,7 +109,16 @@ export default function MaintenanceTab({ theme }: { theme: "light" | "dark" }) {
             </button>
           </div>
         </div>
-        {isOpen && <PlanDetailPanel row={r} id={panelId} onChanged={() => void load()} />}
+        {isOpen && (
+          <PlanDetailPanel
+            row={r}
+            id={panelId}
+            labelledBy={headingId}
+            notice={notice && notice.planId === r.plan.id ? notice.text : null}
+            onDone={(text) => void done(r.plan.id, text)}
+            onStale={() => void load()}
+          />
+        )}
       </li>
     );
   };
@@ -113,6 +146,9 @@ export default function MaintenanceTab({ theme }: { theme: "light" | "dark" }) {
           {PAUSED[billing]}
         </p>
       )}
+      <p data-testid="plans-announcer" role="status" className="sr-only">
+        {notice ? notice.text : ""}
+      </p>
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
       {rows === null ? (
         loading ? (
