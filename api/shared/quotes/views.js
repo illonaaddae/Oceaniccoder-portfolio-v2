@@ -523,7 +523,7 @@ function planEmailView(
     firstPeriod: plan.periodsPaid === 0,
     dueOn: formatDate(MP.dueOn(plan)),
     invoiceNumber: MP.periodInvoiceNumber(q.quoteNumber, plan.seq, plan.periodsPaid + 1),
-    stopsOn: plan.dunning ? formatDate(MP.addDays(plan.dunning.since, 7)) : "",
+    stopsOn: plan.dunning ? formatDate(MP.addDays(plan.dunning.since, MP.STOP_DAY)) : "",
     reason: reason || "",
   };
 }

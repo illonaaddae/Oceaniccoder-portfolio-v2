@@ -261,4 +261,5 @@ module.exports = {
   autoReference,
   billingStep,
   OPEN_STATUSES,
+  STOP_DAY,
 };
