@@ -70,7 +70,7 @@ export default function MaintenanceTab({ theme }: { theme: "light" | "dark" }) {
             </p>
             <p className="text-sm text-[var(--text-secondary)]">{nextLine(r)}</p>
           </div>
-          <div className="flex flex-col items-end gap-2">
+          <div className="flex w-full flex-row-reverse items-center justify-between gap-2 sm:w-auto sm:flex-col sm:items-end">
             <StatusPill tone={status.tone} label={status.label} />
             <button
               type="button"
