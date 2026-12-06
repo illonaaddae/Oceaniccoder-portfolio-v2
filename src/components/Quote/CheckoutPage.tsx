@@ -19,7 +19,7 @@ import { CopyButton } from "@/components/Payment/BankTransfer";
 import MomoNetworkPicker, { type MomoNetwork } from "@/components/Payment/MomoNetworkPicker";
 import { previewQuery, useClientQuote } from "./useClientQuote";
 import { startStagePayment, checkStagePayment, isLockedError } from "@/services/api/quotes";
-import { loadPaystackV2 } from "@/utils/paystackV2";
+import { openPaystack } from "./paystackCheckout";
 import { formatDate, formatMinor } from "@/utils/quoteMath";
 import { PAYMENT_CONFIG } from "@/config/payment";
 import type { PayMethod } from "@/types/quote";
@@ -34,9 +34,6 @@ const METHODS: { id: UiMethod; label: string; hint: string; Icon: typeof FaCredi
   { id: "bank", label: "Bank transfer", hint: "We send the details", Icon: FaUniversity },
 ];
 const APPLE_PAY = import.meta.env.VITE_APPLE_PAY_ENABLED === "true";
-/** When to offer Paystack's own page, and when to go there, if its window never shows. */
-const SLOW_WINDOW_MS = 3000;
-const HOSTED_FALLBACK_MS = 8000;
 const TEST_MODE = String(import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || "").startsWith("pk_test_");
 
 export default function CheckoutPage() {
@@ -164,75 +161,25 @@ export default function CheckoutPage() {
       return;
     }
     setLastRef(started.reference);
-    // Safety net: if Paystack's success callback is slow or never fires, notice the payment ourselves.
-    const watch = async (tries = 0): Promise<void> => {
-      if (attempt.stopped || tries > 60) return;
-      await new Promise((r) => setTimeout(r, 4000));
-      if (attempt.stopped) return;
-      const result = await checkStagePayment(token, started.reference).catch(() => null);
-      if (attempt.stopped) return;
-      if (result && result.state === "paid") {
-        attempt.stopped = true;
-        navigate(paidUrl(started.reference), { replace: true });
-        return;
-      }
-      return watch(tries + 1);
-    };
-    void watch();
-    // Privacy browsers can block Paystack's checkout window after its script
-    // loads, and then no callback ever fires. Unless Paystack says the window
-    // loaded, offer its own page after a moment and go there after a while.
-    // The clock starts before the script loads, so a stalled load is covered too.
-    let loaded = false;
-    const timers = [
-      setTimeout(() => {
-        if (!attempt.stopped && !loaded) setHostedUrl(started.authorizationUrl);
-      }, SLOW_WINDOW_MS),
-      setTimeout(() => {
-        if (attempt.stopped || loaded) return;
-        attempt.stopped = true;
-        window.location.assign(started.authorizationUrl);
-      }, HOSTED_FALLBACK_MS),
-    ];
-    const settle = () => {
-      loaded = true;
-      timers.forEach(clearTimeout);
-      setHostedUrl(null);
-    };
-    try {
-      const popup = await loadPaystackV2();
-      if (attempt.stopped) return;
-      popup.resumeTransaction(started.accessCode, {
-        onLoad: settle,
-        onSuccess: () => {
-          settle();
-          if (attempt.stopped) return;
-          attempt.stopped = true;
-          navigate(paidUrl(started.reference), { replace: true });
-        },
-        onCancel: () => {
-          settle();
-          if (attempt.stopped) return;
-          attempt.stopped = true;
-          setBusy(false);
-          setNote({
-            tone: "info",
-            text: "Payment window closed. Nothing was charged. You can try again when you're ready.",
-          });
-        },
-        onError: () => {
-          settle();
-          if (attempt.stopped) return;
-          attempt.stopped = true;
-          setBusy(false);
-          setNote({ tone: "error", text: "The payment window had a problem. Please try again." });
-        },
-      });
-    } catch {
-      // The popup script was blocked or offline: use Paystack's hosted page instead.
-      attempt.stopped = true;
-      window.location.assign(started.authorizationUrl);
-    }
+    await openPaystack(started, attempt, {
+      onSlow: setHostedUrl,
+      onPaid: () => navigate(paidUrl(started.reference), { replace: true }),
+      onCancel: () => {
+        setBusy(false);
+        setNote({
+          tone: "info",
+          text: "Payment window closed. Nothing was charged. You can try again when you're ready.",
+        });
+      },
+      onError: () => {
+        setBusy(false);
+        setNote({ tone: "error", text: "The payment window had a problem. Please try again." });
+      },
+      isPaid: async () => {
+        const result = await checkStagePayment(token, started.reference).catch(() => null);
+        return Boolean(result && result.state === "paid");
+      },
+    });
   };
 
   // For when the payment window closed oddly: look the payment up ourselves.
