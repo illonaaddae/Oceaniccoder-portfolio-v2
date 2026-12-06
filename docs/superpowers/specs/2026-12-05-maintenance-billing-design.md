@@ -175,6 +175,17 @@ These would make it a failure even if it worked:
     after an abandoned checkout needs a new reference); a lock per plan period
     (`mperiod:<planId>:<n>`) stops a period being paid twice. Automatic charges in PR 3 use the
     fixed reference.
+- **Decided while building PR 3 (owner away, 2026-12-06; builder's calls for her review):**
+  - The run is `POST /api/quote-plan-billing`, called by the same workflow after the offers. Each
+    open plan gets one step a day: end at `cancelAt`, stop on day 7, remind on days 3 and 6, the
+    first-payment email, a card charge, an invoice or a missed payment.
+  - An invoice counts as missed the day after its due date. The first period gets the same
+    reminders and stop. A declined card isn't retried within the period. Reminder days count from
+    the missed email. A charge Paystack has no record of after a day counts as declined.
+  - Switching method sends no email; switching to invoices forgets the card; a card plan with no
+    card saved is billed like an invoice until a card payment saves one. A missed period paid by
+    MoMo or another card leaves the saved card in place.
+  - Cancelling an overdue plan ends it at once. A stopped plan forgets its card.
 - **Order of work, as separate PRs:**
   1. plan prices in the editor, the offer email link, and the terms page (draft for her approval);
   2. the plan page and the first payment;
