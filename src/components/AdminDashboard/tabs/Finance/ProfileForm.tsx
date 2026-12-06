@@ -74,11 +74,16 @@ export function ProfileForm({
   const rentFunds = state.activeFunds.filter((f) => f.group === "rent");
   const potFunds = state.activeFunds.filter((f) => f.group === "wealth");
   const hasEmergency = state.activeFunds.some((f) => f.group === "emergency");
-  /** A slot's starting value: its saved fund, else the only candidate, else a new one. */
+  /**
+   * A slot's starting value: its saved fund; else the only rent fund; else,
+   * for settings saved before, left unused (never a new fund she didn't ask
+   * for); else a new one.
+   */
   const startSlot = (saved: string, candidates: typeof rentFunds, onlyOne: boolean) => {
     const kept = state.selectableFundId(saved);
     if (kept && candidates.some((f) => f.id === kept)) return kept;
-    return onlyOne && candidates.length === 1 ? candidates[0].id : NEW;
+    if (onlyOne && candidates.length === 1) return candidates[0].id;
+    return profile && candidates.length > 0 ? "" : NEW;
   };
   const [salary, setSalary] = useState(minorToInput(latest?.amountMinor ?? 0));
   const [from, setFrom] = useState(latest?.from ?? currentMonth());
@@ -117,6 +122,8 @@ export function ProfileForm({
   const optionsOf = (funds: typeof rentFunds) => [
     ...funds.map((f) => ({ value: f.id, label: f.name })),
     { value: NEW, label: "Create a new one" },
+    // Only settings saved before can leave a slot unused.
+    ...(profile ? [{ value: "", label: "Not used" }] : []),
   ];
 
   const refuse = (message: string, field: string) => {

@@ -181,13 +181,14 @@ describe("PlanView", () => {
     });
   });
 
-  it("offers the funds of the right kind and Create a new one, never None", async () => {
+  it("offers the funds of the right kind, Create a new one, and Not used once set up", async () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
     await userEvent.click(screen.getByRole("combobox", { name: /Rent fund/ }));
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
       "Rent",
       "Create a new one",
+      "Not used",
     ]);
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("combobox", { name: /Short-term pot/ }));
@@ -195,6 +196,7 @@ describe("PlanView", () => {
       "Treasury bills",
       "Unit trust",
       "Create a new one",
+      "Not used",
     ]);
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByText(/creates an Emergency fund/)).not.toBeInTheDocument();
@@ -204,6 +206,23 @@ describe("PlanView", () => {
       rentFundId: "rent",
       shortTermFundId: "short",
       longTermFundId: "long",
+    });
+    expect(saveProfile.mock.calls[0][0].newFunds).toBeUndefined();
+  });
+
+  it("keeps an unlinked pot unlinked instead of creating one, and keeps the transport category", async () => {
+    list.mockResolvedValue(
+      ledger({ profile: { ...profile, shortTermFundId: "", transportCategory: "Trotro" } }),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    expect(screen.getByRole("combobox", { name: /Short-term pot/ })).toHaveTextContent("Not used");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({
+      shortTermFundId: "",
+      longTermFundId: "long",
+      transportCategory: "Trotro",
     });
     expect(saveProfile.mock.calls[0][0].newFunds).toBeUndefined();
   });

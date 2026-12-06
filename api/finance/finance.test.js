@@ -834,6 +834,29 @@ describe("payday plan records", () => {
     expect((await repo.read()).version).toBe(before);
   });
 
+  it("refuses a second emergency fund, and new funds with a profile it refuses", async () => {
+    const { call, repo } = setup();
+    await makeFund(call, { name: "Emergency", group: "emergency" });
+    const before = (await repo.read()).version;
+    const twice = await call(
+      profileInput("", { newFunds: { emergency: { name: "Emergency fund" } } }),
+    );
+    expect(twice.status).toBe(409);
+    const badSalary = await call(
+      profileInput("", {
+        salaries: [{ from: "2026-12", amountMinor: 0 }],
+        newFunds: { longTerm: { name: "Long-term pot" } },
+      }),
+    );
+    expect(badSalary.status).toBe(400);
+    for (const slot of ["__proto__", "constructor", "toString"])
+      expect(
+        (await call(profileInput("", { newFunds: JSON.parse(`{"${slot}": {"name": "x"}}`) })))
+          .status,
+      ).toBe(400);
+    expect((await repo.read()).version).toBe(before);
+  });
+
   it("refuses a profile with a fund id that isn't a fund", async () => {
     const { call } = setup();
     expect((await call(profileInput("nope"))).status).toBe(400);

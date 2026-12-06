@@ -316,6 +316,12 @@ async function saveProfile(repo, input, now) {
   const newFunds = M.parseNewFunds(input.newFunds, input);
   const { docs, version } = await readForWrite(repo, input);
   const { funds, profile: existing } = byKind(docs);
+  // The plan saves into the emergency fund only while there is exactly one.
+  if (
+    newFunds.some((n) => n.fund.group === "emergency") &&
+    funds.some((f) => f.group === "emergency" && !f.archived)
+  )
+    throw new HttpError(409, "You already have an Emergency fund. Refresh and try again.");
   const created = newFunds.map(({ ref, fund }) => ({
     ref,
     doc: stamp({ kind: "fund", ...fund }, now),
