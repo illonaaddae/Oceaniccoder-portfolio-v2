@@ -147,6 +147,7 @@ export default function MaintenancePlanPage() {
   const choose = async (choice: PlanChoice) => {
     setBusy(true);
     setProblem(null);
+    setNotice(null);
     try {
       await choosePlan(ref, choice);
       await reload();
@@ -160,6 +161,7 @@ export default function MaintenancePlanPage() {
   const pay = async (req: PayRequest) => {
     setBusy(true);
     setProblem(null);
+    setNotice(null);
     if (attemptRef.current) attemptRef.current.stopped = true;
     const attempt: CheckoutAttempt = { stopped: false };
     attemptRef.current = attempt;
@@ -196,6 +198,7 @@ export default function MaintenancePlanPage() {
   const cancel = async () => {
     setBusy(true);
     setProblem(null);
+    setNotice(null);
     try {
       await cancelPlan(ref);
       await reload();

@@ -186,6 +186,12 @@ These would make it a failure even if it worked:
     card saved is billed like an invoice until a card payment saves one. A missed period paid by
     MoMo or another card leaves the saved card in place.
   - Cancelling an overdue plan ends it at once. A stopped plan forgets its card.
+  - Before a card is charged the plan is marked as charging (on its etag); switching to invoices
+    waits until that charge settles. A charge Paystack refuses to take (key, rate limit) is tried
+    again on later runs, at most 3 times; one still unresolved 3 days after it was sent is called
+    missed, and a late success is still recorded (or flagged as a duplicate to refund). A charge
+    that was out when the client cancelled is settled before the plan ends, and a success keeps
+    the paid period.
 - **Order of work, as separate PRs:**
   1. plan prices in the editor, the offer email link, and the terms page (draft for her approval);
   2. the plan page and the first payment;

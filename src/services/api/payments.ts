@@ -22,8 +22,8 @@ export interface PaymentRecord {
   method: "card" | "momo" | "bank" | "apple_pay" | "cash";
   paystackReference?: string;
   paidAt?: string;
-  status?: "success" | "pending" | "failed" | "abandoned" | "duplicate" | "refunded";
-  kind?: "invoice" | "quote";
+  status?: "success" | "pending" | "failed" | "abandoned" | "duplicate" | "refunded" | "void";
+  kind?: "invoice" | "quote" | "maintenance";
   quoteNumber?: string;
   stageId?: string;
 }

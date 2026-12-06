@@ -163,8 +163,12 @@ const autoReference = (planRecordId, n) => `mnt-${planRecordId}-${n}`;
  */
 function billingStep(plan, today) {
   if (!plan || !OPEN_STATUSES.includes(plan.status)) return null;
-  if (plan.cancelAt) return today >= plan.cancelAt ? { type: "end" } : null;
   const period = plan.periodsPaid + 1;
+  if (plan.cancelAt) {
+    // A charge sent before the cancel is settled first; the plan ends after.
+    if (plan.charging === period) return { type: "charge", period };
+    return today >= plan.cancelAt ? { type: "end" } : null;
+  }
   const dunning = plan.dunning && plan.dunning.period === period ? plan.dunning : null;
   if (dunning) {
     const age = daysBetween(dunning.since, today);

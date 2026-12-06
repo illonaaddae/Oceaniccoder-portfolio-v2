@@ -16,6 +16,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const NOT_RECEIVED = "charge not received";
 const NEVER_COMPLETED = "charge never completed";
 const GIVE_UP_DAYS = 3;
+const GIVE_UP_ATTEMPTS = 3;
 
 function createRunner(deps, today, nowIso) {
   const { repo, notify, log } = deps;
@@ -60,6 +61,18 @@ function createRunner(deps, today, nowIso) {
     return won ? "missed" : null;
   }
 
+  // The charge for a cancelled plan is over without a payment: the plan
+  // just ends on its cancel date.
+  async function clearCharging(quote, plan) {
+    await repo.updateWith(quote.id, (fresh) => {
+      const p = fresh.maintenancePlan;
+      return p && p.id === plan.id && p.charging
+        ? { maintenancePlan: { ...p, charging: null } }
+        : null;
+    });
+    return null;
+  }
+
   const settle = (reference) =>
     settleMaintenancePayment({
       repo,
@@ -100,8 +113,14 @@ function createRunner(deps, today, nowIso) {
     if (!plan) return null;
 
     const reference = P.autoReference(plan.id, step.period);
+    // Cancelled while this charge was out: keep settling it (a success keeps
+    // the paid period), but never send it again or call a failure "missed".
+    const cancelling = Boolean(plan.cancelAt);
+    const notCharged = async (reason) =>
+      cancelling ? clearCharging(quote, plan) : missed(quote, "charge", reason);
     let row = await repo.findPaymentByReference(reference);
     let send = false;
+    if (!row && cancelling) return clearCharging(quote, plan);
     if (!row) {
       if (P.cardExpired(plan.card, today)) return missed(quote, "charge", "expired");
       try {
@@ -121,6 +140,8 @@ function createRunner(deps, today, nowIso) {
           method: "card",
           status: "pending",
           paystackReference: reference,
+          attempts: 1,
+          sentAt: nowIso,
         });
         send = true;
       } catch (err) {
@@ -128,11 +149,21 @@ function createRunner(deps, today, nowIso) {
         row = await repo.findPaymentByReference(reference); // another run made it
       }
     } else if (row.status === "void") {
-      // Paystack never had this reference, so it can be charged again; the
-      // lock keeps two runs on one day from both doing so.
+      // Paystack never had this reference, so it can be charged again, up to
+      // 3 tries; the lock per try keeps two runs from both sending it.
+      const attempts = row.attempts || 1;
+      if (cancelling || attempts >= GIVE_UP_ATTEMPTS) {
+        await repo.updatePayment(row.id, { status: "failed", note: NEVER_COMPLETED });
+        return notCharged("declined");
+      }
       if (P.cardExpired(plan.card, today)) return missed(quote, "charge", "expired");
-      if (!(await deps.locks.take(`mcharge:${reference}:${today}`))) return "pending";
-      row = await repo.updatePayment(row.id, { status: "pending", note: null });
+      if (!(await deps.locks.take(`mcharge:${reference}:${attempts + 1}`))) return "pending";
+      row = await repo.updatePayment(row.id, {
+        status: "pending",
+        note: null,
+        attempts: attempts + 1,
+        sentAt: nowIso,
+      });
       send = true;
     }
 
@@ -172,20 +203,20 @@ function createRunner(deps, today, nowIso) {
         throw new Error(`charge ${reference} outcome unknown: ${err && err.message}`);
       }
     } else if (row.status === "failed") {
-      return missed(quote, "charge", "declined");
+      return notCharged("declined");
     }
 
     const result = await settle(reference);
     if (result.state === "success" || result.state === "duplicate") return "charged";
-    if (result.state === "failed") return missed(quote, "charge", "declined");
+    if (result.state === "failed") return notCharged("declined");
     // Still pending. A day on, a charge Paystack has no record of never
     // reached it: void it, and the next run charges again. One still not
     // final after 3 days is given up on: the client is asked to pay and the
     // owner is told (a late success then shows as a duplicate to refund).
-    const age = Date.parse(nowIso) - Date.parse(row.createdAt);
+    const age = Date.parse(nowIso) - Date.parse(row.sentAt || row.createdAt);
     if (age >= GIVE_UP_DAYS * DAY_MS) {
       await repo.updatePayment(row.id, { status: "failed", note: NEVER_COMPLETED });
-      return missed(quote, "charge", "declined");
+      return notCharged("declined");
     }
     if (age >= DAY_MS) {
       try {

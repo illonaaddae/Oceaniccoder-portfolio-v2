@@ -61,15 +61,15 @@ export default function PlanStatus({
   const overdue = plan.status === "overdue";
 
   const next = () => {
+    if (page.chargePending)
+      return plan.card
+        ? `Your card ending ${plan.card.last4} is being charged ${amount}. This can take up to a day.`
+        : `Your card is being charged ${amount}. This can take up to a day.`;
     if (cancelled)
       return `Cancelled. Your plan runs until ${day(plan.cancelAt)}, with no more charges.`;
     if (plan.status === "scheduled" && !page.payable)
       return `Your plan starts on ${day(plan.startsOn)}. I'll email you that day to pay your first ${plan.period}.`;
     if (plan.status === "scheduled") return `Your first ${plan.period} is due now.`;
-    if (page.chargePending)
-      return plan.card
-        ? `Your card ending ${plan.card.last4} is being charged ${amount}. This can take up to a day.`
-        : `Your card is being charged ${amount}. This can take up to a day.`;
     if (overdue)
       return `Your payment of ${amount} is overdue. Pay by ${day(page.stopsOn)} to keep your plan.`;
     if (page.savedCard && plan.card)

@@ -88,7 +88,11 @@ async function settleMaintenancePayment({
     }
     return { state: "success", payment };
   }
-  if (payment.status !== "pending") return { state: payment.status, payment };
+  // An automatic charge the run gave up on, without Paystack's verdict
+  // (never completed, never received), is asked about again: a late success
+  // is recorded, or shown as a duplicate to refund.
+  const unresolved = payment.status === "failed" && payment.automatic && !payment.paystackId;
+  if (payment.status !== "pending" && !unresolved) return { state: payment.status, payment };
 
   let tx;
   try {

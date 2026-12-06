@@ -526,3 +526,107 @@ describe("runBilling: writes that lose a race", () => {
     expect(t.notify.planMissed).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("runBilling: charges that stay pending", () => {
+  const autoRow = (over = {}) => ({
+    id: "pay-auto",
+    kind: "maintenance",
+    automatic: true,
+    quoteId: "q1",
+    quoteNumber: "Q-2026-0007",
+    planRecordId: "mp-1",
+    period: 2,
+    amountMinor: 40000,
+    currency: "GHS",
+    status: "pending",
+    paystackReference: "mnt-mp-1-2",
+    createdAt: "2027-02-10T08:00:00.000Z",
+    ...over,
+  });
+
+  it("records a charge that succeeds after the run gave up on it", async () => {
+    let state = "ongoing";
+    const t = setup({
+      quotes: [quote(plan({ charging: 2 }))],
+      payments: [autoRow()],
+      today: "2027-02-13",
+      verify: () => tx({ status: state }),
+    });
+    await t.run();
+    expect((await t.stored()).status).toBe("overdue");
+    state = "success";
+    const { settleMaintenancePayment } = await import("./settleMaintenance.js");
+    const r = await settleMaintenancePayment({
+      ...t.deps,
+      reference: "mnt-mp-1-2",
+      now: () => "2027-02-14T09:00:00.000Z",
+    });
+    expect(r.state).toBe("success");
+    expect(await t.stored()).toMatchObject({ status: "active", periodsPaid: 2, dunning: null });
+  });
+
+  it("counts a resent charge's age from when it was sent", async () => {
+    const t = setup({
+      quotes: [quote(plan({ charging: 2 }))],
+      payments: [autoRow({ status: "void" })],
+      today: "2027-02-14",
+      verify: () => tx({ status: "ongoing" }),
+    });
+    await t.run();
+    expect(t.charges).toHaveLength(1);
+    expect((await t.repo.findPaymentByReference("mnt-mp-1-2")).status).toBe("pending");
+    expect(t.notify.planMissed).not.toHaveBeenCalled();
+  });
+
+  it("gives up on a charge Paystack keeps refusing to take after 3 days", async () => {
+    const t = setup({
+      quotes: [quote(plan({ charging: 2 }))],
+      payments: [autoRow({ status: "void", attempts: 3 })],
+      today: "2027-02-13",
+    });
+    await t.run();
+    expect(t.charges).toHaveLength(0);
+    expect(await t.stored()).toMatchObject({ status: "overdue", charging: null });
+  });
+
+  it("keeps settling a pending charge after the client cancels, and keeps the paid period", async () => {
+    let state = "ongoing";
+    const t = setup({
+      quotes: [quote(plan({ charging: 2, cancelAt: "2027-02-10", cardAuth: null }))],
+      payments: [autoRow()],
+      today: "2027-02-11",
+      verify: () => tx({ status: state }),
+    });
+    await t.run();
+    expect((await t.stored()).status).toBe("active");
+    state = "success";
+    await t.run({ now: () => new Date("2027-02-12T08:00:00Z") });
+    expect(await t.stored()).toMatchObject({
+      periodsPaid: 2,
+      cancelAt: "2027-03-10",
+      status: "active",
+    });
+  });
+
+  it("ends a cancelled plan quietly when its pending charge fails", async () => {
+    const t = setup({
+      quotes: [quote(plan({ charging: 2, cancelAt: "2027-02-10", cardAuth: null }))],
+      payments: [autoRow()],
+      today: "2027-02-11",
+      verify: () => tx({ status: "failed" }),
+    });
+    await t.run();
+    await t.run({ now: () => new Date("2027-02-12T08:00:00Z") });
+    expect(t.notify.planMissed).not.toHaveBeenCalled();
+    expect((await t.stored()).status).toBe("cancelled");
+  });
+
+  it("resends a void charge once when two runs reach it", async () => {
+    const t = setup({
+      quotes: [quote(plan({ charging: 2 }))],
+      payments: [autoRow({ status: "void" })],
+    });
+    await Promise.all([t.run(), t.run({ now: () => new Date("2027-02-11T00:00:01Z") })]);
+    expect(t.charges).toHaveLength(1);
+  });
+});
