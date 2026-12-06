@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import type { ClientPlan, PlanMethod } from "@/services/api/maintenancePlan";
 import { radioCls, secondaryBtn } from "./planUi";
 
@@ -35,6 +36,7 @@ export default function PlanMethodSwitch({
   const boxRef = useRef<HTMLInputElement>(null);
   const yesRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  const questionId = useId();
   // Opening moves focus into the confirm; "Keep as it is" brings it back.
   useEffect(() => {
     if (open) (toCard ? boxRef : yesRef).current?.focus();
@@ -43,6 +45,13 @@ export default function PlanMethodSwitch({
   }, [open, toCard]);
 
   if (toCard && !consentText) return null;
+
+  // Closing forgets the tick: the box is ticked again for each switch.
+  const close = () => {
+    setOpen(false);
+    setConsent(false);
+    setConsentError(false);
+  };
 
   const confirm = () => {
     if (!toCard) return onSwitch("invoice");
@@ -68,8 +77,8 @@ export default function PlanMethodSwitch({
     );
 
   return (
-    <div className="space-y-3">
-      <p className="font-semibold text-[var(--text-primary)]">
+    <div role="group" aria-labelledby={questionId} className="space-y-3">
+      <p id={questionId} className="font-semibold text-[var(--text-primary)]">
         {toCard
           ? "Switch to automatic card payments? Your next payment is made by card on this page, which saves the card."
           : "Switch to invoices? Your saved card is removed, and you'll get an invoice by email before each payment."}
@@ -91,6 +100,15 @@ export default function PlanMethodSwitch({
             />
             <span className="text-[var(--text-primary)]">{consentText}</span>
           </label>
+          <p className="pl-8 text-sm text-[var(--text-secondary)]">
+            You can cancel at any time.{" "}
+            <Link
+              to="/maintenance-terms"
+              className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2 text-[var(--accent-teal)] hover:no-underline"
+            >
+              Plan terms
+            </Link>
+          </p>
           {consentError && (
             <p
               id="switch-consent-error"
@@ -112,7 +130,7 @@ export default function PlanMethodSwitch({
         >
           {toCard ? "Switch to card" : "Yes, switch to invoices"}
         </button>
-        <button type="button" className={secondaryBtn} onClick={() => setOpen(false)}>
+        <button type="button" className={secondaryBtn} disabled={busy} onClick={close}>
           Keep as it is
         </button>
       </div>

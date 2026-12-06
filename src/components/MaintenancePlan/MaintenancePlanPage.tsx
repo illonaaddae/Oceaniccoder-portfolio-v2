@@ -41,6 +41,9 @@ const PAYMENT_WORDS: Record<PlanPaymentState | "checking" | "slow", string> = {
 };
 
 const OPEN = ["scheduled", "active", "overdue"];
+const SWITCHED_TO_CARD =
+  "Done. Your next payment is made by card on this page, which saves the card.";
+const SWITCHED_TO_INVOICE = "Done. You'll get an invoice by email before each payment.";
 
 /**
  * /plan/:quoteId?s= — the client chooses a maintenance plan, pays its
@@ -57,6 +60,8 @@ export default function MaintenancePlanPage() {
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const problemRef = useRef<ComponentRef<"p">>(null);
   const [payment, setPayment] = useState<keyof typeof PAYMENT_WORDS | null>(null);
   const [checkRef, setCheckRef] = useState<string | null>(params.get("reference"));
   const attemptRef = useRef<CheckoutAttempt | null>(null);
@@ -94,6 +99,12 @@ export default function MaintenancePlanPage() {
   useEffect(() => {
     if (focusTitle) titleRef.current?.focus();
   }, [focusTitle]);
+
+  // A failed action disables then re-enables its button, which drops focus:
+  // take it to the error instead.
+  useEffect(() => {
+    if (problem) problemRef.current?.focus();
+  }, [problem]);
 
   const ready = load.kind === "ok";
   // Back from Paystack (or its window said paid): watch the payment settle.
@@ -198,9 +209,11 @@ export default function MaintenancePlanPage() {
   const switchMethod = async (method: PlanMethod, consent?: boolean) => {
     setBusy(true);
     setProblem(null);
+    setNotice(null);
     try {
       await switchPlanMethod(ref, consent ? { method, consent } : { method });
       await reload();
+      setNotice(method === "card" ? SWITCHED_TO_CARD : SWITCHED_TO_INVOICE);
       setBusy(false);
       setFocusTitle((n) => n + 1);
     } catch (err) {
@@ -270,6 +283,11 @@ export default function MaintenancePlanPage() {
             </p>
           )}
           <div aria-live="polite">
+            {notice && (
+              <p className="rounded-xl p-3 font-semibold bg-[var(--bg-tertiary)] text-[var(--text-primary)]">
+                {notice}
+              </p>
+            )}
             {payment && (
               <p className="rounded-xl p-3 font-semibold bg-[var(--bg-tertiary)] text-[var(--text-primary)]">
                 {PAYMENT_WORDS[payment]}
@@ -306,7 +324,12 @@ export default function MaintenancePlanPage() {
 
           <div>
             {problem && (
-              <p role="alert" className="font-semibold text-[var(--status-failed-text)]">
+              <p
+                ref={problemRef}
+                tabIndex={-1}
+                role="alert"
+                className="font-semibold text-[var(--status-failed-text)] focus:outline-none"
+              >
                 {problem}
               </p>
             )}

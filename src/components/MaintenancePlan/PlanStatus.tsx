@@ -167,6 +167,7 @@ export default function PlanStatus({
       {!cancelled && (
         <div className="border-t pt-4 border-[var(--border-subtle)]">
           <PlanMethodSwitch
+            key={plan.method}
             plan={plan}
             consentText={page.switchConsent}
             busy={busy}

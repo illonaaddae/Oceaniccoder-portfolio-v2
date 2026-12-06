@@ -382,4 +382,65 @@ describe("MaintenancePlanPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start plan" })).toBeInTheDocument();
   });
+
+  it("announces a switch, closes the confirm, and asks for the box again next time", async () => {
+    const invoice = plan({
+      method: "invoice",
+      status: "active",
+      periodsPaid: 1,
+      paidThrough: "2027-02-19",
+    });
+    const asCard = { ...invoice, method: "card" as const };
+    const words = "Charge GHS 400.00 to this card every month until I cancel.";
+    svc.fetchPlanPage
+      .mockResolvedValueOnce(page({ plan: invoice, switchConsent: words }))
+      .mockResolvedValueOnce(page({ plan: asCard }));
+    svc.switchPlanMethod.mockResolvedValue({ plan: asCard });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Pay by card automatically" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: words }));
+    await userEvent.click(screen.getByRole("button", { name: "Switch to card" }));
+    expect(
+      await screen.findByText(
+        "Done. Your next payment is made by card on this page, which saves the card.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yes, switch to invoices" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Pay by invoice instead" })).toBeInTheDocument();
+  });
+
+  it("forgets the tick when the switch is closed, and links the plan terms", async () => {
+    const invoice = plan({
+      method: "invoice",
+      status: "active",
+      periodsPaid: 1,
+      paidThrough: "2027-02-19",
+    });
+    const words = "Charge GHS 400.00 to this card every month until I cancel.";
+    svc.fetchPlanPage.mockResolvedValue(page({ plan: invoice, switchConsent: words }));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Pay by card automatically" }));
+    expect(
+      screen.getByRole("group", { name: /Switch to automatic card payments/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Plan terms" })).toHaveAttribute(
+      "href",
+      "/maintenance-terms",
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: words }));
+    await userEvent.click(screen.getByRole("button", { name: "Keep as it is" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pay by card automatically" }));
+    expect(screen.getByRole("checkbox", { name: words })).not.toBeChecked();
+  });
+
+  it("moves focus to the error when a switch fails", async () => {
+    const active = plan({ status: "active", periodsPaid: 1, paidThrough: "2027-02-19" });
+    svc.fetchPlanPage.mockResolvedValue(page({ plan: active, savedCard: true }));
+    svc.switchPlanMethod.mockRejectedValue(new Error("Something went wrong."));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Pay by invoice instead" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, switch to invoices" }));
+    const alert = await screen.findByText("Something went wrong.");
+    await waitFor(() => expect(alert).toHaveFocus());
+  });
 });
