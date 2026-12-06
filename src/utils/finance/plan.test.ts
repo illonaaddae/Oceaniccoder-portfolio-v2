@@ -1,0 +1,349 @@
+import { describe, it, expect } from "vitest";
+import type {
+  ExpectedIncome,
+  FinanceData,
+  Fund,
+  FundGroup,
+  PlanMonth,
+  Profile,
+  Txn,
+  TxnType,
+} from "@/types/finance";
+import {
+  livingAverages,
+  nextPaydayMonth,
+  paydayOn,
+  paydayPlan,
+  rentStatus,
+  salaryFor,
+} from "./plan";
+
+const stamp = { scope: "me" as const, createdAt: "2026-11-01", updatedAt: "2026-11-01" };
+
+const fund = (id: string, group: FundGroup, fields: Partial<Fund> = {}): Fund => ({
+  ...stamp,
+  id,
+  kind: "fund",
+  name: id,
+  group,
+  targetMinor: 0,
+  targetDate: "",
+  monthlyMinor: 0,
+  institution: "",
+  notes: "",
+  archived: false,
+  sort: 0,
+  items: [],
+  ...fields,
+});
+
+let n = 0;
+const txn = (type: TxnType, date: string, amountMinor: number, fields: Partial<Txn> = {}): Txn => ({
+  ...stamp,
+  id: `t${n++}`,
+  kind: "txn",
+  type,
+  date,
+  amountMinor,
+  fundId: "",
+  toFundId: "",
+  category: "",
+  note: "",
+  ...fields,
+});
+
+const expected = (fields: Partial<ExpectedIncome> = {}): ExpectedIncome => ({
+  ...stamp,
+  id: "wa",
+  kind: "expected",
+  source: "West Africa Wander",
+  amountMinor: 800000,
+  expectedDate: "2026-12-20",
+  note: "",
+  depositFundId: "rent",
+  status: "expected",
+  receivedTxnIds: [],
+  ...fields,
+});
+
+const profile = (fields: Partial<Profile> = {}): Profile => ({
+  ...stamp,
+  id: "profile",
+  kind: "profile",
+  salaries: [{ from: "2026-12", amountMinor: 600000 }],
+  payday: 25,
+  savingsSharePct: 20,
+  emergencyMonths: 3,
+  shortTermSharePct: 50,
+  startTransportMinor: 40000,
+  startUpkeepMinor: 120000,
+  transportCategory: "Transport",
+  rentFundId: "rent",
+  shortTermFundId: "short",
+  longTermFundId: "long",
+  ...fields,
+});
+
+const data = (fields: Partial<FinanceData> = {}): FinanceData => ({
+  funds: [
+    fund("rent", "rent", { targetMinor: 1080000, targetDate: "2027-02-01" }),
+    fund("emergency", "emergency"),
+    fund("short", "wealth"),
+    fund("long", "wealth"),
+  ],
+  txns: [],
+  budgets: [],
+  expected: [expected()],
+  profile: null,
+  plans: [],
+  version: "v1",
+  ...fields,
+});
+
+const amounts = (plan: ReturnType<typeof paydayPlan>) =>
+  Object.fromEntries(plan.lines.map((l) => [l.key, l.amountMinor]));
+
+describe("salaryFor", () => {
+  it("uses the latest entry on or before the month", () => {
+    const p = profile({
+      salaries: [
+        { from: "2026-06", amountMinor: 500000 },
+        { from: "2026-12", amountMinor: 600000 },
+      ],
+    });
+    expect(salaryFor(p, "2026-11")).toBe(500000);
+    expect(salaryFor(p, "2026-12")).toBe(600000);
+    expect(salaryFor(p, "2027-03")).toBe(600000);
+    expect(salaryFor(p, "2026-01")).toBe(0);
+  });
+});
+
+describe("paydays", () => {
+  it("paydayOn clamps to the month's last day", () => {
+    expect(paydayOn(profile({ payday: 31 }), "2027-02")).toBe("2027-02-28");
+    expect(paydayOn(profile({ payday: 5 }), "2027-02")).toBe("2027-02-05");
+  });
+
+  it("the next payday is this month's until it has passed", () => {
+    expect(nextPaydayMonth(profile(), "2026-12-25")).toBe("2026-12");
+    expect(nextPaydayMonth(profile(), "2026-12-26")).toBe("2027-01");
+  });
+});
+
+describe("livingAverages", () => {
+  const spend = (month: string, transport: number, upkeep: number) => [
+    txn("expense", `${month}-10`, transport, { category: "Transport" }),
+    txn("expense", `${month}-11`, upkeep, { category: "Food" }),
+  ];
+
+  it("skips months with no expenses and falls back to the starting figures", () => {
+    const txns = [...spend("2026-09", 30000, 100000), ...spend("2026-11", 50000, 140000)];
+    expect(livingAverages(txns, profile(), "2026-12")).toEqual({
+      transportMinor: 40000,
+      upkeepMinor: 120000,
+      basedOnMonths: 2,
+    });
+    expect(livingAverages(spend("2026-11", 50000, 140000), profile(), "2026-12")).toEqual({
+      transportMinor: 40000,
+      upkeepMinor: 120000,
+      basedOnMonths: 1,
+    });
+  });
+
+  it("uses only the last 3 months with records, before the month planned", () => {
+    const txns = [
+      ...spend("2026-07", 900000, 900000),
+      ...spend("2026-08", 30000, 90000),
+      ...spend("2026-09", 30000, 90000),
+      ...spend("2026-11", 30000, 90000),
+      ...spend("2026-12", 900000, 900000),
+    ];
+    expect(livingAverages(txns, profile(), "2026-12")).toEqual({
+      transportMinor: 30000,
+      upkeepMinor: 90000,
+      basedOnMonths: 3,
+    });
+  });
+
+  it("matches the transport category whatever its case, and ignores other transaction types", () => {
+    const txns = [
+      ...spend("2026-10", 30000, 100000),
+      txn("expense", "2026-11-02", 50000, { category: " transport " }),
+      txn("expense", "2026-11-03", 140000, { category: "" }),
+      txn("fund_spend", "2026-11-04", 1080000, { fundId: "rent" }),
+    ];
+    expect(livingAverages(txns, profile(), "2026-12")).toMatchObject({
+      transportMinor: 40000,
+      upkeepMinor: 120000,
+    });
+  });
+});
+
+describe("rentStatus", () => {
+  it("the West Africa Wander example", () => {
+    expect(rentStatus(data(), profile(), "2026-12-06")).toMatchObject({
+      fundId: "rent",
+      targetMinor: 1080000,
+      renewsOn: "2027-02-01",
+      balanceMinor: 0,
+      countedExpectedMinor: 800000,
+      late: [],
+      stillNeededMinor: 280000,
+      paydaysLeft: 2,
+      perPaydayMinor: 140000,
+      perPaydayWithoutLateMinor: 140000,
+      atRisk: false,
+      needsSetup: false,
+    });
+  });
+
+  it("counts what the rent fund already holds", () => {
+    const d = data({ txns: [txn("deposit", "2026-11-01", 100000, { fundId: "rent" })] });
+    expect(rentStatus(d, profile(), "2026-12-06")).toMatchObject({
+      balanceMinor: 100000,
+      stillNeededMinor: 180000,
+      perPaydayMinor: 90000,
+    });
+  });
+
+  it("a late expected payment still counts but puts rent at risk", () => {
+    const status = rentStatus(data(), profile(), "2026-12-21");
+    expect(status).toMatchObject({
+      countedExpectedMinor: 800000,
+      stillNeededMinor: 280000,
+      paydaysLeft: 2,
+      perPaydayMinor: 140000,
+      perPaydayWithoutLateMinor: 540000,
+      atRisk: true,
+    });
+    expect(status?.late.map((e) => e.id)).toEqual(["wa"]);
+  });
+
+  it("ignores expected money that is undated, due after renewal, received, or for another fund", () => {
+    const d = data({
+      expected: [
+        expected({ id: "a", expectedDate: "" }),
+        expected({ id: "b", expectedDate: "2027-03-01" }),
+        expected({ id: "c", status: "received" }),
+        expected({ id: "d", depositFundId: "emergency" }),
+      ],
+    });
+    expect(rentStatus(d, profile(), "2026-12-06")).toMatchObject({
+      countedExpectedMinor: 0,
+      stillNeededMinor: 1080000,
+      perPaydayMinor: 540000,
+    });
+  });
+
+  it("rounds the top-up up to a whole cedi", () => {
+    const d = data({ expected: [expected({ amountMinor: 800001 })] });
+    expect(rentStatus(d, profile(), "2026-12-06")?.perPaydayMinor).toBe(140000);
+    const odd = data({ expected: [expected({ amountMinor: 799999 })] });
+    expect(rentStatus(odd, profile(), "2026-12-06")?.perPaydayMinor).toBe(140100);
+  });
+
+  it("renewal today with money still needed is due now and at risk", () => {
+    const status = rentStatus(data(), profile(), "2027-02-01");
+    expect(status?.paydaysLeft).toBe(0);
+    expect(status?.perPaydayMinor).toBe(status?.stillNeededMinor);
+    expect(status?.atRisk).toBe(true);
+  });
+
+  it("a renewal date already passed asks for the next one", () => {
+    expect(rentStatus(data(), profile(), "2027-02-02")).toMatchObject({
+      needsSetup: true,
+      perPaydayMinor: 0,
+    });
+  });
+
+  it("no rent fund, or one with no target date, asks for setup", () => {
+    expect(rentStatus(data(), profile({ rentFundId: "" }), "2026-12-06")).toBeNull();
+    const undated = data({ funds: [fund("rent", "rent", { targetMinor: 1080000 })] });
+    expect(rentStatus(undated, profile(), "2026-12-06")).toMatchObject({ needsSetup: true });
+    const plan = paydayPlan(undated, profile(), "2026-12", "2026-12-06");
+    expect(plan.lines.map((l) => l.key)).not.toContain("rent");
+    expect(plan.lines.every((l) => Number.isFinite(l.amountMinor))).toBe(true);
+  });
+
+  it("is at risk when the top-up is more than salary leaves after living costs", () => {
+    const d = data({ expected: [] });
+    expect(rentStatus(d, profile(), "2026-12-06")).toMatchObject({
+      perPaydayMinor: 540000,
+      atRisk: true,
+    });
+  });
+});
+
+describe("paydayPlan", () => {
+  it("splits in order", () => {
+    const plan = paydayPlan(data(), profile(), "2026-12", "2026-12-06");
+    expect(plan.lines.map((l) => l.key)).toEqual([
+      "rent",
+      "transport",
+      "upkeep",
+      "savings",
+      "shortTerm",
+      "longTerm",
+    ]);
+    expect(amounts(plan)).toEqual({
+      rent: 140000,
+      transport: 40000,
+      upkeep: 120000,
+      savings: 120000,
+      shortTerm: 90000,
+      longTerm: 90000,
+    });
+    expect(plan.salaryMinor).toBe(600000);
+    expect(plan.shortfallMinor).toBe(0);
+    expect(plan.emergency).toEqual({ targetMinor: 750000, balanceMinor: 0 });
+    expect(plan.lines.find((l) => l.key === "shortTerm")?.fundId).toBe("short");
+  });
+
+  it("savings stops at the emergency target and the rest goes to investing", () => {
+    const d = data({ txns: [txn("opening", "2026-10-01", 700000, { fundId: "emergency" })] });
+    const plan = amounts(paydayPlan(d, profile(), "2026-12", "2026-12-06"));
+    expect(plan.savings).toBe(50000);
+    expect(plan.shortTerm + plan.longTerm).toBe(250000);
+  });
+
+  it("an owner override is kept and later lines share what's left", () => {
+    const plans: PlanMonth[] = [
+      {
+        ...stamp,
+        id: "plan-2026-12",
+        kind: "plan",
+        month: "2026-12",
+        overrides: { upkeepMinor: 200000 },
+      },
+    ];
+    const plan = paydayPlan(data({ plans }), profile(), "2026-12", "2026-12-06");
+    const upkeep = plan.lines.find((l) => l.key === "upkeep");
+    expect(upkeep).toMatchObject({ amountMinor: 200000, suggestedMinor: 120000, overridden: true });
+    expect(amounts(plan)).toMatchObject({ savings: 120000, shortTerm: 50000, longTerm: 50000 });
+  });
+
+  it("a salary too small shrinks investments, then savings, and shows the shortfall", () => {
+    const p = profile({ salaries: [{ from: "2026-12", amountMinor: 250000 }] });
+    const plan = paydayPlan(data(), p, "2026-12", "2026-12-06");
+    expect(amounts(plan)).toEqual({
+      rent: 140000,
+      transport: 40000,
+      upkeep: 70000,
+      savings: 0,
+      shortTerm: 0,
+      longTerm: 0,
+    });
+    expect(plan.shortfallMinor).toBe(50000);
+  });
+
+  it("never cuts rent: rent above the salary shows the gap", () => {
+    const p = profile({ salaries: [{ from: "2026-12", amountMinor: 100000 }] });
+    const plan = paydayPlan(data(), p, "2026-12", "2026-12-06");
+    expect(amounts(plan)).toMatchObject({ rent: 140000, transport: 0, upkeep: 0 });
+    expect(plan.shortfallMinor).toBe(200000);
+  });
+
+  it("reports how many months of records the living costs are based on", () => {
+    expect(paydayPlan(data(), profile(), "2026-12", "2026-12-06").basedOnMonths).toBe(0);
+  });
+});
