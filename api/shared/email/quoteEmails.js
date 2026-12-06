@@ -610,7 +610,7 @@ function planScheduled(v) {
 
 function planReceipt(v) {
   const subject = `Receipt: ${v.planName} plan, ${v.amount}`;
-  const covers = `${v.startsOn} to ${v.paidThrough}`;
+  const covers = v.covers || `${v.startsOn} to ${v.paidThrough}`;
   const cancel = "You can cancel at any time from your plan page; you won't be charged again.";
   const html = shell({
     preview: `We received ${v.amount}. Your ${v.planName} plan is active.`,
@@ -734,7 +734,7 @@ function planPaymentAlert(v) {
         title: "Payment details",
         rows: [
           ["Plan", `${v.planName}, per ${v.period}`],
-          ["Covers", `${v.startsOn} to ${v.paidThrough}`],
+          ["Covers", v.covers || `${v.startsOn} to ${v.paidThrough}`],
           ["Reference", v.reference],
           ["Card", v.card ? `${v.card.brand} ending ${v.card.last4}` : "None saved"],
         ],
@@ -743,14 +743,271 @@ function planPaymentAlert(v) {
   });
   const text = lines(
     `${v.clientName} paid ${v.amount} for ${v.planName} on ${v.quoteNumber}.`,
-    `Covers ${v.startsOn} to ${v.paidThrough}. Reference: ${v.reference}.`,
+    `Covers ${v.covers || `${v.startsOn} to ${v.paidThrough}`}. Reference: ${v.reference}.`,
     v.movedToInvoice ? "The card can't be charged again, so the plan moved to invoices." : "",
     v.adminLink,
   );
   return { subject, html, text };
 }
 
+// The daily billing run's emails (billingRun.js). Every one links to the
+// plan page, where the client pays by card or Mobile Money.
+
+const payButton = (v, label) => (v.planUrl ? buttons(button({ href: v.planUrl, label })) : "");
+const BANK = "To pay by bank transfer instead, reply to this email.";
+const saveCardNote = (v) =>
+  v.method === "card" && !v.card
+    ? "Paying by card saves it for the automatic payments after this."
+    : "";
+
+function planFirstPay(v) {
+  const subject = `Pay your first ${v.period}: ${v.planName} plan, ${v.amount}`;
+  const ask = `Your ${v.planName} plan for ${v.title} starts today. Pay your first ${v.period} to start it.`;
+  const note = saveCardNote(v);
+  const html = shell({
+    preview: ask,
+    meta: { label: "Invoice", number: v.invoiceNumber },
+    reason: CLIENT_REASON,
+    body:
+      heading({
+        eyebrow: "Maintenance plan",
+        title: `Pay your first ${v.period}`,
+        intro: `Hi ${v.clientFirstName}, ${ask.charAt(0).toLowerCase()}${ask.slice(1)}`,
+      }) +
+      card({
+        title: v.planName,
+        highlightLabel: `First ${v.period}`,
+        highlight: v.amount,
+        rows: [
+          ["Invoice", v.invoiceNumber],
+          ["Paying by", payingBy(v)],
+        ],
+      }) +
+      payButton(v, `Pay ${v.amount}`) +
+      (note ? p(note) : "") +
+      termsLine(v),
+  });
+  const text = lines(
+    `Hi ${v.clientFirstName},`,
+    ask,
+    `Amount: ${v.amount}. Invoice ${v.invoiceNumber}.`,
+    note,
+    v.planUrl ? `Pay here: ${v.planUrl}` : "",
+    `Plan terms: ${v.termsUrl}`,
+  );
+  return { subject, html, text };
+}
+
+function planInvoice(v) {
+  const subject = `Invoice: ${v.planName} plan, ${v.amount} due ${v.dueOn}`;
+  const note = saveCardNote(v);
+  const html = shell({
+    preview: `${v.amount} for your ${v.planName} plan, due ${v.dueOn}`,
+    meta: { label: "Invoice", number: v.invoiceNumber },
+    reason: CLIENT_REASON,
+    body:
+      heading({
+        eyebrow: "Maintenance plan",
+        title: `Your next ${v.period} is due ${v.dueOn}`,
+        intro: `Hi ${v.clientFirstName}, here is the invoice for your ${v.planName} plan for ${v.title}.`,
+      }) +
+      card({
+        title: "Invoice",
+        highlightLabel: `${v.planName}, per ${v.period}`,
+        highlight: v.amount,
+        rows: [
+          ["Invoice", v.invoiceNumber],
+          ["Due", v.dueOn],
+        ],
+      }) +
+      payButton(v, `Pay ${v.amount}`) +
+      p(note || "Pay by card or Mobile Money on your plan page.") +
+      small(BANK) +
+      termsLine(v),
+  });
+  const text = lines(
+    `Hi ${v.clientFirstName},`,
+    `Invoice ${v.invoiceNumber}: ${v.amount} for your ${v.planName} plan (${v.title}), due ${v.dueOn}.`,
+    note,
+    v.planUrl ? `Pay here: ${v.planUrl}` : "",
+    BANK,
+    `Plan terms: ${v.termsUrl}`,
+  );
+  return { subject, html, text };
+}
+
+const MISSED_WHY = {
+  declined: (v) =>
+    v.card
+      ? `We couldn't charge your card ending ${v.card.last4} for your ${v.planName} plan.`
+      : `We couldn't charge your card for your ${v.planName} plan.`,
+  expired: (v) =>
+    `Your card ending ${v.card ? v.card.last4 : ""} has expired, so we couldn't charge it for your ${v.planName} plan.`,
+  unpaid: (v) => `We haven't received the payment for your ${v.planName} plan, due ${v.dueOn}.`,
+};
+const missedWhy = (v) => (MISSED_WHY[v.reason] || MISSED_WHY.unpaid)(v);
+const stopLine = (v) => `Please pay ${v.amount} by ${v.stopsOn}, or the plan stops on that day.`;
+
+function planMissed(v) {
+  const subject =
+    v.reason === "unpaid"
+      ? `Payment missed: ${v.planName} plan`
+      : `We couldn't charge your card: ${v.planName} plan`;
+  const why = missedWhy(v);
+  const html = shell({
+    preview: why,
+    meta: { label: "Invoice", number: v.invoiceNumber },
+    reason: CLIENT_REASON,
+    body:
+      heading({
+        eyebrow: "Maintenance plan",
+        tone: "warn",
+        title: "Your payment is missing",
+        intro: `Hi ${v.clientFirstName}, ${why.charAt(0).toLowerCase()}${why.slice(1)}`,
+      }) +
+      p(stopLine(v)) +
+      payButton(v, `Pay ${v.amount}`) +
+      p("You can pay by card or Mobile Money on your plan page.") +
+      small(BANK) +
+      termsLine(v),
+  });
+  const text = lines(
+    `Hi ${v.clientFirstName},`,
+    why,
+    stopLine(v),
+    v.planUrl ? `Pay here: ${v.planUrl}` : "",
+    BANK,
+  );
+  return { subject, html, text };
+}
+
+function planReminder(v) {
+  const what = v.firstPeriod ? `your first ${v.period}` : `your ${v.planName} plan`;
+  const subject = `Reminder: pay ${v.amount} for ${v.firstPeriod ? `your ${v.planName} plan` : what}`;
+  const html = shell({
+    preview: stopLine(v),
+    meta: { label: "Invoice", number: v.invoiceNumber },
+    reason: CLIENT_REASON,
+    body:
+      heading({
+        eyebrow: "Reminder",
+        tone: "warn",
+        title: `${v.amount} is still due`,
+        intro: `Hi ${v.clientFirstName}, this is a reminder to pay ${what} for ${v.title}.`,
+      }) +
+      p(stopLine(v)) +
+      payButton(v, `Pay ${v.amount}`) +
+      small(BANK),
+  });
+  const text = lines(
+    `Hi ${v.clientFirstName},`,
+    `A reminder to pay ${what} for ${v.title}: ${v.amount}.`,
+    stopLine(v),
+    v.planUrl ? `Pay here: ${v.planUrl}` : "",
+    BANK,
+  );
+  return { subject, html, text };
+}
+
+function planStopped(v) {
+  const subject = `Your ${v.planName} plan has stopped`;
+  const body =
+    "We didn't receive the payment, so your plan has stopped and nothing more will be charged.";
+  const html = shell({
+    preview: body,
+    meta: { label: "Quote", number: v.quoteNumber },
+    reason: CLIENT_REASON,
+    body:
+      heading({
+        eyebrow: "Maintenance plan",
+        title: "Your plan has stopped",
+        intro: `Hi ${v.clientFirstName}, your ${v.planName} plan for ${v.title} has stopped.`,
+      }) +
+      p(body) +
+      p("You can start a plan again at any time from your plan page.") +
+      manage(v),
+  });
+  const text = lines(
+    `Hi ${v.clientFirstName},`,
+    `Your ${v.planName} plan for ${v.title} has stopped.`,
+    body,
+    v.planUrl ? `Start again any time: ${v.planUrl}` : "",
+  );
+  return { subject, html, text };
+}
+
+const OWNER_WHY = {
+  declined: "The card was declined.",
+  expired: "The saved card has expired.",
+  unpaid: "The invoice wasn't paid by its due date.",
+};
+
+function planMissedAlert(v) {
+  const subject = `Maintenance payment missed: ${v.clientName}, ${v.amount}`;
+  const why = OWNER_WHY[v.reason] || OWNER_WHY.unpaid;
+  const html = shell({
+    preview: `${v.clientName}: ${why}`,
+    meta: { label: "Quote", number: v.quoteNumber },
+    reason: ADMIN_REASON,
+    body:
+      heading({
+        eyebrow: "Payment missed",
+        tone: "warn",
+        title: `${v.clientName} hasn't paid ${v.amount}`,
+      }) +
+      card({
+        title: "Plan details",
+        rows: [
+          ["Plan", `${v.planName}, per ${v.period}`],
+          ["Why", why],
+          ["Invoice", v.invoiceNumber],
+          ["Stops on", v.stopsOn],
+        ],
+      }) +
+      p("The client has a pay link and gets reminders on days 3 and 6.") +
+      buttons(button({ href: v.adminLink, label: "Open the dashboard" })),
+  });
+  const text = lines(
+    `${v.clientName} hasn't paid ${v.amount} for ${v.planName} on ${v.quoteNumber}.`,
+    why,
+    `The plan stops on ${v.stopsOn} if unpaid.`,
+    v.adminLink,
+  );
+  return { subject, html, text };
+}
+
+function planStoppedAlert(v) {
+  const subject = `Maintenance plan stopped: ${v.clientName}, ${v.planName}`;
+  const html = shell({
+    preview: `${v.clientName}'s ${v.planName} plan stopped after a week unpaid`,
+    meta: { label: "Quote", number: v.quoteNumber },
+    reason: ADMIN_REASON,
+    body:
+      heading({
+        eyebrow: "Maintenance plan",
+        tone: "warn",
+        title: `${v.clientName}'s plan has stopped`,
+      }) +
+      p(
+        `${v.amount} for ${v.planName} went unpaid for a week, so the plan stopped. The client can start again from the same link.`,
+      ) +
+      buttons(button({ href: v.adminLink, label: "Open the dashboard" })),
+  });
+  const text = lines(
+    `${v.clientName}'s ${v.planName} plan on ${v.quoteNumber} has stopped: ${v.amount} went unpaid for a week.`,
+    v.adminLink,
+  );
+  return { subject, html, text };
+}
+
 module.exports = {
+  planFirstPay,
+  planInvoice,
+  planMissed,
+  planReminder,
+  planStopped,
+  planMissedAlert,
+  planStoppedAlert,
   accessCode,
   planScheduled,
   planReceipt,

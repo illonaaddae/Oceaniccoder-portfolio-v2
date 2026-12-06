@@ -193,8 +193,9 @@ function payable(plan, now) {
   const today = isoDay(now);
   if (plan.status === "overdue") return true;
   if (plan.status === "scheduled") return plan.periodsPaid === 0 && plan.startsOn <= today;
-  if (plan.status !== "active" || hasSavedCard(plan)) return false;
-  return today >= addDays(dueOn(plan), -INVOICE_DAYS_BEFORE);
+  const due = dueOn(plan);
+  if (plan.status !== "active" || hasSavedCard(plan) || !due) return false;
+  return today >= addDays(due, -INVOICE_DAYS_BEFORE);
 }
 
 function paymentReference(quoteNumber, seq, n) {

@@ -35,6 +35,12 @@ function planSamples() {
     adminLink: "https://oceaniccoder.dev/admin/dashboard",
     reference: "Q-2026-0007-M1-1-ABCDEFGH",
     paidAt: "20 Dec 2026",
+    covers: "20 Dec 2026 to 20 Jan 2027",
+    firstPeriod: false,
+    dueOn: "20 Jan 2027",
+    invoiceNumber: "Q-2026-0007-M1-2",
+    stopsOn: "28 Jan 2027",
+    reason: "",
   };
   const scheduled = {
     ...view,
@@ -50,6 +56,16 @@ function planSamples() {
     planCancelled: { template: "planCancelled", view },
     planNewAlert: { template: "planNewAlert", view: scheduled },
     planPaymentAlert: { template: "planPaymentAlert", view },
+    planFirstPay: {
+      template: "planFirstPay",
+      view: { ...scheduled, firstPeriod: true, invoiceNumber: "Q-2026-0007-M1-1" },
+    },
+    planInvoice: { template: "planInvoice", view: { ...view, method: "invoice", card: null } },
+    planMissed: { template: "planMissed", view: { ...view, reason: "declined" } },
+    planReminder: { template: "planReminder", view: { ...view, reason: "declined" } },
+    planStopped: { template: "planStopped", view },
+    planMissedAlert: { template: "planMissedAlert", view: { ...view, reason: "declined" } },
+    planStoppedAlert: { template: "planStoppedAlert", view },
   };
 }
 
