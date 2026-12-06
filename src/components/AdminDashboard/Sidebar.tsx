@@ -28,6 +28,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     "bookings",
     "client-work",
     "quotes",
+    "maintenance",
     "emails",
     "invoices",
     "payments",
