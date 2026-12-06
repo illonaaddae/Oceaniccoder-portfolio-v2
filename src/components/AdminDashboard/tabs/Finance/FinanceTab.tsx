@@ -7,6 +7,7 @@ import { FilterPills } from "@/components/ui/FilterPills";
 import { ErrorBanner, RefreshControl } from "../shared/controls";
 import { useFinance } from "./useFinance";
 import { OverviewView } from "./OverviewView";
+import { PlanView } from "./PlanView";
 import { FundsView } from "./FundsView";
 import { BudgetView } from "./BudgetView";
 import { SpendingView } from "./SpendingView";
@@ -15,6 +16,7 @@ import { ExpectedView } from "./ExpectedView";
 import { FinanceThemeContext, muted } from "./ui";
 
 const VIEWS = [
+  { key: "plan", label: "Plan" },
   { key: "overview", label: "Overview" },
   { key: "funds", label: "Funds" },
   { key: "budget", label: "Budget" },
@@ -29,7 +31,7 @@ const timeOf = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", min
 
 export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
   const state = useFinance();
-  const [view, setView] = useState<View>("overview");
+  const [view, setView] = useState<View>("plan");
 
   async function refresh() {
     if (await state.reload()) state.announce(`Updated ${timeOf(new Date())}`);
@@ -75,6 +77,7 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
         ) : (
           // Focus lands here when a change takes away the last row of a list.
           <div data-finance-view tabIndex={-1} className="outline-none">
+            {view === "plan" && <PlanView state={state} />}
             {view === "overview" && <OverviewView state={state} />}
             {view === "funds" && <FundsView state={state} />}
             {view === "budget" && <BudgetView state={state} />}

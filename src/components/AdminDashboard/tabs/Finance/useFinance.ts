@@ -3,7 +3,15 @@ import { financeApi } from "@/services/api/finance";
 import type { FinanceData } from "@/types/finance";
 import { cashBalance, fundBalances } from "@/utils/finance/ledger";
 
-const EMPTY: FinanceData = { funds: [], txns: [], budgets: [], expected: [], version: null };
+const EMPTY: FinanceData = {
+  funds: [],
+  txns: [],
+  budgets: [],
+  expected: [],
+  profile: null,
+  plans: [],
+  version: null,
+};
 
 /**
  * The whole ledger, loaded once and reloaded after every change, so balances

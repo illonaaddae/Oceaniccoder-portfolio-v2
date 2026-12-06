@@ -23,12 +23,14 @@ const { stamp } = require("../shared/finance/repo");
 const { readForWrite: readVersioned } = require("../shared/personal");
 
 function byKind(docs) {
-  const out = { funds: [], txns: [], budgets: [], expected: [] };
+  const out = { funds: [], txns: [], budgets: [], expected: [], profile: null, plans: [] };
   for (const d of docs) {
     if (d.kind === "fund") out.funds.push(d);
     else if (d.kind === "txn") out.txns.push(d);
     else if (d.kind === "budget") out.budgets.push(d);
     else if (d.kind === "expected") out.expected.push(d);
+    else if (d.kind === "profile") out.profile = d;
+    else if (d.kind === "plan") out.plans.push(d);
   }
   return out;
 }
@@ -98,10 +100,15 @@ async function deleteFund(repo, input) {
     (d) =>
       (d.kind === "txn" && (d.fundId === fundId || d.toFundId === fundId)) ||
       (d.kind === "budget" && d.lines.some((l) => l.fundId === fundId)) ||
-      (d.kind === "expected" && d.depositFundId === fundId),
+      (d.kind === "expected" && d.depositFundId === fundId) ||
+      (d.kind === "profile" &&
+        [d.rentFundId, d.shortTermFundId, d.longTermFundId].includes(fundId)),
   );
   if (used)
-    throw new HttpError(409, "This fund has history or is used in a budget. Archive it instead.");
+    throw new HttpError(
+      409,
+      "This fund has history or is used in a budget or your plan settings. Archive it instead.",
+    );
   await repo.write({ remove: [fundId] }, version);
   return { deleted: fundId };
 }
@@ -288,8 +295,57 @@ async function unreceiveExpected(repo, input, now) {
   return { expected: updated };
 }
 
+/** Creates or replaces a fixed-id record (the profile, a month's plan). */
+async function saveSingle(repo, docs, version, existing, fields, now) {
+  if (existing) {
+    const doc = touch(existing, fields, now);
+    await repo.write({ replace: [doc] }, version);
+    return doc;
+  }
+  const doc = stamp(fields, now);
+  await repo.write({ create: [doc] }, version);
+  return doc;
+}
+
+/** The payday plan's settings; one record, id "profile". */
+async function saveProfile(repo, input, now) {
+  const opened = M.openedAt(input.expectedUpdatedAt);
+  const { docs, version } = await readForWrite(repo, input);
+  const { funds, profile: existing } = byKind(docs);
+  const fields = M.parseProfile(input, funds);
+  checkUnchanged(existing, opened);
+  const profile = await saveSingle(
+    repo,
+    docs,
+    version,
+    existing,
+    { id: "profile", kind: "profile", ...fields },
+    now,
+  );
+  return { profile };
+}
+
+/** A month's changes to the suggested split; saving the month again replaces them. */
+async function savePlanMonth(repo, input, now) {
+  const fields = M.parsePlanMonth(input);
+  const { docs, version } = await readForWrite(repo, input);
+  const planId = `plan-${fields.month}`;
+  const existing = byKind(docs).plans.find((p) => p.id === planId) || null;
+  const plan = await saveSingle(
+    repo,
+    docs,
+    version,
+    existing,
+    { id: planId, kind: "plan", ...fields },
+    now,
+  );
+  return { plan };
+}
+
 module.exports = {
   list,
+  saveProfile,
+  savePlanMonth,
   saveFund,
   deleteFund,
   addTxn,

@@ -1,0 +1,202 @@
+# Finance planner: design
+
+Owner's approach choice: 2026-12-06 (A: grow the existing Finance tab). This document awaits her
+approval.
+
+## Intent
+
+The owner wants the admin Finance tab to be her real personal finance manager. It should know
+what she earns, tell her on each payday how much goes to rent, transport, upkeep, savings and
+investments, and look ahead. Today the tab records funds, budgets, spending and expected income,
+but she has to work out every split herself, and it knows nothing about investments.
+
+She lives in Ghana and wants help investing: current options in Ghana with direct links to the
+bank, fund or platform, a short opinion on each, something to watch or read (for example a
+YouTube session), and the cedi's exchange rates to follow. She'll mostly use it on her phone. A
+separate phone app may come later, once this works end to end.
+
+**Success:** on payday she opens Finance on her phone and sees, without doing any sums:
+
+- how this salary is split;
+- whether rent is on track for its renewal;
+- what to do with any client money that came in;
+- a short brief on where to invest each pot right now, with links.
+
+## Goals
+
+- **Salary profile.** Her monthly take-home salary and payday (day of the month). She edits it
+  when the salary changes; the plan uses the latest value from the month it applies to.
+- **Money in = salary + expected client payments.** Client payments she is expecting count in
+  the plan. They are her quote payment stages still due and her sent, unpaid invoices. Each
+  expected payment can be pointed at a goal. Example: West Africa Wander's GH₵ 8,000 balance goes
+  entirely to rent.
+- **Rent goal with a renewal date.** Rent is paid yearly in advance: GH₵ 10,800, renewing in
+  February (GH₵ 900 a month). The plan works out what rent still needs after the money pointed at
+  it, and takes that from the paydays left before renewal. Example: GH₵ 2,800 short with two
+  paydays left is GH₵ 1,400 from each.
+- **Payday plan.** Each salary is split in this order:
+  1. rent top-up;
+  2. transport;
+  3. upkeep (living costs);
+  4. savings (emergency fund and goals);
+  5. investments, split between a **short-term pot** (money she may need within about 2 years)
+     and a **long-term pot** (5 years or more).
+
+  She can change any line for the month, and the rest updates.
+
+- **Transport and upkeep come from what she records.** The suggested amounts are the average of
+  her recorded spending in those categories over recent months. Until about two months of records
+  exist, they start from a rough figure she gives once.
+- **Client money as it arrives.** When an expected payment is received:
+  - if it is pointed at a goal, it goes there;
+  - if not, the app suggests a split across rent top-up, emergency fund, savings and the
+    investment pots, which she accepts or changes.
+- **A late payment never leaves a goal silently short.** Expected money counts only up to its
+  expected date. Once that date passes unpaid, the plan shows that goal as at risk (for example
+  "Rent is GH₵ 8,000 short if West Africa Wander doesn't pay by 1 Feb"), and shows what each
+  payday would need to cover it from salary instead.
+- **The payday brief (AI).** One brief a month, written on payday or when she presses a button.
+  It contains:
+  - this month's split, in plain words;
+  - for each investment pot, current options in Ghana: Treasury bills (91, 182, 364 days),
+    fixed deposits, money market funds, bonds, mutual and unit trust funds, Ghana Stock Exchange
+    shares. Each option has its rate, the date checked, the source link, a link to the provider
+    or platform, and a short opinion on fit;
+  - one or two things to learn (a video or article link);
+  - a short note on the cedi against the US dollar, pound and euro.
+- **Cedi rates.** Today's cedi rates against USD, GBP and EUR, with a small chart of recent
+  weeks. This is for learning and following only; there is no trading.
+- **Phone first.** The plan, the rent goal and the brief are designed for 390px wide first and
+  then for larger screens, as the global rules require. Larger screens add detail; they don't
+  just stretch.
+
+## Non-goals
+
+- Trading anything (forex, shares, crypto), or connecting to bank or MoMo accounts. Money moves
+  are recorded by hand, as today.
+- A separate phone app or site. That is for later; the API should stay usable by one.
+- Taxes, payslips, or income other than salary and her client work.
+- An "ask anything" AI chat. The owner chose the monthly brief only.
+- Live market prices or portfolio tracking of investments she has bought, beyond recording them
+  as funds.
+
+## Anti-goals
+
+These would make it a failure even if it worked:
+
+- Rent short at renewal without weeks of warning.
+- The brief stating rates or recommendations it can't source, or presenting an opinion as
+  certain advice. The brief is labelled as AI-written, every rate shows its source and the date it
+  was checked, and it says it is not licensed financial advice.
+- Pointing her to an unlicensed platform. The brief only suggests institutions licensed by the
+  Bank of Ghana, the SEC Ghana or the NPRA, or the Ghana Stock Exchange.
+- Unbounded AI cost. There is a monthly cap and a kill switch.
+- Her finances leaking: the data stays admin-only, as today, and secrets stay on the server.
+
+## Constraints
+
+- **Stack:** the existing Finance feature.
+  - Front end: `src/components/AdminDashboard/tabs/Finance/*`, `src/services/api/finance.ts`,
+    `src/types/finance.ts`.
+  - Maths: `src/utils/finance/*`.
+  - Server: `api/finance/*`, `api/shared/finance/*`.
+  - Storage: the Cosmos `personal` database, `finance` container, partition `/scope`.
+- **Money:** Ghana cedis, stored as pesewas, using the existing rules (balances worked out from
+  transactions; one version document guards every write).
+- **AI:** the Gemini key the CV drafts use (`CV_AI_API_KEY`), with Google Search grounding so
+  the brief can cite current sources.
+  - The monthly cap is counted atomically on the server, like `CV_DRAFT_DAILY_CAP`.
+  - `FINANCE_AI=off` is the kill switch.
+  - The brief's prompt carries amounts only: no names, clients, employer or notes.
+- **Client payments** come from the quotes and invoices the site already holds (Cosmos
+  `portfolio`). They are read on the server only; nothing new is stored there.
+- **Admin-only:** the existing `/api/finance*` route rule (admin role) covers any new action.
+- **Design:** the project's tokens and components only; WCAG 2.2 AA; 44px targets; checked at
+  390, 768, 1280 and 1440 in light and dark.
+
+## Approaches
+
+- **A. Grow the existing Finance tab (chosen).**
+  - Adds a salary profile, expected client payments, the payday plan, the brief and cedi rates to
+    the funds, budget, spending and Expected features she already uses.
+  - **Why:** her rent fund and records carry over, and it works within days, not weeks.
+  - **Cost:** it lives inside the portfolio admin until a phone app is built.
+- **B. A separate finance app.**
+  - **Rejected:** a second deployment, sign-in and data move before it does anything for her.
+- **Off-the-shelf budgeting app.**
+  - **Rejected:** it wouldn't know her client payments, Ghana's options or her rent cycle.
+
+## What the owner decided
+
+| Decision                               | Choice                                                                                                                                                                                   |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Money the plan is built from           | Salary plus expected client payments                                                                                                                                                     |
+| West Africa Wander's GH₵ 8,000 balance | Goes entirely to rent (renewal in February, GH₵ 10,800)                                                                                                                                  |
+| Client payments not pointed at a goal  | The app suggests a split                                                                                                                                                                 |
+| Transport and upkeep amounts           | Suggested from the spending she records                                                                                                                                                  |
+| Investing horizon                      | A mix: a short-term pot and a long-term pot                                                                                                                                              |
+| How the AI is used                     | A payday brief, once a month                                                                                                                                                             |
+| Forex                                  | Learning and following the cedi rates; no trading                                                                                                                                        |
+| Approach                               | A, grow the Finance tab                                                                                                                                                                  |
+| Savings before investing               | 20% of salary each payday until the emergency fund holds 3 months of living costs (rent share, transport and upkeep), then that 20% goes to investing. Both figures editable in settings |
+| What the AI may see                    | Amounts only (salary, pot sizes, rent status); never her name, employer, clients or quote details                                                                                        |
+
+## Left to the builder (mark each call as such)
+
+- How the payday plan is stored. One plan per month, like `budget`, extended or alongside it.
+- The suggested split for unassigned client money, and the default share between the two
+  investment pots. These are starting percentages she can edit, shown in settings.
+- How many months of spending the averages use (proposal: the last 3, ignoring months with no
+  records).
+- The exchange-rate source: a free, keyless daily source, or the Bank of Ghana's published rate
+  if it can be read reliably. Rates are cached once a day.
+- The brief's format and storage (kept per month, read-only once written), and the monthly cap
+  (proposal: 3 briefs a month, the automatic one plus two by hand).
+- How the brief runs on payday: the existing daily GitHub workflow (`CRON_SECRET`) calls a new
+  finance step that writes the brief when today is her payday and this month's brief doesn't
+  exist yet.
+- The redesign of the existing Finance views for phones, within the design system.
+
+## Builder's calls from the design review (2026-12-06, for her review)
+
+- **Client payments.**
+  - They are imported into the existing Expected list. There is one list, and each imported
+    entry keeps a link to its quote stage or invoice, so it is never added twice.
+  - An entry she already typed by hand can be linked to its stage instead of duplicated.
+  - Invoices raised for a quote stage are the same money as that stage, so only standalone
+    invoices are imported separately.
+  - When the site records a payment (Paystack or Mark paid), the entry shows "Paid. Confirm
+    received" and she confirms with one tap. Nothing is put into a fund until she confirms.
+- **Dates.**
+  - A stage that is due takes its due date.
+  - A stage with no date yet (a later stage not yet due) is listed but doesn't count in the plan
+    until she gives it an expected date or it falls due.
+  - West Africa Wander's balance is already due (since 29 Nov 2026), so it counts, and it shows
+    as at risk if still unpaid as the renewal nears.
+- **USD quotes.** Planned in cedis at the day's cached rate, marked as converted. When received,
+  she records the cedis that actually arrived.
+- **Licensed institutions only.** The code keeps a list of allowed institutions, seeded from the
+  published lists of the Bank of Ghana, SEC Ghana, NPRA and Ghana Stock Exchange, each with its
+  official link. The brief only names institutions on the list and drops anything else.
+  - The list's date is shown in settings, and she can add to it.
+  - It is a starting list for her review, not legal confirmation of anyone's licence.
+- **Rent after renewal.** The rent goal is the existing `rent` fund, using its `targetMinor` and
+  `targetDate`. Once the renewal is paid, the target date moves a year ahead with the same amount,
+  and the app asks her to confirm the new amount, since rent can rise.
+
+## Decided while building PR 1 (for her review)
+
+- **Late client money still counts toward rent.** West Africa Wander's balance (due since 29 Nov)
+  stays in the rent plan, but the rent card says "Rent is at risk", names the late payment, and
+  shows what each payday would need if it never comes.
+- **The plan shows the next payday:** this month's until it has passed, then next month's.
+- **A rent renewal date that has passed** asks for the next date on the rent fund, instead of
+  asking for the whole rent at once. Rolling the date forward by itself comes in PR 2.
+- **Defaults she can change in Plan settings:** payday 25, savings 20%, emergency fund 3 months,
+  investing split 50/50 between the short-term and long-term pots, the "Transport" spending
+  category for transport (every other category counts as upkeep).
+- **Averages:** the last 3 months with any spending before the payday's month; with fewer than 2,
+  the rough figures from settings, marked "starting figure".
+- **When the salary doesn't cover the lines,** savings shrinks first, then upkeep, then transport;
+  rent is never cut, and the shortfall is shown.
+- **A fund used in Plan settings** can't be deleted (it can still be archived).

@@ -1,0 +1,423 @@
+// The payday plan: how the next salary is split (rent top-up, transport,
+// upkeep, savings, then the two investment pots), and whether rent is on
+// track for its renewal. Designed for a phone first; wider screens put the
+// rent card beside the split.
+import { useState } from "react";
+import type { PlanOverrides } from "@/types/finance";
+import { financeApi } from "@/services/api/finance";
+import { today as todayOf } from "@/utils/finance/ledger";
+import {
+  nextPaydayMonth,
+  paydayOn,
+  paydayPlan,
+  type PlanLine,
+  type RentStatus,
+} from "@/utils/finance/plan";
+import { ProfileForm } from "./ProfileForm";
+import type { FinanceState } from "./useFinance";
+import {
+  Button,
+  Card,
+  FormError,
+  MoneyField,
+  ProgressBar,
+  cedis,
+  inputToMinor,
+  minorToInput,
+  muted,
+  strong,
+  useFocusAfterRender,
+  useFocusFirstField,
+} from "./ui";
+
+/** "2026-12-25" → "25 Dec 2026"; `year: false` → "25 Dec". */
+function dayLabel(date: string, { year = true } = {}): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(year ? { year: "numeric" } : {}),
+    timeZone: "UTC",
+  });
+}
+
+const OVERRIDE_KEY: Partial<Record<PlanLine["key"], keyof PlanOverrides>> = {
+  rent: "rentMinor",
+  transport: "transportMinor",
+  upkeep: "upkeepMinor",
+  savings: "savingsMinor",
+};
+
+const changeButtonId = (key: string) => `plan-change-${key}`;
+
+const failedTone = {
+  background: "var(--status-failed-bg)",
+  color: "var(--status-failed-text)",
+  borderColor: "var(--status-failed-border)",
+};
+
+function LineForm({
+  line,
+  month,
+  overrides,
+  state,
+  onDone,
+}: {
+  line: PlanLine;
+  month: string;
+  overrides: PlanOverrides;
+  state: FinanceState;
+  onDone: () => void;
+}) {
+  const field = OVERRIDE_KEY[line.key]!;
+  // A changed line that was cut to fit opens on the amount she set, so
+  // saving it again doesn't quietly lower her change.
+  const [amount, setAmount] = useState(minorToInput(overrides[field] ?? line.amountMinor));
+  const [error, setError] = useState<string | null>(null);
+  const [amountError, setAmountError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const formRef = useFocusFirstField<HTMLFormElement>();
+
+  async function save(next: PlanOverrides, message: string) {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    setAmountError(null);
+    try {
+      await state.mutate((version) =>
+        financeApi.savePlanMonth({ month, overrides: next }, version),
+      );
+      state.announce(message);
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save the change.");
+      setSaving(false);
+    }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const amountMinor = inputToMinor(amount);
+    if (amountMinor === null) {
+      setAmountError("Amounts must be numbers like 400 or 1,200.50.");
+      formRef.current?.querySelector("input")?.focus();
+      return;
+    }
+    void save({ ...overrides, [field]: amountMinor }, `${line.label} set to ${cedis(amountMinor)}`);
+  }
+
+  function backToSuggested() {
+    const next = { ...overrides };
+    delete next[field];
+    void save(next, `${line.label} back to the suggested ${cedis(line.suggestedMinor)}`);
+  }
+
+  return (
+    <form
+      ref={formRef}
+      onSubmit={submit}
+      className="mt-2 space-y-3"
+      aria-label={`Change ${line.label}`}
+    >
+      <MoneyField
+        label={`${line.label} this payday (GH₵)`}
+        value={amount}
+        onChange={setAmount}
+        hint={`Suggested: ${cedis(line.suggestedMinor)}`}
+        error={amountError}
+      />
+      <FormError message={error} />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" disabled={saving}>
+          {saving ? "Saving…" : "Save"}
+        </Button>
+        {line.overridden && (
+          <Button onClick={backToSuggested} disabled={saving}>
+            Back to suggested
+          </Button>
+        )}
+        <Button onClick={onDone}>Cancel</Button>
+      </div>
+    </form>
+  );
+}
+
+function LineRow({
+  line,
+  note,
+  editable,
+  open,
+  onToggle,
+  children,
+}: {
+  line: PlanLine;
+  note?: string;
+  editable: boolean;
+  open: boolean;
+  onToggle: () => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <li className="py-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-medium" style={strong}>
+            {line.label}
+          </p>
+          {(note || line.overridden || line.reducedFromMinor !== null) && (
+            <p className="text-xs" style={muted}>
+              {[
+                note,
+                line.overridden && `changed; suggested ${cedis(line.suggestedMinor)}`,
+                line.reducedFromMinor !== null &&
+                  `cut from ${cedis(line.reducedFromMinor)} to fit the salary`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="font-semibold tabular-nums" style={strong}>
+            {cedis(line.amountMinor)}
+          </span>
+          {/* The same width on every row, so the amounts line up. */}
+          <div className="flex w-[4.5rem] justify-end">
+            {editable && !open && (
+              <Button
+                id={changeButtonId(line.key)}
+                variant="quiet"
+                onClick={onToggle}
+                label={`Change ${line.label}`}
+              >
+                Change
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+      {children}
+    </li>
+  );
+}
+
+function RentCard({ rent, lineShortMinor }: { rent: RentStatus | null; lineShortMinor: number }) {
+  if (!rent)
+    return (
+      <Card title="Rent">
+        <p className="text-sm" style={muted}>
+          Choose your rent fund in Plan settings to track the renewal.
+        </p>
+      </Card>
+    );
+  if (rent.needsSetup)
+    return (
+      <Card title="Rent">
+        <p className="text-sm" style={muted}>
+          {/* With both a target and a date, setup is needed only because the date has passed. */}
+          {rent.renewsOn && rent.targetMinor > 0
+            ? `The renewal date (${dayLabel(rent.renewsOn)}) has passed. Set the next one on the rent fund in Funds.`
+            : "Give the rent fund a target and a renewal date in Funds."}
+        </p>
+      </Card>
+    );
+  const covered = rent.balanceMinor + rent.countedExpectedMinor;
+  const lateTotal = rent.late.reduce((a, e) => a + e.amountMinor, 0);
+  return (
+    <Card title="Rent">
+      <div className="space-y-3">
+        <p className="text-sm" style={muted}>
+          <span className="font-semibold" style={strong}>
+            {cedis(rent.targetMinor)}
+          </span>{" "}
+          renews on {dayLabel(rent.renewsOn!)}
+        </p>
+        <ProgressBar
+          value={rent.targetMinor ? covered / rent.targetMinor : 0}
+          label="Rent covered so far, counting expected money"
+        />
+        <dl className="grid grid-cols-2 gap-2 text-sm">
+          <dt style={muted}>Saved</dt>
+          <dd className="text-right tabular-nums" style={strong}>
+            {cedis(rent.balanceMinor)}
+          </dd>
+          <dt style={muted}>Expected</dt>
+          <dd className="text-right tabular-nums" style={strong}>
+            {cedis(rent.countedExpectedMinor)}
+          </dd>
+          <dt style={muted}>Still needed</dt>
+          <dd className="text-right tabular-nums" style={strong}>
+            {cedis(rent.stillNeededMinor)}
+          </dd>
+        </dl>
+        {rent.stillNeededMinor === 0 ? (
+          <p className="text-sm font-semibold" style={strong}>
+            {rent.late.length > 0 ? "Covered if the late money arrives." : "Rent is covered."}
+          </p>
+        ) : rent.paydaysLeft > 0 ? (
+          <p className="text-sm font-semibold" style={strong}>
+            {cedis(rent.perPaydayMinor)} from each of the next {rent.paydaysLeft}{" "}
+            {rent.paydaysLeft === 1 ? "payday" : "paydays"}
+          </p>
+        ) : (
+          <p className="text-sm font-semibold" style={strong}>
+            {cedis(rent.stillNeededMinor)} is needed now: no payday is left before renewal.
+          </p>
+        )}
+        {rent.atRisk && (
+          <div className="space-y-1 rounded-lg border p-3 text-sm" style={failedTone}>
+            <p className="font-semibold">Rent is at risk.</p>
+            {rent.late.map((e) => (
+              <p key={e.id}>
+                {e.source} ({cedis(e.amountMinor)}) was due {dayLabel(e.expectedDate)} and
+                hasn&apos;t arrived.
+              </p>
+            ))}
+            {lateTotal > 0 && (
+              <p>
+                {cedis(rent.perPaydayWithoutLateMinor)}{" "}
+                {rent.paydaysLeft > 0 ? "from each payday" : "is needed now"} if{" "}
+                {rent.late.length === 1 ? "it doesn't" : "they don't"} come.
+              </p>
+            )}
+            {lineShortMinor > 0 && (
+              <p>This payday&apos;s rent top-up is {cedis(lineShortMinor)} less than rent needs.</p>
+            )}
+            {lateTotal === 0 && lineShortMinor === 0 && rent.paydaysLeft > 0 && (
+              <p>The top-up is more than your salary leaves after transport and upkeep.</p>
+            )}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+export function PlanView({ state }: { state: FinanceState }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [editing, setEditing] = useState<PlanLine["key"] | null>(null);
+  const focusAfter = useFocusAfterRender();
+  const profile = state.data.profile;
+
+  if (!profile)
+    return (
+      <Card title="Set up your payday plan">
+        <p className="mb-4 text-sm" style={muted}>
+          Tell the plan what you earn and when. It splits each salary into rent, transport, upkeep,
+          savings and investing, and keeps an eye on your rent renewal.
+        </p>
+        <ProfileForm
+          state={state}
+          onSaved={() =>
+            focusAfter(() => document.querySelector<HTMLElement>("[data-finance-view]"))
+          }
+        />
+      </Card>
+    );
+
+  const today = todayOf();
+  const month = nextPaydayMonth(profile, today);
+  const plan = paydayPlan(state.data, profile, month, today);
+  const overrides = state.data.plans.find((p) => p.month === month)?.overrides ?? {};
+  const starting = plan.basedOnMonths < 2 ? "starting figure" : undefined;
+  const fixed = plan.lines.filter((l) => l.key in OVERRIDE_KEY);
+  const pots = plan.lines.filter((l) => !(l.key in OVERRIDE_KEY));
+
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    focusAfter(() => document.getElementById("plan-settings-toggle"));
+  };
+
+  const closeLine = (key: PlanLine["key"]) => {
+    setEditing(null);
+    focusAfter(() => document.getElementById(changeButtonId(key)));
+  };
+
+  const savingsNote =
+    plan.emergency.targetMinor > 0
+      ? plan.emergency.balanceMinor >= plan.emergency.targetMinor
+        ? "emergency fund full; this goes to investing"
+        : `emergency fund ${cedis(plan.emergency.balanceMinor)} of ${cedis(plan.emergency.targetMinor)}`
+      : undefined;
+
+  const row = (line: PlanLine, note?: string) => (
+    <LineRow
+      key={line.key}
+      line={line}
+      note={note}
+      editable={line.key in OVERRIDE_KEY}
+      open={editing === line.key}
+      onToggle={() => setEditing(line.key)}
+    >
+      {editing === line.key && (
+        <LineForm
+          line={line}
+          month={month}
+          overrides={overrides}
+          state={state}
+          onDone={() => closeLine(line.key)}
+        />
+      )}
+    </LineRow>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr] lg:items-start">
+        <Card
+          title={`Payday · ${dayLabel(paydayOn(profile, month), { year: false })}`}
+          action={
+            <span className="text-sm tabular-nums" style={muted}>
+              Salary{" "}
+              <span className="font-semibold" style={strong}>
+                {cedis(plan.salaryMinor)}
+              </span>
+            </span>
+          }
+        >
+          <ul className="divide-y divide-[var(--border-subtle)]">
+            {fixed.map((l) =>
+              row(
+                l,
+                l.key === "transport" || l.key === "upkeep"
+                  ? starting
+                  : l.key === "savings"
+                    ? savingsNote
+                    : undefined,
+              ),
+            )}
+          </ul>
+          <h3 className="mt-3 text-xs font-semibold uppercase tracking-wide" style={muted}>
+            Invest
+          </h3>
+          <ul className="divide-y divide-[var(--border-subtle)]">
+            {pots.map((l) =>
+              row(
+                l,
+                l.key === "shortTerm"
+                  ? "money you may need within about 2 years"
+                  : "5 years or more",
+              ),
+            )}
+          </ul>
+          {plan.shortfallMinor > 0 && (
+            <p className="mt-3 rounded-lg border p-3 text-sm font-semibold" style={failedTone}>
+              This salary is {cedis(plan.shortfallMinor)} short of rent, transport and upkeep.
+            </p>
+          )}
+        </Card>
+        <RentCard rent={plan.rent} lineShortMinor={plan.rentLineShortMinor} />
+      </div>
+      {settingsOpen ? (
+        <Card title="Plan settings">
+          <ProfileForm state={state} onSaved={closeSettings} onCancel={closeSettings} />
+        </Card>
+      ) : (
+        <div className="w-fit">
+          <Button id="plan-settings-toggle" onClick={() => setSettingsOpen(true)}>
+            Plan settings
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

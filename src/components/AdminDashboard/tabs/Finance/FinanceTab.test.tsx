@@ -68,6 +68,8 @@ const data: FinanceData = {
     txn("t3", "deposit", 30000, "g"),
   ],
   budgets: [],
+  profile: null,
+  plans: [],
   expected: [
     {
       ...stamp,
@@ -93,6 +95,13 @@ function renderTab() {
   );
 }
 
+/** The tab opens on Plan; these tests are about Overview. */
+async function renderOverview() {
+  const result = renderTab();
+  await userEvent.click(await screen.findByRole("button", { name: "Overview" }));
+  return result;
+}
+
 describe("FinanceTab", () => {
   beforeAll(() => {
     // Recharts' ResponsiveContainer needs it; jsdom has none.
@@ -112,7 +121,7 @@ describe("FinanceTab", () => {
   });
 
   it("keeps wealth apart from money reserved for spending, and leaves expected money out", async () => {
-    renderTab();
+    await renderOverview();
     const wealth = await screen.findByRole("region", { name: "Wealth being built" });
     expect(within(wealth).getByText("House Fund")).toBeInTheDocument();
     expect(within(wealth).queryByText("New laptop")).toBeNull();
@@ -133,7 +142,7 @@ describe("FinanceTab", () => {
   });
 
   it("only asks for a budget when there isn't one for the month", async () => {
-    const { unmount } = renderTab();
+    const { unmount } = await renderOverview();
     expect(await screen.findByText("Set a budget to see the plan")).toBeInTheDocument();
     unmount();
 
@@ -150,7 +159,7 @@ describe("FinanceTab", () => {
         },
       ],
     });
-    renderTab();
+    await renderOverview();
     expect(await screen.findByText("Your budget saves nothing into wealth")).toBeInTheDocument();
     expect(screen.queryByText("Set a budget to see the plan")).toBeNull();
   });
@@ -687,7 +696,7 @@ describe("FinanceTab", () => {
   });
 
   it("keeps focus on Refresh while it reloads and ignores repeat presses", async () => {
-    renderTab();
+    await renderOverview();
     await screen.findByRole("region", { name: "Wealth being built" });
     let finish!: () => void;
     list.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve(data))));
