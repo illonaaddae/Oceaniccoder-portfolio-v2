@@ -86,6 +86,7 @@ describe("normalisePath", () => {
     "/Q/ABC",
     "/pay/x",
     "/receipt/y",
+    "/plan/q1",
     "/admin",
     "/admin/dashboard",
     "/dashboard",

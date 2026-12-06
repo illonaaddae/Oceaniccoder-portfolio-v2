@@ -1,0 +1,277 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import QuoteShell, { QuoteCard, QuoteError, QuoteLoading } from "@/components/Quote/QuoteShell";
+import { LockedDocument } from "@/components/Access/DocumentAccessGate";
+import { openPaystack, type CheckoutAttempt } from "@/components/Quote/paystackCheckout";
+import { planAccessTarget } from "@/services/api/access";
+import { isLockedError, QuoteApiError } from "@/services/api/quotes";
+import {
+  cancelPlan,
+  checkPlanPayment,
+  choosePlan,
+  fetchPlanPage,
+  payPlan,
+  type PlanChoice,
+  type PlanPage,
+  type PlanPaymentState,
+  type PlanRef,
+} from "@/services/api/maintenancePlan";
+import PlanChooser from "./PlanChooser";
+import PlanStatus, { type PayRequest } from "./PlanStatus";
+
+const POLL_MS = 4000;
+const POLL_TRIES = 75; // 5 minutes
+
+type Load =
+  | { kind: "loading" }
+  | { kind: "ok"; page: PlanPage }
+  | { kind: "locked" }
+  | { kind: "inactive"; message: string }
+  | { kind: "error"; message: string };
+
+const PAYMENT_WORDS: Record<PlanPaymentState | "checking" | "slow", string> = {
+  checking: "Checking your payment…",
+  paid: "Payment received. Your plan is active.",
+  pending: "Checking your payment…",
+  failed: "The payment didn't go through, so nothing was charged. You can try again.",
+  duplicate: "This period was already paid, so this payment will be refunded. I'll be in touch.",
+  slow: "We haven't seen the payment yet. If you were charged, it will show here within a few minutes.",
+};
+
+const OPEN = ["scheduled", "active"];
+
+/**
+ * /plan/:quoteId?s= — the client chooses a maintenance plan and pays its
+ * first period. Behind the quote's emailed code; ?preview=admin shows it to
+ * the owner without acting.
+ */
+export default function MaintenancePlanPage() {
+  const { quoteId = "" } = useParams();
+  const [params] = useSearchParams();
+  const s = params.get("s") || "";
+  const admin = params.get("preview") === "admin";
+  const ref: PlanRef = useMemo(() => ({ id: quoteId, s }), [quoteId, s]);
+  const target = useMemo(() => planAccessTarget(ref), [ref]);
+  const [load, setLoad] = useState<Load>({ kind: "loading" });
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [payment, setPayment] = useState<keyof typeof PAYMENT_WORDS | null>(null);
+  const [checkRef, setCheckRef] = useState<string | null>(params.get("reference"));
+  const attemptRef = useRef<CheckoutAttempt | null>(null);
+
+  const reload = useCallback(async () => {
+    try {
+      setLoad({ kind: "ok", page: await fetchPlanPage(ref, { admin }) });
+    } catch (err) {
+      if (isLockedError(err)) setLoad({ kind: "locked" });
+      else if (err instanceof QuoteApiError && err.inactive)
+        setLoad({ kind: "inactive", message: err.message });
+      else
+        setLoad({
+          kind: "error",
+          message: err instanceof Error ? err.message : "We couldn't load your plan.",
+        });
+    }
+  }, [ref, admin]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  useEffect(
+    () => () => {
+      if (attemptRef.current) attemptRef.current.stopped = true;
+    },
+    [],
+  );
+
+  // Back from Paystack (or its window said paid): watch the payment settle.
+  useEffect(() => {
+    if (!checkRef) return;
+    let stopped = false;
+    setPayment("checking");
+    const poll = async (tries: number): Promise<void> => {
+      const result = await checkPlanPayment(ref, checkRef).catch(() => null);
+      if (stopped) return;
+      const state = result ? result.state : "pending";
+      if (state !== "pending") {
+        setPayment(state);
+        if (state === "paid") void reload();
+        return;
+      }
+      if (tries >= POLL_TRIES) {
+        setPayment("slow");
+        return;
+      }
+      await new Promise((r) => setTimeout(r, POLL_MS));
+      if (!stopped) return poll(tries + 1);
+    };
+    void poll(1);
+    return () => {
+      stopped = true;
+    };
+  }, [checkRef, ref, reload]);
+
+  const fail = (err: unknown, fallback: string) => {
+    setBusy(false);
+    if (isLockedError(err)) {
+      setLoad({ kind: "locked" });
+      return;
+    }
+    setProblem(err instanceof Error ? err.message : fallback);
+  };
+
+  const choose = async (choice: PlanChoice) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await choosePlan(ref, choice);
+      await reload();
+      setBusy(false);
+    } catch (err) {
+      fail(err, "We couldn't start your plan.");
+    }
+  };
+
+  const pay = async (req: PayRequest) => {
+    setBusy(true);
+    setProblem(null);
+    if (attemptRef.current) attemptRef.current.stopped = true;
+    const attempt: CheckoutAttempt = { stopped: false };
+    attemptRef.current = attempt;
+    let started: Awaited<ReturnType<typeof payPlan>>;
+    try {
+      started = await payPlan(ref, req);
+    } catch (err) {
+      if (!attempt.stopped) fail(err, "We couldn't start the payment.");
+      return;
+    }
+    await openPaystack(started, attempt, {
+      onSlow: () => undefined,
+      onPaid: () => {
+        setBusy(false);
+        setCheckRef(started.reference);
+      },
+      onCancel: () => {
+        setBusy(false);
+        setProblem(
+          "Payment window closed. Nothing was charged. You can try again when you're ready.",
+        );
+      },
+      onError: () => {
+        setBusy(false);
+        setProblem("The payment window had a problem. Please try again.");
+      },
+      isPaid: async () => {
+        const result = await checkPlanPayment(ref, started.reference).catch(() => null);
+        return Boolean(result && result.state === "paid");
+      },
+    });
+  };
+
+  const cancel = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await cancelPlan(ref);
+      await reload();
+      setBusy(false);
+    } catch (err) {
+      fail(err, "We couldn't cancel your plan.");
+    }
+  };
+
+  if (load.kind === "loading")
+    return (
+      <QuoteShell title="Maintenance plan" width="narrow">
+        <QuoteLoading label="Loading your plan…" />
+      </QuoteShell>
+    );
+  if (load.kind === "locked")
+    return (
+      <QuoteShell title="Open your plan" width="narrow">
+        <LockedDocument target={target} onUnlocked={reload} onRetry={reload} admin={admin} />
+      </QuoteShell>
+    );
+  if (load.kind === "inactive")
+    return (
+      <QuoteShell title="Maintenance plan" width="narrow">
+        <QuoteError title="This link is no longer active" message={load.message} />
+      </QuoteShell>
+    );
+  if (load.kind === "error")
+    return (
+      <QuoteShell title="Maintenance plan" width="narrow">
+        <QuoteError message={load.message} onRetry={reload} />
+      </QuoteShell>
+    );
+
+  const { page } = load;
+  const plan = page.plan && OPEN.includes(page.plan.status) ? page.plan : null;
+  const paused = page.billing === "off";
+
+  return (
+    <QuoteShell title="Maintenance plan" width="narrow">
+      <QuoteCard>
+        <div className="space-y-6">
+          <header className="space-y-1">
+            <h1 className="text-2xl font-bold text-[var(--text-primary)]">
+              {plan ? "Your maintenance plan" : "Choose a maintenance plan"}
+            </h1>
+            <p className="text-sm text-[var(--text-secondary)]">
+              {page.title} · {page.quoteNumber}
+            </p>
+          </header>
+
+          {admin && (
+            <p className="rounded-xl p-3 text-sm bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
+              Preview only: the client chooses, pays and cancels here.
+            </p>
+          )}
+          {paused && (
+            <p
+              role="status"
+              className="rounded-xl p-3 text-sm bg-[var(--bg-tertiary)] text-[var(--text-primary)]"
+            >
+              Plan sign-ups and payments are paused right now. Please check back later.
+            </p>
+          )}
+          <div aria-live="polite" className="empty:hidden">
+            {payment && (
+              <p className="rounded-xl p-3 font-semibold bg-[var(--bg-tertiary)] text-[var(--text-primary)]">
+                {PAYMENT_WORDS[payment]}
+              </p>
+            )}
+          </div>
+          {page.plan && page.plan.status === "cancelled" && !plan && (
+            <p className="text-[var(--text-secondary)]">
+              Your previous plan is cancelled. You can choose a plan again.
+            </p>
+          )}
+
+          {plan ? (
+            <PlanStatus
+              page={page}
+              plan={plan}
+              busy={busy}
+              payDisabled={admin || paused}
+              preview={admin}
+              onPay={pay}
+              onCancel={cancel}
+            />
+          ) : paused ? null : (
+            <PlanChooser page={page} busy={busy} disabled={admin} onChoose={choose} />
+          )}
+
+          <div aria-live="assertive" className="empty:hidden">
+            {problem && (
+              <p role="alert" className="font-semibold text-[var(--status-failed-text)]">
+                {problem}
+              </p>
+            )}
+          </div>
+        </div>
+      </QuoteCard>
+    </QuoteShell>
+  );
+}

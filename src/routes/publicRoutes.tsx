@@ -25,6 +25,7 @@ import {
   PaidPage,
   StageInvoicePage,
   ReceiptPage,
+  MaintenancePlanPage,
 } from "./lazyComponents";
 
 const Fallback = () => <LoadingSpinner />;
@@ -169,6 +170,14 @@ const publicRoutes = (
       element={
         <React.Suspense fallback={<QuoteRouteFallback />}>
           <QuotePage />
+        </React.Suspense>
+      }
+    />
+    <Route
+      path="/plan/:quoteId"
+      element={
+        <React.Suspense fallback={<QuoteRouteFallback />}>
+          <MaintenancePlanPage />
         </React.Suspense>
       }
     />

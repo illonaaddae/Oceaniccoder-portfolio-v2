@@ -48,6 +48,10 @@ const StageInvoicePage = lazyWithReload(
   () => import("@/components/Quote/StageInvoicePage"),
 );
 const ReceiptPage = lazyWithReload("ReceiptPage", () => import("@/components/Quote/ReceiptPage"));
+const MaintenancePlanPage = lazyWithReload(
+  "MaintenancePlanPage",
+  () => import("@/components/MaintenancePlan/MaintenancePlanPage"),
+);
 
 /**
  * Route chunks worth warming on idle, so an open tab already holds them in the
@@ -97,4 +101,5 @@ export {
   PaidPage,
   StageInvoicePage,
   ReceiptPage,
+  MaintenancePlanPage,
 };
