@@ -243,6 +243,81 @@ function publicPlan(plan) {
   return shown;
 }
 
+/**
+ * The plan after a cancel, by the client or the owner. A paid-up plan runs
+ * to the end of its period; one with nothing paid, or a missed period, ends
+ * now. Either way the saved card is forgotten.
+ */
+function cancelledPlan(p, nowIso) {
+  return p.status === "active" && p.periodsPaid > 0
+    ? { ...p, cancelAt: p.paidThrough, cardAuth: null }
+    : { ...p, status: "cancelled", cancelledAt: nowIso, cardAuth: null };
+}
+
+/** MAINTENANCE_BILLING as the admin tab shows it: "on", "off" or "invalid". */
+function billingState(env = process.env) {
+  try {
+    return billingEnabled(env, () => {}) ? "on" : "off";
+  } catch {
+    return "invalid";
+  }
+}
+
+const PERIOD_WORD = { month: "monthly", year: "yearly" };
+const METHOD_WORD = { card: "card", invoice: "invoice" };
+
+/**
+ * What happened to a plan, newest first, from its own dates and its payment
+ * rows (there is no separate event log). Reminders show only for the
+ * current missed period: paying clears them.
+ */
+function planEvents(plan, payments = []) {
+  const events = [];
+  const add = (at, text) => {
+    if (at) events.push({ at, text });
+  };
+  add(
+    plan.createdAt,
+    `Chose ${plan.name}, ${PERIOD_WORD[plan.period] || plan.period}, ${METHOD_WORD[plan.method] || plan.method}`,
+  );
+  add(plan.startedAt, "Plan started");
+  add(plan.methodChangedAt, `Switched to ${METHOD_WORD[plan.method] || plan.method}`);
+  for (const p of payments) {
+    if (p.kind !== "maintenance" || p.planRecordId !== plan.id) continue;
+    const amount = formatMinor(p.amountMinor, p.currency);
+    const how = p.bankReference ? `${p.method}, ref ${p.bankReference}` : p.method;
+    if (p.status === "success") add(p.paidAt, `Paid ${amount} for period ${p.period} (${how})`);
+    else if (p.status === "failed")
+      add(
+        p.updatedAt || p.createdAt,
+        `Payment failed for period ${p.period}${p.note ? `: ${p.note}` : ""}`,
+      );
+    else if (p.status === "duplicate")
+      add(p.updatedAt || p.createdAt, `Duplicate payment for period ${p.period}: refund it`);
+  }
+  if (plan.dunning) {
+    const since = `${plan.dunning.since}T08:00:00.000Z`;
+    add(
+      since,
+      plan.dunning.period === 1
+        ? "First payment asked for"
+        : `Payment missed (period ${plan.dunning.period})`,
+    );
+    for (let i = 1; i <= plan.dunning.reminders; i++)
+      add(`${addDays(plan.dunning.since, REMINDER_DAYS[i - 1])}T08:00:00.000Z`, "Reminder sent");
+  }
+  add(plan.stoppedAt, "Stopped: unpaid for a week");
+  if (plan.cancelAt && plan.status !== "cancelled")
+    add(plan.cancelAt, `Cancelled: ends on ${plan.cancelAt}`);
+  add(plan.cancelledAt, "Ended");
+  // Newest first; at the same moment (a payment and the start it caused),
+  // the later-added event first.
+  return events
+    .map((e, i) => ({ ...e, i }))
+    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : b.i - a.i))
+    .map(({ at, text }) => ({ at, text }));
+}
+
 module.exports = {
   billingEnabled,
   isoDay,
@@ -264,6 +339,9 @@ module.exports = {
   cardExpired,
   autoReference,
   billingStep,
+  cancelledPlan,
+  billingState,
+  planEvents,
   OPEN_STATUSES,
   STOP_DAY,
 };

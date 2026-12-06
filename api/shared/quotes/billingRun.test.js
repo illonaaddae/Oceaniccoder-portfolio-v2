@@ -116,6 +116,44 @@ describe("runBilling: card renewals", () => {
     expect(t.charges).toHaveLength(1);
   });
 
+  it("doesn't charge a period the owner is recording as paid by hand", async () => {
+    const t = setup({ quotes: [quote(plan({ manualPeriod: 2 }))] });
+    await t.run();
+    expect(t.charges).toHaveLength(0);
+    expect((await t.stored()).charging || null).toBeNull();
+  });
+
+  it("starts a period the owner recorded by hand when that start failed, without charging", async () => {
+    const manual = {
+      id: "pay-m2",
+      kind: "maintenance",
+      manual: true,
+      quoteId: "q1",
+      quoteNumber: quote(plan()).quoteNumber,
+      planRecordId: "mp-1",
+      period: 2,
+      amountMinor: 40000,
+      currency: "GHS",
+      method: "bank",
+      status: "success",
+      paystackReference: "MANUAL-2",
+      paidAt: "2027-02-09T10:00:00.000Z",
+    };
+    const t = setup({ quotes: [quote(plan({ manualPeriod: 2 }))], payments: [manual] });
+    await t.run();
+    expect(t.charges).toHaveLength(0);
+    expect(await t.stored()).toMatchObject({ periodsPaid: 2, status: "active" });
+    expect(t.notify.planPaid).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears a mark left by a manual payment that was never written, so the plan is billed again", async () => {
+    const t = setup({ quotes: [quote(plan({ manualPeriod: 2 }))] });
+    await t.run();
+    expect((await t.stored()).manualPeriod ?? null).toBeNull();
+    await t.run();
+    expect(t.charges).toHaveLength(1);
+  });
+
   it("never charges twice when two runs start at once", async () => {
     const t = setup({ quotes: [quote(plan())] });
     await Promise.all([t.run(), t.run()]);

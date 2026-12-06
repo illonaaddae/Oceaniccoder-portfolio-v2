@@ -16,6 +16,7 @@ import BlogTab from "./tabs/BlogTab";
 import { TestimonialsTab } from "./tabs/TestimonialsTab";
 import EmailsTab from "./tabs/EmailsTab";
 import QuotesTab from "./tabs/Quotes/QuotesTab";
+import MaintenanceTab from "./tabs/Maintenance/MaintenanceTab";
 import { draftFromInquiry } from "./tabs/Quotes/draftFromInquiry";
 import { setPendingQuoteDraft, setPendingQuoteOpen } from "./tabs/Quotes/quoteHandoff";
 import type { TabContentProps } from "./TabContentProps";
@@ -125,6 +126,7 @@ export const TabContentExtra: React.FC<TabContentProps> = (props) => {
         />
       )}
       {activeTab === "quotes" && !isReadOnly && <QuotesTab theme={theme} />}
+      {activeTab === "maintenance" && !isReadOnly && <MaintenanceTab theme={theme} />}
       {activeTab === "emails" && !isReadOnly && <EmailsTab theme={theme} />}
       {activeTab === "invoices" && !isReadOnly && (
         <InvoicesTab

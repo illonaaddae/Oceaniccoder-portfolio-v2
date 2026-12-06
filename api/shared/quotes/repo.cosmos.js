@@ -166,6 +166,15 @@ function createCosmosQuoteRepo(db, { locks } = {}) {
       return newestFirst(rows).map(toQuote);
     },
 
+    // Every quote with a current or past maintenance plan (the admin tab).
+    async listPlanQuotes() {
+      const rows = await queryAll(
+        quotes,
+        "SELECT * FROM c WHERE (IS_DEFINED(c.maintenancePlan) AND NOT IS_NULL(c.maintenancePlan)) OR ARRAY_LENGTH(c.pastMaintenancePlans) > 0",
+      );
+      return newestFirst(rows).map(toQuote);
+    },
+
     async update(id, patch) {
       return toQuote(await mergeAndReplace(quotes, id, patch));
     },

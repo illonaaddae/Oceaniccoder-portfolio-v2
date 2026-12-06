@@ -19,6 +19,7 @@ export type TabType =
   | "analytics"
   | "storage"
   | "quotes"
+  | "maintenance"
   | "emails"
   | "finance"
   | "cv";

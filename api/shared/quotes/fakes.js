@@ -127,6 +127,12 @@ function createFakeRepo({ quotes = [], payments = [], invoices = [] } = {}) {
         )
         .map(toQuote);
     },
+    // Same filter as repo.cosmos.js: every quote with a plan, for the admin tab.
+    async listPlanQuotes() {
+      return newestFirst(q)
+        .filter((x) => x.maintenancePlan || (x.pastMaintenancePlans || []).length)
+        .map(toQuote);
+    },
     async updateWith(id, decide) {
       const current = q.get(id);
       if (!current) throw notFound();
