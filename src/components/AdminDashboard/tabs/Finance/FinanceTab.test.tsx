@@ -358,6 +358,62 @@ describe("FinanceTab", () => {
     );
   });
 
+  it("lets Other take a category name of the owner's own", async () => {
+    addTxn.mockResolvedValueOnce({ txn: txn("t9", "expense", 10000) });
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    await userEvent.click(screen.getByRole("button", { name: "Record a transaction" }));
+    const form = screen.getByRole("form", { name: "Record a transaction" });
+    await userEvent.click(within(form).getByRole("combobox", { name: /^Category/ }));
+    expect(screen.getByRole("option", { name: "Food & groceries" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("option", { name: "Other" }));
+    await userEvent.type(within(form).getByLabelText(/Name the category/), " Hair ");
+    await userEvent.type(within(form).getByLabelText(/Amount/), "100");
+    await userEvent.click(within(form).getByRole("button", { name: "Record" }));
+    await waitFor(() =>
+      expect(addTxn).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "expense", category: "Hair" }),
+      ),
+    );
+  });
+
+  it("files Other with no name typed as Other", async () => {
+    addTxn.mockResolvedValueOnce({ txn: txn("t9", "expense", 10000) });
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    await userEvent.click(screen.getByRole("button", { name: "Record a transaction" }));
+    const form = screen.getByRole("form", { name: "Record a transaction" });
+    expect(within(form).getByLabelText(/Name the category/)).toBeInTheDocument();
+    await userEvent.type(within(form).getByLabelText(/Amount/), "100");
+    await userEvent.click(within(form).getByRole("button", { name: "Record" }));
+    await waitFor(() =>
+      expect(addTxn).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "expense", category: "Other" }),
+      ),
+    );
+  });
+
+  it("shows each budget plan's months: up to the next plan, or onwards with no end", async () => {
+    const plan = (id: string, m: string) => ({
+      ...stamp,
+      id,
+      kind: "budget" as const,
+      month: m,
+      netIncomeMinor: 100000,
+      lines: [],
+    });
+    list.mockReset().mockResolvedValue({
+      ...data,
+      budgets: [plan("b2", "2027-02"), plan("b1", "2026-11"), plan("b3", "2027-03")],
+    });
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Budget" }));
+    const all = await screen.findByRole("region", { name: "All plans" });
+    expect(within(all).getByText("Nov 2026 to Jan 2027")).toBeInTheDocument();
+    expect(within(all).getByText("Feb 2027 only")).toBeInTheDocument();
+    expect(within(all).getByText("Mar 2027 onwards")).toBeInTheDocument();
+  });
+
   it("signs only what moves cash in the transactions list", async () => {
     list.mockReset().mockResolvedValue({
       ...data,
@@ -731,7 +787,9 @@ describe("FinanceTab", () => {
     const monthButton = screen
       .getAllByRole("button", { name: /^Plan starts in/ })
       .find((b) => b.getAttribute("aria-haspopup") === "dialog");
-    expect(monthButton).toHaveAccessibleDescription(/^It applies from this month/);
+    expect(monthButton).toHaveAccessibleDescription(
+      /^It repeats every month from here, with no end date/,
+    );
   });
 
   it("says so when the ledger can't load instead of showing zeros", async () => {
