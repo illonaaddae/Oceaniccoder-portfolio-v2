@@ -377,6 +377,36 @@ describe("FinanceTab", () => {
     );
   });
 
+  it("files a typed name that matches a listed category under that category's spelling", async () => {
+    addTxn.mockResolvedValueOnce({ txn: txn("t9", "expense", 10000) });
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    await userEvent.click(screen.getByRole("button", { name: "Record a transaction" }));
+    const form = screen.getByRole("form", { name: "Record a transaction" });
+    await userEvent.type(within(form).getByLabelText(/Name the category/), "  food & GROCERIES ");
+    await userEvent.type(within(form).getByLabelText(/Amount/), "100");
+    await userEvent.click(within(form).getByRole("button", { name: "Record" }));
+    await waitFor(() =>
+      expect(addTxn).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "expense", category: "Food & groceries" }),
+      ),
+    );
+  });
+
+  it("empties the typed category name when the kind of transaction changes", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    await userEvent.click(screen.getByRole("button", { name: "Record a transaction" }));
+    const form = screen.getByRole("form", { name: "Record a transaction" });
+    await userEvent.type(within(form).getByLabelText(/Name the category/), "Hair");
+    const kind = within(form).getByRole("combobox", { name: /What happened/ });
+    await userEvent.click(kind);
+    await userEvent.click(screen.getByRole("option", { name: "Money in" }));
+    await userEvent.click(kind);
+    await userEvent.click(screen.getByRole("option", { name: "Spending" }));
+    expect(within(form).getByLabelText(/Name the category/)).toHaveValue("");
+  });
+
   it("files Other with no name typed as Other", async () => {
     addTxn.mockResolvedValueOnce({ txn: txn("t9", "expense", 10000) });
     renderTab();

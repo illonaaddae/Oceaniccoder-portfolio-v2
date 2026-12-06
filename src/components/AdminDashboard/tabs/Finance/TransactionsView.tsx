@@ -114,6 +114,16 @@ export function defaultSpendCategory(budgets: Budget[], month: string): string {
   return activeBudget(budgets, month)?.lines.find((l) => !l.fundId)?.label ?? "Other";
 }
 
+/**
+ * The category a name typed under Other files as: a listed category's own
+ * spelling when it matches ignoring case and spaces, so totals don't split.
+ */
+export function ownCategoryName(typed: string, categories: string[]): string {
+  const name = typed.trim();
+  if (!name) return "Other";
+  return categories.find((c) => c.toLowerCase() === name.toLowerCase()) ?? name;
+}
+
 export function incomeCategoriesFor(txns: Txn[]): string[] {
   return categoryList(INCOME_CATEGORIES, usedBefore(txns, "income"));
 }
@@ -154,6 +164,7 @@ export function TxnForm({ state, onDone }: { state: FinanceState; onDone: () => 
 
   function changeType(next: TxnType) {
     setType(next);
+    setOwnCategory("");
     setCategory(next === "income" ? INCOME_CATEGORIES[0] : spendDefault);
     if (next === "fund_spend" && !spendable.some((f) => f.id === fundId))
       setFundId(spendable[0]?.id ?? "");
@@ -183,7 +194,7 @@ export function TxnForm({ state, onDone }: { state: FinanceState; onDone: () => 
             toFundId: type === "transfer" ? toFundId : "",
             category: HAS_CATEGORY.has(type)
               ? category === "Other"
-                ? ownCategory.trim() || "Other"
+                ? ownCategoryName(ownCategory, categories)
                 : category
               : type === "fund_spend"
                 ? (funds.find((f) => f.id === fundId)?.name ?? "")
