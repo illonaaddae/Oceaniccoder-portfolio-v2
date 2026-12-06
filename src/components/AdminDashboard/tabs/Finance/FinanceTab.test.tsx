@@ -687,6 +687,32 @@ describe("FinanceTab", () => {
     expect(sent.expectNew).toBeUndefined();
   });
 
+  it("refuses two spending lines that are the same category in a different case", async () => {
+    const plan = {
+      ...stamp,
+      id: "b1",
+      kind: "budget" as const,
+      month,
+      netIncomeMinor: 100000,
+      lines: [
+        { id: "l1", label: "Food", amountMinor: 5000, fundId: "" },
+        { id: "l2", label: "Bills", amountMinor: 3000, fundId: "" },
+      ],
+    };
+    list.mockReset().mockResolvedValue({ ...data, budgets: [plan] });
+    saveBudget.mockReset().mockResolvedValue({});
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Budget" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit this plan" }));
+    const second = screen.getByRole("textbox", { name: /^Line 2/ });
+    await userEvent.clear(second);
+    await userEvent.type(second, " food");
+    await userEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/same category/);
+    expect(second).toHaveFocus();
+    expect(saveBudget).not.toHaveBeenCalled();
+  });
+
   it("sends no opened-on time when a form creates a record", async () => {
     const plan = {
       ...stamp,

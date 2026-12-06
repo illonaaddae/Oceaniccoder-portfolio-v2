@@ -1,7 +1,13 @@
 import { useRef, useState } from "react";
 import type { Budget, BudgetLine } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
-import { activeBudget, addMonths, currentMonth, lineActual } from "@/utils/finance/ledger";
+import {
+  activeBudget,
+  addMonths,
+  categoryKey,
+  currentMonth,
+  lineActual,
+} from "@/utils/finance/ledger";
 import { useConfirm } from "../../ConfirmContext";
 import type { FinanceState } from "./useFinance";
 import {
@@ -109,6 +115,17 @@ function BudgetEditor({
       );
     const unnamed = lines.find((l) => !l.label.trim());
     if (unnamed) return refuse("Every line needs a name.", `line-${unnamed.id}-label`);
+    // Spending counts under a line by category ignoring case, so two such
+    // lines would both count the same money.
+    const spending = lines.filter((l) => !l.fundId);
+    const repeat = spending.find((l, i) =>
+      spending.slice(0, i).some((e) => categoryKey(e.label) === categoryKey(l.label)),
+    );
+    if (repeat)
+      return refuse(
+        `"${repeat.label.trim()}" is the same category as another line. Use one line for it.`,
+        `line-${repeat.id}-label`,
+      );
     const out: BudgetLine[] = lines.map((l, i) => ({
       id: l.id,
       label: l.label.trim(),
