@@ -49,6 +49,7 @@ const CLIENT_KEYS = [
   "clientEmail",
   "clientName",
   "contact",
+  "maintenancePlanPath",
   "currency",
   "discountMinor",
   "issuedAt",
@@ -492,6 +493,47 @@ describe("maintenance in the views", () => {
       sentAt: "2026-12-03T08:00:00.000Z",
     });
     expect(V.maintenanceOfferState(q, M.stageStates(q, []))).toBeNull();
+  });
+
+  describe("the plan link", () => {
+    const payments = [
+      { status: "success", stageId: "deposit", paidAt: "2026-10-02T00:00:00.000Z" },
+      { status: "success", stageId: "balance", paidAt: "2026-11-10T09:00:00.000Z" },
+    ];
+    const done = { ...q, payState: { due: { balance: "2026-11-01T00:00:00.000Z" } } };
+
+    it("is a signed /plan path and URL", () => {
+      expect(V.planPath("q1", "s")).toMatch(/^\/plan\/q1\?s=[A-Za-z0-9_-]{32}$/);
+      expect(V.planUrl("q1", "s", "https://example.test")).toBe(
+        `https://example.test${V.planPath("q1", "s")}`,
+      );
+      expect(() => V.planPath("q1", "")).toThrow();
+    });
+
+    it("is on the client view only once the project has launched", () => {
+      const launched = V.clientQuoteView(done, M.stageStates(done, payments), {
+        receiptSecret: "s",
+      });
+      expect(launched.maintenancePlanPath).toBe(V.planPath("q1", "s"));
+      expect(
+        V.clientQuoteView(q, M.stageStates(q, []), { receiptSecret: "s" }).maintenancePlanPath,
+      ).toBeNull();
+      expect(
+        V.clientQuoteView(done, M.stageStates(done, payments), {}).maintenancePlanPath,
+      ).toBeNull();
+    });
+
+    it("never shows a stored card authorization", () => {
+      const withPlan = {
+        ...done,
+        maintenancePlan: { id: "mp-1", cardAuth: { code: "AUTH_secret", signature: "SIG_x" } },
+      };
+      const client = V.clientQuoteView(withPlan, M.stageStates(withPlan, payments), {
+        receiptSecret: "s",
+      });
+      expect(JSON.stringify(client)).not.toContain("AUTH_secret");
+      expect(JSON.stringify(V.adminQuoteView(withPlan))).not.toContain("AUTH_secret");
+    });
   });
 
   it("builds the offer email view with formatted prices, lines and WhatsApp", () => {

@@ -44,6 +44,51 @@ describe.each(Object.entries(IMPLEMENTATIONS))("quote repo contract: %s", (_name
   });
 
   describe("quotes", () => {
+    describe("updateWith", () => {
+      const seeded = () => makeRepo({ quotes: [{ id: "q1", quoteNumber: "Q-2026-0001" }] });
+      const onlyOne = (q) => (q.maintenancePlan ? null : { maintenancePlan: { id: "mp-1" } });
+
+      it("applies the patch decide returns", async () => {
+        const repo = seeded();
+        const r = await repo.updateWith("q1", onlyOne);
+        expect(r.changed).toBe(true);
+        expect(r.quote.maintenancePlan).toEqual({ id: "mp-1" });
+        expect((await repo.get("q1")).maintenancePlan).toEqual({ id: "mp-1" });
+      });
+
+      it("writes nothing when decide returns null", async () => {
+        const repo = seeded();
+        const r = await repo.updateWith("q1", () => null);
+        expect(r.changed).toBe(false);
+        expect(r.quote.id).toBe("q1");
+        expect((await repo.get("q1")).maintenancePlan).toBeUndefined();
+      });
+
+      it("lets only one of two racing writers store a plan", async () => {
+        const repo = seeded();
+        let n = 0;
+        const decide = (q) => (q.maintenancePlan ? null : { maintenancePlan: { id: `mp-${++n}` } });
+        const results = await Promise.all([
+          repo.updateWith("q1", decide),
+          repo.updateWith("q1", decide),
+        ]);
+        expect(results.filter((r) => r.changed)).toHaveLength(1);
+        const stored = (await repo.get("q1")).maintenancePlan;
+        expect(results.find((r) => r.changed).quote.maintenancePlan).toEqual(stored);
+      });
+
+      it("keeps the plan through a later admin save", async () => {
+        const repo = seeded();
+        await repo.updateWith("q1", onlyOne);
+        await repo.update("q1", { title: "New title" });
+        expect((await repo.get("q1")).maintenancePlan).toEqual({ id: "mp-1" });
+      });
+
+      it("404s a missing quote", async () => {
+        await expect(seeded().updateWith("nope", onlyOne)).rejects.toMatchObject({ code: 404 });
+      });
+    });
+
     it("returns null for a missing quote", async () => {
       const repo = makeRepo();
       expect(await repo.get("nope")).toBeNull();

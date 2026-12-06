@@ -2,7 +2,7 @@
 // reaches the browser only if it is listed here.
 
 const M = require("./model");
-const { signReceipt } = require("../tokens");
+const { signReceipt, signPlan } = require("../tokens");
 const { money } = require("../email/ui");
 
 const METHOD_LABELS = {
@@ -74,6 +74,14 @@ function clientLink(base, token, path, linkCode) {
 function quoteLink(token, base = siteBase(), linkCode = null) {
   return clientLink(base, token, "", linkCode);
 }
+
+/** The plan page link; throws without a secret (a link that can't open is no use). */
+function planPath(quoteId, secret) {
+  if (!secret) throw new Error("RECEIPT_SIGNING_SECRET is not configured");
+  return `/plan/${encodeURIComponent(quoteId)}?s=${signPlan(quoteId, secret)}`;
+}
+
+const planUrl = (quoteId, secret, base = siteBase()) => `${base}${planPath(quoteId, secret)}`;
 
 function receiptPath(reference, secret) {
   if (!secret || !reference) return null;
@@ -205,6 +213,8 @@ function clientQuoteView(q, stages, { receiptSecret } = {}) {
       complete: summary.complete,
     },
     contact: { email: "hello@oceaniccoder.dev", whatsapp: process.env.CONTACT_WHATSAPP || "" },
+    maintenancePlanPath:
+      receiptSecret && M.maintenanceOffer(q, stages) ? planPath(q.id, receiptSecret) : null,
   };
 }
 
@@ -520,6 +530,8 @@ module.exports = {
   planSummary,
   quoteLink,
   receiptPath,
+  planPath,
+  planUrl,
   clientQuoteView,
   adminQuoteView,
   summarize,

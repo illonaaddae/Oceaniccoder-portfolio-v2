@@ -46,6 +46,11 @@ function verifyLink(purpose, value, sig, secret) {
 const signReceipt = (reference, secret) => signLink("receipt", reference, secret);
 const verifyReceipt = (reference, sig, secret) => verifyLink("receipt", reference, sig, secret);
 const signInvoice = (invoiceNumber, secret) => signLink("invoice", invoiceNumber, secret);
+// Plan page links (/plan/<quoteId>?s=): stable, so every plan email can link
+// to the page without rotating the quote token. The page still needs the
+// quote's emailed access code.
+const signPlan = (quoteId, secret) => signLink("plan", quoteId, secret);
+const verifyPlan = (quoteId, sig, secret) => verifyLink("plan", quoteId, sig, secret);
 const verifyInvoice = (invoiceNumber, sig, secret) =>
   verifyLink("invoice", invoiceNumber, sig, secret);
 
@@ -74,6 +79,8 @@ module.exports = {
   signReceipt,
   verifyReceipt,
   signInvoice,
+  signPlan,
+  verifyPlan,
   verifyInvoice,
   signVisitor,
   verifyVisitor,

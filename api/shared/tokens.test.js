@@ -49,6 +49,15 @@ describe("invoice signatures", () => {
     expect(() => T.signInvoice("INV-123456", "")).toThrow(/RECEIPT_SIGNING_SECRET/);
   });
 
+  it("signs plan links that verify only for that quote and secret", () => {
+    const sig = T.signPlan("q1", "secret");
+    expect(T.verifyPlan("q1", sig, "secret")).toBe(true);
+    expect(T.verifyPlan("q2", sig, "secret")).toBe(false);
+    expect(T.verifyPlan("q1", sig, "other")).toBe(false);
+    expect(T.verifyPlan("q1", T.signInvoice("q1", "secret"), "secret")).toBe(false);
+    expect(T.verifyPlan("q1", undefined, "secret")).toBe(false);
+  });
+
   it("keeps receipt and invoice signatures apart", () => {
     const value = "INV-123456";
     expect(T.verifyInvoice(value, T.signReceipt(value, "secret"), "secret")).toBe(false);

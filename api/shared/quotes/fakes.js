@@ -117,6 +117,15 @@ function createFakeRepo({ quotes = [], payments = [], invoices = [] } = {}) {
         .filter((x) => x.status === "accepted" && !x.maintenanceOfferSentAt)
         .map(toQuote);
     },
+    async updateWith(id, decide) {
+      const current = q.get(id);
+      if (!current) throw notFound();
+      const patch = decide(toQuote(current));
+      if (!patch) return { quote: toQuote(current), changed: false };
+      const doc = { ...current, ...cleanPatch(patch), updatedAt: now() };
+      q.set(id, doc);
+      return { quote: toQuote(doc), changed: true };
+    },
     async update(id, patch) {
       const current = q.get(id);
       if (!current) throw notFound();
