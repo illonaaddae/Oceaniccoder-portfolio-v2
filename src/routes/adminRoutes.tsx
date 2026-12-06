@@ -1,5 +1,5 @@
 import React from "react";
-import { Route } from "react-router-dom";
+import { Navigate, Route } from "react-router-dom";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import AdminLogin from "@/components/AdminLogin";
 import { AdminDashboard } from "./lazyComponents";
@@ -13,6 +13,7 @@ interface AdminRoutesProps {
 
 const adminRoutes = ({ isAdminLoggedIn, onAdminLogout }: AdminRoutesProps) => (
   <>
+    <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
     <Route
       path="/admin/dashboard"
       element={
