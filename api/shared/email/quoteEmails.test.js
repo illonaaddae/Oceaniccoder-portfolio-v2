@@ -129,6 +129,13 @@ describe("quote email templates", () => {
   describe("maintenanceOffer", () => {
     const { view } = SAMPLE_VIEWS.maintenanceOffer;
 
+    it("asks for a reply to start a plan when there is no plan link", () => {
+      const mail = T.maintenanceOffer({ ...view, planUrl: null });
+      expect(mail.html).not.toContain("Choose a plan");
+      expect(mail.html).toContain("message me on WhatsApp</a> to start a plan");
+      expect(mail.text).toContain("to start a plan");
+    });
+
     it("thanks the client, gives the free period end, the plans and how to start", () => {
       const mail = T.maintenanceOffer(view);
       expect(mail.subject).toContain(view.title);
@@ -139,7 +146,10 @@ describe("quote email templates", () => {
       expect(mail.html).toContain("per month");
       expect(mail.html).toContain("Priority response within 1 working day");
       expect(mail.html).toContain("https://wa.me/233241234567");
-      expect(mail.html).toContain("message me on WhatsApp</a> to start a plan");
+      expect(mail.html).toContain(`href="${view.planUrl}"`);
+      expect(mail.html).toContain("Choose a plan");
+      expect(mail.html).toContain("message me on WhatsApp</a>");
+      expect(mail.text).toContain(`Choose a plan: ${view.planUrl}`);
       expect(mail.text).toContain("Care: GHS 400.00 per month");
       expect(mail.text).toContain("  - Uptime monitoring");
       expect(mail.text).toContain("ends on 20 Dec 2026");
@@ -172,7 +182,7 @@ describe("quote email templates", () => {
       const mail = T.maintenanceOffer({ ...view, whatsappLink: "", freeEnded: true });
       expect(mail.html).not.toContain("wa.me");
       expect(mail.html).not.toContain("WhatsApp");
-      expect(mail.html).toContain("Reply to this email to start a plan.");
+      expect(mail.html).toContain("Questions? Reply to this email.");
       expect(mail.html).toContain("ended on 20 Dec 2026");
       expect(mail.text).not.toContain("WhatsApp");
     });
@@ -322,6 +332,11 @@ describe("quote email templates", () => {
         "invoiceAccessLinkBlockedAlert",
         "receiptAccessCode",
         "maintenanceOffer",
+        "planScheduled",
+        "planReceipt",
+        "planCancelled",
+        "planNewAlert",
+        "planPaymentAlert",
         "paymentAlert",
         "paymentAlertProblem",
         "paymentReceipt",
@@ -331,5 +346,64 @@ describe("quote email templates", () => {
         "quoteSent",
       ].sort(),
     );
+  });
+});
+
+describe("maintenance plan emails", () => {
+  const view = (id) => SAMPLE_VIEWS[id].view;
+
+  it("tells the client when the plan starts and links the plan page and terms", () => {
+    const v = view("planScheduled");
+    const mail = T.planScheduled(v);
+    expect(mail.subject).toBe(`Your ${v.planName} plan starts on ${v.startsOn}`);
+    expect(mail.html).toContain(`href="${v.planUrl}"`);
+    expect(mail.html).toContain("Manage your plan");
+    expect(mail.html).toContain(`href="${v.termsUrl}"`);
+    expect(mail.text).toContain(`On ${v.startsOn} I'll email you a link to pay your first month.`);
+  });
+
+  it("sends a receipt with the period covered, the next date and how to cancel", () => {
+    const v = view("planReceipt");
+    const mail = T.planReceipt(v);
+    expect(mail.subject).toBe(`Receipt: ${v.planName} plan, ${v.amount}`);
+    expect(mail.text).toContain(`${v.startsOn} to ${v.paidThrough}`);
+    expect(mail.text).toContain(`card ending ${v.card.last4}`);
+    expect(mail.text).toContain("cancel at any time");
+    expect(mail.html).toContain(`href="${v.planUrl}"`);
+    expect(mail.text).not.toContain("doesn't allow repeat charges");
+  });
+
+  it("says a card that can't be charged again moves the plan to invoices", () => {
+    const mail = T.planReceipt({ ...view("planReceipt"), card: null, movedToInvoice: true });
+    expect(mail.text).toContain(
+      "Your bank doesn't allow repeat charges on this card, so I'll email you an invoice before each payment instead.",
+    );
+  });
+
+  it("confirms a cancellation, ending now or at the end of the paid period", () => {
+    const v = view("planCancelled");
+    expect(T.planCancelled(v).subject).toBe(`Your ${v.planName} plan is cancelled`);
+    expect(T.planCancelled(v).text).toContain(`until ${v.paidThrough}`);
+    expect(T.planCancelled({ ...v, endedNow: true }).text).toContain("Your plan has ended");
+  });
+
+  it("alerts the owner to a new plan and to each payment", () => {
+    const a = view("planNewAlert");
+    expect(T.planNewAlert(a).subject).toBe(`New maintenance plan: ${a.clientName}, ${a.planName}`);
+    const b = view("planPaymentAlert");
+    expect(T.planPaymentAlert(b).subject).toBe(`Maintenance payment: ${b.clientName}, ${b.amount}`);
+  });
+
+  it("escapes the plan name", () => {
+    for (const id of [
+      "planScheduled",
+      "planReceipt",
+      "planCancelled",
+      "planNewAlert",
+      "planPaymentAlert",
+    ]) {
+      const mail = T[id]({ ...view(id), planName: "<b>Care</b>" });
+      expect(mail.html).not.toContain("<b>Care</b>");
+    }
   });
 });

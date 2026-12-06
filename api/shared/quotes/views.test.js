@@ -495,6 +495,57 @@ describe("maintenance in the views", () => {
     expect(V.maintenanceOfferState(q, M.stageStates(q, []))).toBeNull();
   });
 
+  describe("the plan email view", () => {
+    const plan = {
+      id: "mp-1",
+      name: "Care",
+      period: "month",
+      amountMinor: 40000,
+      currency: "GHS",
+      method: "card",
+      status: "active",
+      startsOn: "2027-01-12",
+      paidThrough: "2027-02-12",
+      clientEmail: "kofi@example.com",
+      card: { brand: "visa", last4: "4081", expMonth: "12", expYear: "2030" },
+      cardAuth: { code: "AUTH_secret" },
+    };
+
+    it("formats the plan for an email, without the card authorization", () => {
+      const v = V.planEmailView(q, plan, {
+        base: "https://example.test",
+        planUrl: "https://example.test/plan/q1?s=x",
+        payment: { paystackReference: "REF-1", paidAt: "2027-01-12T10:00:00.000Z" },
+      });
+      expect(v).toMatchObject({
+        clientFirstName: "Kofi",
+        planName: "Care",
+        period: "month",
+        amount: "GHS 400.00",
+        startsOn: "12 Jan 2027",
+        paidThrough: "12 Feb 2027",
+        nextOn: "12 Feb 2027",
+        method: "card",
+        card: { brand: "visa", last4: "4081" },
+        movedToInvoice: false,
+        endedNow: false,
+        planUrl: "https://example.test/plan/q1?s=x",
+        termsUrl: "https://example.test/maintenance-terms",
+        reference: "REF-1",
+        paidAt: "12 Jan 2027",
+      });
+      expect(JSON.stringify(v)).not.toContain("AUTH_secret");
+    });
+
+    it("passes the plan link to the offer email view", () => {
+      const v = V.maintenanceOfferEmailView(q, M.stageStates(q, []), {
+        planUrl: "https://x.test/p",
+      });
+      expect(v.planUrl).toBe("https://x.test/p");
+      expect(V.maintenanceOfferEmailView(q, M.stageStates(q, [])).planUrl).toBeNull();
+    });
+  });
+
   describe("the plan link", () => {
     const payments = [
       { status: "success", stageId: "deposit", paidAt: "2026-10-02T00:00:00.000Z" },

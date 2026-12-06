@@ -458,7 +458,7 @@ const lineList = (text) =>
     .map((l) => l.trim().replace(/^[-•*]\s*/, ""))
     .filter(Boolean);
 
-function maintenanceOfferEmailView(q, stages, { now = new Date(), whatsapp } = {}) {
+function maintenanceOfferEmailView(q, stages, { now = new Date(), whatsapp, planUrl = null } = {}) {
   const m = maintenanceView(q.extras && q.extras.maintenance) || { plans: [], freeDays: 0 };
   const offer = M.maintenanceOffer(q, stages);
   const freeEndsAt = offer && offer.freeDays > 0 ? offer.freeEndsAt : null;
@@ -477,6 +477,42 @@ function maintenanceOfferEmailView(q, stages, { now = new Date(), whatsapp } = {
     })),
     note: m.note || "",
     whatsappLink: whatsapp === undefined ? whatsappLink() : whatsapp,
+    planUrl: planUrl || null,
+  };
+}
+
+/**
+ * A client's maintenance plan, ready for its emails. Never carries the
+ * card authorization: only the brand and last 4 digits.
+ * movedToInvoice: the first card payment could not be saved for repeat
+ * charges, so the plan continues on invoices.
+ */
+function planEmailView(
+  q,
+  plan,
+  { base = siteBase(), planUrl = null, payment = null, movedToInvoice = false } = {},
+) {
+  const paidThrough = plan.paidThrough ? formatDate(plan.paidThrough) : "";
+  return {
+    clientFirstName: firstName(q.clientName),
+    clientName: q.clientName,
+    quoteNumber: q.quoteNumber,
+    title: q.title,
+    planName: plan.name,
+    period: plan.period,
+    amount: formatMoney(plan.amountMinor, plan.currency),
+    startsOn: formatDate(plan.startsOn),
+    paidThrough,
+    nextOn: paidThrough || formatDate(plan.startsOn),
+    method: plan.method,
+    card: plan.card ? { brand: plan.card.brand, last4: plan.card.last4 } : null,
+    movedToInvoice: Boolean(movedToInvoice),
+    endedNow: plan.status === "cancelled",
+    planUrl: planUrl || null,
+    termsUrl: `${base}/maintenance-terms`,
+    adminLink: `${base}/admin/dashboard`,
+    reference: payment ? payment.paystackReference || "" : "",
+    paidAt: payment ? formatDate(payment.paidAt) : "",
   };
 }
 
@@ -532,6 +568,7 @@ module.exports = {
   receiptPath,
   planPath,
   planUrl,
+  planEmailView,
   clientQuoteView,
   adminQuoteView,
   summarize,

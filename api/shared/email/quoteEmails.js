@@ -355,9 +355,15 @@ function maintenanceOffer(v) {
   const subject = free
     ? `Keeping ${v.title} running after your free support period`
     : `Keeping ${v.title} running after launch`;
-  const start = v.whatsappLink
-    ? `<p style="margin:0">Reply to this email or <a href="${esc(safeUrl(v.whatsappLink))}" style="color:${C.tealDark};font-weight:600">message me on WhatsApp</a> to start a plan.</p>`
-    : `<p style="margin:0">Reply to this email to start a plan.</p>`;
+  const whatsapp = v.whatsappLink
+    ? ` or <a href="${esc(safeUrl(v.whatsappLink))}" style="color:${C.tealDark};font-weight:600">message me on WhatsApp</a>`
+    : "";
+  // With a plan link the client starts the plan themselves; without one
+  // (no signing secret) they reply, as before.
+  const start = v.planUrl
+    ? buttons(button({ href: v.planUrl, label: "Choose a plan" })) +
+      `<p style="margin:0">Questions? Reply to this email${whatsapp}.</p>`
+    : `<p style="margin:0">Reply to this email${whatsapp} to start a plan.</p>`;
   const html = shell({
     preview: free || `Keeping ${v.title} running after launch`,
     meta: { label: "Quote", number: v.quoteNumber },
@@ -383,9 +389,12 @@ function maintenanceOffer(v) {
       [`${p.name}: ${planPriceText(p)}`, ...p.includes.map((l) => `  - ${l}`)].join("\n"),
     ),
     v.note,
-    v.whatsappLink
-      ? `Reply to this email or message me on WhatsApp (${v.whatsappLink}) to start a plan.`
-      : "Reply to this email to start a plan.",
+    v.planUrl ? `Choose a plan: ${v.planUrl}` : "",
+    v.planUrl
+      ? `Questions? Reply to this email${v.whatsappLink ? ` or message me on WhatsApp (${v.whatsappLink})` : ""}.`
+      : v.whatsappLink
+        ? `Reply to this email or message me on WhatsApp (${v.whatsappLink}) to start a plan.`
+        : "Reply to this email to start a plan.",
   );
   return { subject, html, text };
 }
@@ -541,8 +550,213 @@ function accessLockedAlert(v) {
   return { subject, html, text };
 }
 
+// Maintenance plan emails. Views come from views.planEmailView: amounts and
+// dates are formatted, and the card shows only its brand and last 4 digits.
+
+const payingBy = (v) =>
+  v.method === "card" ? "Card, charged automatically" : `Invoice, paid each ${v.period}`;
+
+const manage = (v) =>
+  v.planUrl ? buttons(button({ href: v.planUrl, label: "Manage your plan" })) : "";
+
+const termsLine = (v) =>
+  small("How plans are billed and cancelled:", { href: v.termsUrl, label: "Plan terms" });
+
+const nextLine = (v) =>
+  v.card
+    ? `Your card ending ${v.card.last4} will be charged ${v.amount} on ${v.nextOn}.`
+    : `I'll email you an invoice for ${v.amount} before ${v.nextOn}.`;
+
+const MOVED_TO_INVOICE =
+  "Your bank doesn't allow repeat charges on this card, so I'll email you an invoice before each payment instead.";
+
+function planScheduled(v) {
+  const subject = `Your ${v.planName} plan starts on ${v.startsOn}`;
+  const firstPay = `On ${v.startsOn} I'll email you a link to pay your first ${v.period}.`;
+  const cardNote =
+    v.method === "card" ? " Paying by card saves it for the automatic payments after that." : "";
+  const html = shell({
+    preview: subject,
+    meta: { label: "Quote", number: v.quoteNumber },
+    reason: CLIENT_REASON,
+    body:
+      heading({
+        eyebrow: "Maintenance plan",
+        title: "Your plan is set up",
+        intro: `Hi ${v.clientFirstName}, thank you for choosing ${v.planName} for ${v.title}.`,
+      }) +
+      card({
+        title: v.planName,
+        highlightLabel: `per ${v.period}`,
+        highlight: v.amount,
+        rows: [
+          ["Starts", v.startsOn],
+          ["Paying by", payingBy(v)],
+        ],
+      }) +
+      p(firstPay + cardNote) +
+      manage(v) +
+      termsLine(v),
+  });
+  const text = lines(
+    `Hi ${v.clientFirstName},`,
+    `Thank you for choosing ${v.planName} (${v.amount} per ${v.period}) for ${v.title}.`,
+    firstPay + cardNote,
+    v.planUrl ? `Manage your plan: ${v.planUrl}` : "",
+    `Plan terms: ${v.termsUrl}`,
+  );
+  return { subject, html, text };
+}
+
+function planReceipt(v) {
+  const subject = `Receipt: ${v.planName} plan, ${v.amount}`;
+  const covers = `${v.startsOn} to ${v.paidThrough}`;
+  const cancel = "You can cancel at any time from your plan page; you won't be charged again.";
+  const html = shell({
+    preview: `We received ${v.amount}. Your ${v.planName} plan is active.`,
+    meta: { label: "Receipt", number: v.quoteNumber },
+    reason: CLIENT_REASON,
+    body:
+      heading({
+        eyebrow: "Payment received",
+        tone: "ok",
+        title: "Thank you, your plan is active",
+        intro: `Hi ${v.clientFirstName}, we've received your ${v.planName} payment for ${v.title}.`,
+      }) +
+      card({
+        title: "Payment summary",
+        status: { label: "Paid", tone: "ok" },
+        highlightLabel: `${v.planName}, per ${v.period}`,
+        highlight: v.amount,
+        rows: [
+          ["Covers", covers],
+          ["Reference", v.reference],
+          ["Date", v.paidAt],
+        ],
+      }) +
+      (v.movedToInvoice ? notice({ tone: "info", text: MOVED_TO_INVOICE }) : "") +
+      p(nextLine(v)) +
+      p(cancel) +
+      manage(v) +
+      termsLine(v),
+  });
+  const text = lines(
+    `Hi ${v.clientFirstName},`,
+    `We received ${v.amount} for your ${v.planName} plan (${v.title}). It covers ${covers}.`,
+    `Reference: ${v.reference}. Date: ${v.paidAt}.`,
+    v.movedToInvoice ? MOVED_TO_INVOICE : "",
+    nextLine(v),
+    cancel,
+    v.planUrl ? `Manage your plan: ${v.planUrl}` : "",
+    `Plan terms: ${v.termsUrl}`,
+  );
+  return { subject, html, text };
+}
+
+function planCancelled(v) {
+  const subject = `Your ${v.planName} plan is cancelled`;
+  const body = v.endedNow
+    ? "Your plan has ended and you won't be charged."
+    : `Your plan keeps running until ${v.paidThrough}, and you won't be charged again.`;
+  const html = shell({
+    preview: body,
+    meta: { label: "Quote", number: v.quoteNumber },
+    reason: CLIENT_REASON,
+    body:
+      heading({
+        eyebrow: "Maintenance plan",
+        title: "Your plan is cancelled",
+        intro: `Hi ${v.clientFirstName}, your ${v.planName} plan for ${v.title} is cancelled.`,
+      }) +
+      p(body) +
+      p("You can start a plan again at any time from your plan page.") +
+      manage(v),
+  });
+  const text = lines(
+    `Hi ${v.clientFirstName},`,
+    `Your ${v.planName} plan for ${v.title} is cancelled.`,
+    body,
+    v.planUrl ? `Start again any time: ${v.planUrl}` : "",
+  );
+  return { subject, html, text };
+}
+
+function planNewAlert(v) {
+  const subject = `New maintenance plan: ${v.clientName}, ${v.planName}`;
+  const html = shell({
+    preview: `${v.clientName} chose ${v.planName}`,
+    meta: { label: "Quote", number: v.quoteNumber },
+    reason: ADMIN_REASON,
+    body:
+      heading({
+        eyebrow: "Maintenance plan",
+        tone: "ok",
+        title: `${v.clientName} chose ${v.planName}`,
+      }) +
+      card({
+        title: "Plan details",
+        rows: [
+          ["Quote", v.title],
+          ["Price", `${v.amount} per ${v.period}`],
+          ["Paying by", payingBy(v)],
+          ["Starts", v.startsOn],
+        ],
+      }) +
+      buttons(button({ href: v.adminLink, label: "Open the dashboard" })),
+  });
+  const text = lines(
+    `${v.clientName} chose ${v.planName} for ${v.title} (${v.quoteNumber}).`,
+    `${v.amount} per ${v.period}, ${payingBy(v).toLowerCase()}, starting ${v.startsOn}.`,
+    v.adminLink,
+  );
+  return { subject, html, text };
+}
+
+function planPaymentAlert(v) {
+  const subject = `Maintenance payment: ${v.clientName}, ${v.amount}`;
+  const html = shell({
+    preview: `${v.clientName} paid ${v.amount} for ${v.planName}`,
+    meta: { label: "Quote", number: v.quoteNumber },
+    reason: ADMIN_REASON,
+    body:
+      heading({
+        eyebrow: "Payment received",
+        tone: "ok",
+        title: `${v.clientName} paid ${v.amount}`,
+      }) +
+      (v.movedToInvoice
+        ? notice({
+            tone: "info",
+            text: "The card can't be charged again, so the plan moved to invoices.",
+          })
+        : "") +
+      card({
+        title: "Payment details",
+        rows: [
+          ["Plan", `${v.planName}, per ${v.period}`],
+          ["Covers", `${v.startsOn} to ${v.paidThrough}`],
+          ["Reference", v.reference],
+          ["Card", v.card ? `${v.card.brand} ending ${v.card.last4}` : "None saved"],
+        ],
+      }) +
+      buttons(button({ href: v.adminLink, label: "Open the dashboard" })),
+  });
+  const text = lines(
+    `${v.clientName} paid ${v.amount} for ${v.planName} on ${v.quoteNumber}.`,
+    `Covers ${v.startsOn} to ${v.paidThrough}. Reference: ${v.reference}.`,
+    v.movedToInvoice ? "The card can't be charged again, so the plan moved to invoices." : "",
+    v.adminLink,
+  );
+  return { subject, html, text };
+}
+
 module.exports = {
   accessCode,
+  planScheduled,
+  planReceipt,
+  planCancelled,
+  planNewAlert,
+  planPaymentAlert,
   accessLockedAlert,
   maintenanceOffer,
   quoteSent,

@@ -13,6 +13,46 @@ const invoice = {
 };
 
 // Each entry names the template it renders and the view model it is given.
+// One plan view, as views.planEmailView builds it, for every plan email.
+function planSamples() {
+  const view = {
+    clientFirstName: "Kofi",
+    clientName: "Kofi Mensah",
+    quoteNumber: "Q-2026-0007",
+    title: "Online store with Paystack checkout",
+    planName: "Care",
+    period: "month",
+    amount: "GHS 400.00",
+    startsOn: "20 Dec 2026",
+    paidThrough: "20 Jan 2027",
+    nextOn: "20 Jan 2027",
+    method: "card",
+    card: { brand: "visa", last4: "4081" },
+    movedToInvoice: false,
+    endedNow: false,
+    planUrl: "https://oceaniccoder.dev/plan/q1?s=sample-signature-0000000000000000",
+    termsUrl: "https://oceaniccoder.dev/maintenance-terms",
+    adminLink: "https://oceaniccoder.dev/admin/dashboard",
+    reference: "Q-2026-0007-M1-1-ABCDEFGH",
+    paidAt: "20 Dec 2026",
+  };
+  const scheduled = {
+    ...view,
+    paidThrough: "",
+    nextOn: "20 Dec 2026",
+    card: null,
+    reference: "",
+    paidAt: "",
+  };
+  return {
+    planScheduled: { template: "planScheduled", view: scheduled },
+    planReceipt: { template: "planReceipt", view },
+    planCancelled: { template: "planCancelled", view },
+    planNewAlert: { template: "planNewAlert", view: scheduled },
+    planPaymentAlert: { template: "planPaymentAlert", view },
+  };
+}
+
 const SAMPLE_VIEWS = {
   quoteSent: {
     template: "quoteSent",
@@ -120,8 +160,10 @@ const SAMPLE_VIEWS = {
       ],
       note: "Plans are optional. You can start or stop at any time. Unused hours don’t roll over.",
       whatsappLink: "https://wa.me/233241234567",
+      planUrl: "https://oceaniccoder.dev/plan/q1?s=sample-signature-0000000000000000",
     },
   },
+  ...planSamples(),
   accessCode: {
     template: "accessCode",
     view: { clientFirstName: "Kofi", quoteNumber: "Q-2026-0007", code: "482915", minutes: 10 },
