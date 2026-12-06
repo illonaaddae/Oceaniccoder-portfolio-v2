@@ -6,6 +6,7 @@ import RouteErrorBoundary from "./components/RouteErrorBoundary";
 import MainLayout, { isClientDocumentPath } from "./components/MainLayout";
 import AnimatedRoutes from "./components/AnimatedRoutes";
 import RouteChangeHandler from "./components/RouteChangeHandler";
+import LoginReturn from "./components/AdminLogin/LoginReturn";
 import PageViewTracker from "./components/PageViewTracker";
 import TerminalLoader from "./components/TerminalLoader";
 import Chatbot from "./components/Chatbot";
@@ -70,6 +71,7 @@ function App() {
       <PortfolioProvider>
         <div className="min-h-dvh bg-white dark:bg-brand-dark-1 text-brand-ocean-1 dark:text-white">
           <BrowserRouter>
+            <LoginReturn isAdmin={isAdminLoggedIn} />
             <RouteErrorBoundary>
               <MainLayout theme={theme} toggleTheme={toggleTheme}>
                 <TerminalLoader />
