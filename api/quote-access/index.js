@@ -9,7 +9,7 @@
 // on the quote.
 
 const { HttpError } = require("../shared/http");
-const { isTokenShape, hashToken } = require("../shared/tokens");
+const { isTokenShape, hashToken, verifyPlan } = require("../shared/tokens");
 const T = require("../shared/email/quoteEmails");
 const V = require("../shared/quotes/views");
 const { quoteAccess } = require("../shared/quotes/accessScheme");
@@ -21,16 +21,27 @@ const CONTACT = "hello@oceaniccoder.dev";
 
 const inactive = () => new HttpError(404, "This link is no longer active.", { inactive: true });
 
-const locator = {
-  check(body) {
-    if (!isTokenShape(body.token)) throw inactive();
-  },
-  async find(svc, body) {
-    const quote = await svc.repo.findByTokenHash(hashToken(body.token));
-    if (!quote || !VISIBLE.includes(quote.status)) throw inactive();
-    return quote;
-  },
-};
+// A quote is found by its link token, or, from the plan page, by a signed
+// plan link ({ plan: { id, s } }, see shared/tokens signPlan).
+const isPlanLink = (body, env) =>
+  Boolean(body.plan) &&
+  typeof body.plan.id === "string" &&
+  verifyPlan(body.plan.id, body.plan.s, env.RECEIPT_SIGNING_SECRET);
+
+function createLocator(env) {
+  return {
+    check(body) {
+      if (body.plan ? !isPlanLink(body, env) : !isTokenShape(body.token)) throw inactive();
+    },
+    async find(svc, body) {
+      const quote = body.plan
+        ? await svc.repo.get(body.plan.id)
+        : await svc.repo.findByTokenHash(hashToken(body.token));
+      if (!quote || !VISIBLE.includes(quote.status)) throw inactive();
+      return quote;
+    },
+  };
+}
 
 const emails = {
   code: (quote, code, minutes) => T.accessCode(V.accessCodeView(quote, code, minutes)),
@@ -45,6 +56,7 @@ const labels = {
 };
 
 function createHandler(deps) {
+  const locator = createLocator(deps.env || process.env);
   return createAccessEndpoint({ ...deps, access: quoteAccess, locator, emails, labels });
 }
 

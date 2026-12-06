@@ -569,6 +569,7 @@ module.exports = {
   planPath,
   planUrl,
   planEmailView,
+  maintenanceView,
   clientQuoteView,
   adminQuoteView,
   summarize,

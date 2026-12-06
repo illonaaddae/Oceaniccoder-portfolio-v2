@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 
 const { createHandler } = await import("./index.js");
 const { createFakeRepo, createFakeLocks } = await import("../shared/quotes/fakes.js");
-const { hashToken, newToken } = await import("../shared/tokens.js");
+const { hashToken, newToken, signPlan } = await import("../shared/tokens.js");
 const A = await import("../shared/quotes/access.js");
 
 const SECRET = "q".repeat(40);
@@ -70,6 +70,28 @@ function setup({
 }
 
 const wrongCode = (code) => String((Number(code) + 1) % 1000000).padStart(6, "0");
+
+describe("quote-access from the plan page link", () => {
+  const LINK = "l".repeat(40);
+  const env = { ...ENV, RECEIPT_SIGNING_SECRET: LINK };
+
+  it("sends a code for a signed plan link", async () => {
+    const t = setup({ env });
+    const r = await t.call({ action: "send", plan: { id: "q1", s: signPlan("q1", LINK) } });
+    expect(r.status).toBe(200);
+    expect(t.mails[0].to).toBe("kofi.mensah@hotmail.com");
+  });
+
+  it("answers inactive for a wrong signature or an unknown quote", async () => {
+    const t = setup({ env });
+    const bad = await t.call({ action: "send", plan: { id: "q1", s: signPlan("q1", "other") } });
+    expect(bad.status).toBe(404);
+    expect(bad.body.inactive).toBe(true);
+    const missing = await t.call({ action: "send", plan: { id: "q9", s: signPlan("q9", LINK) } });
+    expect(missing.status).toBe(404);
+    expect(t.mails).toHaveLength(0);
+  });
+});
 
 describe("quote-access send", () => {
   it("emails a 6-digit code to the client and returns a challenge", async () => {
