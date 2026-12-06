@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { Budget, Profile, Txn, TxnType } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
-import { activeBudget, currentMonth, monthOf, today } from "@/utils/finance/ledger";
+import { activeBudget, categoryKey, currentMonth, monthOf, today } from "@/utils/finance/ledger";
 import { useConfirm } from "../../ConfirmContext";
 import type { FinanceState } from "./useFinance";
 import {
@@ -111,7 +111,11 @@ export function spendCategoriesFor(
  * else "Other". Never transport, so an expense isn't filed there by accident.
  */
 export function defaultSpendCategory(budgets: Budget[], month: string): string {
-  return activeBudget(budgets, month)?.lines.find((l) => !l.fundId)?.label ?? "Other";
+  const label =
+    activeBudget(budgets, month)
+      ?.lines.find((l) => !l.fundId)
+      ?.label.trim() ?? "";
+  return categoryKey(label) === "other" ? "Other" : label;
 }
 
 /**

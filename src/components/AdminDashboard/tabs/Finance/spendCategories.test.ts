@@ -48,6 +48,17 @@ describe("spending categories", () => {
     expect(defaultSpendCategory([budget], "2026-12")).toBe("Market");
   });
 
+  it("defaults to the offered Other when the budget's first line is other in any case", () => {
+    const lower = {
+      ...budget,
+      lines: [{ id: "o", label: " other ", amountMinor: 100, fundId: "" }],
+    };
+    const list = spendCategoriesFor([lower], null, "2026-12", []);
+    const chosen = defaultSpendCategory([lower], "2026-12");
+    expect(chosen).toBe("Other");
+    expect(list).toContain(chosen);
+  });
+
   it("adds the plan's transport category and categories typed before, once each", () => {
     const profile = { transportCategory: "Trotro" } as Profile;
     const list = spendCategoriesFor([], profile, "2026-12", [
