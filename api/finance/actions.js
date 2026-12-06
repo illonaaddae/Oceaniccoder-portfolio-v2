@@ -307,22 +307,30 @@ async function saveSingle(repo, docs, version, existing, fields, now) {
   return doc;
 }
 
-/** The payday plan's settings; one record, id "profile". */
+/**
+ * The payday plan's settings; one record, id "profile". Funds the settings
+ * create (`newFunds`) go in the same write, so setup never half happens.
+ */
 async function saveProfile(repo, input, now) {
   const opened = M.openedAt(input.expectedUpdatedAt);
+  const newFunds = M.parseNewFunds(input.newFunds, input);
   const { docs, version } = await readForWrite(repo, input);
   const { funds, profile: existing } = byKind(docs);
-  const fields = M.parseProfile(input, funds);
+  const created = newFunds.map(({ ref, fund }) => ({
+    ref,
+    doc: stamp({ kind: "fund", ...fund }, now),
+  }));
+  const refs = Object.fromEntries(created.filter((c) => c.ref).map((c) => [c.ref, c.doc.id]));
+  const fields = M.parseProfile({ ...input, ...refs }, funds.concat(created.map((c) => c.doc)));
   checkUnchanged(existing, opened);
-  const profile = await saveSingle(
-    repo,
-    docs,
+  const record = { id: "profile", kind: "profile", ...fields };
+  const profile = existing ? touch(existing, record, now) : stamp(record, now);
+  const fundDocs = created.map((c) => c.doc);
+  await repo.write(
+    existing ? { create: fundDocs, replace: [profile] } : { create: [...fundDocs, profile] },
     version,
-    existing,
-    { id: "profile", kind: "profile", ...fields },
-    now,
   );
-  return { profile };
+  return { profile, funds: fundDocs };
 }
 
 /** A month's changes to the suggested split; saving the month again replaces them. */

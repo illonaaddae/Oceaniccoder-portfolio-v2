@@ -773,6 +773,67 @@ describe("payday plan records", () => {
     expect(listed.plans).toEqual([]);
   });
 
+  it("creates the funds the plan needs in the same save, and links them", async () => {
+    const { call, repo } = setup();
+    const before = (await repo.read()).version;
+    const res = await call(
+      profileInput("", {
+        newFunds: {
+          rent: { name: "Rent", targetMinor: 1080000, targetDate: "2027-02-01" },
+          emergency: { name: "Emergency fund" },
+          shortTerm: { name: "Short-term pot" },
+          longTerm: { name: "Long-term pot" },
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const listed = (await call({ action: "list" })).body;
+    const byName = Object.fromEntries(listed.funds.map((f) => [f.name, f]));
+    expect(byName.Rent).toMatchObject({
+      group: "rent",
+      targetMinor: 1080000,
+      targetDate: "2027-02-01",
+    });
+    expect(byName["Emergency fund"].group).toBe("emergency");
+    expect(byName["Short-term pot"].group).toBe("wealth");
+    expect(byName["Long-term pot"].group).toBe("wealth");
+    expect(listed.profile).toMatchObject({
+      rentFundId: byName.Rent.id,
+      shortTermFundId: byName["Short-term pot"].id,
+      longTermFundId: byName["Long-term pot"].id,
+    });
+  });
+
+  it("creates only the funds asked for, keeping an existing one in its slot", async () => {
+    const { call } = setup();
+    const rent = await makeFund(call, { name: "My rent", group: "rent" });
+    const res = await call(
+      profileInput(rent.id, { newFunds: { longTerm: { name: "Long-term pot" } } }),
+    );
+    expect(res.status).toBe(200);
+    const listed = (await call({ action: "list" })).body;
+    expect(listed.funds.map((f) => f.name).sort()).toEqual(["Long-term pot", "My rent"]);
+    expect(listed.profile.rentFundId).toBe(rent.id);
+    expect(listed.profile.shortTermFundId).toBe("");
+  });
+
+  it("refuses new funds it can't make, and saves nothing", async () => {
+    const { call, repo } = setup();
+    const rent = await makeFund(call, { name: "Rent", group: "rent" });
+    const before = (await repo.read()).version;
+    for (const newFunds of [
+      { car: { name: "Car" } },
+      { rent: { name: "Rent 2" } }, // the slot already has a fund chosen
+      { shortTerm: { name: "" } },
+      { longTerm: { name: "x".repeat(61) } },
+      { rent: { name: "Rent", targetMinor: -1 } },
+      "rent",
+      [],
+    ])
+      expect((await call(profileInput(rent.id, { newFunds }))).status).toBe(400);
+    expect((await repo.read()).version).toBe(before);
+  });
+
   it("refuses a profile with a fund id that isn't a fund", async () => {
     const { call } = setup();
     expect((await call(profileInput("nope"))).status).toBe(400);

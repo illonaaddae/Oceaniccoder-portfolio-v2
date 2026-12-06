@@ -78,7 +78,7 @@ export const financeApi = {
     version: Version,
   ) => call<{ expected: ExpectedIncome; txns: Txn[] }>("receiveExpected", { ...input, version }),
   saveProfile: (profile: ProfileInput, version: Version) =>
-    call<{ profile: Profile }>("saveProfile", { ...profile, version }),
+    call<{ profile: Profile; funds: Fund[] }>("saveProfile", { ...profile, version }),
   savePlanMonth: (plan: PlanMonthInput, version: Version) =>
     call<{ plan: PlanMonth }>("savePlanMonth", { ...plan, version }),
   unreceiveExpected: (id: string, version: Version) =>

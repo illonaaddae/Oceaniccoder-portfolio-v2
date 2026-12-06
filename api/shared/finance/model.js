@@ -235,6 +235,38 @@ function parseProfile(input, funds) {
   };
 }
 
+/** The funds Plan settings can create, by slot, and the kind each one is. */
+const NEW_FUND_SLOTS = {
+  rent: { group: "rent", ref: "rentFundId" },
+  emergency: { group: "emergency", ref: null },
+  shortTerm: { group: "wealth", ref: "shortTermFundId" },
+  longTerm: { group: "wealth", ref: "longTermFundId" },
+};
+
+/**
+ * Funds to create with the plan settings: { slot: fund fields }. The slot
+ * decides the kind; only the rent fund takes a target and date. A slot that
+ * also names an existing fund is refused, so nothing is created unused.
+ */
+function parseNewFunds(raw, input) {
+  if (raw === undefined || raw === null) return [];
+  if (typeof raw !== "object" || Array.isArray(raw)) throw invalid("New funds must be an object.");
+  return Object.entries(raw).map(([slot, fields]) => {
+    const spec = Object.hasOwn(NEW_FUND_SLOTS, slot) ? NEW_FUND_SLOTS[slot] : null;
+    if (!spec) throw invalid(`${slot} isn't a fund Plan settings can create.`);
+    if (!fields || typeof fields !== "object") throw invalid(`The new ${slot} fund is not valid.`);
+    if (spec.ref && input[spec.ref])
+      throw invalid(`Choose a fund or create one for ${slot}, not both.`);
+    const fund = parseFund({
+      name: fields.name,
+      group: spec.group,
+      targetMinor: slot === "rent" ? fields.targetMinor : 0,
+      targetDate: slot === "rent" ? fields.targetDate : "",
+    });
+    return { slot, ref: spec.ref, fund };
+  });
+}
+
 const PLAN_LINES = ["rentMinor", "transportMinor", "upkeepMinor", "savingsMinor"];
 
 /** One month's changes to the suggested payday split: any of the four lines, or none. */
@@ -368,6 +400,7 @@ module.exports = {
   parseBudget,
   parseExpected,
   parseProfile,
+  parseNewFunds,
   parsePlanMonth,
   fundBalances,
   checkTxnAgainstLedger,

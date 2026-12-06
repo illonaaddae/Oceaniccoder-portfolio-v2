@@ -1,13 +1,17 @@
 // The payday plan's settings: salary, payday, which funds are rent and the
 // investment pots, the starting figures for transport and upkeep, and the
-// savings rule. The first save sets the plan up.
+// savings rule. The first save sets the plan up, creating any fund the plan
+// needs that doesn't exist yet in the same save.
 import { useState } from "react";
-import type { Profile, SalaryEntry } from "@/types/finance";
+import { flushSync } from "react-dom";
+import { FaChevronRight } from "react-icons/fa";
+import type { NewPlanFunds, Profile, SalaryEntry } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
 import { addMonths, currentMonth } from "@/utils/finance/ledger";
 import type { FinanceState } from "./useFinance";
 import {
   Button,
+  DateField,
   FormError,
   MoneyField,
   MonthField,
@@ -19,7 +23,10 @@ import {
   monthLabel,
   muted,
   cedis,
+  focusRing,
+  strong,
   useFocusFirstField,
+  useTheme,
 } from "./ui";
 
 const DEFAULTS = {
@@ -29,6 +36,12 @@ const DEFAULTS = {
   shortTermSharePct: 50,
   transportCategory: "Transport",
 };
+
+/** A fund slot's value that means "create one with these settings". */
+const NEW = "new";
+
+/** Fields that sit under More settings, which opens to show a refusal. */
+const MORE_FIELDS = new Set(["savingsPct", "months", "shortPct"]);
 
 /** A whole number typed in a field, or null when it isn't one in range. */
 function wholeIn(text: string, lo: number, hi: number): number | null {
@@ -59,27 +72,30 @@ export function ProfileForm({
     (profile?.salaries ?? []).slice(0, -1),
   );
   const rentFunds = state.activeFunds.filter((f) => f.group === "rent");
+  const potFunds = state.activeFunds.filter((f) => f.group === "wealth");
+  const hasEmergency = state.activeFunds.some((f) => f.group === "emergency");
+  /** A slot's starting value: its saved fund, else the only candidate, else a new one. */
+  const startSlot = (saved: string, candidates: typeof rentFunds, onlyOne: boolean) => {
+    const kept = state.selectableFundId(saved);
+    if (kept && candidates.some((f) => f.id === kept)) return kept;
+    return onlyOne && candidates.length === 1 ? candidates[0].id : NEW;
+  };
   const [salary, setSalary] = useState(minorToInput(latest?.amountMinor ?? 0));
   const [from, setFrom] = useState(latest?.from ?? currentMonth());
   const [payday, setPayday] = useState(String(profile?.payday ?? DEFAULTS.payday));
   const [rentFundId, setRentFundId] = useState(() =>
-    profile
-      ? state.selectableFundId(profile.rentFundId)
-      : rentFunds.length === 1
-        ? rentFunds[0].id
-        : "",
+    startSlot(profile?.rentFundId ?? "", rentFunds, true),
   );
+  const [rentTarget, setRentTarget] = useState("");
+  const [rentDate, setRentDate] = useState("");
   const [shortTermFundId, setShortTermFundId] = useState(() =>
-    state.selectableFundId(profile?.shortTermFundId ?? ""),
+    startSlot(profile?.shortTermFundId ?? "", potFunds, false),
   );
   const [longTermFundId, setLongTermFundId] = useState(() =>
-    state.selectableFundId(profile?.longTermFundId ?? ""),
+    startSlot(profile?.longTermFundId ?? "", potFunds, false),
   );
   const [transport, setTransport] = useState(minorToInput(profile?.startTransportMinor ?? 0));
   const [upkeep, setUpkeep] = useState(minorToInput(profile?.startUpkeepMinor ?? 0));
-  const [category, setCategory] = useState(
-    profile?.transportCategory ?? DEFAULTS.transportCategory,
-  );
   const [savingsPct, setSavingsPct] = useState(
     String(profile?.savingsSharePct ?? DEFAULTS.savingsSharePct),
   );
@@ -93,16 +109,22 @@ export function ProfileForm({
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const theme = useTheme();
   const formRef = useFocusFirstField<HTMLFormElement>(Boolean(onCancel));
   const errorFor = (field: string) => (fieldError?.field === field ? fieldError.message : null);
 
-  const fundOptions = [
-    { value: "", label: "None" },
-    ...state.activeFunds.map((f) => ({ value: f.id, label: f.name })),
+  const optionsOf = (funds: typeof rentFunds) => [
+    ...funds.map((f) => ({ value: f.id, label: f.name })),
+    { value: NEW, label: "Create a new one" },
   ];
 
   const refuse = (message: string, field: string) => {
-    setFieldError({ field, message });
+    // A field under More settings can't take focus while it is closed.
+    flushSync(() => {
+      setFieldError({ field, message });
+      if (MORE_FIELDS.has(field)) setMoreOpen(true);
+    });
     focusField(formRef.current, field);
   };
 
@@ -154,6 +176,17 @@ export function ProfileForm({
     if (emergencyMonths === null) return refuse("Emergency months are 0 to 24.", "months");
     const shortTermSharePct = wholeIn(shortPct, 0, 100);
     if (shortTermSharePct === null) return refuse("Short-term share is 0 to 100.", "shortPct");
+    const rentTargetMinor = rentFundId === NEW ? inputToMinor(rentTarget) : 0;
+    if (rentTargetMinor === null)
+      return refuse("Amounts must be numbers like 10800 or 10,800.", "rentTarget");
+
+    const newFunds: NewPlanFunds = {};
+    if (rentFundId === NEW)
+      newFunds.rent = { name: "Rent", targetMinor: rentTargetMinor, targetDate: rentDate };
+    if (!hasEmergency) newFunds.emergency = { name: "Emergency fund" };
+    if (shortTermFundId === NEW) newFunds.shortTerm = { name: "Short-term pot" };
+    if (longTermFundId === NEW) newFunds.longTerm = { name: "Long-term pot" };
+    const slot = (value: string) => (value === NEW ? "" : value);
 
     // Refused rather than merged, so a kept salary is never dropped unseen.
     if (earlier.some((s) => s.from === from)) {
@@ -178,10 +211,11 @@ export function ProfileForm({
             shortTermSharePct,
             startTransportMinor,
             startUpkeepMinor,
-            transportCategory: category.trim() || DEFAULTS.transportCategory,
-            rentFundId,
-            shortTermFundId,
-            longTermFundId,
+            transportCategory: profile?.transportCategory ?? DEFAULTS.transportCategory,
+            rentFundId: slot(rentFundId),
+            shortTermFundId: slot(shortTermFundId),
+            longTermFundId: slot(longTermFundId),
+            ...(Object.keys(newFunds).length > 0 && { newFunds }),
             expectedUpdatedAt: openedAt,
           },
           version,
@@ -251,24 +285,6 @@ export function ProfileForm({
           required
           error={errorFor("payday")}
         />
-        <Select
-          label="Rent fund"
-          value={rentFundId}
-          options={fundOptions}
-          onChange={setRentFundId}
-        />
-        <Select
-          label="Short-term pot (within about 2 years)"
-          value={shortTermFundId}
-          options={fundOptions}
-          onChange={setShortTermFundId}
-        />
-        <Select
-          label="Long-term pot (5 years or more)"
-          value={longTermFundId}
-          options={fundOptions}
-          onChange={setLongTermFundId}
-        />
         <MoneyField
           label="Transport a month, roughly (GH₵)"
           name="transport"
@@ -285,43 +301,133 @@ export function ProfileForm({
           hint="Food, bills and everything else you spend on."
           error={errorFor("upkeep")}
         />
-        <TextField
-          label="Spending category for transport"
-          value={category}
-          onChange={setCategory}
-          maxLength={40}
-          hint="Every other spending category counts as upkeep."
-        />
-        <TextField
-          label="Savings share of salary (%)"
-          name="savingsPct"
-          value={savingsPct}
-          onChange={setSavingsPct}
-          inputMode="decimal"
-          maxLength={3}
-          error={errorFor("savingsPct")}
-        />
-        <TextField
-          label="Emergency fund target (months of living costs)"
-          name="months"
-          value={months}
-          onChange={setMonths}
-          inputMode="decimal"
-          maxLength={2}
-          hint="Once reached, the savings share goes to investing."
-          error={errorFor("months")}
-        />
-        <TextField
-          label="Short-term share of investing (%)"
-          name="shortPct"
-          value={shortPct}
-          onChange={setShortPct}
-          inputMode="decimal"
-          maxLength={3}
-          hint="The rest goes to the long-term pot."
-          error={errorFor("shortPct")}
-        />
       </div>
+
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-semibold" style={strong}>
+          Rent
+        </legend>
+        {rentFunds.length > 0 && (
+          <Select
+            label="Rent fund"
+            value={rentFundId}
+            options={optionsOf(rentFunds)}
+            onChange={setRentFundId}
+          />
+        )}
+        {rentFundId === NEW && (
+          <>
+            <p className="text-sm" style={muted}>
+              Saving creates a Rent fund. Each payday puts some of your salary in it, so the
+              year&apos;s rent is ready when it renews.
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <MoneyField
+                label="Rent for the year (GH₵)"
+                name="rentTarget"
+                value={rentTarget}
+                onChange={setRentTarget}
+                hint="What you pay at each renewal."
+                error={errorFor("rentTarget")}
+              />
+              <DateField
+                label="Rent renews on"
+                value={rentDate}
+                onChange={setRentDate}
+                hint="The plan spreads the rent over the paydays before this date."
+              />
+            </div>
+          </>
+        )}
+      </fieldset>
+
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-semibold" style={strong}>
+          Savings and investing
+        </legend>
+        {!hasEmergency && (
+          <p className="text-sm" style={muted}>
+            Saving also creates an Emergency fund. Part of each salary goes there until it holds{" "}
+            {wholeIn(months, 0, 24) ?? DEFAULTS.emergencyMonths} months of living costs, for when
+            something unexpected happens.
+          </p>
+        )}
+        {potFunds.length > 0 ? (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Select
+              label="Short-term pot (within about 2 years)"
+              value={shortTermFundId}
+              options={optionsOf(potFunds)}
+              onChange={setShortTermFundId}
+            />
+            <Select
+              label="Long-term pot (5 years or more)"
+              value={longTermFundId}
+              options={optionsOf(potFunds)}
+              onChange={setLongTermFundId}
+            />
+          </div>
+        ) : (
+          <p className="text-sm" style={muted}>
+            Saving creates a Short-term pot and a Long-term pot for what is left after rent, living
+            costs and savings: short-term for money you may need within about 2 years, long-term for
+            5 years or more.
+          </p>
+        )}
+      </fieldset>
+
+      <details
+        open={moreOpen}
+        onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+        className="space-y-3"
+      >
+        <summary
+          className={`flex min-h-[44px] cursor-pointer list-none items-center text-sm [&::-webkit-details-marker]:hidden font-semibold rounded ${focusRing(theme)}`}
+          style={strong}
+        >
+          <FaChevronRight
+            aria-hidden="true"
+            className={`mr-2 h-3 w-3 motion-safe:transition-transform ${moreOpen ? "rotate-90" : ""}`}
+          />
+          More settings
+        </summary>
+        <p className="text-sm" style={muted}>
+          Already set to {DEFAULTS.savingsSharePct}% savings, {DEFAULTS.emergencyMonths} months of
+          emergency money and a {DEFAULTS.shortTermSharePct}/{100 - DEFAULTS.shortTermSharePct}{" "}
+          split between the pots. Change them only if you want to.
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <TextField
+            label="Savings share of salary (%)"
+            name="savingsPct"
+            value={savingsPct}
+            onChange={setSavingsPct}
+            inputMode="decimal"
+            maxLength={3}
+            error={errorFor("savingsPct")}
+          />
+          <TextField
+            label="Emergency fund target (months of living costs)"
+            name="months"
+            value={months}
+            onChange={setMonths}
+            inputMode="decimal"
+            maxLength={2}
+            hint="Once reached, the savings share goes to investing."
+            error={errorFor("months")}
+          />
+          <TextField
+            label="Short-term share of investing (%)"
+            name="shortPct"
+            value={shortPct}
+            onChange={setShortPct}
+            inputMode="decimal"
+            maxLength={3}
+            hint="The rest goes to the long-term pot."
+            error={errorFor("shortPct")}
+          />
+        </div>
+      </details>
       <FormError message={error} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" disabled={saving}>
