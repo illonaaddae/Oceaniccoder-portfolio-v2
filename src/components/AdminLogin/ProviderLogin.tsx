@@ -1,6 +1,6 @@
 import React from "react";
 import { FaGithub } from "react-icons/fa";
-import { loginUrl, logoutUrl } from "@/services/api/session";
+import { loginUrl, logoutUrl, rememberLoginReturn } from "@/services/api/session";
 import type { LoginTheme } from "./loginTheme";
 
 interface ProviderLoginProps {
@@ -42,7 +42,7 @@ const ProviderLogin: React.FC<ProviderLoginProps> = ({ theme, signedInId }) => {
           </p>
         </div>
       )}
-      <a href={loginUrl("github")} className={button}>
+      <a href={loginUrl("github")} className={button} onClick={() => rememberLoginReturn()}>
         <FaGithub /> Sign in with GitHub
       </a>
       {signedInId && (

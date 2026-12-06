@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, test, expect } from "vitest";
 import ProviderLogin from "./ProviderLogin";
 import type { LoginTheme } from "./loginTheme";
@@ -10,6 +10,17 @@ describe("ProviderLogin", () => {
     expect(screen.getByRole("link", { name: /sign in with github/i })).toHaveAttribute(
       "href",
       `/.auth/login/github?post_login_redirect_uri=${encodeURIComponent(`${window.location.origin}/admin/dashboard`)}`,
+    );
+  });
+
+  test("notes the dashboard before leaving for GitHub", () => {
+    sessionStorage.clear();
+    render(<ProviderLogin theme="dark" />);
+    const link = screen.getByRole("link", { name: /sign in with github/i });
+    link.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(link);
+    expect(JSON.parse(sessionStorage.getItem("oc:login-return") || "{}").to).toBe(
+      "/admin/dashboard",
     );
   });
 

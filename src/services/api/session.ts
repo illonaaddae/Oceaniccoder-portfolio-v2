@@ -45,3 +45,35 @@ export function loginUrl(provider: LoginProvider, returnTo = "/admin/dashboard")
 export function logoutUrl(returnTo = "/admin/dashboard"): string {
   return `/.auth/logout?post_logout_redirect_uri=${encodeURIComponent(absolute(returnTo))}`;
 }
+
+// Static Web Apps sends the admin back to "/" after GitHub, whatever
+// post_login_redirect_uri says. So the sign-in button notes where the admin
+// was going, in this tab only, and the app finishes the trip (LoginReturn).
+const RETURN_KEY = "oc:login-return";
+const RETURN_TTL_MS = 15 * 60 * 1000;
+
+/** Notes the page to open once the admin is back from signing in. */
+export function rememberLoginReturn(to = "/admin/dashboard"): void {
+  try {
+    sessionStorage.setItem(RETURN_KEY, JSON.stringify({ to, at: Date.now() }));
+  } catch {
+    // Storage blocked: the admin opens the dashboard by hand, as before.
+  }
+}
+
+/** The noted page, once, if it is recent and on this site; otherwise null. */
+export function takeLoginReturn(): string | null {
+  try {
+    const raw = sessionStorage.getItem(RETURN_KEY);
+    sessionStorage.removeItem(RETURN_KEY);
+    if (!raw) return null;
+    const { to, at } = JSON.parse(raw) as { to?: unknown; at?: unknown };
+    if (typeof to !== "string" || typeof at !== "number") return null;
+    if (Date.now() - at > RETURN_TTL_MS) return null;
+    // A path on this site only: "/x", never "//host" or "https://…".
+    if (!to.startsWith("/") || to.startsWith("//")) return null;
+    return to;
+  } catch {
+    return null;
+  }
+}
