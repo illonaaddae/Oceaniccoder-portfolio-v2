@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 
 const { runBilling } = await import("./billingRun.js");
 const { createFakeRepo, createFakeLocks } = await import("./fakes.js");
@@ -57,7 +57,11 @@ const tx = (over = {}) => ({
   ...over,
 });
 
+afterEach(() => vi.useRealTimers());
+
 function setup({ quotes, payments = [], today = "2027-02-10", charge, verify } = {}) {
+  // Rows the fake repo creates are stamped with the clock: today's run time.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${today}T08:00:00.000Z`) });
   const repo = createFakeRepo({ quotes, payments });
   const notify = {
     planFirstPay: vi.fn().mockResolvedValue({ ok: true }),
@@ -162,14 +166,16 @@ describe("runBilling: card renewals", () => {
     expect((await t.stored()).periodsPaid).toBe(2);
   });
 
-  it("calls a charge Paystack never received missed a day later", async () => {
+  it("charges again when Paystack never received a charge made a day earlier", async () => {
     const notFound = Object.assign(new Error("Transaction reference not found"), { status: 404 });
+    let received = false;
     const t = setup({
       quotes: [quote(plan())],
       payments: [
         {
           id: "pay-auto",
           kind: "maintenance",
+          automatic: true,
           quoteId: "q1",
           quoteNumber: "Q-2026-0007",
           planRecordId: "mp-1",
@@ -182,14 +188,23 @@ describe("runBilling: card renewals", () => {
           createdAt: "2027-02-09T07:00:00.000Z",
         },
       ],
+      charge: () => {
+        received = true;
+        return tx();
+      },
       verify: () => {
-        throw notFound;
+        if (!received) throw notFound;
+        return tx();
       },
     });
     await t.run();
-    expect(t.charges).toHaveLength(0);
-    expect((await t.repo.findPaymentByReference("mnt-mp-1-2")).status).toBe("failed");
-    expect((await t.stored()).status).toBe("overdue");
+    expect((await t.repo.findPaymentByReference("mnt-mp-1-2")).status).toBe("void");
+    expect((await t.stored()).status).toBe("active");
+    expect(t.notify.planMissed).not.toHaveBeenCalled();
+    await t.run({ now: () => new Date("2027-02-11T08:00:00Z") });
+    expect(t.charges).toHaveLength(1);
+    expect(t.charges[0].reference).toBe("mnt-mp-1-2");
+    expect((await t.stored()).periodsPaid).toBe(2);
   });
 
   it("marks a card Paystack refuses to charge missed, and leaves a network error for tomorrow", async () => {
@@ -216,7 +231,7 @@ describe("runBilling: card renewals", () => {
     const r = await u.run();
     expect((await u.stored()).status).toBe("active");
     expect((await u.repo.findPaymentByReference("mnt-mp-1-2")).status).toBe("pending");
-    expect(r.failed).toBe(0);
+    expect(r.failed).toBe(1); // counted and logged; the row stays pending for tomorrow
   });
 });
 
@@ -329,5 +344,185 @@ describe("runBilling: the run itself", () => {
     const r = await t.run();
     expect(r.emailFailed).toBe(1);
     expect(t.deps.log).toHaveBeenCalledWith(expect.stringContaining("down"));
+  });
+});
+
+describe("runBilling: what Paystack's refusals mean", () => {
+  it.each([[401], [403], [429], [500]])(
+    "treats a %i from Paystack as not sent: no missed email, charged again next run",
+    async (status) => {
+      let calls = 0;
+      const t = setup({
+        quotes: [quote(plan())],
+        charge: () => {
+          calls += 1;
+          if (calls === 1) throw Object.assign(new Error("nope"), { status });
+          return tx();
+        },
+      });
+      const r = await t.run();
+      expect(r.failed).toBe(1);
+      expect(t.notify.planMissed).not.toHaveBeenCalled();
+      expect((await t.stored()).status).toBe("active");
+      await t.run({ now: () => new Date("2027-02-11T08:00:00Z") });
+      expect((await t.stored()).periodsPaid).toBe(2);
+    },
+  );
+
+  it("treats a 400 from Paystack as a decline", async () => {
+    const t = setup({
+      quotes: [quote(plan())],
+      charge: () => {
+        throw Object.assign(new Error("Invalid authorization"), { status: 400 });
+      },
+    });
+    await t.run();
+    expect((await t.stored()).status).toBe("overdue");
+  });
+
+  it("doesn't charge a card the client removed after the run started", async () => {
+    const t = setup({ quotes: [quote(plan())] });
+    const realList = t.repo.listOpenPlans.bind(t.repo);
+    t.repo.listOpenPlans = vi.fn(async () => {
+      const snapshot = await realList();
+      // The client switches to invoices while the run works through its list.
+      await t.repo.updateWith("q1", (q) => ({
+        maintenancePlan: { ...q.maintenancePlan, method: "invoice", card: null, cardAuth: null },
+      }));
+      return snapshot;
+    });
+    await t.run();
+    expect(t.charges).toHaveLength(0);
+    expect(await t.repo.findPaymentByReference("mnt-mp-1-2")).toBeNull();
+  });
+
+  it("charges nothing when another run already made the payment row", async () => {
+    const t = setup({ quotes: [quote(plan())] });
+    const realCreate = t.repo.createPayment.bind(t.repo);
+    t.repo.createPayment = vi.fn(async (fields) => {
+      await realCreate(fields); // the other run's row
+      throw Object.assign(new Error("Conflict"), { code: 409 });
+    });
+    await t.run();
+    expect(t.charges).toHaveLength(0);
+  });
+
+  it("calls a charge the webhook already marked failed missed, without charging again", async () => {
+    const t = setup({
+      quotes: [quote(plan())],
+      payments: [
+        {
+          id: "pay-auto",
+          kind: "maintenance",
+          automatic: true,
+          quoteId: "q1",
+          quoteNumber: "Q-2026-0007",
+          planRecordId: "mp-1",
+          period: 2,
+          amountMinor: 40000,
+          currency: "GHS",
+          status: "failed",
+          paystackReference: "mnt-mp-1-2",
+          createdAt: "2027-02-10T08:00:00.000Z",
+        },
+      ],
+    });
+    await t.run();
+    expect(t.charges).toHaveLength(0);
+    expect((await t.stored()).status).toBe("overdue");
+    expect(t.notify.planMissed.mock.calls[0][2]).toEqual({ reason: "declined" });
+  });
+
+  it("sends each email once when two runs reach the same reminder", async () => {
+    const overdue = plan({
+      status: "overdue",
+      dunning: { period: 2, since: "2027-02-10", reminders: 0 },
+    });
+    const t = setup({ quotes: [quote(overdue)], today: "2027-02-13" });
+    await Promise.all([t.run(), t.run()]);
+    expect(t.notify.planReminder).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("runBilling: writes that lose a race", () => {
+  // Cosmos retries decide after a 412: the first call sees the plan as read,
+  // the retry sees it after another writer (here the client paying).
+  const raceOnce = (repo, change) => {
+    const real = repo.updateWith.bind(repo);
+    let raced = false;
+    repo.updateWith = vi.fn(async (id, decide) => {
+      if (!raced) {
+        raced = true;
+        decide(await repo.get(id)); // the attempt that will get a 412
+        await real(id, change);
+      }
+      return real(id, decide);
+    });
+  };
+
+  it("sends no stop email when the client paid while the stop was being written", async () => {
+    const overdue = plan({
+      status: "overdue",
+      dunning: { period: 2, since: "2027-02-10", reminders: 2 },
+    });
+    const t = setup({ quotes: [quote(overdue)], today: "2027-02-17" });
+    raceOnce(t.repo, (q) => ({
+      maintenancePlan: {
+        ...q.maintenancePlan,
+        status: "active",
+        periodsPaid: 2,
+        paidThrough: "2027-03-10",
+        dunning: null,
+      },
+    }));
+    const r = await t.run();
+    expect(t.notify.planStopped).not.toHaveBeenCalled();
+    expect((await t.stored()).status).toBe("active");
+    expect(r.done).toEqual({});
+  });
+
+  it("marks the plan as charging, and doesn't charge when the client removed the card first", async () => {
+    const t = setup({ quotes: [quote(plan())] });
+    raceOnce(t.repo, (q) => ({
+      maintenancePlan: { ...q.maintenancePlan, method: "invoice", card: null, cardAuth: null },
+    }));
+    await t.run();
+    expect(t.charges).toHaveLength(0);
+
+    const u = setup({
+      quotes: [quote(plan())],
+      charge: () => tx({ status: "pending" }),
+      verify: () => tx({ status: "pending" }),
+    });
+    await u.run();
+    expect((await u.stored()).charging).toBe(2);
+  });
+
+  it("gives up on a charge still pending after 3 days: missed, and the owner is told", async () => {
+    const t = setup({
+      quotes: [quote(plan({ charging: 2 }))],
+      payments: [
+        {
+          id: "pay-auto",
+          kind: "maintenance",
+          automatic: true,
+          quoteId: "q1",
+          quoteNumber: "Q-2026-0007",
+          planRecordId: "mp-1",
+          period: 2,
+          amountMinor: 40000,
+          currency: "GHS",
+          status: "pending",
+          paystackReference: "mnt-mp-1-2",
+          createdAt: "2027-02-10T08:00:00.000Z",
+        },
+      ],
+      today: "2027-02-13",
+      verify: () => tx({ status: "ongoing" }),
+    });
+    await t.run();
+    expect((await t.repo.findPaymentByReference("mnt-mp-1-2")).status).toBe("failed");
+    expect(await t.stored()).toMatchObject({ status: "overdue", charging: null });
+    expect(t.notify.planMissed).toHaveBeenCalledTimes(1);
   });
 });

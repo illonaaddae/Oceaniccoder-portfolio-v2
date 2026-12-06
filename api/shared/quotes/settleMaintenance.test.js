@@ -325,4 +325,39 @@ describe("settleMaintenancePayment", () => {
       cardAuth: saved,
     });
   });
+
+  it("keeps a paid period when the client cancelled while its charge was pending", async () => {
+    const q = quote({
+      maintenancePlan: plan({
+        status: "active",
+        periodsPaid: 1,
+        paidThrough: "2027-02-25",
+        cancelAt: "2027-02-25",
+      }),
+    });
+    const t = setup({ q, payments: [row("mnt-mp-1-2", { period: 2 })] });
+    await t.settle("mnt-mp-1-2");
+    expect((await t.repo.get("q1")).maintenancePlan).toMatchObject({
+      periodsPaid: 2,
+      paidThrough: "2027-03-25",
+      cancelAt: "2027-03-25",
+    });
+  });
+
+  it("alerts the owner, with no receipt, when the plan stopped while the payment was being recorded", async () => {
+    const t = setup();
+    const real = t.repo.updateWith.bind(t.repo);
+    let raced = false;
+    t.repo.updateWith = vi.fn(async (id, decide) => {
+      if (!raced) {
+        raced = true;
+        decide(await t.repo.get(id));
+        await real(id, (q) => ({ maintenancePlan: { ...q.maintenancePlan, status: "stopped" } }));
+      }
+      return real(id, decide);
+    });
+    await t.settle("REF-1");
+    expect(t.notify.planPaid).not.toHaveBeenCalled();
+    expect(t.notify.paymentProblem.mock.calls[0][2]).toBe("plan cancelled");
+  });
 });

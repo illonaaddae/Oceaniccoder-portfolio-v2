@@ -31,7 +31,11 @@ async function activate({ repo, notify, payment, tx, quoteId }) {
   let activated = null;
   let problem = null;
   let movedToInvoice = false;
-  const { quote: after } = await repo.updateWith(quoteId, (fresh) => {
+  const { quote: after, changed } = await repo.updateWith(quoteId, (fresh) => {
+    // decide runs again after a lost race: only the last call counts.
+    activated = null;
+    problem = null;
+    movedToInvoice = false;
     const current = fresh.maintenancePlan;
     problem = planProblem(current, payment);
     if (problem || current.periodsPaid >= payment.period) return null;
@@ -47,12 +51,18 @@ async function activate({ repo, notify, payment, tx, quoteId }) {
       paidThrough: P.periodEnd(current.startsOn, current.period, payment.period),
       startedAt: current.startedAt || payment.paidAt,
       dunning: null,
+      charging: null,
+      // Cancelled while this period's charge was pending: the paid period is
+      // kept, and the plan ends when it does.
+      ...(current.cancelAt
+        ? { cancelAt: P.periodEnd(current.startsOn, current.period, payment.period) }
+        : {}),
       ...(card && card.reusable ? { card: card.card, cardAuth: card.auth } : {}),
       ...(movedToInvoice ? { method: "invoice", note: CARD_NOT_REUSABLE } : {}),
     };
     return { maintenancePlan: activated };
   });
-  if (activated) await notify.planPaid(after, activated, payment, { movedToInvoice });
+  if (changed && activated) await notify.planPaid(after, activated, payment, { movedToInvoice });
   // Cancelled or replaced between the payment and this write: the money is in, the plan isn't.
   else if (problem) await notify.paymentProblem(after, payment, problem);
 }

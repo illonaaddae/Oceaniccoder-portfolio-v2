@@ -4,7 +4,8 @@
 // two runs at once (the cron and a manual dispatch) never send it twice.
 // A card is charged with a fixed reference per period (mnt-<planId>-<n>),
 // whose payment row is created before Paystack is called, so a period is
-// charged once however many runs reach it. Settling is settleMaintenance.js,
+// charged once however many runs reach it. A row Paystack never received
+// is marked "void" and charged again (same reference) on a later run. Settling is settleMaintenance.js,
 // shared with the webhook and the plan page.
 // Spec: docs/superpowers/specs/2026-12-05-maintenance-billing-design.md.
 
@@ -13,8 +14,8 @@ const { settleMaintenancePayment } = require("./settleMaintenance");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOT_RECEIVED = "charge not received";
-
-const isClientError = (err) => Boolean(err && err.status >= 400 && err.status < 500);
+const NEVER_COMPLETED = "charge never completed";
+const GIVE_UP_DAYS = 3;
 
 function createRunner(deps, today, nowIso) {
   const { repo, notify, log } = deps;
@@ -34,7 +35,8 @@ function createRunner(deps, today, nowIso) {
    */
   async function claim(quote, type, change) {
     let updated = null;
-    const { quote: after } = await repo.updateWith(quote.id, (fresh) => {
+    const { quote: after, changed } = await repo.updateWith(quote.id, (fresh) => {
+      updated = null; // decide runs again after a lost race: only the last call counts
       const current = fresh.maintenancePlan;
       if (!current || current.id !== quote.maintenancePlan.id) return null;
       const step = P.billingStep(current, today);
@@ -42,7 +44,7 @@ function createRunner(deps, today, nowIso) {
       updated = change(current, step);
       return { maintenancePlan: updated };
     });
-    return updated ? { quote: after, plan: updated } : null;
+    return changed && updated ? { quote: after, plan: updated } : null;
   }
 
   const startDunning = (p, period) => ({ period, since: today, reminders: 0 });
@@ -52,6 +54,7 @@ function createRunner(deps, today, nowIso) {
       ...p,
       status: p.periodsPaid > 0 ? "overdue" : p.status,
       dunning: startDunning(p, step.period),
+      charging: null,
     }));
     if (won) await notify.planMissed(won.quote, won.plan, { reason }).then(mailed("missed", quote));
     return won ? "missed" : null;
@@ -68,13 +71,39 @@ function createRunner(deps, today, nowIso) {
       secretKey: deps.secretKey,
     });
 
-  async function charge(quote, step) {
-    const plan = quote.maintenancePlan;
+  // The charge request reached Paystack and was refused: a decline.
+  const DECLINED = [400, 402, 422];
+  // Paystack refused the request itself (key, permission, rate limit): no
+  // charge was made, so the row is voided and the next run charges again.
+  const NOT_SENT = [401, 403, 429];
+
+  async function charge(listed, step) {
+    // Mark the plan as charging this period, on its etag, before Paystack is
+    // called. The client switching to invoices checks the mark in its own
+    // etag write, so either the switch lands first (and the step here is no
+    // longer "charge") or the switch is refused until the charge settles.
+    let quote = null;
+    let plan = null;
+    await repo.updateWith(listed.id, (fresh) => {
+      quote = null;
+      plan = null;
+      const p = fresh.maintenancePlan;
+      if (!p || p.id !== listed.maintenancePlan.id) return null;
+      const current = P.billingStep(p, today);
+      if (!current || current.type !== "charge" || current.period !== step.period) return null;
+      quote = fresh;
+      plan = p;
+      return p.charging === step.period
+        ? null
+        : { maintenancePlan: { ...p, charging: step.period } };
+    });
+    if (!plan) return null;
+
     const reference = P.autoReference(plan.id, step.period);
     let row = await repo.findPaymentByReference(reference);
+    let send = false;
     if (!row) {
       if (P.cardExpired(plan.card, today)) return missed(quote, "charge", "expired");
-      let created = false;
       try {
         row = await repo.createPayment({
           kind: "maintenance",
@@ -93,53 +122,78 @@ function createRunner(deps, today, nowIso) {
           status: "pending",
           paystackReference: reference,
         });
-        created = true;
+        send = true;
       } catch (err) {
         if (!err || err.code !== 409) throw err;
         row = await repo.findPaymentByReference(reference); // another run made it
       }
-      if (created) {
-        try {
-          await deps.charge({
-            authorizationCode: plan.cardAuth.code,
-            email: plan.cardAuth.email || plan.clientEmail || quote.clientEmail,
-            amountMinor: plan.amountMinor,
-            currency: plan.currency,
-            reference,
-            metadata: {
-              kind: "maintenance",
-              quoteNumber: quote.quoteNumber,
-              planRecordId: plan.id,
-              period: step.period,
-            },
-          });
-        } catch (err) {
-          if (!isClientError(err)) {
-            // Unknown outcome (timeout, network): the row stays pending and
-            // the next run asks Paystack what happened.
-            log(`plan-billing: ${quote.quoteNumber}: charge ${reference}: ${err.message}`);
-            return "pending";
-          }
+    } else if (row.status === "void") {
+      // Paystack never had this reference, so it can be charged again; the
+      // lock keeps two runs on one day from both doing so.
+      if (P.cardExpired(plan.card, today)) return missed(quote, "charge", "expired");
+      if (!(await deps.locks.take(`mcharge:${reference}:${today}`))) return "pending";
+      row = await repo.updatePayment(row.id, { status: "pending", note: null });
+      send = true;
+    }
+
+    if (send) {
+      try {
+        await deps.charge({
+          authorizationCode: plan.cardAuth.code,
+          email: plan.cardAuth.email || plan.clientEmail || quote.clientEmail,
+          amountMinor: plan.amountMinor,
+          currency: plan.currency,
+          reference,
+          metadata: {
+            kind: "maintenance",
+            quoteNumber: quote.quoteNumber,
+            planRecordId: plan.id,
+            period: step.period,
+          },
+        });
+      } catch (err) {
+        const status = err && err.status;
+        if (DECLINED.includes(status)) {
           await repo.updatePayment(row.id, {
             status: "failed",
             note: `charge: ${err.message}`.slice(0, 300),
           });
           return missed(quote, "charge", "declined");
         }
+        if (NOT_SENT.includes(status)) {
+          await repo.updatePayment(row.id, {
+            status: "void",
+            note: `not sent: ${err.message}`.slice(0, 300),
+          });
+          throw new Error(`charge ${reference} not sent (${status}): ${err.message}`);
+        }
+        // Unknown outcome (timeout, network, 5xx): the row stays pending and
+        // the next run asks Paystack what happened.
+        throw new Error(`charge ${reference} outcome unknown: ${err && err.message}`);
       }
+    } else if (row.status === "failed") {
+      return missed(quote, "charge", "declined");
     }
-    if (row.status === "failed") return missed(quote, "charge", "declined");
+
     const result = await settle(reference);
     if (result.state === "success" || result.state === "duplicate") return "charged";
     if (result.state === "failed") return missed(quote, "charge", "declined");
-    // Still pending. A charge Paystack has no record of after a day never reached it.
-    if (Date.parse(nowIso) - Date.parse(row.createdAt) >= DAY_MS) {
+    // Still pending. A day on, a charge Paystack has no record of never
+    // reached it: void it, and the next run charges again. One still not
+    // final after 3 days is given up on: the client is asked to pay and the
+    // owner is told (a late success then shows as a duplicate to refund).
+    const age = Date.parse(nowIso) - Date.parse(row.createdAt);
+    if (age >= GIVE_UP_DAYS * DAY_MS) {
+      await repo.updatePayment(row.id, { status: "failed", note: NEVER_COMPLETED });
+      return missed(quote, "charge", "declined");
+    }
+    if (age >= DAY_MS) {
       try {
         await deps.verify(reference);
       } catch (err) {
-        if (err && (err.status === 404 || err.status === 400)) {
-          await repo.updatePayment(row.id, { status: "failed", note: NOT_RECEIVED });
-          return missed(quote, "charge", "declined");
+        if (err && err.status === 404) {
+          await repo.updatePayment(row.id, { status: "void", note: NOT_RECEIVED });
+          return "pending";
         }
         throw err;
       }

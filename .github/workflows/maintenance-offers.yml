@@ -35,11 +35,25 @@ jobs:
             exit 0
           fi
           # Each call handles plans for up to 30 seconds; "more": true means
-          # some are left, so call again (at most 5 times).
+          # some are left, so call again (at most 5 times). Any plan that
+          # failed, an email that didn't send, or plans still left fail the
+          # job, so GitHub emails the owner.
+          problems=0
           for attempt in 1 2 3 4 5; do
             body=$(curl -fsS -X POST -H "x-cron-key: ${CRON_SECRET}" https://oceaniccoder.dev/api/quote-plan-billing)
             echo "$body"
+            if echo "$body" | jq -e '(.failed // 0) > 0 or (.emailFailed // 0) > 0' >/dev/null; then
+              problems=1
+            fi
             if ! echo "$body" | jq -e '.more == true' >/dev/null; then
               break
             fi
+            if [ "$attempt" = 5 ]; then
+              echo "::error::Some plans were not reached today."
+              problems=1
+            fi
           done
+          if [ "$problems" = 1 ]; then
+            echo "::error::Maintenance billing had problems. Check the function logs."
+            exit 1
+          fi

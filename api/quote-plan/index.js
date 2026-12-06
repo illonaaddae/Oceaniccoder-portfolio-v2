@@ -49,10 +49,25 @@ async function loadQuote(svc, id, sig, env) {
   return quote;
 }
 
-async function offerFor(svc, quote, now) {
-  const payments = await svc.repo.listPayments(quote.quoteNumber);
-  return M.maintenanceOffer(quote, M.stageStates(quote, payments, now.getTime()));
+async function offerFor(svc, quote, now, payments = null) {
+  const rows = payments || (await svc.repo.listPayments(quote.quoteNumber));
+  return M.maintenanceOffer(quote, M.stageStates(quote, rows, now.getTime()));
 }
+
+const CHARGE_PENDING =
+  "Your card payment for this period is still being processed. Please try again tomorrow.";
+
+/** The daily run's card charge for the plan's next period is still pending. */
+const chargePending = (plan, payments) =>
+  Boolean(plan) &&
+  payments.some(
+    (p) =>
+      p.kind === "maintenance" &&
+      p.automatic &&
+      p.planRecordId === plan.id &&
+      p.period === plan.periodsPaid + 1 &&
+      p.status === "pending",
+  );
 
 function consentTexts(plans, currency) {
   const out = {};
@@ -65,7 +80,7 @@ function consentTexts(plans, currency) {
   return out;
 }
 
-function pageView(quote, offer, now, billingOn) {
+function pageView(quote, offer, now, billingOn, pending) {
   const plans = (V.maintenanceView(quote.extras && quote.extras.maintenance) || { plans: [] })
     .plans;
   const plan = quote.maintenancePlan || null;
@@ -80,7 +95,8 @@ function pageView(quote, offer, now, billingOn) {
     startsOn:
       plan && P.OPEN_STATUSES.includes(plan.status) ? plan.startsOn : P.startDate(offer, now),
     plan: P.publicPlan(plan),
-    payable: P.payable(plan, now),
+    payable: !pending && P.payable(plan, now),
+    chargePending: pending,
     dueOn: plan && P.OPEN_STATUSES.includes(plan.status) ? P.dueOn(plan) : null,
     savedCard: P.hasSavedCard(plan),
     // The words of the box a client ticks to switch an open plan to card.
@@ -183,12 +199,22 @@ async function switchMethod(context, svc, quote, body, env) {
     throw new HttpError(400, "Tick the box to agree to automatic charges.");
   const open = (p) => p && P.OPEN_STATUSES.includes(p.status) && !p.cancelAt;
   if (!open(quote.maintenancePlan)) throw new HttpError(409, NOTHING_TO_SWITCH);
+  // A pending card charge may still go through: switching now could have
+  // the client pay the same period twice.
+  const payments = await svc.repo.listPayments(quote.quoteNumber);
+  if (chargePending(quote.maintenancePlan, payments)) throw new HttpError(409, CHARGE_PENDING);
   const planId = quote.maintenancePlan.id;
   let updated = null;
   let refused = NOTHING_TO_SWITCH;
-  await svc.repo.updateWith(quote.id, (fresh) => {
+  const { changed } = await svc.repo.updateWith(quote.id, (fresh) => {
+    updated = null; // decide runs again after a lost race
+    refused = NOTHING_TO_SWITCH;
     const p = fresh.maintenancePlan;
     if (!open(p) || p.id !== planId) return null;
+    if (p.charging === p.periodsPaid + 1) {
+      refused = CHARGE_PENDING;
+      return null;
+    }
     if (p.method === method) {
       refused = SAME_METHOD;
       return null;
@@ -209,7 +235,7 @@ async function switchMethod(context, svc, quote, body, env) {
         : { ...p, method, methodChangedAt: at, consent: null, card: null, cardAuth: null };
     return { maintenancePlan: updated };
   });
-  if (!updated) throw new HttpError(409, refused);
+  if (!changed || !updated) throw new HttpError(409, refused);
   return { plan: P.publicPlan(updated) };
 }
 
@@ -234,6 +260,7 @@ async function pay(context, svc, quote, body, env) {
 
   // A second click, or two tabs: hand back the open checkout.
   const payments = await svc.repo.listPayments(quote.quoteNumber);
+  if (chargePending(plan, payments)) throw new HttpError(409, CHARGE_PENDING);
   const reuse = payments.find(
     (p) =>
       p.kind === "maintenance" &&
@@ -338,7 +365,8 @@ function createHandler(deps) {
         if (query.reference) return send(context, 200, await check(svc, quote, query, charge));
         await gate(context, req, svc, quote, query.admin);
         const now = svc.now();
-        const offer = await offerFor(svc, quote, now);
+        const payments = await svc.repo.listPayments(quote.quoteNumber);
+        const offer = await offerFor(svc, quote, now, payments);
         if (!offer)
           throw new HttpError(409, "Maintenance plans open once your project has launched.");
         let billingOn = true;
@@ -347,7 +375,15 @@ function createHandler(deps) {
         } catch {
           billingOn = false; // a bad setting pauses billing; the page still loads
         }
-        return send(context, 200, { page: pageView(quote, offer, now, billingOn) });
+        return send(context, 200, {
+          page: pageView(
+            quote,
+            offer,
+            now,
+            billingOn,
+            chargePending(quote.maintenancePlan, payments),
+          ),
+        });
       }
       const body = await readJson(req);
       const quote = await loadQuote(svc, body.id, body.s, env);

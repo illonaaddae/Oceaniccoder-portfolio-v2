@@ -691,4 +691,34 @@ describe("quote-plan renewals", () => {
     const inv = withPlan({ method: "invoice", card: null, cardAuth: null }, { env });
     expect((await inv.post({ action: "method", method: "card", consent: true })).status).toBe(503);
   });
+
+  it("refuses to switch or pay while the card charge for this period is still pending", async () => {
+    const t = withPlan({}, { now: new Date("2027-02-25T12:00:00.000Z") });
+    await t.repo.createPayment({
+      kind: "maintenance",
+      automatic: true,
+      quoteId: "q1",
+      quoteNumber: "Q-2026-0007",
+      planRecordId: "mp-1",
+      period: 2,
+      amountMinor: 40000,
+      currency: "GHS",
+      status: "pending",
+      paystackReference: "mnt-mp-1-2",
+    });
+    const r = await t.post({ action: "method", method: "invoice" });
+    expect(r.status).toBe(409);
+    expect(r.body.error).toBe(
+      "Your card payment for this period is still being processed. Please try again tomorrow.",
+    );
+    expect((await stored(t)).cardAuth).toMatchObject({ code: "AUTH_secret" });
+    expect((await t.get()).body.page).toMatchObject({ payable: false, chargePending: true });
+  });
+
+  it("refuses to switch while the daily run is charging the card", async () => {
+    const t = withPlan({ charging: 2 }, { now: new Date("2027-02-25T12:00:00.000Z") });
+    const r = await t.post({ action: "method", method: "invoice" });
+    expect(r.status).toBe(409);
+    expect((await stored(t)).cardAuth).toMatchObject({ code: "AUTH_secret" });
+  });
 });
