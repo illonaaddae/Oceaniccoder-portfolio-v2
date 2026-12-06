@@ -79,11 +79,57 @@ export interface ExpectedIncome extends Stamped {
   receivedTxnIds: string[];
 }
 
+export interface SalaryEntry {
+  /** First month this take-home salary applies to, "YYYY-MM". */
+  from: string;
+  amountMinor: number;
+}
+
+/** The payday plan's settings. One record, id "profile". */
+export interface Profile extends Stamped {
+  kind: "profile";
+  /** Oldest first; a month uses the latest entry whose `from` is on or before it. */
+  salaries: SalaryEntry[];
+  /** Day of the month, 1 to 31; a shorter month uses its last day. */
+  payday: number;
+  savingsSharePct: number;
+  /** The emergency funds' target, in months of living costs. */
+  emergencyMonths: number;
+  /** The short-term pot's share of what is invested; the rest is long-term. */
+  shortTermSharePct: number;
+  /** Used until about two months of spending have been recorded. */
+  startTransportMinor: number;
+  startUpkeepMinor: number;
+  /** The expense category that counts as transport; every other one is upkeep. */
+  transportCategory: string;
+  rentFundId: string;
+  shortTermFundId: string;
+  longTermFundId: string;
+}
+
+/** The four lines of the payday plan the owner can change for a month. */
+export interface PlanOverrides {
+  rentMinor?: number;
+  transportMinor?: number;
+  upkeepMinor?: number;
+  savingsMinor?: number;
+}
+
+/** One month's changes to the suggested split, id "plan-YYYY-MM". */
+export interface PlanMonth extends Stamped {
+  kind: "plan";
+  month: string;
+  overrides: PlanOverrides;
+}
+
 export interface FinanceData {
   funds: Fund[];
   txns: Txn[];
   budgets: Budget[];
   expected: ExpectedIncome[];
+  /** Null until the payday plan is set up. */
+  profile: Profile | null;
+  plans: PlanMonth[];
   /**
    * The ledger version this data was read at, sent back with every write so a
    * write from a screen that is behind the ledger is refused. Null before the
@@ -114,3 +160,5 @@ export type ExpectedInput = Pick<
   ExpectedIncome,
   "source" | "amountMinor" | "expectedDate" | "note" | "depositFundId"
 > & { id?: string } & OpenedOn;
+export type ProfileInput = Omit<Profile, keyof Stamped | "kind"> & OpenedOn;
+export type PlanMonthInput = Pick<PlanMonth, "month" | "overrides">;

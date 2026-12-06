@@ -68,6 +68,8 @@ const data: FinanceData = {
     txn("t3", "deposit", 30000, "g"),
   ],
   budgets: [],
+  profile: null,
+  plans: [],
   expected: [
     {
       ...stamp,

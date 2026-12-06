@@ -8,6 +8,8 @@ vi.mock("@/services/api/finance", () => ({ financeApi: { list: () => list() } })
 const { useFinance } = await import("./useFinance");
 
 const ledger = (budgets: number, version: string | null = null): FinanceData => ({
+  profile: null,
+  plans: [],
   version,
   funds: [],
   txns: [],
