@@ -69,7 +69,9 @@ function LineForm({
   onDone: () => void;
 }) {
   const field = OVERRIDE_KEY[line.key]!;
-  const [amount, setAmount] = useState(minorToInput(line.amountMinor));
+  // A changed line that was cut to fit opens on the amount she set, so
+  // saving it again doesn't quietly lower her change.
+  const [amount, setAmount] = useState(minorToInput(overrides[field] ?? line.amountMinor));
   const [error, setError] = useState<string | null>(null);
   const [amountError, setAmountError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -198,7 +200,7 @@ function LineRow({
   );
 }
 
-function RentCard({ rent }: { rent: RentStatus | null }) {
+function RentCard({ rent, lineShortMinor }: { rent: RentStatus | null; lineShortMinor: number }) {
   if (!rent)
     return (
       <Card title="Rent">
@@ -249,7 +251,7 @@ function RentCard({ rent }: { rent: RentStatus | null }) {
         </dl>
         {rent.stillNeededMinor === 0 ? (
           <p className="text-sm font-semibold" style={strong}>
-            Rent is covered.
+            {rent.late.length > 0 ? "Covered if the late money arrives." : "Rent is covered."}
           </p>
         ) : rent.paydaysLeft > 0 ? (
           <p className="text-sm font-semibold" style={strong}>
@@ -270,13 +272,17 @@ function RentCard({ rent }: { rent: RentStatus | null }) {
                 hasn&apos;t arrived.
               </p>
             ))}
-            {lateTotal > 0 && rent.paydaysLeft > 0 && (
+            {lateTotal > 0 && (
               <p>
-                {cedis(rent.perPaydayWithoutLateMinor)} from each payday if{" "}
+                {cedis(rent.perPaydayWithoutLateMinor)}{" "}
+                {rent.paydaysLeft > 0 ? "from each payday" : "is needed now"} if{" "}
                 {rent.late.length === 1 ? "it doesn't" : "they don't"} come.
               </p>
             )}
-            {lateTotal === 0 && rent.paydaysLeft > 0 && (
+            {lineShortMinor > 0 && (
+              <p>This payday&apos;s rent top-up is {cedis(lineShortMinor)} less than rent needs.</p>
+            )}
+            {lateTotal === 0 && lineShortMinor === 0 && rent.paydaysLeft > 0 && (
               <p>The top-up is more than your salary leaves after transport and upkeep.</p>
             )}
           </div>
@@ -399,7 +405,7 @@ export function PlanView({ state }: { state: FinanceState }) {
             </p>
           )}
         </Card>
-        <RentCard rent={plan.rent} />
+        <RentCard rent={plan.rent} lineShortMinor={plan.rentLineShortMinor} />
       </div>
       {settingsOpen ? (
         <Card title="Plan settings">

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import type { Txn, TxnType } from "@/types/finance";
+import type { Budget, Profile, Txn, TxnType } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
 import { activeBudget, currentMonth, monthOf, today } from "@/utils/finance/ledger";
 import { useConfirm } from "../../ConfirmContext";
@@ -49,12 +49,33 @@ const NEEDS_FUND = new Set<TxnType>(["deposit", "withdrawal", "transfer", "fund_
 // category; it is filed under the fund's name, as the Funds view does.
 const HAS_CATEGORY = new Set<TxnType>(["income", "expense"]);
 
+/**
+ * Spending categories to record under: the budget's spending lines, the payday
+ * plan's transport category (so transport can be recorded without a budget
+ * line for it), then "Other".
+ */
+export function spendCategoriesFor(
+  budgets: Budget[],
+  profile: Profile | null,
+  month: string,
+): string[] {
+  const budget = activeBudget(budgets, month);
+  return [
+    ...new Set([
+      ...(budget?.lines.filter((l) => !l.fundId).map((l) => l.label) ?? []),
+      ...(profile?.transportCategory ? [profile.transportCategory] : []),
+      "Other",
+    ]),
+  ];
+}
+
 export function TxnForm({ state, onDone }: { state: FinanceState; onDone: () => void }) {
   const funds = state.activeFunds;
-  const budget = activeBudget(state.data.budgets, currentMonth());
-  const spendCategories = [
-    ...new Set([...(budget?.lines.filter((l) => !l.fundId).map((l) => l.label) ?? []), "Other"]),
-  ];
+  const spendCategories = spendCategoriesFor(
+    state.data.budgets,
+    state.data.profile,
+    currentMonth(),
+  );
   const [type, setType] = useState<TxnType>("expense");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(today());

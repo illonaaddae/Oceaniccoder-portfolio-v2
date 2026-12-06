@@ -423,3 +423,37 @@ describe("review fixes", () => {
     });
   });
 });
+
+describe("PR review fixes", () => {
+  it("a rent fund that already holds the target is never at risk", () => {
+    const full = [txn("opening", "2026-10-01", 1080000, { fundId: "rent" })];
+    const poor = profile({ salaries: [{ from: "2026-12", amountMinor: 100000 }] });
+    expect(rentStatus(data({ txns: full, expected: [] }), poor, "2026-12-06")?.atRisk).toBe(false);
+    expect(rentStatus(data({ txns: full }), profile(), "2026-12-21")?.atRisk).toBe(false);
+  });
+
+  it("an archived rent fund counts as no rent fund", () => {
+    const d = data({
+      funds: [
+        fund("rent", "rent", { targetMinor: 1080000, targetDate: "2027-02-01", archived: true }),
+      ],
+    });
+    expect(rentStatus(d, profile(), "2026-12-06")).toBeNull();
+  });
+
+  it("a rent line changed below what rent needs puts rent at risk", () => {
+    const plans: PlanMonth[] = [
+      {
+        ...stamp,
+        id: "plan-2026-12",
+        kind: "plan",
+        month: "2026-12",
+        overrides: { rentMinor: 100000 },
+      },
+    ];
+    const plan = paydayPlan(data({ plans }), profile(), "2026-12", "2026-12-06");
+    expect(plan.rentLineShortMinor).toBe(40000);
+    expect(plan.rent?.atRisk).toBe(true);
+    expect(paydayPlan(data(), profile(), "2026-12", "2026-12-06").rentLineShortMinor).toBe(0);
+  });
+});

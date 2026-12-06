@@ -53,6 +53,8 @@ export interface PaydayPlan {
   shortfallMinor: number;
   rent: RentStatus | null;
   emergency: { targetMinor: number; balanceMinor: number };
+  /** How far this payday's rent line (changed, or cut) falls below the top-up rent needs. */
+  rentLineShortMinor: number;
   /** Months of spending records behind transport and upkeep (under 2: starting figures). */
   basedOnMonths: number;
 }
@@ -146,7 +148,8 @@ const sumOf = (items: { amountMinor: number }[]) => items.reduce((a, e) => a + e
 /** Whether rent will be covered by its renewal, and what each payday must add. Null without a rent fund. */
 export function rentStatus(data: FinanceData, profile: Profile, today: string): RentStatus | null {
   const fund = data.funds.find((f) => f.id === profile.rentFundId);
-  if (!profile.rentFundId || !fund) return null;
+  // An archived fund takes no deposits, so it can't be the rent fund any more.
+  if (!profile.rentFundId || !fund || fund.archived) return null;
   const balanceMinor = fundBalances(data.txns).get(fund.id) ?? 0;
   const renewsOn = fund.targetDate || null;
   const base = {
@@ -190,8 +193,11 @@ export function rentStatus(data: FinanceData, profile: Profile, today: string): 
   const month = nextPaydayMonth(profile, today);
   const living = livingAverages(data.txns, profile, averagesBefore(month, today));
   const room = salaryFor(profile, month) - living.transportMinor - living.upkeepMinor;
+  // Only money rent still needs can put it at risk: late money that rent no
+  // longer depends on, or a full fund on a small salary, doesn't.
   const atRisk =
-    late.length > 0 || (paydaysLeft === 0 && stillNeededMinor > 0) || perPaydayMinor > room;
+    (late.length > 0 && withoutLate > 0) ||
+    (stillNeededMinor > 0 && (paydaysLeft === 0 || perPaydayMinor > room));
 
   return {
     ...base,
@@ -294,11 +300,16 @@ export function paydayPlan(
     line("longTerm", "Long-term", invest - shortTerm, profile.longTermFundId),
   ];
 
+  const rentLine = lines.find((l) => l.key === "rent");
+  const rentLineShortMinor =
+    rent && rentLine ? Math.max(0, rent.perPaydayMinor - rentLine.amountMinor) : 0;
+
   return {
     salaryMinor,
     lines,
     shortfallMinor,
-    rent,
+    rent: rent && rentLineShortMinor > 0 ? { ...rent, atRisk: true } : rent,
+    rentLineShortMinor,
     emergency,
     basedOnMonths: living.basedOnMonths,
   };

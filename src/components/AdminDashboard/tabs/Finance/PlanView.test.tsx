@@ -454,4 +454,71 @@ describe("PlanView", () => {
     expect(screen.getAllByRole("button", { name: /^Remove the salary/ })).toHaveLength(1);
     expect(screen.getByLabelText(/Take-home salary/)).toHaveAttribute("aria-invalid", "true");
   });
+
+  it("opens a cut line's form on the amount that was set, not the cut one", async () => {
+    list.mockResolvedValue(
+      ledger({
+        profile: { ...profile, salaries: [{ from: "2026-12", amountMinor: 250000 }] },
+        plans: [
+          {
+            ...stamp,
+            id: "plan-2026-12",
+            kind: "plan",
+            month: "2026-12",
+            overrides: { upkeepMinor: 200000 },
+          },
+        ],
+      }),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Change Upkeep" }));
+    expect(screen.getByLabelText(/Upkeep this payday/)).toHaveValue("2000");
+  });
+
+  it("warns when this payday's rent line is below what rent needs", async () => {
+    list.mockResolvedValue(
+      ledger({
+        plans: [
+          {
+            ...stamp,
+            id: "plan-2026-12",
+            kind: "plan",
+            month: "2026-12",
+            overrides: { rentMinor: 100000 },
+          },
+        ],
+      }),
+    );
+    renderTab();
+    expect(await screen.findByText("Rent is at risk.")).toBeInTheDocument();
+    expect(
+      screen.getByText("This payday's rent top-up is GH₵ 400.00 less than rent needs."),
+    ).toBeInTheDocument();
+  });
+
+  it("after the last payday, says what is needed now if late money doesn't come", async () => {
+    vi.setSystemTime(new Date("2027-02-01T10:00:00"));
+    list.mockResolvedValue(
+      ledger({
+        txns: [
+          {
+            ...stamp,
+            id: "o",
+            kind: "txn",
+            type: "opening",
+            date: "2026-11-01",
+            amountMinor: 280000,
+            fundId: "rent",
+            toFundId: "",
+            category: "",
+            note: "",
+          },
+        ],
+      }),
+    );
+    renderTab();
+    expect(await screen.findByText("Covered if the late money arrives.")).toBeInTheDocument();
+    expect(screen.queryByText("Rent is covered.")).toBeNull();
+    expect(screen.getByText("GH₵ 8,000.00 is needed now if it doesn't come.")).toBeInTheDocument();
+  });
 });
