@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import QuoteShell, { QuoteCard, QuoteError, QuoteLoading } from "@/components/Quote/QuoteShell";
 import { LockedDocument } from "@/components/Access/DocumentAccessGate";
@@ -58,6 +58,10 @@ export default function MaintenancePlanPage() {
   const [payment, setPayment] = useState<keyof typeof PAYMENT_WORDS | null>(null);
   const [checkRef, setCheckRef] = useState<string | null>(params.get("reference"));
   const attemptRef = useRef<CheckoutAttempt | null>(null);
+  const titleRef = useRef<ComponentRef<"h1">>(null);
+  // Starting or cancelling swaps the form for the plan's status: move focus
+  // to the heading so it isn't lost with the button that was pressed.
+  const [focusTitle, setFocusTitle] = useState(0);
 
   const reload = useCallback(async () => {
     try {
@@ -85,9 +89,15 @@ export default function MaintenancePlanPage() {
     [],
   );
 
-  // Back from Paystack (or its window said paid): watch the payment settle.
   useEffect(() => {
-    if (!checkRef) return;
+    if (focusTitle) titleRef.current?.focus();
+  }, [focusTitle]);
+
+  const ready = load.kind === "ok";
+  // Back from Paystack (or its window said paid): watch the payment settle.
+  // It waits for the page so the live region exists before it speaks.
+  useEffect(() => {
+    if (!checkRef || !ready) return;
     let stopped = false;
     setPayment("checking");
     const poll = async (tries: number): Promise<void> => {
@@ -110,7 +120,7 @@ export default function MaintenancePlanPage() {
     return () => {
       stopped = true;
     };
-  }, [checkRef, ref, reload]);
+  }, [checkRef, ref, reload, ready]);
 
   const fail = (err: unknown, fallback: string) => {
     setBusy(false);
@@ -128,6 +138,7 @@ export default function MaintenancePlanPage() {
       await choosePlan(ref, choice);
       await reload();
       setBusy(false);
+      setFocusTitle((n) => n + 1);
     } catch (err) {
       fail(err, "We couldn't start your plan.");
     }
@@ -176,6 +187,7 @@ export default function MaintenancePlanPage() {
       await cancelPlan(ref);
       await reload();
       setBusy(false);
+      setFocusTitle((n) => n + 1);
     } catch (err) {
       fail(err, "We couldn't cancel your plan.");
     }
@@ -217,7 +229,11 @@ export default function MaintenancePlanPage() {
       <QuoteCard>
         <div className="space-y-6">
           <header className="space-y-1">
-            <h1 className="text-2xl font-bold text-[var(--text-primary)]">
+            <h1
+              ref={titleRef}
+              tabIndex={-1}
+              className="text-2xl font-bold text-[var(--text-primary)] focus:outline-none"
+            >
               {plan ? "Your maintenance plan" : "Choose a maintenance plan"}
             </h1>
             <p className="text-sm text-[var(--text-secondary)]">
@@ -238,7 +254,7 @@ export default function MaintenancePlanPage() {
               Plan sign-ups and payments are paused right now. Please check back later.
             </p>
           )}
-          <div aria-live="polite" className="empty:hidden">
+          <div aria-live="polite">
             {payment && (
               <p className="rounded-xl p-3 font-semibold bg-[var(--bg-tertiary)] text-[var(--text-primary)]">
                 {PAYMENT_WORDS[payment]}
@@ -265,7 +281,7 @@ export default function MaintenancePlanPage() {
             <PlanChooser page={page} busy={busy} disabled={admin} onChoose={choose} />
           )}
 
-          <div aria-live="assertive" className="empty:hidden">
+          <div>
             {problem && (
               <p role="alert" className="font-semibold text-[var(--status-failed-text)]">
                 {problem}

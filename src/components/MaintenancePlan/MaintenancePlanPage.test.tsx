@@ -237,4 +237,54 @@ describe("MaintenancePlanPage", () => {
     expect(await screen.findByText("Checking your payment…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Pay GHS 400.00 now" })).toBeDisabled();
   });
+
+  it("stops checking after 5 minutes and says the payment hasn't shown yet", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      svc.fetchPlanPage.mockResolvedValue(page({ plan: plan(), payable: true }));
+      svc.checkPlanPayment.mockResolvedValue({ state: "pending" });
+      open("?s=sig&reference=R1");
+      await screen.findByText("Checking your payment…");
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+      expect(
+        await screen.findByText(
+          "We haven't seen the payment yet. If you were charged, it will show here within a few minutes.",
+        ),
+      ).toBeInTheDocument();
+      const calls = svc.checkPlanPayment.mock.calls.length;
+      expect(calls).toBe(75);
+      await vi.advanceTimersByTimeAsync(60 * 1000);
+      expect(svc.checkPlanPayment.mock.calls.length).toBe(calls);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("moves focus to the heading once a plan starts", async () => {
+    svc.fetchPlanPage.mockResolvedValueOnce(page()).mockResolvedValueOnce(page({ plan: plan() }));
+    svc.choosePlan.mockResolvedValue({ plan: plan(), payable: false });
+    open();
+    await userEvent.click(await screen.findByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: "Start plan" }));
+    const h1 = await screen.findByRole("heading", { level: 1, name: "Your maintenance plan" });
+    await waitFor(() => expect(h1).toHaveFocus());
+  });
+
+  it("keeps focus in the cancel confirm and returns it on Keep plan", async () => {
+    svc.fetchPlanPage.mockResolvedValue(page({ plan: plan() }));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel plan" }));
+    expect(screen.getByRole("button", { name: "Yes, cancel" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Keep plan" }));
+    expect(screen.getByRole("button", { name: "Cancel plan" })).toHaveFocus();
+  });
+
+  it("announces the consent error as an alert", async () => {
+    svc.fetchPlanPage.mockResolvedValue(page());
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Start plan" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Tick the box to agree to automatic charges.",
+    );
+  });
 });

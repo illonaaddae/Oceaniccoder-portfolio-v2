@@ -196,6 +196,7 @@ export default function PlanChooser({
           {consentError && (
             <p
               id="plan-consent-error"
+              role="alert"
               className="pl-8 text-sm font-semibold text-[var(--status-failed-text)]"
             >
               {CONSENT_NEEDED}

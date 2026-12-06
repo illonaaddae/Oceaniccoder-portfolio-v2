@@ -1,8 +1,8 @@
 import { formatMinor, formatDate } from "@/utils/quoteMath";
 
 /** Shared looks for the plan page: design tokens only, 44px targets. */
-export const fieldCls =
-  "w-full min-h-11 rounded-xl border px-3 text-base bg-[var(--bg-primary)] text-[var(--text-primary)] border-[var(--border-subtle)]";
+/** The project's input style, as the quote checkout's email field. */
+export const fieldCls = "glass-input w-full min-h-11 rounded-xl px-4 py-3 text-base";
 export const primaryBtn =
   "inline-flex w-full sm:w-auto min-h-12 items-center justify-center rounded-xl px-6 font-semibold text-white disabled:opacity-60";
 export const secondaryBtn =

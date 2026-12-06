@@ -24,6 +24,11 @@ const ALREADY = "You already have a plan. Cancel it first to choose another.";
 const PAUSED = "Plan sign-ups are paused right now. Please try again later.";
 const NOTHING_TO_CANCEL = "There is no plan to cancel.";
 const NOTHING_TO_PAY = "This plan has nothing to pay right now.";
+// Choosing emails the owner and the client: a cap per quote per UTC day keeps
+// a choose/cancel loop from turning into an email flood.
+const CHOICES_PER_DAY = 5;
+const TOO_MANY =
+  "This plan has been changed too many times today. Please try again tomorrow, or email hello@oceaniccoder.dev.";
 const CHANNELS = { card: "card", momo: "mobile_money" };
 const REUSE_MS = 15 * 60 * 1000;
 const STATE = {
@@ -98,15 +103,28 @@ async function choose(context, svc, quote, body, env) {
   const problem = P.chooseError(quote, offer, choice);
   if (problem) throw new HttpError(problem === ALREADY ? 409 : 400, problem);
   let created = null;
+  let refused = ALREADY;
+  const today = P.isoDay(now);
   const { quote: after, changed } = await svc.repo.updateWith(quote.id, (fresh) => {
     if (P.chooseError(fresh, offer, choice)) return null;
+    const used = fresh.planChoices && fresh.planChoices.day === today ? fresh.planChoices.count : 0;
+    if (used >= CHOICES_PER_DAY) {
+      refused = TOO_MANY;
+      return null;
+    }
+    // Only plans that were paid are kept: the payment records point at them.
     const past = fresh.pastMaintenancePlans || [];
     const ended = fresh.maintenancePlan;
-    const archived = ended ? [...past, { ...ended, cardAuth: null }] : past;
+    const archived =
+      ended && ended.periodsPaid > 0 ? [...past, { ...ended, cardAuth: null }] : past;
     created = P.newPlan({ quote: fresh, offer, choice, now, seq: archived.length + 1 });
-    return { maintenancePlan: created, pastMaintenancePlans: archived };
+    return {
+      maintenancePlan: created,
+      pastMaintenancePlans: archived,
+      planChoices: { day: today, count: used + 1 },
+    };
   });
-  if (!changed) throw new HttpError(409, ALREADY);
+  if (!changed) throw new HttpError(refused === TOO_MANY ? 429 : 409, refused);
   const payable = P.payable(created, now);
   await Promise.all([
     svc.notify.planNew(after, created).then(logFailure(context, "new plan")),
@@ -129,7 +147,7 @@ async function cancel(context, svc, quote) {
     // Nothing paid: the plan ends now. Paid: it runs to the end of the period.
     updated =
       p.periodsPaid > 0
-        ? { ...p, cancelAt: p.paidThrough }
+        ? { ...p, cancelAt: p.paidThrough, cardAuth: null }
         : { ...p, status: "cancelled", cancelledAt: now.toISOString() };
     return { maintenancePlan: updated };
   });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import MomoNetworkPicker, { type MomoNetwork } from "@/components/Payment/MomoNetworkPicker";
 import type { ClientPlan, PlanPage } from "@/services/api/maintenancePlan";
 import { day, fieldCls, money, primaryBtn, secondaryBtn } from "./planUi";
@@ -36,6 +36,15 @@ export default function PlanStatus({
   const [channel, setChannel] = useState<"card" | "momo">("card");
   const [network, setNetwork] = useState<MomoNetwork | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const yesRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+  // Opening the confirm moves focus into it; Keep plan brings it back.
+  useEffect(() => {
+    if (confirming) yesRef.current?.focus();
+    else if (wasConfirming.current) cancelRef.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
   const amount = money(plan.amountMinor, plan.currency);
   const price = `${plan.name}, ${amount} a ${plan.period}`;
   const cancelled = Boolean(plan.cancelAt);
@@ -148,6 +157,7 @@ export default function PlanStatus({
               </p>
               <div className="flex flex-wrap gap-3">
                 <button
+                  ref={yesRef}
                   type="button"
                   className={secondaryBtn}
                   disabled={busy || preview}
@@ -162,6 +172,7 @@ export default function PlanStatus({
             </div>
           ) : (
             <button
+              ref={cancelRef}
               type="button"
               className={secondaryBtn}
               disabled={preview}

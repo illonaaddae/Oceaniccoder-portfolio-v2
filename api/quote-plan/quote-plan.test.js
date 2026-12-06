@@ -3,7 +3,7 @@ import { describe, it, expect, vi, onTestFinished } from "vitest";
 
 const { createHandler } = await import("./index.js");
 const { createFakeRepo, createFakeLocks } = await import("../shared/quotes/fakes.js");
-const { signPlan } = await import("../shared/tokens.js");
+const { signPlan, signInvoice } = await import("../shared/tokens.js");
 const M = await import("../shared/quotes/model.js");
 const A = await import("../shared/quotes/access.js");
 
@@ -233,6 +233,7 @@ describe("quote-plan choose", () => {
         id: "mp-old",
         seq: 1,
         status: "cancelled",
+        periodsPaid: 1,
         cardAuth: { code: "AUTH_old" },
       },
     };
@@ -241,7 +242,7 @@ describe("quote-plan choose", () => {
     const q = await t.repo.get("q1");
     expect(q.maintenancePlan.seq).toBe(2);
     expect(q.pastMaintenancePlans).toEqual([
-      { id: "mp-old", seq: 1, status: "cancelled", cardAuth: null },
+      { id: "mp-old", seq: 1, status: "cancelled", periodsPaid: 1, cardAuth: null },
     ]);
   });
 });
@@ -461,5 +462,105 @@ describe("quote-plan pay", () => {
     expect(r.body).toEqual({ state: "paid" });
     expect(t.handleMaintenanceCharge).toHaveBeenCalledWith(body.reference, t.services);
     expect((await t.get({ reference: "Q-OTHER-1" })).status).toBe(404);
+  });
+});
+
+describe("quote-plan guards", () => {
+  it("refuses an invoice signature used as a plan link", async () => {
+    const r = await setup().get({ s: signInvoice("q1", LINK_SECRET) });
+    expect(r.status).toBe(404);
+    expect(r.body.inactive).toBe(true);
+  });
+
+  it("never lets the admin preview pay or cancel", async () => {
+    const quote = {
+      ...base,
+      maintenancePlan: {
+        id: "mp-1",
+        seq: 1,
+        amountMinor: 40000,
+        currency: "GHS",
+        method: "card",
+        status: "scheduled",
+        periodsPaid: 0,
+        startsOn: "2027-01-25",
+      },
+    };
+    const t = setup({ quote, payments: paidPayments(quote), now: AFTER_END, admin: true });
+    expect(
+      (await t.post({ action: "pay", email: "kofi@example.com", admin: "1" }, { cookie: null }))
+        .status,
+    ).toBe(401);
+    expect((await t.post({ action: "cancel", admin: "1" }, { cookie: null })).status).toBe(401);
+    expect(t.services.initialize).not.toHaveBeenCalled();
+    expect((await t.repo.get("q1")).maintenancePlan.status).toBe("scheduled");
+  });
+
+  it("starts no checkout for a cancelled plan", async () => {
+    const quote = {
+      ...base,
+      maintenancePlan: {
+        id: "mp-1",
+        seq: 1,
+        amountMinor: 40000,
+        currency: "GHS",
+        method: "card",
+        status: "cancelled",
+        periodsPaid: 0,
+        startsOn: "2027-01-25",
+      },
+    };
+    const t = setup({ quote, payments: paidPayments(quote), now: AFTER_END });
+    const r = await t.post({ action: "pay", email: "kofi@example.com" });
+    expect(r.status).toBe(409);
+    expect(t.services.initialize).not.toHaveBeenCalled();
+  });
+});
+
+describe("quote-plan limits", () => {
+  it("keeps no history of plans that were never paid", async () => {
+    const t = setup();
+    await t.post(choose({ method: "invoice", consent: false }));
+    await t.post({ action: "cancel" });
+    await t.post(choose({ method: "invoice", consent: false }));
+    const q = await t.repo.get("q1");
+    expect(q.pastMaintenancePlans).toEqual([]);
+    expect(q.maintenancePlan.seq).toBe(1);
+  });
+
+  it("caps plan choices at five a day per quote", async () => {
+    const t = setup();
+    for (let i = 0; i < 5; i++) {
+      expect((await t.post(choose({ method: "invoice", consent: false }))).status).toBe(200);
+      await t.post({ action: "cancel" });
+    }
+    const r = await t.post(choose({ method: "invoice", consent: false }));
+    expect(r.status).toBe(429);
+    expect(r.body.error).toBe(
+      "This plan has been changed too many times today. Please try again tomorrow, or email hello@oceaniccoder.dev.",
+    );
+    expect(t.notify.planNew).toHaveBeenCalledTimes(5);
+  });
+
+  it("forgets the saved card when a paid plan is cancelled", async () => {
+    const quote = {
+      ...base,
+      maintenancePlan: {
+        id: "mp-1",
+        seq: 1,
+        name: "Care",
+        status: "active",
+        periodsPaid: 1,
+        paidThrough: "2027-02-19",
+        cancelAt: null,
+        cardAuth: { code: "AUTH_secret" },
+      },
+    };
+    const t = setup({ quote, payments: paidPayments(quote) });
+    expect((await t.post({ action: "cancel" })).status).toBe(200);
+    expect((await t.repo.get("q1")).maintenancePlan).toMatchObject({
+      cancelAt: "2027-02-19",
+      cardAuth: null,
+    });
   });
 });

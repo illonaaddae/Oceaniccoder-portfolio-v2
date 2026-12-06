@@ -56,6 +56,8 @@ describe("invoice signatures", () => {
     expect(T.verifyPlan("q1", sig, "other")).toBe(false);
     expect(T.verifyPlan("q1", T.signInvoice("q1", "secret"), "secret")).toBe(false);
     expect(T.verifyPlan("q1", undefined, "secret")).toBe(false);
+    expect(T.verifyInvoice("q1", sig, "secret")).toBe(false);
+    expect(T.verifyReceipt("q1", sig, "secret")).toBe(false);
   });
 
   it("keeps receipt and invoice signatures apart", () => {

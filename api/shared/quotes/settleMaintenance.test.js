@@ -76,7 +76,12 @@ const tx = (over = {}) => ({
   ...over,
 });
 
-function setup({ q = quote(), payments = [row("REF-1")], verify = () => tx() } = {}) {
+function setup({
+  q = quote(),
+  payments = [row("REF-1")],
+  verify = () => tx(),
+  secretKey = "sk_test_x",
+} = {}) {
   const repo = createFakeRepo({ quotes: [q], payments });
   const notify = {
     planPaid: vi.fn().mockResolvedValue({ ok: true }),
@@ -88,7 +93,7 @@ function setup({ q = quote(), payments = [row("REF-1")], verify = () => tx() } =
     verify: vi.fn(async (ref) => verify(ref)),
     notify,
     now: () => NOW,
-    secretKey: "sk_test_x",
+    secretKey,
   };
   const settle = (reference) => settleMaintenancePayment({ ...deps, reference });
   return { repo, notify, settle };
@@ -228,5 +233,29 @@ describe("settleMaintenancePayment", () => {
     expect(t.notify.planPaid).toHaveBeenCalledTimes(1);
     await t.settle("REF-1");
     expect(t.notify.planPaid).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a test-mode payment on the live key", async () => {
+    const t = setup({ secretKey: "sk_live_x" });
+    const r = await t.settle("REF-1");
+    expect(r).toMatchObject({ state: "failed", payment: { note: "mode-mismatch" } });
+    expect(t.notify.paymentProblem.mock.calls[0][2]).toBe("mode-mismatch");
+    expect((await t.repo.get("q1")).maintenancePlan.status).toBe("scheduled");
+  });
+
+  it("refuses the right amount in the wrong currency, and an overpayment", async () => {
+    const usd = setup({ verify: () => tx({ currency: "USD" }) });
+    expect((await usd.settle("REF-1")).payment.note).toBe("currency-mismatch");
+    const over = setup({ verify: () => tx({ amount: 40001 }) });
+    expect((await over.settle("REF-1")).payment.note).toBe("overpaid");
+    expect((await over.repo.get("q1")).maintenancePlan.periodsPaid).toBe(0);
+  });
+
+  it("records one of two payments for the same period settling at once", async () => {
+    const t = setup({ payments: [row("REF-1"), row("REF-2")] });
+    const results = await Promise.all([t.settle("REF-1"), t.settle("REF-2")]);
+    expect(results.map((r) => r.state).sort()).toEqual(["duplicate", "success"]);
+    expect(t.notify.planPaid).toHaveBeenCalledTimes(1);
+    expect((await t.repo.get("q1")).maintenancePlan.periodsPaid).toBe(1);
   });
 });
