@@ -193,4 +193,40 @@ describe("settleMaintenancePayment", () => {
     expect((await other.settle("REF-Q")).state).toBe("unknown");
     expect((await other.settle("nope")).state).toBe("unknown");
   });
+
+  it("refuses a payment for a plan the client cancelled, and alerts the owner to refund it", async () => {
+    const q = quote({ maintenancePlan: plan({ status: "cancelled", cancelledAt: NOW }) });
+    const t = setup({ q });
+    const r = await t.settle("REF-1");
+    expect(r.state).toBe("failed");
+    expect(r.payment.note).toBe("plan cancelled");
+    expect(t.notify.paymentProblem).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "q1" }),
+      expect.objectContaining({ paystackReference: "REF-1" }),
+      "plan cancelled",
+    );
+    const stored = (await t.repo.get("q1")).maintenancePlan;
+    expect(stored).toMatchObject({ status: "cancelled", cardAuth: null });
+  });
+
+  it("activates the plan on the next try when the first activation write failed", async () => {
+    const t = setup();
+    const realUpdateWith = t.repo.updateWith.bind(t.repo);
+    t.repo.updateWith = vi
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new Error("busy"), { code: 429 }));
+    await expect(t.settle("REF-1")).rejects.toThrow("busy");
+    expect((await t.repo.findPaymentByReference("REF-1")).status).toBe("success");
+    t.repo.updateWith = realUpdateWith;
+    const retry = await t.settle("REF-1");
+    expect(retry.state).toBe("success");
+    expect((await t.repo.get("q1")).maintenancePlan).toMatchObject({
+      status: "active",
+      periodsPaid: 1,
+      cardAuth: { code: "AUTH_abc123" },
+    });
+    expect(t.notify.planPaid).toHaveBeenCalledTimes(1);
+    await t.settle("REF-1");
+    expect(t.notify.planPaid).toHaveBeenCalledTimes(1);
+  });
 });

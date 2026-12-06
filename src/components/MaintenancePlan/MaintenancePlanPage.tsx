@@ -209,6 +209,8 @@ export default function MaintenancePlanPage() {
   const { page } = load;
   const plan = page.plan && OPEN.includes(page.plan.status) ? page.plan : null;
   const paused = page.billing === "off";
+  // A payment is still being confirmed: paying again would charge twice.
+  const checking = payment === "checking" || payment === "pending";
 
   return (
     <QuoteShell title="Maintenance plan" width="narrow">
@@ -254,7 +256,7 @@ export default function MaintenancePlanPage() {
               page={page}
               plan={plan}
               busy={busy}
-              payDisabled={admin || paused}
+              payDisabled={admin || paused || checking}
               preview={admin}
               onPay={pay}
               onCancel={cancel}

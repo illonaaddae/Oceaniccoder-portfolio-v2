@@ -227,4 +227,14 @@ describe("MaintenancePlanPage", () => {
       await screen.findByRole("heading", { name: "This link is no longer active" }),
     ).toBeInTheDocument();
   });
+
+  it("doesn't offer to pay again while a payment is being checked", async () => {
+    svc.fetchPlanPage.mockResolvedValue(
+      page({ plan: plan({ startsOn: "2027-01-10" }), payable: true }),
+    );
+    svc.checkPlanPayment.mockReturnValue(new Promise(() => undefined));
+    open("?s=sig&reference=R1");
+    expect(await screen.findByText("Checking your payment…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pay GHS 400.00 now" })).toBeDisabled();
+  });
 });

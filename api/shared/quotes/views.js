@@ -30,6 +30,10 @@ const PROBLEMS = {
     "The stage amount could not be worked out, so the stage was not marked paid.",
   "mode-mismatch":
     "A test-mode payment reached the live key (or the reverse). It was not recorded as revenue.",
+  "plan cancelled":
+    "A maintenance payment arrived after the client cancelled the plan, so the plan was not started. Refund it in Paystack.",
+  "plan changed":
+    "A maintenance payment arrived for a plan that has since been replaced, so it was not applied. Refund it in Paystack.",
 };
 
 function siteBase() {
