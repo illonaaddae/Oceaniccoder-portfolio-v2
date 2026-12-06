@@ -11,7 +11,7 @@ describe("logoutAdmin", () => {
     vi.stubGlobal("location", { ...window.location, assign });
     logoutAdmin();
     expect(assign).toHaveBeenCalledWith(
-      "/.auth/logout?post_logout_redirect_uri=%2Fadmin%2Fdashboard",
+      `/.auth/logout?post_logout_redirect_uri=${encodeURIComponent(`${window.location.origin}/admin/dashboard`)}`,
     );
   });
 });

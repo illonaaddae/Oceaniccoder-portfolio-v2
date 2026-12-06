@@ -9,7 +9,7 @@ describe("ProviderLogin", () => {
 
     expect(screen.getByRole("link", { name: /sign in with github/i })).toHaveAttribute(
       "href",
-      "/.auth/login/github?post_login_redirect_uri=%2Fadmin%2Fdashboard",
+      `/.auth/login/github?post_login_redirect_uri=${encodeURIComponent(`${window.location.origin}/admin/dashboard`)}`,
     );
   });
 
@@ -36,7 +36,7 @@ describe("ProviderLogin", () => {
 
     expect(screen.getByRole("link", { name: "Sign out" })).toHaveAttribute(
       "href",
-      "/.auth/logout?post_logout_redirect_uri=%2Fadmin%2Fdashboard",
+      `/.auth/logout?post_logout_redirect_uri=${encodeURIComponent(`${window.location.origin}/admin/dashboard`)}`,
     );
   });
 

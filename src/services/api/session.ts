@@ -32,12 +32,16 @@ export async function hasSwaAdminSession(): Promise<boolean> {
   return Boolean(user?.userRoles.includes("admin"));
 }
 
+// Static Web Apps documents the return address as a fully qualified URL; a
+// bare path like "/admin/dashboard" was dropped and the admin landed on "/".
+const absolute = (path: string) => new URL(path, window.location.origin).toString();
+
 export function loginUrl(provider: LoginProvider, returnTo = "/admin/dashboard"): string {
-  return `/.auth/login/${provider}?post_login_redirect_uri=${encodeURIComponent(returnTo)}`;
+  return `/.auth/login/${provider}?post_login_redirect_uri=${encodeURIComponent(absolute(returnTo))}`;
 }
 
 // Signing out lands on the admin sign-in page, which is where both callers
 // (the dashboard's Logout and the login page's "sign out") come from.
 export function logoutUrl(returnTo = "/admin/dashboard"): string {
-  return `/.auth/logout?post_logout_redirect_uri=${encodeURIComponent(returnTo)}`;
+  return `/.auth/logout?post_logout_redirect_uri=${encodeURIComponent(absolute(returnTo))}`;
 }
