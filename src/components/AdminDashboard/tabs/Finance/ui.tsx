@@ -344,6 +344,7 @@ export function Button({
   expanded,
   controls,
   ref,
+  id,
 }: {
   children: React.ReactNode;
   onClick?: () => void;
@@ -362,6 +363,8 @@ export function Button({
   expanded?: boolean;
   controls?: string;
   ref?: React.Ref<HTMLButtonElement>;
+  /** For focus to come back to it, e.g. after an inline form it opened closes. */
+  id?: string;
 }) {
   const theme = useTheme();
   // Offset in the card's colour, so the ring shows apart from a primary
@@ -382,6 +385,7 @@ export function Button({
   return (
     <button
       ref={ref}
+      id={id}
       type={type}
       onClick={(e) => {
         // Also stops a busy submit button sending its form again.
