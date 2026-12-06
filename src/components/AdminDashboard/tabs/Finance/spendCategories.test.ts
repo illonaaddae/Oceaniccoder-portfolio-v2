@@ -25,4 +25,9 @@ describe("spendCategoriesFor", () => {
     ]);
     expect(spendCategoriesFor([], null, "2026-12")).toEqual(["Other"]);
   });
+
+  it("keeps Other first, as the default, when there is no budget", () => {
+    const profile = { transportCategory: "Transport" } as Profile;
+    expect(spendCategoriesFor([], profile, "2026-12")).toEqual(["Other", "Transport"]);
+  });
 });

@@ -457,3 +457,30 @@ describe("PR review fixes", () => {
     expect(paydayPlan(data(), profile(), "2026-12", "2026-12-06").rentLineShortMinor).toBe(0);
   });
 });
+
+describe("PR re-review fixes", () => {
+  it("asks no rent of a payday that comes after the renewal", () => {
+    const plan = paydayPlan(data({ expected: [] }), profile(), "2027-02", "2027-01-26");
+    expect(plan.lines.map((l) => l.key)).not.toContain("rent");
+    expect(plan.rentLineShortMinor).toBe(0);
+    expect(plan.rent).toMatchObject({ paydaysLeft: 0, stillNeededMinor: 1080000, atRisk: true });
+  });
+
+  it("on the last payday, a rent line changed below the need warns", () => {
+    const d = data({
+      expected: [expected({ expectedDate: "2027-01-20" })],
+      plans: [
+        {
+          ...stamp,
+          id: "plan-2027-01",
+          kind: "plan",
+          month: "2027-01",
+          overrides: { rentMinor: 140000 },
+        },
+      ],
+    });
+    const plan = paydayPlan(d, profile(), "2027-01", "2027-01-06");
+    expect(plan.rent).toMatchObject({ paydaysLeft: 1, perPaydayMinor: 280000, atRisk: true });
+    expect(plan.rentLineShortMinor).toBe(140000);
+  });
+});

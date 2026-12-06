@@ -257,7 +257,9 @@ export function paydayPlan(
   });
 
   const fixed: PlanLine[] = [];
-  if (rent && !rent.needsSetup)
+  // Only a payday before the renewal can pay toward it; after the last one,
+  // the rent card says what is needed now instead.
+  if (rent && !rent.needsSetup && rent.paydaysLeft > 0)
     fixed.push(line("rent", "Rent top-up", rent.perPaydayMinor, rent.fundId, overrides.rentMinor));
   fixed.push(line("transport", "Transport", living.transportMinor, "", overrides.transportMinor));
   fixed.push(line("upkeep", "Upkeep", living.upkeepMinor, "", overrides.upkeepMinor));

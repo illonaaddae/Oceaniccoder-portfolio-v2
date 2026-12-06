@@ -52,7 +52,7 @@ const HAS_CATEGORY = new Set<TxnType>(["income", "expense"]);
 /**
  * Spending categories to record under: the budget's spending lines, the payday
  * plan's transport category (so transport can be recorded without a budget
- * line for it), then "Other".
+ * line for it), and "Other".
  */
 export function spendCategoriesFor(
   budgets: Budget[],
@@ -60,9 +60,13 @@ export function spendCategoriesFor(
   month: string,
 ): string[] {
   const budget = activeBudget(budgets, month);
+  const lines = budget?.lines.filter((l) => !l.fundId).map((l) => l.label) ?? [];
+  // The first is the form's default: a budget line, else "Other", never the
+  // transport category, so an expense isn't filed as transport by accident.
   return [
     ...new Set([
-      ...(budget?.lines.filter((l) => !l.fundId).map((l) => l.label) ?? []),
+      ...lines,
+      ...(lines.length ? [] : ["Other"]),
       ...(profile?.transportCategory ? [profile.transportCategory] : []),
       "Other",
     ]),
