@@ -16,6 +16,7 @@ const {
   normalEmail,
 } = require("../shared/quotes/access");
 const { invoiceAccess } = require("../shared/invoices/access");
+const { planActions } = require("./planActions");
 
 const MANUAL_METHODS = ["bank", "momo", "cash"];
 
@@ -448,5 +449,8 @@ const actions = {
     return { ok: true };
   },
 };
+
+// The Maintenance tab (planActions.js).
+Object.assign(actions, planActions);
 
 module.exports = actions;

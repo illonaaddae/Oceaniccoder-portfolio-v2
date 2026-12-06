@@ -194,4 +194,4 @@ async function settleMaintenancePayment({
   }
 }
 
-module.exports = { settleMaintenancePayment, CARD_NOT_REUSABLE };
+module.exports = { settleMaintenancePayment, activate, CARD_NOT_REUSABLE };

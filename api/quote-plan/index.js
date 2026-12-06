@@ -169,12 +169,7 @@ async function cancel(context, svc, quote) {
   const { quote: after, changed } = await svc.repo.updateWith(quote.id, (fresh) => {
     const p = fresh.maintenancePlan;
     if (!open(p) || p.id !== planId) return null;
-    // A paid-up plan runs to the end of its period. Nothing paid, or a
-    // missed period (overdue): it ends now.
-    updated =
-      p.status === "active" && p.periodsPaid > 0
-        ? { ...p, cancelAt: p.paidThrough, cardAuth: null }
-        : { ...p, status: "cancelled", cancelledAt: now.toISOString(), cardAuth: null };
+    updated = P.cancelledPlan(p, now.toISOString());
     return { maintenancePlan: updated };
   });
   if (!changed) throw new HttpError(409, NOTHING_TO_CANCEL);
