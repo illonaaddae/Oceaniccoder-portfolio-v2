@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { FaChevronRight } from "react-icons/fa";
-import type { NewPlanFunds, Profile, SalaryEntry } from "@/types/finance";
+import type { Fund, NewPlanFunds, Profile, SalaryEntry } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
 import { addMonths, currentMonth } from "@/utils/finance/ledger";
 import type { FinanceState } from "./useFinance";
@@ -71,20 +71,25 @@ export function ProfileForm({
   const [earlier, setEarlier] = useState<SalaryEntry[]>(() =>
     (profile?.salaries ?? []).slice(0, -1),
   );
-  const rentFunds = state.activeFunds.filter((f) => f.group === "rent");
-  const potFunds = state.activeFunds.filter((f) => f.group === "wealth");
+  /** A slot's funds: those of its kind, plus any fund it is already linked to. */
+  const fundsFor = (group: Fund["group"], ...linked: (string | undefined)[]) =>
+    state.activeFunds.filter((f) => f.group === group || linked.includes(f.id));
+  const rentFunds = fundsFor("rent", profile?.rentFundId);
+  const potFunds = fundsFor("wealth", profile?.shortTermFundId, profile?.longTermFundId);
   const hasEmergency = state.activeFunds.some((f) => f.group === "emergency");
   /**
-   * A slot's starting value: its saved fund; else the only rent fund; else,
-   * for settings saved before, left unused (never a new fund she didn't ask
-   * for); else a new one.
+   * A slot's starting value: the fund it is linked to. Settings saved before
+   * keep an unlinked slot unlinked. A first setup picks the only rent fund,
+   * else creates the fund.
    */
-  const startSlot = (saved: string, candidates: typeof rentFunds, onlyOne: boolean) => {
+  const startSlot = (saved: string, candidates: Fund[], onlyOne: boolean) => {
     const kept = state.selectableFundId(saved);
-    if (kept && candidates.some((f) => f.id === kept)) return kept;
-    if (onlyOne && candidates.length === 1) return candidates[0].id;
-    return profile && candidates.length > 0 ? "" : NEW;
+    if (kept) return kept;
+    if (profile) return "";
+    return onlyOne && candidates.length === 1 ? candidates[0].id : NEW;
   };
+  /** Settings saved before always show the choice, so a slot can stay unused. */
+  const showSlot = (candidates: Fund[]) => Boolean(profile) || candidates.length > 0;
   const [salary, setSalary] = useState(minorToInput(latest?.amountMinor ?? 0));
   const [from, setFrom] = useState(latest?.from ?? currentMonth());
   const [payday, setPayday] = useState(String(profile?.payday ?? DEFAULTS.payday));
@@ -119,7 +124,7 @@ export function ProfileForm({
   const formRef = useFocusFirstField<HTMLFormElement>(Boolean(onCancel));
   const errorFor = (field: string) => (fieldError?.field === field ? fieldError.message : null);
 
-  const optionsOf = (funds: typeof rentFunds) => [
+  const optionsOf = (funds: Fund[]) => [
     ...funds.map((f) => ({ value: f.id, label: f.name })),
     { value: NEW, label: "Create a new one" },
     // Only settings saved before can leave a slot unused.
@@ -314,7 +319,7 @@ export function ProfileForm({
         <legend className="text-sm font-semibold" style={strong}>
           Rent
         </legend>
-        {rentFunds.length > 0 && (
+        {showSlot(rentFunds) && (
           <Select
             label="Rent fund"
             value={rentFundId}
@@ -359,7 +364,7 @@ export function ProfileForm({
             something unexpected happens.
           </p>
         )}
-        {potFunds.length > 0 ? (
+        {showSlot(potFunds) ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Select
               label="Short-term pot (within about 2 years)"

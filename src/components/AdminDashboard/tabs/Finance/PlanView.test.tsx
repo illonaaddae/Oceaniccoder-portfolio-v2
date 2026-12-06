@@ -227,6 +227,47 @@ describe("PlanView", () => {
     expect(saveProfile.mock.calls[0][0].newFunds).toBeUndefined();
   });
 
+  it("keeps a slot linked to a fund of another kind when settings are saved", async () => {
+    list.mockResolvedValue(
+      ledger({
+        profile: { ...profile, longTermFundId: "car" },
+        funds: [...ledger().funds, fund("car", "Car savings", "goal")],
+      }),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    expect(screen.getByRole("combobox", { name: /Long-term pot/ })).toHaveTextContent(
+      "Car savings",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({
+      rentFundId: "rent",
+      longTermFundId: "car",
+    });
+  });
+
+  it("leaves a saved plan's unused slots unused, even with no funds of their kind", async () => {
+    list.mockResolvedValue(
+      ledger({
+        profile: { ...profile, rentFundId: "", shortTermFundId: "", longTermFundId: "" },
+        funds: [fund("rent", "Rent", "rent"), fund("emergency", "Emergency", "emergency")],
+      }),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    expect(screen.getByRole("combobox", { name: /Rent fund/ })).toHaveTextContent("Not used");
+    expect(screen.getByRole("combobox", { name: /Short-term pot/ })).toHaveTextContent("Not used");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({
+      rentFundId: "",
+      shortTermFundId: "",
+      longTermFundId: "",
+    });
+    expect(saveProfile.mock.calls[0][0].newFunds).toBeUndefined();
+  });
+
   it("asks for the rent and renewal when a new rent fund is chosen", async () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
