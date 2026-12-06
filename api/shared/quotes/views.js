@@ -2,7 +2,7 @@
 // reaches the browser only if it is listed here.
 
 const M = require("./model");
-const { signReceipt } = require("../tokens");
+const { signReceipt, signPlan } = require("../tokens");
 const { money } = require("../email/ui");
 
 const METHOD_LABELS = {
@@ -30,6 +30,10 @@ const PROBLEMS = {
     "The stage amount could not be worked out, so the stage was not marked paid.",
   "mode-mismatch":
     "A test-mode payment reached the live key (or the reverse). It was not recorded as revenue.",
+  "plan cancelled":
+    "A maintenance payment arrived after the client cancelled the plan, so the plan was not started. Refund it in Paystack.",
+  "plan changed":
+    "A maintenance payment arrived for a plan that has since been replaced, so it was not applied. Refund it in Paystack.",
 };
 
 function siteBase() {
@@ -74,6 +78,14 @@ function clientLink(base, token, path, linkCode) {
 function quoteLink(token, base = siteBase(), linkCode = null) {
   return clientLink(base, token, "", linkCode);
 }
+
+/** The plan page link; throws without a secret (a link that can't open is no use). */
+function planPath(quoteId, secret) {
+  if (!secret) throw new Error("RECEIPT_SIGNING_SECRET is not configured");
+  return `/plan/${encodeURIComponent(quoteId)}?s=${signPlan(quoteId, secret)}`;
+}
+
+const planUrl = (quoteId, secret, base = siteBase()) => `${base}${planPath(quoteId, secret)}`;
 
 function receiptPath(reference, secret) {
   if (!secret || !reference) return null;
@@ -205,6 +217,8 @@ function clientQuoteView(q, stages, { receiptSecret } = {}) {
       complete: summary.complete,
     },
     contact: { email: "hello@oceaniccoder.dev", whatsapp: process.env.CONTACT_WHATSAPP || "" },
+    maintenancePlanPath:
+      receiptSecret && M.maintenanceOffer(q, stages) ? planPath(q.id, receiptSecret) : null,
   };
 }
 
@@ -448,7 +462,7 @@ const lineList = (text) =>
     .map((l) => l.trim().replace(/^[-•*]\s*/, ""))
     .filter(Boolean);
 
-function maintenanceOfferEmailView(q, stages, { now = new Date(), whatsapp } = {}) {
+function maintenanceOfferEmailView(q, stages, { now = new Date(), whatsapp, planUrl = null } = {}) {
   const m = maintenanceView(q.extras && q.extras.maintenance) || { plans: [], freeDays: 0 };
   const offer = M.maintenanceOffer(q, stages);
   const freeEndsAt = offer && offer.freeDays > 0 ? offer.freeEndsAt : null;
@@ -467,6 +481,42 @@ function maintenanceOfferEmailView(q, stages, { now = new Date(), whatsapp } = {
     })),
     note: m.note || "",
     whatsappLink: whatsapp === undefined ? whatsappLink() : whatsapp,
+    planUrl: planUrl || null,
+  };
+}
+
+/**
+ * A client's maintenance plan, ready for its emails. Never carries the
+ * card authorization: only the brand and last 4 digits.
+ * movedToInvoice: the first card payment could not be saved for repeat
+ * charges, so the plan continues on invoices.
+ */
+function planEmailView(
+  q,
+  plan,
+  { base = siteBase(), planUrl = null, payment = null, movedToInvoice = false } = {},
+) {
+  const paidThrough = plan.paidThrough ? formatDate(plan.paidThrough) : "";
+  return {
+    clientFirstName: firstName(q.clientName),
+    clientName: q.clientName,
+    quoteNumber: q.quoteNumber,
+    title: q.title,
+    planName: plan.name,
+    period: plan.period,
+    amount: formatMoney(plan.amountMinor, plan.currency),
+    startsOn: formatDate(plan.startsOn),
+    paidThrough,
+    nextOn: paidThrough || formatDate(plan.startsOn),
+    method: plan.method,
+    card: plan.card ? { brand: plan.card.brand, last4: plan.card.last4 } : null,
+    movedToInvoice: Boolean(movedToInvoice),
+    endedNow: plan.status === "cancelled",
+    planUrl: planUrl || null,
+    termsUrl: `${base}/maintenance-terms`,
+    adminLink: `${base}/admin/dashboard`,
+    reference: payment ? payment.paystackReference || "" : "",
+    paidAt: payment ? formatDate(payment.paidAt) : "",
   };
 }
 
@@ -478,7 +528,11 @@ function alertView(q, p, stages, kind, problem, base = siteBase()) {
     clientName: q.clientName,
     quoteNumber: q.quoteNumber,
     title: q.title,
-    stageLabel: stage ? stage.label : p.stageId,
+    stageLabel: stage
+      ? stage.label
+      : p.kind === "maintenance"
+        ? `Maintenance plan, ${p.invoiceNumber}`
+        : p.stageId,
     amount: formatMoney(p.amountMinor, p.currency),
     method: methodLabel(p),
     reference: p.paystackReference,
@@ -520,6 +574,10 @@ module.exports = {
   planSummary,
   quoteLink,
   receiptPath,
+  planPath,
+  planUrl,
+  planEmailView,
+  maintenanceView,
   clientQuoteView,
   adminQuoteView,
   summarize,

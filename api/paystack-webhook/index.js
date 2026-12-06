@@ -637,6 +637,30 @@ module.exports = async function (context, req) {
     return;
   }
 
+  // Maintenance plan payments (metadata.kind = "maintenance") settle the same
+  // way: re-verified with Paystack, locked so each is recorded once.
+  if (metadata.kind === "maintenance") {
+    if (!reference) {
+      await bail("maintenance payment has no Paystack reference");
+      return;
+    }
+    try {
+      const result = await quoteService.handleMaintenanceCharge(reference);
+      if (result.state === "unknown") {
+        await bail("maintenance payment reference not found", `reference: ${reference}`);
+        return;
+      }
+      context.log.info(`paystack-webhook: maintenance payment ${reference} → ${result.state}`);
+      ok();
+    } catch (err) {
+      context.log.error(
+        `paystack-webhook: maintenance payment ${reference} failed: ${err.message}`,
+      );
+      retry();
+    }
+    return;
+  }
+
   // Extract invoice number from metadata or parse from reference
   // (PAY-INV-XXXXXX-timestamp). Metadata is whatever the browser sent, so
   // anything but a string is ignored: an object or array would reach the

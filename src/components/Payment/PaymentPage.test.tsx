@@ -469,6 +469,7 @@ describe("PaymentPage inside the site layout", () => {
     ["/pay/INV-600001", true],
     ["/q/token", true],
     ["/receipt/ref", true],
+    ["/plan/q1", true],
     ["/", false],
     ["/payments", false],
     ["/projects", false],

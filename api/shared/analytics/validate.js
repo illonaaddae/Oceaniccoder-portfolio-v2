@@ -135,7 +135,8 @@ function isExcludedPath(path) {
     first.startsWith("dashboard") ||
     first === "q" ||
     first === "pay" ||
-    first === "receipt"
+    first === "receipt" ||
+    first === "plan"
   );
 }
 

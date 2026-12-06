@@ -244,3 +244,91 @@ describe("notify.paymentReceived receipt link code", () => {
     expect(log).toHaveBeenCalledWith(expect.stringContaining("reason=cosmos down"));
   });
 });
+
+describe("notify plan emails", () => {
+  const plan = {
+    id: "mp-1",
+    name: "Care",
+    period: "month",
+    amountMinor: 40000,
+    currency: "GHS",
+    method: "card",
+    status: "active",
+    startsOn: "2027-01-12",
+    paidThrough: "2027-02-12",
+    clientEmail: "plan@example.com",
+    card: { brand: "visa", last4: "4081" },
+    cardAuth: { code: "AUTH_secret" },
+  };
+  const payment = { paystackReference: "REF-1", paidAt: "2027-01-12T10:00:00.000Z" };
+  const make = (send) =>
+    createNotifier({
+      send,
+      base: "https://oceaniccoder.dev",
+      adminEmail: "owner@example.com",
+      receiptSecret: "s",
+    });
+
+  it("sends the client a receipt and the owner an alert when a plan is paid", async () => {
+    const send = vi.fn().mockResolvedValue({ ok: true });
+    const r = await make(send).planPaid(quote("accepted"), plan, payment);
+    expect(r.ok).toBe(true);
+    expect(send.mock.calls.map((c) => c[0].to).sort()).toEqual([
+      "owner@example.com",
+      "plan@example.com",
+    ]);
+    const client = send.mock.calls.find((c) => c[0].to === "plan@example.com")[0];
+    expect(client.html).toContain("https://oceaniccoder.dev/plan/q1?s=");
+    for (const [mail] of send.mock.calls) {
+      expect(mail.html + mail.text).not.toContain("AUTH_secret");
+    }
+  });
+
+  it("sends the scheduled and cancelled emails to the plan's email, and the new-plan alert to the owner", async () => {
+    const send = vi.fn().mockResolvedValue({ ok: true });
+    const n = make(send);
+    await n.planScheduled(quote("accepted"), { ...plan, status: "scheduled", paidThrough: null });
+    await n.planCancelled(quote("accepted"), plan);
+    await n.planNew(quote("accepted"), plan);
+    expect(send.mock.calls.map((c) => c[0].to)).toEqual([
+      "plan@example.com",
+      "plan@example.com",
+      "owner@example.com",
+    ]);
+  });
+
+  it("returns a failure instead of throwing when a plan email fails", async () => {
+    const send = vi.fn().mockRejectedValue(new Error("Resend down"));
+    const r = await make(send).planPaid(quote("accepted"), plan, payment);
+    expect(r).toEqual({ ok: false, error: "Resend down" });
+  });
+
+  it("leaves the plan link out without a signing secret", async () => {
+    const send = vi.fn().mockResolvedValue({ ok: true });
+    const n = createNotifier({ send, base: "https://oceaniccoder.dev", receiptSecret: "" });
+    await n.planScheduled(quote("accepted"), { ...plan, status: "scheduled" });
+    expect(send.mock.calls[0][0].html).not.toContain("/plan/");
+  });
+});
+
+describe("notify.maintenanceOffer", () => {
+  it("links the offer email to the plan page", async () => {
+    const send = vi.fn().mockResolvedValue({ ok: true });
+    const n = createNotifier({ send, base: "https://oceaniccoder.dev", receiptSecret: "s" });
+    const q = {
+      ...quote("accepted"),
+      extras: {
+        maintenance: {
+          freeDays: 30,
+          plans: [
+            { id: "care", name: "Care", monthlyMinor: 40000, yearlyMinor: null, includes: "" },
+          ],
+        },
+      },
+    };
+    await n.maintenanceOffer(q, []);
+    const mail = send.mock.calls[0][0];
+    expect(mail.html).toMatch(/href="https:\/\/oceaniccoder\.dev\/plan\/q1\?s=[A-Za-z0-9_-]{32}"/);
+    expect(mail.text).toContain("Choose a plan: https://oceaniccoder.dev/plan/q1?s=");
+  });
+});

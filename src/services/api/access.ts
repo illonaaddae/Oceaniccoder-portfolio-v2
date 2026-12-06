@@ -37,6 +37,24 @@ export const quoteAccessTarget = (token: string): AccessTarget => ({
   claim: (linkCode) => claimQuoteLink(token, linkCode),
 });
 
+/**
+ * The plan page (/plan/:quoteId?s=) unlocks its quote through
+ * /api/quote-access, finding it by the signed plan link instead of a token.
+ */
+export function planAccessTarget(ref: { id: string; s: string }): AccessTarget {
+  const plan = { id: ref.id, s: ref.s };
+  const quoteAccessForPlan = <T>(body: Record<string, unknown>) =>
+    call<T>("/api/quote-access", postJson({ ...body, plan }));
+  return {
+    kind: "quote",
+    key: ref.id,
+    status: () => quoteAccessForPlan({ action: "status" }),
+    send: () => quoteAccessForPlan({ action: "send" }),
+    verify: (challenge, code) => quoteAccessForPlan({ action: "verify", challenge, code }),
+    claim: (linkCode) => quoteAccessForPlan({ action: "claim", linkCode }),
+  };
+}
+
 /** How /api/doc-access finds the record; `s` is the link's signature. */
 export type DocumentLocator =
   | { kind: "invoice"; number: string; s?: string }

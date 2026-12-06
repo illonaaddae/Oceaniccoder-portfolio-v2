@@ -49,6 +49,7 @@ const CLIENT_KEYS = [
   "clientEmail",
   "clientName",
   "contact",
+  "maintenancePlanPath",
   "currency",
   "discountMinor",
   "issuedAt",
@@ -492,6 +493,115 @@ describe("maintenance in the views", () => {
       sentAt: "2026-12-03T08:00:00.000Z",
     });
     expect(V.maintenanceOfferState(q, M.stageStates(q, []))).toBeNull();
+  });
+
+  it("names a plan payment in the owner's problem alert", () => {
+    const v = V.alertView(
+      q,
+      {
+        kind: "maintenance",
+        invoiceNumber: "Q-2026-0001-M1-1",
+        amountMinor: 40000,
+        currency: "GHS",
+        paystackReference: "REF",
+      },
+      null,
+      "problem",
+      "duplicate",
+    );
+    expect(v.stageLabel).toBe("Maintenance plan, Q-2026-0001-M1-1");
+  });
+
+  describe("the plan email view", () => {
+    const plan = {
+      id: "mp-1",
+      name: "Care",
+      period: "month",
+      amountMinor: 40000,
+      currency: "GHS",
+      method: "card",
+      status: "active",
+      startsOn: "2027-01-12",
+      paidThrough: "2027-02-12",
+      clientEmail: "kofi@example.com",
+      card: { brand: "visa", last4: "4081", expMonth: "12", expYear: "2030" },
+      cardAuth: { code: "AUTH_secret" },
+    };
+
+    it("formats the plan for an email, without the card authorization", () => {
+      const v = V.planEmailView(q, plan, {
+        base: "https://example.test",
+        planUrl: "https://example.test/plan/q1?s=x",
+        payment: { paystackReference: "REF-1", paidAt: "2027-01-12T10:00:00.000Z" },
+      });
+      expect(v).toMatchObject({
+        clientFirstName: "Kofi",
+        planName: "Care",
+        period: "month",
+        amount: "GHS 400.00",
+        startsOn: "12 Jan 2027",
+        paidThrough: "12 Feb 2027",
+        nextOn: "12 Feb 2027",
+        method: "card",
+        card: { brand: "visa", last4: "4081" },
+        movedToInvoice: false,
+        endedNow: false,
+        planUrl: "https://example.test/plan/q1?s=x",
+        termsUrl: "https://example.test/maintenance-terms",
+        reference: "REF-1",
+        paidAt: "12 Jan 2027",
+      });
+      expect(JSON.stringify(v)).not.toContain("AUTH_secret");
+    });
+
+    it("passes the plan link to the offer email view", () => {
+      const v = V.maintenanceOfferEmailView(q, M.stageStates(q, []), {
+        planUrl: "https://x.test/p",
+      });
+      expect(v.planUrl).toBe("https://x.test/p");
+      expect(V.maintenanceOfferEmailView(q, M.stageStates(q, [])).planUrl).toBeNull();
+    });
+  });
+
+  describe("the plan link", () => {
+    const payments = [
+      { status: "success", stageId: "deposit", paidAt: "2026-10-02T00:00:00.000Z" },
+      { status: "success", stageId: "balance", paidAt: "2026-11-10T09:00:00.000Z" },
+    ];
+    const done = { ...q, payState: { due: { balance: "2026-11-01T00:00:00.000Z" } } };
+
+    it("is a signed /plan path and URL", () => {
+      expect(V.planPath("q1", "s")).toMatch(/^\/plan\/q1\?s=[A-Za-z0-9_-]{32}$/);
+      expect(V.planUrl("q1", "s", "https://example.test")).toBe(
+        `https://example.test${V.planPath("q1", "s")}`,
+      );
+      expect(() => V.planPath("q1", "")).toThrow();
+    });
+
+    it("is on the client view only once the project has launched", () => {
+      const launched = V.clientQuoteView(done, M.stageStates(done, payments), {
+        receiptSecret: "s",
+      });
+      expect(launched.maintenancePlanPath).toBe(V.planPath("q1", "s"));
+      expect(
+        V.clientQuoteView(q, M.stageStates(q, []), { receiptSecret: "s" }).maintenancePlanPath,
+      ).toBeNull();
+      expect(
+        V.clientQuoteView(done, M.stageStates(done, payments), {}).maintenancePlanPath,
+      ).toBeNull();
+    });
+
+    it("never shows a stored card authorization", () => {
+      const withPlan = {
+        ...done,
+        maintenancePlan: { id: "mp-1", cardAuth: { code: "AUTH_secret", signature: "SIG_x" } },
+      };
+      const client = V.clientQuoteView(withPlan, M.stageStates(withPlan, payments), {
+        receiptSecret: "s",
+      });
+      expect(JSON.stringify(client)).not.toContain("AUTH_secret");
+      expect(JSON.stringify(V.adminQuoteView(withPlan))).not.toContain("AUTH_secret");
+    });
   });
 
   it("builds the offer email view with formatted prices, lines and WhatsApp", () => {

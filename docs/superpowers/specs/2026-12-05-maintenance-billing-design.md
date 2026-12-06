@@ -159,6 +159,22 @@ These would make it a failure even if it worked:
 - **Terms page:** a short "Maintenance plan terms" page at `/maintenance-terms`, linked beside the
   consent box and from every plan email. The builder drafts it from the terms above. The owner
   approves the wording before release. No card is charged until it is live.
+- **Decided while planning PR 2 (owner approved 2026-12-06):**
+  - **Storage:** the `portfolio` database is at its 25-container cap and a new database costs
+    at least 400 RU/s, so the current plan lives on the quote as `maintenancePlan` and ended
+    plans in `pastMaintenancePlans`, not in a `subscriptions` container. One plan per quote at a
+    time.
+  - **Link:** the plan page is `/plan/<quoteId>?s=<signature>` (signed like invoice pay links
+    with `RECEIPT_SIGNING_SECRET`), behind the quote access gate, instead of `/q/:token/plan`: the
+    quote token is never stored and every emailed quote link replaces it, so receipts need a link
+    that keeps working.
+  - **First payment on a later start date:** the plan is `scheduled`; the "Pay your first
+    month/year" email on the start date comes with the daily run (PR 3).
+  - **Switching method:** with renewals, in PR 3.
+  - **References:** a client-started payment uses `<quoteNumber>-M<seq>-<n>-<8 chars>` (a retry
+    after an abandoned checkout needs a new reference); a lock per plan period
+    (`mperiod:<planId>:<n>`) stops a period being paid twice. Automatic charges in PR 3 use the
+    fixed reference.
 - **Order of work, as separate PRs:**
   1. plan prices in the editor, the offer email link, and the terms page (draft for her approval);
   2. the plan page and the first payment;

@@ -127,6 +127,21 @@ describe("Maintenance", () => {
     expect(within(care).queryByText(/GHS/)).toBeNull();
   });
 
+  it("links to the plan page once the project has launched", () => {
+    const quote = { ...q(section()), maintenancePlanPath: "/plan/q1?s=abc" } as ClientQuote;
+    wrap(<Maintenance quote={quote} />);
+    const link = screen.getByRole("link", { name: "Choose a plan" });
+    expect(link).toHaveAttribute("href", "/plan/q1?s=abc");
+    expect(link).toHaveClass("min-h-11");
+    expect(screen.queryByText(/You can start a plan after launch/)).toBeNull();
+  });
+
+  it("says plans start after launch while there is no plan link", () => {
+    wrap(<Maintenance quote={q(section())} />);
+    expect(screen.queryByRole("link", { name: "Choose a plan" })).toBeNull();
+    expect(screen.getByText(/You can start a plan after launch/)).toBeInTheDocument();
+  });
+
   it("states the plans are optional and outside the total", () => {
     wrap(<Maintenance quote={q(section({ note: "You can stop at any time." }))} />);
     expect(

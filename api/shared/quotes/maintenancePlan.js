@@ -1,0 +1,185 @@
+// A client's maintenance plan: the rules for choosing one, its billing
+// periods, the card consent, and what of it may leave the server.
+// The plan lives on the quote as `maintenancePlan` (the portfolio database is
+// at its container cap); ended plans move to `pastMaintenancePlans`.
+// Spec: docs/superpowers/specs/2026-12-05-maintenance-billing-design.md.
+
+const crypto = require("crypto");
+const M = require("./model");
+const { money } = require("../email/ui");
+const { HttpError } = require("../http");
+const { newId } = require("../cosmos");
+
+const REF_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const OPEN_STATUSES = ["scheduled", "active"];
+const UNAVAILABLE = "Maintenance billing is unavailable right now. Please try again later.";
+
+let billingErrorLogged = false;
+
+/** MAINTENANCE_BILLING: unset, "" or "on" is on; "off" is off; anything else is refused. */
+function billingEnabled(env = process.env, logError = console.error) {
+  const value = env.MAINTENANCE_BILLING;
+  if (value === undefined || value === "" || value === "on") return true;
+  if (value === "off") return false;
+  if (!billingErrorLogged) {
+    billingErrorLogged = true;
+    logError('maintenance-billing: MAINTENANCE_BILLING must be "on" or "off"');
+  }
+  throw new HttpError(503, UNAVAILABLE);
+}
+
+const isoDay = (date) => date.toISOString().slice(0, 10);
+
+/** The plan starts when free support ends, or today if that day has passed. */
+function startDate(offer, now) {
+  const today = isoDay(now);
+  const freeEnd = isoDay(new Date(offer.freeEndsAt));
+  return freeEnd > today ? freeEnd : today;
+}
+
+const daysIn = (year, monthIndex) => new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+
+/**
+ * The day period `n` ends (the next one starts): n months or years after
+ * the start, on the start's day of the month, or the month's last day when
+ * it is shorter (31 January + 1 month is 28 February, + 2 months 31 March).
+ */
+function periodEnd(startsOn, period, n) {
+  const [y, m, d] = startsOn.split("-").map(Number);
+  const months = m - 1 + n * (period === "year" ? 12 : 1);
+  const year = y + Math.floor(months / 12);
+  const monthIndex = months % 12;
+  const day = Math.min(d, daysIn(year, monthIndex));
+  return isoDay(new Date(Date.UTC(year, monthIndex, day)));
+}
+
+const formatMinor = (minor, currency) => money(minor / 100, currency);
+
+function consentText(amountMinor, currency, period) {
+  return `Charge ${formatMinor(amountMinor, currency)} to this card every ${period} until I cancel.`;
+}
+
+const findPlan = (quote, planId) =>
+  M.maintenancePlans(quote).find((p) => p && p.id === planId) || null;
+
+/** Why this choice can't start a plan, in the client's words, or null. */
+function chooseError(quote, offer, choice) {
+  if (!offer) return "Maintenance plans open once your project has launched.";
+  const current = quote.maintenancePlan;
+  if (current && OPEN_STATUSES.includes(current.status))
+    return "You already have a plan. Cancel it first to choose another.";
+  const plan = findPlan(quote, choice.planId);
+  if (!plan) return "Choose one of the plans on your quote.";
+  const prices = M.planPrices(plan);
+  const price =
+    choice.period === "month"
+      ? prices.monthlyMinor
+      : choice.period === "year"
+        ? prices.yearlyMinor
+        : null;
+  if (!price) return "Choose monthly, or yearly where the plan offers it.";
+  if (choice.method !== "card" && choice.method !== "invoice") return "Choose card or invoice.";
+  if (typeof choice.email !== "string" || !M.EMAIL_RE.test(choice.email.trim()))
+    return "Enter a valid email for your receipts.";
+  if (choice.method === "card" && choice.consent !== true)
+    return "Tick the box to agree to automatic charges.";
+  return null;
+}
+
+/** A new plan from a choice chooseError accepted; the price is fixed now. */
+function newPlan({ quote, offer, choice, now, seq }) {
+  const plan = findPlan(quote, choice.planId);
+  const prices = M.planPrices(plan);
+  const amountMinor = choice.period === "year" ? prices.yearlyMinor : prices.monthlyMinor;
+  const at = now.toISOString();
+  return {
+    id: `mp-${newId()}`,
+    seq,
+    planId: plan.id,
+    name: plan.name,
+    period: choice.period,
+    amountMinor,
+    currency: quote.currency,
+    method: choice.method,
+    status: "scheduled",
+    startsOn: startDate(offer, now),
+    periodsPaid: 0,
+    paidThrough: null,
+    clientEmail: choice.email.trim(),
+    consent:
+      choice.method === "card"
+        ? { text: consentText(amountMinor, quote.currency, choice.period), at, amountMinor }
+        : null,
+    card: null,
+    cardAuth: null,
+    cancelAt: null,
+    cancelledAt: null,
+    startedAt: null,
+    note: null,
+    createdAt: at,
+  };
+}
+
+/** The client may pay the first period: it is scheduled, unpaid and has started. */
+function payable(plan, now) {
+  return Boolean(
+    plan && plan.status === "scheduled" && plan.periodsPaid === 0 && plan.startsOn <= isoDay(now),
+  );
+}
+
+function paymentReference(quoteNumber, seq, n) {
+  let suffix = "";
+  for (let i = 0; i < 8; i++) suffix += REF_ALPHABET[crypto.randomInt(REF_ALPHABET.length)];
+  return `${quoteNumber}-M${seq}-${n}-${suffix}`;
+}
+
+const periodInvoiceNumber = (quoteNumber, seq, n) => `${quoteNumber}-M${seq}-${n}`;
+
+/**
+ * What a verified Paystack transaction says about the card. Only a card
+ * Paystack marks reusable gives an authorization to charge again; the code
+ * stays on the server (publicPlan drops it).
+ */
+function cardFromTransaction(tx) {
+  const a = (tx && tx.authorization) || null;
+  if (!a || tx.channel !== "card") return { reusable: false, card: null, auth: null };
+  const card = {
+    brand: String(a.brand || a.card_type || "card").trim(),
+    last4: String(a.last4 || ""),
+    expMonth: String(a.exp_month || ""),
+    expYear: String(a.exp_year || ""),
+  };
+  if (a.reusable !== true || !a.authorization_code) return { reusable: false, card, auth: null };
+  return {
+    reusable: true,
+    card,
+    auth: {
+      code: a.authorization_code,
+      signature: a.signature || null,
+      email: (tx.customer && tx.customer.email) || null,
+    },
+  };
+}
+
+/** The plan as the client and the admin may see it. */
+function publicPlan(plan) {
+  if (!plan) return null;
+  const { cardAuth: _cardAuth, clientEmail: _clientEmail, ...shown } = plan;
+  return shown;
+}
+
+module.exports = {
+  billingEnabled,
+  isoDay,
+  startDate,
+  periodEnd,
+  consentText,
+  chooseError,
+  newPlan,
+  payable,
+  paymentReference,
+  periodInvoiceNumber,
+  cardFromTransaction,
+  publicPlan,
+  OPEN_STATUSES,
+};

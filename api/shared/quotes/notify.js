@@ -54,6 +54,10 @@ function createNotifier({
       return { ok: false, error: err.message };
     }
   };
+  // The plan page link every plan email carries; none without a secret.
+  const planLink = (q) => (receiptSecret ? V.planUrl(q.id, receiptSecret, base) : null);
+  const planView = (q, plan, extra = {}) =>
+    V.planEmailView(q, plan, { base, planUrl: planLink(q), ...extra });
   const to = (address, mail) =>
     address
       ? send({ to: address, ...mail })
@@ -105,7 +109,29 @@ function createNotifier({
           : { ok: false, error: client.error || admin.error };
       }),
     maintenanceOffer: (q, stages) =>
-      safe(() => to(q.clientEmail, T.maintenanceOffer(V.maintenanceOfferEmailView(q, stages)))),
+      safe(() =>
+        to(
+          q.clientEmail,
+          T.maintenanceOffer(V.maintenanceOfferEmailView(q, stages, { planUrl: planLink(q) })),
+        ),
+      ),
+    planScheduled: (q, plan) =>
+      safe(() => to(plan.clientEmail || q.clientEmail, T.planScheduled(planView(q, plan)))),
+    planCancelled: (q, plan) =>
+      safe(() => to(plan.clientEmail || q.clientEmail, T.planCancelled(planView(q, plan)))),
+    planNew: (q, plan) => safe(() => to(adminEmail, T.planNewAlert(planView(q, plan)))),
+    // The first (or any) period paid: a receipt to the client, an alert to the owner.
+    planPaid: (q, plan, payment, { movedToInvoice = false } = {}) =>
+      safe(async () => {
+        const v = planView(q, plan, { payment, movedToInvoice });
+        const [client, admin] = await Promise.all([
+          to(plan.clientEmail || q.clientEmail, T.planReceipt(v)),
+          to(adminEmail, T.planPaymentAlert(v)),
+        ]);
+        return client.ok && admin.ok
+          ? { ok: true }
+          : { ok: false, error: client.error || admin.error };
+      }),
     paymentProblem: (q, p, problem) =>
       safe(() => to(adminEmail, T.paymentAlert(V.alertView(q, p, null, "problem", problem, base)))),
   };

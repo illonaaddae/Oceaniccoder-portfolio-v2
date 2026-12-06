@@ -13,9 +13,12 @@ interface MainLayoutProps {
   children: React.ReactNode;
 }
 
-/** Client documents (quotes, invoice pay pages, receipts), which bring their own small header. */
+/** Client documents (quotes, invoice pay pages, receipts, plan pages), which bring their own small header. */
 export const isClientDocumentPath = (pathname: string) =>
-  pathname.startsWith("/q/") || pathname.startsWith("/pay/") || pathname.startsWith("/receipt/");
+  pathname.startsWith("/q/") ||
+  pathname.startsWith("/pay/") ||
+  pathname.startsWith("/receipt/") ||
+  pathname.startsWith("/plan/");
 
 const MainLayout: FC<MainLayoutProps> = ({ theme, toggleTheme, children }) => {
   const location = useLocation();

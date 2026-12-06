@@ -160,6 +160,17 @@ function createCosmosQuoteRepo(db, { locks } = {}) {
       return toQuote(await mergeAndReplace(quotes, id, patch));
     },
 
+    // Read, decide and write on the quote's etag, retried on a lost race, so
+    // a decision such as "no plan yet" holds when the write lands. decide
+    // gets the quote as read and returns a patch, or null to write nothing.
+    async updateWith(id, decide) {
+      const { doc, changed } = await updateWith(quotes, id, (current) => {
+        const patch = decide(toQuote(current));
+        return patch ? cleanPatch(patch) : null;
+      });
+      return { quote: toQuote(doc), changed };
+    },
+
     async listPayments(qn) {
       const rows = await queryAll(payments, "SELECT * FROM c WHERE c.quoteNumber = @qn", [
         { name: "@qn", value: qn },

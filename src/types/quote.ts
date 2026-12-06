@@ -173,6 +173,8 @@ export interface ClientQuote {
   stages: (ClientStage & { note: string })[];
   summary: { paidMinor: number; balanceMinor: number; complete: boolean };
   contact: { email: string; whatsapp: string };
+  /** Signed link to the plan page once the project has launched (null before, or without a signing secret). */
+  maintenancePlanPath?: string | null;
 }
 
 /** Mirrors adminQuoteView in api/shared/quotes/views.js: unset fields arrive as null. */

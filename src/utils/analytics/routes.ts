@@ -2,7 +2,8 @@
  * Turns a router pathname into the path recorded for a page view, or null when
  * the page must not be recorded.
  *
- * Client documents (/q/<token>, /pay/<invoice>, /receipt/<reference>) carry
+ * Client documents (/q/<token>, /pay/<invoice>, /receipt/<reference>,
+ * /plan/<quote>?s=) carry
  * bearer tokens in the URL, and admin pages are the owner's own, so neither is
  * ever sent. /api/visit applies the same rules again server-side.
  */
@@ -49,7 +50,8 @@ export function isExcluded(pathname: string): boolean {
     first.startsWith("dashboard") ||
     first === "q" ||
     first === "pay" ||
-    first === "receipt"
+    first === "receipt" ||
+    first === "plan"
   );
 }
 
