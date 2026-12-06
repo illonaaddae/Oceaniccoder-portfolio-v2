@@ -2,6 +2,8 @@
 //   GET  ?id&s[&admin=1]                         -> { page }
 //   POST { action: "choose", id, s, planId, period, method, email, consent } -> { plan, payable }
 //   POST { action: "cancel", id, s }             -> { plan }
+//   POST { action: "pay", id, s, email, channel?, network? } -> { accessCode, authorizationUrl, reference }
+//   GET  ?id&s&reference                         -> { state }: paid | pending | failed | duplicate
 // id is the quote id and s its plan link signature (shared/tokens signPlan),
 // so every plan email can link here without rotating the quote's token. The
 // page sits behind the quote access gate; ?admin=1 (dashboard preview) may
@@ -15,12 +17,22 @@ const M = require("../shared/quotes/model");
 const V = require("../shared/quotes/views");
 const A = require("../shared/quotes/access");
 const P = require("../shared/quotes/maintenancePlan");
-const { createServices } = require("../shared/quotes/service");
+const { createServices, handleMaintenanceCharge } = require("../shared/quotes/service");
 
 const VISIBLE = ["sent", "accepted", "declined", "expired"];
 const ALREADY = "You already have a plan. Cancel it first to choose another.";
 const PAUSED = "Plan sign-ups are paused right now. Please try again later.";
 const NOTHING_TO_CANCEL = "There is no plan to cancel.";
+const NOTHING_TO_PAY = "This plan has nothing to pay right now.";
+const CHANNELS = { card: "card", momo: "mobile_money" };
+const REUSE_MS = 15 * 60 * 1000;
+const STATE = {
+  success: "paid",
+  pending: "pending",
+  failed: "failed",
+  duplicate: "duplicate",
+  unknown: "pending",
+};
 
 const inactive = () => new HttpError(404, "This link is no longer active.", { inactive: true });
 
@@ -126,9 +138,107 @@ async function cancel(context, svc, quote) {
   return { plan: P.publicPlan(updated) };
 }
 
+// The first period's checkout. A card plan always pays by card (that saves
+// the card for renewals); an invoice plan pays by card once or Mobile Money.
+async function pay(context, svc, quote, body, env) {
+  const now = svc.now();
+  if (!P.billingEnabled(env, (m) => context.log.error(m))) throw new HttpError(503, PAUSED);
+  const plan = quote.maintenancePlan;
+  if (!P.payable(plan, now)) throw new HttpError(409, NOTHING_TO_PAY);
+  const email = str(body.email, 254).toLowerCase();
+  if (!M.EMAIL_RE.test(email)) throw new HttpError(400, "Enter a valid email for your receipt.");
+  const channel = plan.method === "card" ? "card" : str(body.channel, 8);
+  if (!CHANNELS[channel]) throw new HttpError(400, "Choose card or Mobile Money.");
+  const network = channel === "momo" ? str(body.network, 20) : "";
+  if (channel === "momo" && !Object.prototype.hasOwnProperty.call(M.MOMO_NETWORKS, network))
+    throw new HttpError(400, "Choose your Mobile Money network.");
+  const note = network ? `${M.NETWORK_NOTE}${network}` : undefined;
+  const period = plan.periodsPaid + 1;
+
+  // A second click, or two tabs: hand back the open checkout.
+  const payments = await svc.repo.listPayments(quote.quoteNumber);
+  const reuse = payments.find(
+    (p) =>
+      p.kind === "maintenance" &&
+      p.planRecordId === plan.id &&
+      p.period === period &&
+      p.status === "pending" &&
+      p.method === channel &&
+      (channel !== "momo" || p.note === note) &&
+      p.clientEmail === email &&
+      p.accessCode &&
+      now.getTime() - Date.parse(p.createdAt) < REUSE_MS,
+  );
+  if (reuse) {
+    return {
+      accessCode: reuse.accessCode,
+      authorizationUrl: `https://checkout.paystack.com/${reuse.accessCode}`,
+      reference: reuse.paystackReference,
+    };
+  }
+
+  const reference = P.paymentReference(quote.quoteNumber, plan.seq, period);
+  const row = await svc.repo.createPayment({
+    kind: "maintenance",
+    quoteId: quote.id,
+    quoteNumber: quote.quoteNumber,
+    planRecordId: plan.id,
+    period,
+    invoiceNumber: P.periodInvoiceNumber(quote.quoteNumber, plan.seq, period),
+    clientName: quote.clientName,
+    clientEmail: email,
+    amountMinor: plan.amountMinor,
+    amount: plan.amountMinor / 100,
+    currency: plan.currency,
+    method: channel,
+    status: "pending",
+    paystackReference: reference,
+    ...(note ? { note } : {}),
+  });
+  const base = V.siteBase();
+  const page = `${base}${V.planPath(quote.id, env.RECEIPT_SIGNING_SECRET)}`;
+  try {
+    const init = await svc.initialize({
+      email,
+      amountMinor: plan.amountMinor,
+      currency: plan.currency,
+      reference,
+      channels: [CHANNELS[channel]],
+      callbackUrl: `${page}&reference=${encodeURIComponent(reference)}`,
+      metadata: {
+        kind: "maintenance",
+        quoteNumber: quote.quoteNumber,
+        planRecordId: plan.id,
+        period,
+        momoNetwork: network || null,
+        cancel_action: page,
+      },
+    });
+    await svc.repo.updatePayment(row.id, { accessCode: init.accessCode });
+    return { accessCode: init.accessCode, authorizationUrl: init.authorizationUrl, reference };
+  } catch (err) {
+    await svc.repo.updatePayment(row.id, {
+      status: "failed",
+      note: `initialize: ${err.message}`.slice(0, 300),
+    });
+    throw new HttpError(502, "Paystack couldn't start the payment. Please try again in a minute.");
+  }
+}
+
+// The plan page's return check: the state of one of this quote's plan payments.
+async function check(svc, quote, query, charge) {
+  const reference = str(query.reference, 80);
+  const payment = reference ? await svc.repo.findPaymentByReference(reference) : null;
+  if (!payment || payment.quoteId !== quote.id || payment.kind !== "maintenance")
+    throw new HttpError(404, "Payment not found.");
+  const result = await charge(reference, svc);
+  return { state: STATE[result.state] || "pending" };
+}
+
 function createHandler(deps) {
   const env = deps.env || process.env;
   const checkAdmin = deps.requireAdmin || requireAdmin;
+  const charge = deps.handleMaintenanceCharge || handleMaintenanceCharge;
   const gate = (context, req, svc, quote, flag) =>
     A.requireAccess({
       env,
@@ -146,6 +256,9 @@ function createHandler(deps) {
       if (req.method === "GET") {
         const query = req.query || {};
         const quote = await loadQuote(svc, query.id, query.s, env);
+        // Like quote-pay's check, the state of a payment needs only the signed
+        // link and the reference, not the unlock.
+        if (query.reference) return send(context, 200, await check(svc, quote, query, charge));
         await gate(context, req, svc, quote, query.admin);
         const now = svc.now();
         const offer = await offerFor(svc, quote, now);
@@ -166,6 +279,8 @@ function createHandler(deps) {
       if (body.action === "choose")
         return send(context, 200, await choose(context, svc, quote, body, env));
       if (body.action === "cancel") return send(context, 200, await cancel(context, svc, quote));
+      if (body.action === "pay")
+        return send(context, 200, await pay(context, svc, quote, body, env));
       throw new HttpError(400, "Unknown action.");
     } catch (err) {
       return handleError(context, err, "quote-plan");

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, onTestFinished } from "vitest";
 
 const { createHandler } = await import("./index.js");
 const { createFakeRepo, createFakeLocks } = await import("../shared/quotes/fakes.js");
@@ -61,6 +61,8 @@ function setup({
   now = BEFORE_END,
   env = ENV,
   admin = false,
+  initialize,
+  charge,
 } = {}) {
   const repo = createFakeRepo({ quotes: [quote], payments });
   const notify = {
@@ -69,11 +71,29 @@ function setup({
     planCancelled: vi.fn().mockResolvedValue({ ok: true }),
     planPaid: vi.fn().mockResolvedValue({ ok: true }),
   };
-  const services = { repo, locks: createFakeLocks(), now: () => now, notify };
+  const services = {
+    repo,
+    locks: createFakeLocks(),
+    now: () => now,
+    notify,
+    initialize:
+      initialize ||
+      vi.fn().mockResolvedValue({
+        accessCode: "AC1",
+        authorizationUrl: "https://checkout.paystack.com/AC1",
+        reference: "x",
+      }),
+  };
+  const handleMaintenanceCharge = charge || vi.fn().mockResolvedValue({ state: "success" });
   const requireAdmin = vi.fn(async () =>
     admin ? { user: { email: "owner@oceaniccoder.dev" } } : { status: 401, error: "Sign in" },
   );
-  const handler = createHandler({ env, requireAdmin, services: () => services });
+  const handler = createHandler({
+    env,
+    requireAdmin,
+    services: () => services,
+    handleMaintenanceCharge,
+  });
   const call = async (req, { cookie = unlocked(quote) } = {}) => {
     const context = { log: { error: vi.fn() } };
     await handler(context, { headers: cookie ? { cookie } : {}, ...req });
@@ -82,7 +102,7 @@ function setup({
   const get = (query = {}, opts) =>
     call({ method: "GET", query: { id: "q1", s: SIG, ...query } }, opts);
   const post = (body, opts) => call({ method: "POST", body: { id: "q1", s: SIG, ...body } }, opts);
-  return { repo, notify, requireAdmin, call, get, post };
+  return { repo, notify, services, handleMaintenanceCharge, requireAdmin, call, get, post };
 }
 
 const choose = (over = {}) => ({
@@ -303,5 +323,143 @@ describe("quote-plan responses", () => {
     const r = await setup({ quote, payments: paidPayments(quote) }).get();
     expect(r.status).toBe(200);
     expect(JSON.stringify(r.body)).not.toContain("AUTH_secret");
+  });
+});
+
+describe("quote-plan pay", () => {
+  const payable = (over = {}) => {
+    const quote = {
+      ...base,
+      maintenancePlan: {
+        id: "mp-1",
+        seq: 1,
+        planId: "care",
+        name: "Care",
+        period: "month",
+        amountMinor: 40000,
+        currency: "GHS",
+        method: "card",
+        status: "scheduled",
+        startsOn: "2027-01-25",
+        periodsPaid: 0,
+        clientEmail: "kofi@example.com",
+        cancelAt: null,
+        ...over,
+      },
+    };
+    return setup({ quote, payments: paidPayments(quote), now: AFTER_END });
+  };
+  const pay = (over = {}) => ({ action: "pay", email: "kofi@example.com", ...over });
+
+  it("starts a card checkout for the plan's exact amount and records a pending payment", async () => {
+    const t = payable();
+    const r = await t.post(pay({ channel: "momo" }));
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({
+      accessCode: "AC1",
+      authorizationUrl: "https://checkout.paystack.com/AC1",
+    });
+    expect(r.body.reference).toMatch(/^Q-2026-0007-M1-1-[A-Z2-9]{8}$/);
+    const init = t.services.initialize.mock.calls[0][0];
+    expect(init).toMatchObject({
+      email: "kofi@example.com",
+      amountMinor: 40000,
+      currency: "GHS",
+      channels: ["card"],
+      metadata: {
+        kind: "maintenance",
+        quoteNumber: "Q-2026-0007",
+        planRecordId: "mp-1",
+        period: 1,
+      },
+    });
+    expect(init.callbackUrl).toContain(`/plan/q1?s=${SIG}&reference=`);
+    const row = await t.repo.findPaymentByReference(r.body.reference);
+    expect(row).toMatchObject({
+      kind: "maintenance",
+      quoteId: "q1",
+      planRecordId: "mp-1",
+      period: 1,
+      invoiceNumber: "Q-2026-0007-M1-1",
+      amountMinor: 40000,
+      status: "pending",
+      accessCode: "AC1",
+    });
+  });
+
+  it("lets an invoice plan pay by Mobile Money, with a known network", async () => {
+    const t = payable({ method: "invoice" });
+    const bad = await t.post(pay({ channel: "momo", network: "nope" }));
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toBe("Choose your Mobile Money network.");
+    const ok = await t.post(pay({ channel: "momo", network: Object.keys(M.MOMO_NETWORKS)[0] }));
+    expect(ok.status).toBe(200);
+    expect(t.services.initialize.mock.calls[0][0].channels).toEqual(["mobile_money"]);
+  });
+
+  it("hands back the open checkout on a second click", async () => {
+    // The fake repo stamps createdAt with the system clock: keep it on the test's day.
+    vi.useFakeTimers({ toFake: ["Date"], now: AFTER_END });
+    onTestFinished(() => vi.useRealTimers());
+    const t = payable();
+    const a = await t.post(pay());
+    const b = await t.post(pay());
+    expect(b.body.reference).toBe(a.body.reference);
+    expect(t.services.initialize).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses when nothing is due yet", async () => {
+    const t = payable({ startsOn: "2027-02-01" });
+    const r = await t.post(pay());
+    expect(r.status).toBe(409);
+    expect(r.body.error).toBe("This plan has nothing to pay right now.");
+  });
+
+  it("is paused when MAINTENANCE_BILLING is off", async () => {
+    const quote = {
+      ...base,
+      maintenancePlan: { id: "mp-1", status: "scheduled", periodsPaid: 0, startsOn: "2027-01-25" },
+    };
+    const t = setup({
+      quote,
+      payments: paidPayments(quote),
+      now: AFTER_END,
+      env: { ...ENV, MAINTENANCE_BILLING: "off" },
+    });
+    expect((await t.post(pay())).status).toBe(503);
+  });
+
+  it("marks the payment failed and answers 502 when Paystack won't start", async () => {
+    const quote = {
+      ...base,
+      maintenancePlan: {
+        id: "mp-1",
+        seq: 1,
+        amountMinor: 40000,
+        currency: "GHS",
+        method: "card",
+        status: "scheduled",
+        periodsPaid: 0,
+        startsOn: "2027-01-25",
+        clientEmail: "kofi@example.com",
+      },
+    };
+    const t = setup({
+      quote,
+      payments: paidPayments(quote),
+      now: AFTER_END,
+      initialize: vi.fn().mockRejectedValue(new Error("Paystack down")),
+    });
+    const r = await t.post(pay());
+    expect(r.status).toBe(502);
+  });
+
+  it("checks a payment's state for this quote only", async () => {
+    const t = payable();
+    const { body } = await t.post(pay());
+    const r = await t.get({ reference: body.reference });
+    expect(r.body).toEqual({ state: "paid" });
+    expect(t.handleMaintenanceCharge).toHaveBeenCalledWith(body.reference, t.services);
+    expect((await t.get({ reference: "Q-OTHER-1" })).status).toBe(404);
   });
 });

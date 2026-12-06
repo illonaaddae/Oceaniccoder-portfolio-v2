@@ -495,6 +495,23 @@ describe("maintenance in the views", () => {
     expect(V.maintenanceOfferState(q, M.stageStates(q, []))).toBeNull();
   });
 
+  it("names a plan payment in the owner's problem alert", () => {
+    const v = V.alertView(
+      q,
+      {
+        kind: "maintenance",
+        invoiceNumber: "Q-2026-0001-M1-1",
+        amountMinor: 40000,
+        currency: "GHS",
+        paystackReference: "REF",
+      },
+      null,
+      "problem",
+      "duplicate",
+    );
+    expect(v.stageLabel).toBe("Maintenance plan, Q-2026-0001-M1-1");
+  });
+
   describe("the plan email view", () => {
     const plan = {
       id: "mp-1",

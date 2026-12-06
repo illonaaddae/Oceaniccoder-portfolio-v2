@@ -524,7 +524,11 @@ function alertView(q, p, stages, kind, problem, base = siteBase()) {
     clientName: q.clientName,
     quoteNumber: q.quoteNumber,
     title: q.title,
-    stageLabel: stage ? stage.label : p.stageId,
+    stageLabel: stage
+      ? stage.label
+      : p.kind === "maintenance"
+        ? `Maintenance plan, ${p.invoiceNumber}`
+        : p.stageId,
     amount: formatMoney(p.amountMinor, p.currency),
     method: methodLabel(p),
     reference: p.paystackReference,

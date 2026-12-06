@@ -10,6 +10,7 @@ const { createCosmosLocks } = require("../locks");
 const { createNotifier, receiptCodeMinter } = require("./notify");
 const { initializeTransaction, verifyTransaction } = require("../paystack");
 const { settleQuotePayment } = require("./settle");
+const { settleMaintenancePayment } = require("./settleMaintenance");
 
 const WRITE_HOLD_MESSAGE =
   "Quotes and payments are paused for maintenance. Please try again in under an hour.";
@@ -39,4 +40,13 @@ async function handleQuoteCharge(reference, services = createServices()) {
   return settleQuotePayment({ ...services, now: () => services.now().toISOString(), reference });
 }
 
-module.exports = { createServices, handleQuoteCharge };
+// A maintenance plan payment (metadata.kind "maintenance"): settleMaintenance.js.
+async function handleMaintenanceCharge(reference, services = createServices()) {
+  return settleMaintenancePayment({
+    ...services,
+    now: () => services.now().toISOString(),
+    reference,
+  });
+}
+
+module.exports = { createServices, handleQuoteCharge, handleMaintenanceCharge };
