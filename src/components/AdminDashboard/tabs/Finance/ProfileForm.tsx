@@ -4,7 +4,7 @@
 import { useState } from "react";
 import type { Profile, SalaryEntry } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
-import { currentMonth } from "@/utils/finance/ledger";
+import { addMonths, currentMonth } from "@/utils/finance/ledger";
 import type { FinanceState } from "./useFinance";
 import {
   Button,
@@ -106,14 +106,26 @@ export function ProfileForm({
     focusField(formRef.current, field);
   };
 
+  /**
+   * Keeps the salary in the fields as an earlier one and empties the fields
+   * for the new salary, which starts this month or the month after the
+   * latest one, whichever is later, so it never replaces one already kept.
+   */
   function addSalary() {
-    if (latest)
-      setEarlier((list) => [
-        ...list.filter((s) => s.from !== from),
-        { from, amountMinor: inputToMinor(salary) || latest.amountMinor },
-      ]);
+    const amountMinor = inputToMinor(salary);
+    if (!amountMinor) return refuse("Enter the current salary before adding a new one.", "salary");
+    if (earlier.some((s) => s.from === from))
+      return setError(`${monthLabel(from)} already has a salary. Remove it or pick another month.`);
+    setFieldError(null);
+    setError(null);
+    setEarlier((list) => [...list, { from, amountMinor }]);
+    const thisMonth = currentMonth();
+    const after = addMonths(from, 1);
     setSalary("");
-    setFrom(currentMonth());
+    setFrom(after > thisMonth ? after : thisMonth);
+    state.announce(
+      `Kept ${cedis(amountMinor)} from ${monthLabel(from)} as an earlier salary. Enter the new one.`,
+    );
     focusField(formRef.current, "salary");
   }
 
@@ -143,9 +155,13 @@ export function ProfileForm({
     const shortTermSharePct = wholeIn(shortPct, 0, 100);
     if (shortTermSharePct === null) return refuse("Short-term share is 0 to 100.", "shortPct");
 
-    // An earlier entry for the same month is replaced by the one in the fields.
-    const salaries = [...earlier.filter((s) => s.from !== from), { from, amountMinor }].sort(
-      (a, b) => a.from.localeCompare(b.from),
+    // Refused rather than merged, so a kept salary is never dropped unseen.
+    if (earlier.some((s) => s.from === from)) {
+      setFieldError(null);
+      return setError(`${monthLabel(from)} already has a salary. Remove it or pick another month.`);
+    }
+    const salaries = [...earlier, { from, amountMinor }].sort((a, b) =>
+      a.from.localeCompare(b.from),
     );
 
     setSaving(true);

@@ -412,4 +412,46 @@ describe("PlanView", () => {
       { from: "2026-12", amountMinor: 600000 },
     ]);
   });
+
+  it("starts a new salary after the latest one, so it can't replace it", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add a new salary" }));
+    await userEvent.type(screen.getByLabelText(/Take-home salary/), "7000");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0].salaries).toEqual([
+      { from: "2026-12", amountMinor: 600000 },
+      { from: "2027-01", amountMinor: 700000 },
+    ]);
+  });
+
+  it("refuses a salary month that already has a salary", async () => {
+    list.mockResolvedValue(
+      ledger({
+        profile: {
+          ...profile,
+          salaries: [
+            { from: "2026-11", amountMinor: 500000 },
+            { from: "2026-12", amountMinor: 600000 },
+          ],
+        },
+      }),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Salary from previous month" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nov 2026 already has a salary");
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+
+  it("won't add a salary twice without a new amount", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add a new salary" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add a new salary" }));
+    expect(screen.getAllByRole("button", { name: /^Remove the salary/ })).toHaveLength(1);
+    expect(screen.getByLabelText(/Take-home salary/)).toHaveAttribute("aria-invalid", "true");
+  });
 });
