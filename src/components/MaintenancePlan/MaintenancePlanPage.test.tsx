@@ -48,6 +48,7 @@ const page = (over: Partial<PlanPage> = {}): PlanPage => ({
   savedCard: false,
   stopsOn: null,
   switchConsent: null,
+  chargePending: false,
   billing: "on",
   consentTexts: {
     care: {
@@ -442,5 +443,24 @@ describe("MaintenancePlanPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Yes, switch to invoices" }));
     const alert = await screen.findByText("Something went wrong.");
     await waitFor(() => expect(alert).toHaveFocus());
+  });
+
+  it("says when the card charge is still being processed", async () => {
+    const active = plan({
+      status: "active",
+      periodsPaid: 1,
+      paidThrough: "2027-02-19",
+      card: { brand: "visa", last4: "4081", expMonth: "12", expYear: "2030" },
+    });
+    svc.fetchPlanPage.mockResolvedValue(
+      page({ plan: active, savedCard: true, chargePending: true }),
+    );
+    open();
+    expect(
+      await screen.findByText(
+        "Your card ending 4081 is being charged GHS 400.00. This can take up to a day.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay by invoice instead" })).toBeNull();
   });
 });

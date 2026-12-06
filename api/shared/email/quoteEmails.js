@@ -842,17 +842,19 @@ const MISSED_WHY = {
       ? `We couldn't charge your card ending ${v.card.last4} for your ${v.planName} plan.`
       : `We couldn't charge your card for your ${v.planName} plan.`,
   expired: (v) =>
-    `Your card ending ${v.card ? v.card.last4 : ""} has expired, so we couldn't charge it for your ${v.planName} plan.`,
+    v.card
+      ? `Your card ending ${v.card.last4} has expired, so we couldn't charge it for your ${v.planName} plan.`
+      : `Your card has expired, so we couldn't charge it for your ${v.planName} plan.`,
   unpaid: (v) => `We haven't received the payment for your ${v.planName} plan, due ${v.dueOn}.`,
 };
 const missedWhy = (v) => (MISSED_WHY[v.reason] || MISSED_WHY.unpaid)(v);
 const stopLine = (v) => `Please pay ${v.amount} by ${v.stopsOn}, or the plan stops on that day.`;
 
 function planMissed(v) {
-  const subject =
-    v.reason === "unpaid"
-      ? `Payment missed: ${v.planName} plan`
-      : `We couldn't charge your card: ${v.planName} plan`;
+  const cardProblem = v.reason === "declined" || v.reason === "expired";
+  const subject = cardProblem
+    ? `We couldn't charge your card: ${v.planName} plan`
+    : `Payment missed: ${v.planName} plan`;
   const why = missedWhy(v);
   const html = shell({
     preview: why,

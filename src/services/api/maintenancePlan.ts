@@ -60,6 +60,8 @@ export interface PlanPage {
   savedCard: boolean;
   /** An unpaid plan stops on this day. */
   stopsOn: string | null;
+  /** The daily run's card charge for the next period hasn't settled yet. */
+  chargePending: boolean;
   /** The box's words to switch an invoice plan to card. */
   switchConsent: string | null;
   billing: "on" | "off";

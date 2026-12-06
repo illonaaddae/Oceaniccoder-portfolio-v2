@@ -66,6 +66,10 @@ export default function PlanStatus({
     if (plan.status === "scheduled" && !page.payable)
       return `Your plan starts on ${day(plan.startsOn)}. I'll email you that day to pay your first ${plan.period}.`;
     if (plan.status === "scheduled") return `Your first ${plan.period} is due now.`;
+    if (page.chargePending)
+      return plan.card
+        ? `Your card ending ${plan.card.last4} is being charged ${amount}. This can take up to a day.`
+        : `Your card is being charged ${amount}. This can take up to a day.`;
     if (overdue)
       return `Your payment of ${amount} is overdue. Pay by ${day(page.stopsOn)} to keep your plan.`;
     if (page.savedCard && plan.card)
@@ -164,7 +168,7 @@ export default function PlanStatus({
         </div>
       )}
 
-      {!cancelled && (
+      {!cancelled && !page.chargePending && (
         <div className="border-t pt-4 border-[var(--border-subtle)]">
           <PlanMethodSwitch
             key={plan.method}
