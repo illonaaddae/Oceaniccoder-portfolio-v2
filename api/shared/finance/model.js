@@ -187,6 +187,69 @@ function parseExpected(input) {
   };
 }
 
+function wholeNumber(value, label, lo, hi) {
+  if (!Number.isInteger(value) || value < lo || value > hi)
+    throw invalid(`${label} must be a whole number from ${lo} to ${hi}.`);
+  return value;
+}
+
+/** A fund id from the plan settings: "" for none, otherwise one of `funds`. */
+function fundRef(value, funds, label) {
+  if (value === undefined || value === null || value === "") return "";
+  const fundId = id(value, label);
+  if (!funds.some((f) => f.id === fundId)) throw invalid(`${label} isn't one of your funds.`);
+  return fundId;
+}
+
+/**
+ * The payday plan's settings: salary history (the plan uses the latest entry
+ * whose `from` month is on or before the month it plans), payday, the savings
+ * rule, the starting figures used until spending has been recorded, and which
+ * funds are rent and the two investment pots.
+ */
+function parseProfile(input, funds) {
+  if (!Array.isArray(input.salaries)) throw invalid("Salary must be a list.");
+  const salaries = list(input.salaries, "Salary", 60).map((raw, i) => {
+    if (!raw || typeof raw !== "object") throw invalid(`Salary ${i + 1} is not valid.`);
+    return {
+      from: month(raw.from, `Salary ${i + 1} start`),
+      amountMinor: minor(raw.amountMinor, `Salary ${i + 1}`, { positive: true }),
+    };
+  });
+  if (salaries.length === 0) throw invalid("Add your take-home salary.");
+  salaries.sort((a, b) => a.from.localeCompare(b.from));
+  if (salaries.some((s, i) => i > 0 && s.from === salaries[i - 1].from))
+    throw invalid("Two salaries start in the same month.");
+  return {
+    salaries,
+    payday: wholeNumber(input.payday, "Payday", 1, 31),
+    savingsSharePct: wholeNumber(input.savingsSharePct, "Savings share", 0, 100),
+    emergencyMonths: wholeNumber(input.emergencyMonths, "Emergency fund months", 0, 24),
+    shortTermSharePct: wholeNumber(input.shortTermSharePct, "Short-term share", 0, 100),
+    startTransportMinor: minor(input.startTransportMinor ?? 0, "Starting transport"),
+    startUpkeepMinor: minor(input.startUpkeepMinor ?? 0, "Starting upkeep"),
+    transportCategory: text(input.transportCategory, "Transport category", 40) || "Transport",
+    rentFundId: fundRef(input.rentFundId, funds, "Rent fund"),
+    shortTermFundId: fundRef(input.shortTermFundId, funds, "Short-term fund"),
+    longTermFundId: fundRef(input.longTermFundId, funds, "Long-term fund"),
+  };
+}
+
+const PLAN_LINES = ["rentMinor", "transportMinor", "upkeepMinor", "savingsMinor"];
+
+/** One month's changes to the suggested payday split: any of the four lines, or none. */
+function parsePlanMonth(input) {
+  const raw = input.overrides ?? {};
+  if (typeof raw !== "object" || Array.isArray(raw)) throw invalid("Changes must be an object.");
+  const overrides = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!PLAN_LINES.includes(key)) throw invalid(`${key} isn't a line of the payday plan.`);
+    if (value === undefined || value === null) continue;
+    overrides[key] = minor(value, key);
+  }
+  return { month: month(input.month, "Month"), overrides };
+}
+
 /** Balance of every fund, from all transactions. Unknown funds still get a key. */
 function fundBalances(txns) {
   const balances = new Map();
@@ -304,6 +367,8 @@ module.exports = {
   parseTxn,
   parseBudget,
   parseExpected,
+  parseProfile,
+  parsePlanMonth,
   fundBalances,
   checkTxnAgainstLedger,
   checkDeleteAgainstLedger,

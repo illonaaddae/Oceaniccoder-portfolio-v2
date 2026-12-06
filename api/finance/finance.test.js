@@ -723,3 +723,139 @@ describe("/api/finance", () => {
     ).toBe(200);
   });
 });
+
+describe("payday plan records", () => {
+  const profileInput = (rentFundId, fields = {}) => ({
+    action: "saveProfile",
+    salaries: [{ from: "2026-12", amountMinor: 600000 }],
+    payday: 25,
+    savingsSharePct: 20,
+    emergencyMonths: 3,
+    shortTermSharePct: 50,
+    startTransportMinor: 40000,
+    startUpkeepMinor: 150000,
+    transportCategory: "Transport",
+    rentFundId,
+    shortTermFundId: "",
+    longTermFundId: "",
+    ...fields,
+  });
+
+  it("saves the profile once and replaces it on the next save", async () => {
+    const { call } = setup({ ticking: true });
+    const rent = await makeFund(call, { name: "Rent", group: "rent" });
+    const first = await call(profileInput(rent.id));
+    expect(first.status).toBe(200);
+    expect(first.body.profile).toMatchObject({ id: "profile", kind: "profile", payday: 25 });
+    expect((await call({ action: "list" })).body.profile.rentFundId).toBe(rent.id);
+
+    const second = await call({
+      ...profileInput(rent.id, { payday: 28 }),
+      expectedUpdatedAt: first.body.profile.updatedAt,
+    });
+    expect(second.status).toBe(200);
+    const listed = (await call({ action: "list" })).body;
+    expect(listed.profile.payday).toBe(28);
+    expect(listed.profile.createdAt).toBe(first.body.profile.createdAt);
+  });
+
+  it("refuses replacing a profile that changed since the form opened", async () => {
+    const { call } = setup({ ticking: true });
+    await call(profileInput(""));
+    const res = await call({ ...profileInput(""), expectedUpdatedAt: "2020-01-01T00:00:00.000Z" });
+    expect(res.status).toBe(409);
+  });
+
+  it("list has no profile and no plans before any are saved", async () => {
+    const { call } = setup();
+    const listed = (await call({ action: "list" })).body;
+    expect(listed.profile).toBeNull();
+    expect(listed.plans).toEqual([]);
+  });
+
+  it("refuses a profile with a fund id that isn't a fund", async () => {
+    const { call } = setup();
+    expect((await call(profileInput("nope"))).status).toBe(400);
+    expect((await call(profileInput("", { longTermFundId: "nope" }))).status).toBe(400);
+  });
+
+  it("refuses bad salaries", async () => {
+    const { call } = setup();
+    for (const salaries of [
+      [],
+      [
+        { from: "2026-12", amountMinor: 1000 },
+        { from: "2026-12", amountMinor: 2000 },
+      ],
+      [{ from: "2026-12", amountMinor: 0 }],
+      [{ from: "2026-13", amountMinor: 1000 }],
+      "600000",
+    ])
+      expect((await call(profileInput("", { salaries }))).status).toBe(400);
+  });
+
+  it("keeps the salaries in month order", async () => {
+    const { call } = setup();
+    const res = await call(
+      profileInput("", {
+        salaries: [
+          { from: "2026-12", amountMinor: 600000 },
+          { from: "2026-06", amountMinor: 500000 },
+        ],
+      }),
+    );
+    expect(res.body.profile.salaries.map((s) => s.from)).toEqual(["2026-06", "2026-12"]);
+  });
+
+  it("refuses payday 0 or 32 and a share above 100", async () => {
+    const { call } = setup();
+    for (const fields of [
+      { payday: 0 },
+      { payday: 32 },
+      { savingsSharePct: 101 },
+      { shortTermSharePct: -1 },
+      { emergencyMonths: 25 },
+    ])
+      expect((await call(profileInput("", fields))).status).toBe(400);
+  });
+
+  it("won't delete a fund the plan settings use", async () => {
+    const { call } = setup();
+    const rent = await makeFund(call, { name: "Rent", group: "rent" });
+    await call(profileInput(rent.id));
+    expect((await call({ action: "deleteFund", id: rent.id })).status).toBe(409);
+  });
+
+  it("keeps one plan per month and replaces its overrides", async () => {
+    const { call } = setup({ ticking: true });
+    const first = await call({
+      action: "savePlanMonth",
+      month: "2026-12",
+      overrides: { transportMinor: 50000 },
+    });
+    expect(first.status).toBe(200);
+    expect(first.body.plan).toMatchObject({ id: "plan-2026-12", kind: "plan", month: "2026-12" });
+    await call({ action: "savePlanMonth", month: "2026-12", overrides: { upkeepMinor: 120000 } });
+    const { plans } = (await call({ action: "list" })).body;
+    expect(plans).toHaveLength(1);
+    expect(plans[0].overrides).toEqual({ upkeepMinor: 120000 });
+  });
+
+  it("refuses an override that isn't one of the four lines", async () => {
+    const { call } = setup();
+    for (const overrides of [{ investMinor: 100 }, { rentMinor: -5 }, { rentMinor: 1.5 }, []])
+      expect((await call({ action: "savePlanMonth", month: "2026-12", overrides })).status).toBe(
+        400,
+      );
+  });
+
+  it("a stale version is refused", async () => {
+    const { call } = setup();
+    const { version } = (await call({ action: "list" })).body;
+    await makeFund(call);
+    expect((await call({ ...profileInput(""), version })).status).toBe(409);
+    expect(
+      (await call({ action: "savePlanMonth", month: "2026-12", overrides: {}, version })).status,
+    ).toBe(409);
+  });
+});
