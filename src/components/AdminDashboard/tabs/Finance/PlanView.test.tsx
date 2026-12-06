@@ -264,4 +264,152 @@ describe("PlanView", () => {
       expect(screen.getByRole("button", { name: "Plan settings" })).toHaveFocus(),
     );
   });
+
+  it("doesn't move focus into the setup form on its own", async () => {
+    list.mockResolvedValue(ledger({ profile: null }));
+    renderTab();
+    await screen.findByRole("heading", { name: "Set up your payday plan" });
+    expect(screen.getByLabelText(/Take-home salary/)).not.toHaveFocus();
+  });
+
+  it("moves focus to the plan after the first save", async () => {
+    list.mockResolvedValueOnce(ledger({ profile: null })).mockResolvedValue(ledger());
+    renderTab();
+    await screen.findByRole("heading", { name: "Set up your payday plan" });
+    await userEvent.type(screen.getByLabelText(/Take-home salary/), "6000");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("heading", { name: "Payday · 25 Dec" });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(document.querySelector("[data-finance-view]")),
+    );
+  });
+
+  it("ties a wrong amount's message to its field", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Change Upkeep" }));
+    const field = screen.getByLabelText(/Upkeep this payday/);
+    await userEvent.clear(field);
+    await userEvent.type(field, "abc");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(/Amounts must be numbers/);
+    expect(field).toHaveFocus();
+    expect(savePlanMonth).not.toHaveBeenCalled();
+  });
+
+  it("ties a wrong settings value to its field", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    const transport = screen.getByLabelText(/Transport a month/);
+    await userEvent.clear(transport);
+    await userEvent.type(transport, "abc");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(transport).toHaveAttribute("aria-invalid", "true");
+    expect(transport).toHaveAccessibleDescription(/Amounts must be numbers/);
+    expect(transport).toHaveFocus();
+  });
+
+  it("keeps a failed change open with the server's message", async () => {
+    savePlanMonth.mockRejectedValue(new Error("This changed since you opened it."));
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Change Upkeep" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("This changed since you opened it.")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Upkeep this payday/)).toBeInTheDocument();
+  });
+
+  it("Back to suggested keeps the month's other changes", async () => {
+    list.mockResolvedValue(
+      ledger({
+        plans: [
+          {
+            ...stamp,
+            id: "plan-2026-12",
+            kind: "plan",
+            month: "2026-12",
+            overrides: { upkeepMinor: 100000, transportMinor: 30000 },
+          },
+        ],
+      }),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Change Upkeep" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to suggested" }));
+    await waitFor(() =>
+      expect(savePlanMonth).toHaveBeenCalledWith(
+        { month: "2026-12", overrides: { transportMinor: 30000 } },
+        '"v1"',
+      ),
+    );
+  });
+
+  it("shows how short the salary is, and which line was cut", async () => {
+    list.mockResolvedValue(
+      ledger({ profile: { ...profile, salaries: [{ from: "2026-12", amountMinor: 250000 }] } }),
+    );
+    renderTab();
+    expect(
+      await screen.findByText("This salary is GH₵ 500.00 short of rent, transport and upkeep."),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/cut from GH₵ 1,200.00 to fit the salary/)).toBeInTheDocument();
+  });
+
+  it("asks for a target, not a new date, when only the target is missing", async () => {
+    list.mockResolvedValue(
+      ledger({ funds: [fund("rent", "Rent", "rent", { targetDate: "2027-02-01" })] }),
+    );
+    renderTab();
+    expect(
+      await screen.findByText("Give the rent fund a target and a renewal date in Funds."),
+    ).toBeInTheDocument();
+  });
+
+  it("corrects the latest salary's start month instead of adding another", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Salary from previous month" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0].salaries).toEqual([
+      { from: "2026-11", amountMinor: 600000 },
+    ]);
+  });
+
+  it("adds a new salary and keeps the old one for earlier months", async () => {
+    list.mockResolvedValue(
+      ledger({ profile: { ...profile, salaries: [{ from: "2026-06", amountMinor: 600000 }] } }),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add a new salary" }));
+    await userEvent.type(screen.getByLabelText(/Take-home salary/), "7000");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0].salaries).toEqual([
+      { from: "2026-06", amountMinor: 600000 },
+      { from: "2026-12", amountMinor: 700000 },
+    ]);
+  });
+
+  it("removes an earlier salary", async () => {
+    list.mockResolvedValue(
+      ledger({
+        profile: {
+          ...profile,
+          salaries: [
+            { from: "2026-06", amountMinor: 500000 },
+            { from: "2026-12", amountMinor: 600000 },
+          ],
+        },
+      }),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove the salary from Jun 2026" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0].salaries).toEqual([
+      { from: "2026-12", amountMinor: 600000 },
+    ]);
+  });
 });

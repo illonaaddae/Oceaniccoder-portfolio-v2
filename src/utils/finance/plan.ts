@@ -20,6 +20,8 @@ export interface PlanLine {
   /** What the plan would suggest without the owner's change for the month. */
   suggestedMinor: number;
   overridden: boolean;
+  /** Set when the line had to be cut to fit the salary: what it was before. */
+  reducedFromMinor: number | null;
   /** The fund this line is paid into, or "" for spending. */
   fundId: string;
 }
@@ -68,6 +70,13 @@ export function paydayOn(profile: Profile, month: string): string {
   const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return `${month}-${String(Math.min(profile.payday, lastDay)).padStart(2, "0")}`;
 }
+
+/**
+ * The last month whose spending is complete for a plan: the month before
+ * the planned one, or before today's month if that is earlier.
+ */
+const averagesBefore = (month: string, today: string) =>
+  month < monthOf(today) ? month : monthOf(today);
 
 /** The month of the next payday on or after `today`. */
 export function nextPaydayMonth(profile: Profile, today: string): string {
@@ -169,13 +178,17 @@ export function rentStatus(data: FinanceData, profile: Profile, today: string): 
   const late = counted.filter((e) => e.expectedDate < today);
   const countedExpectedMinor = sumOf(counted);
   const stillNeededMinor = Math.max(0, fund.targetMinor - balanceMinor - countedExpectedMinor);
-  const withoutLate = Math.max(0, stillNeededMinor + sumOf(late));
+  const withoutLate = Math.max(
+    0,
+    fund.targetMinor - balanceMinor - (countedExpectedMinor - sumOf(late)),
+  );
   const paydaysLeft = paydaysBetween(profile, today, renewsOn);
   const perPayday = (need: number) => (paydaysLeft > 0 ? ceilCedi(need / paydaysLeft) : need);
   const perPaydayMinor = perPayday(stillNeededMinor);
 
-  const month = monthOf(today);
-  const living = livingAverages(data.txns, profile, month);
+  // Judged on the payday the plan is for, as the split beside it is.
+  const month = nextPaydayMonth(profile, today);
+  const living = livingAverages(data.txns, profile, averagesBefore(month, today));
   const room = salaryFor(profile, month) - living.transportMinor - living.upkeepMinor;
   const atRisk =
     late.length > 0 || (paydaysLeft === 0 && stillNeededMinor > 0) || perPaydayMinor > room;
@@ -195,9 +208,10 @@ export function rentStatus(data: FinanceData, profile: Profile, today: string): 
 
 /**
  * The split of the salary for `month`'s payday. Lines the owner changed for
- * the month keep her amount; investing gets whatever is left. When the salary
- * doesn't cover the lines, savings, then upkeep, then transport shrink, and
- * rent never does: what rent, transport and upkeep lack is the shortfall.
+ * the month start from her amount; investing gets whatever is left. When the
+ * salary doesn't cover the lines, savings, then upkeep, then transport shrink
+ * (changed or not, marked with `reducedFromMinor`), and rent never does: what
+ * rent, transport and upkeep lack is the shortfall.
  */
 export function paydayPlan(
   data: FinanceData,
@@ -207,7 +221,7 @@ export function paydayPlan(
 ): PaydayPlan {
   const salaryMinor = salaryFor(profile, month);
   const rent = rentStatus(data, profile, today);
-  const living = livingAverages(data.txns, profile, month);
+  const living = livingAverages(data.txns, profile, averagesBefore(month, today));
   const overrides = data.plans.find((p) => p.month === month)?.overrides ?? {};
   const balances = fundBalances(data.txns);
 
@@ -232,6 +246,7 @@ export function paydayPlan(
     suggestedMinor,
     amountMinor: override ?? suggestedMinor,
     overridden: override !== undefined,
+    reducedFromMinor: null,
     fundId,
   });
 
@@ -261,6 +276,7 @@ export function paydayPlan(
     if (deficit <= 0) break;
     const l = fixed.find((x) => x.key === key)!;
     const cut = Math.min(l.amountMinor, deficit);
+    if (cut > 0) l.reducedFromMinor = l.amountMinor;
     l.amountMinor -= cut;
     deficit -= cut;
   }

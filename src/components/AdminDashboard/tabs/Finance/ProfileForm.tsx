@@ -2,7 +2,7 @@
 // investment pots, the starting figures for transport and upkeep, and the
 // savings rule. The first save sets the plan up.
 import { useState } from "react";
-import type { Profile } from "@/types/finance";
+import type { Profile, SalaryEntry } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
 import { currentMonth } from "@/utils/finance/ledger";
 import type { FinanceState } from "./useFinance";
@@ -16,6 +16,9 @@ import {
   focusField,
   inputToMinor,
   minorToInput,
+  monthLabel,
+  muted,
+  cedis,
   useFocusFirstField,
 } from "./ui";
 
@@ -36,14 +39,25 @@ function wholeIn(text: string, lo: number, hi: number): number | null {
 
 export function ProfileForm({
   state,
-  onDone,
+  onSaved,
+  onCancel,
 }: {
   state: FinanceState;
-  /** Called after a save; omitted for the first-time setup, which has no Cancel. */
-  onDone?: () => void;
+  onSaved: () => void;
+  /**
+   * Shows Cancel, for settings opened by a button. The first-time setup has
+   * none: it is part of the page, so it doesn't take focus as it appears.
+   */
+  onCancel?: () => void;
 }) {
   const profile: Profile | null = state.data.profile;
   const latest = profile?.salaries[profile.salaries.length - 1];
+  // The salary fields edit the latest entry (so a wrong start month can be
+  // corrected) until "Add a new salary" makes them a new entry. `earlier`
+  // holds every other entry, each of which can be removed.
+  const [earlier, setEarlier] = useState<SalaryEntry[]>(() =>
+    (profile?.salaries ?? []).slice(0, -1),
+  );
   const rentFunds = state.activeFunds.filter((f) => f.group === "rent");
   const [salary, setSalary] = useState(minorToInput(latest?.amountMinor ?? 0));
   const [from, setFrom] = useState(latest?.from ?? currentMonth());
@@ -77,8 +91,10 @@ export function ProfileForm({
   );
   const [openedAt] = useState(profile?.updatedAt);
   const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
-  const formRef = useFocusFirstField<HTMLFormElement>();
+  const formRef = useFocusFirstField<HTMLFormElement>(Boolean(onCancel));
+  const errorFor = (field: string) => (fieldError?.field === field ? fieldError.message : null);
 
   const fundOptions = [
     { value: "", label: "None" },
@@ -86,9 +102,26 @@ export function ProfileForm({
   ];
 
   const refuse = (message: string, field: string) => {
-    setError(message);
+    setFieldError({ field, message });
     focusField(formRef.current, field);
   };
+
+  function addSalary() {
+    if (latest)
+      setEarlier((list) => [
+        ...list.filter((s) => s.from !== from),
+        { from, amountMinor: inputToMinor(salary) || latest.amountMinor },
+      ]);
+    setSalary("");
+    setFrom(currentMonth());
+    focusField(formRef.current, "salary");
+  }
+
+  function removeSalary(entry: SalaryEntry) {
+    setEarlier((list) => list.filter((s) => s !== entry));
+    state.announce(`Removed the salary from ${monthLabel(entry.from)}. Save to keep the change.`);
+    focusField(formRef.current, "salary");
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -110,14 +143,14 @@ export function ProfileForm({
     const shortTermSharePct = wholeIn(shortPct, 0, 100);
     if (shortTermSharePct === null) return refuse("Short-term share is 0 to 100.", "shortPct");
 
-    // A new start month adds a salary; the same month corrects that entry.
-    const salaries = [
-      ...(profile?.salaries ?? []).filter((s) => s.from !== from),
-      { from, amountMinor },
-    ].sort((a, b) => a.from.localeCompare(b.from));
+    // An earlier entry for the same month is replaced by the one in the fields.
+    const salaries = [...earlier.filter((s) => s.from !== from), { from, amountMinor }].sort(
+      (a, b) => a.from.localeCompare(b.from),
+    );
 
     setSaving(true);
     setError(null);
+    setFieldError(null);
     try {
       await state.mutate((version) =>
         financeApi.saveProfile(
@@ -139,7 +172,7 @@ export function ProfileForm({
         ),
       );
       state.announce("Saved your payday plan settings");
-      onDone?.();
+      onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save the settings.");
       setSaving(false);
@@ -161,13 +194,37 @@ export function ProfileForm({
           onChange={setSalary}
           required
           hint="What reaches your account each payday."
+          error={errorFor("salary")}
         />
         <MonthField
           label="Salary from"
           value={from}
           onChange={setFrom}
-          hint="A new month keeps the old salary for earlier months."
+          hint="The first month this salary is paid."
         />
+        {profile && (
+          <div className="space-y-2 sm:col-span-2">
+            {earlier.length > 0 && (
+              <ul className="space-y-1" aria-label="Earlier salaries">
+                {[...earlier].reverse().map((entry) => (
+                  <li key={entry.from} className="flex items-center justify-between gap-2 text-sm">
+                    <span style={muted}>
+                      {cedis(entry.amountMinor)} from {monthLabel(entry.from)}
+                    </span>
+                    <Button
+                      variant="quiet"
+                      onClick={() => removeSalary(entry)}
+                      label={`Remove the salary from ${monthLabel(entry.from)}`}
+                    >
+                      Remove
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Button onClick={addSalary}>Add a new salary</Button>
+          </div>
+        )}
         <TextField
           label="Payday (day of the month)"
           name="payday"
@@ -176,6 +233,7 @@ export function ProfileForm({
           inputMode="decimal"
           maxLength={2}
           required
+          error={errorFor("payday")}
         />
         <Select
           label="Rent fund"
@@ -201,6 +259,7 @@ export function ProfileForm({
           value={transport}
           onChange={setTransport}
           hint="Used until two months of spending are recorded."
+          error={errorFor("transport")}
         />
         <MoneyField
           label="Upkeep a month, roughly (GH₵)"
@@ -208,6 +267,7 @@ export function ProfileForm({
           value={upkeep}
           onChange={setUpkeep}
           hint="Food, bills and everything else you spend on."
+          error={errorFor("upkeep")}
         />
         <TextField
           label="Spending category for transport"
@@ -223,6 +283,7 @@ export function ProfileForm({
           onChange={setSavingsPct}
           inputMode="decimal"
           maxLength={3}
+          error={errorFor("savingsPct")}
         />
         <TextField
           label="Emergency fund target (months of living costs)"
@@ -232,6 +293,7 @@ export function ProfileForm({
           inputMode="decimal"
           maxLength={2}
           hint="Once reached, the savings share goes to investing."
+          error={errorFor("months")}
         />
         <TextField
           label="Short-term share of investing (%)"
@@ -241,6 +303,7 @@ export function ProfileForm({
           inputMode="decimal"
           maxLength={3}
           hint="The rest goes to the long-term pot."
+          error={errorFor("shortPct")}
         />
       </div>
       <FormError message={error} />
@@ -248,7 +311,7 @@ export function ProfileForm({
         <Button type="submit" variant="primary" disabled={saving}>
           {saving ? "Saving…" : "Save"}
         </Button>
-        {onDone && <Button onClick={onDone}>Cancel</Button>}
+        {onCancel && <Button onClick={onCancel}>Cancel</Button>}
       </div>
     </form>
   );

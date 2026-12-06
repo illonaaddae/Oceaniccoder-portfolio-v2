@@ -71,6 +71,7 @@ function LineForm({
   const field = OVERRIDE_KEY[line.key]!;
   const [amount, setAmount] = useState(minorToInput(line.amountMinor));
   const [error, setError] = useState<string | null>(null);
+  const [amountError, setAmountError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const formRef = useFocusFirstField<HTMLFormElement>();
 
@@ -78,6 +79,7 @@ function LineForm({
     if (saving) return;
     setSaving(true);
     setError(null);
+    setAmountError(null);
     try {
       await state.mutate((version) =>
         financeApi.savePlanMonth({ month, overrides: next }, version),
@@ -94,7 +96,7 @@ function LineForm({
     e.preventDefault();
     const amountMinor = inputToMinor(amount);
     if (amountMinor === null) {
-      setError("Amounts must be numbers like 400 or 1,200.50.");
+      setAmountError("Amounts must be numbers like 400 or 1,200.50.");
       formRef.current?.querySelector("input")?.focus();
       return;
     }
@@ -119,6 +121,7 @@ function LineForm({
         value={amount}
         onChange={setAmount}
         hint={`Suggested: ${cedis(line.suggestedMinor)}`}
+        error={amountError}
       />
       <FormError message={error} />
       <div className="flex flex-wrap gap-2">
@@ -158,9 +161,14 @@ function LineRow({
           <p className="font-medium" style={strong}>
             {line.label}
           </p>
-          {(note || line.overridden) && (
+          {(note || line.overridden || line.reducedFromMinor !== null) && (
             <p className="text-xs" style={muted}>
-              {[note, line.overridden && `changed; suggested ${cedis(line.suggestedMinor)}`]
+              {[
+                note,
+                line.overridden && `changed; suggested ${cedis(line.suggestedMinor)}`,
+                line.reducedFromMinor !== null &&
+                  `cut from ${cedis(line.reducedFromMinor)} to fit the salary`,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
@@ -203,7 +211,8 @@ function RentCard({ rent }: { rent: RentStatus | null }) {
     return (
       <Card title="Rent">
         <p className="text-sm" style={muted}>
-          {rent.renewsOn
+          {/* With both a target and a date, setup is needed only because the date has passed. */}
+          {rent.renewsOn && rent.targetMinor > 0
             ? `The renewal date (${dayLabel(rent.renewsOn)}) has passed. Set the next one on the rent fund in Funds.`
             : "Give the rent fund a target and a renewal date in Funds."}
         </p>
@@ -290,7 +299,12 @@ export function PlanView({ state }: { state: FinanceState }) {
           Tell the plan what you earn and when. It splits each salary into rent, transport, upkeep,
           savings and investing, and keeps an eye on your rent renewal.
         </p>
-        <ProfileForm state={state} />
+        <ProfileForm
+          state={state}
+          onSaved={() =>
+            focusAfter(() => document.querySelector<HTMLElement>("[data-finance-view]"))
+          }
+        />
       </Card>
     );
 
@@ -301,6 +315,11 @@ export function PlanView({ state }: { state: FinanceState }) {
   const starting = plan.basedOnMonths < 2 ? "starting figure" : undefined;
   const fixed = plan.lines.filter((l) => l.key in OVERRIDE_KEY);
   const pots = plan.lines.filter((l) => !(l.key in OVERRIDE_KEY));
+
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    focusAfter(() => document.getElementById("plan-settings-toggle"));
+  };
 
   const closeLine = (key: PlanLine["key"]) => {
     setEditing(null);
@@ -384,13 +403,7 @@ export function PlanView({ state }: { state: FinanceState }) {
       </div>
       {settingsOpen ? (
         <Card title="Plan settings">
-          <ProfileForm
-            state={state}
-            onDone={() => {
-              setSettingsOpen(false);
-              focusAfter(() => document.getElementById("plan-settings-toggle"));
-            }}
-          />
+          <ProfileForm state={state} onSaved={closeSettings} onCancel={closeSettings} />
         </Card>
       ) : (
         <div className="w-fit">

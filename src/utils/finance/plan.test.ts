@@ -347,3 +347,79 @@ describe("paydayPlan", () => {
     expect(paydayPlan(data(), profile(), "2026-12", "2026-12-06").basedOnMonths).toBe(0);
   });
 });
+
+describe("review fixes", () => {
+  it("the figure without late money doesn't count a surplus from the fund", () => {
+    const d = data({ txns: [txn("opening", "2026-10-01", 500000, { fundId: "rent" })] });
+    const status = rentStatus(d, profile(), "2026-12-21");
+    expect(status?.stillNeededMinor).toBe(0);
+    expect(status?.perPaydayWithoutLateMinor).toBe(290000);
+  });
+
+  it("the averages leave out the month still running", () => {
+    const spend = (month: string, amount: number) =>
+      txn("expense", `${month}-02`, amount, { category: "Transport" });
+    const d = data({
+      txns: [spend("2026-10", 40000), spend("2026-11", 40000), spend("2026-12", 1000)],
+    });
+    const plan = paydayPlan(d, profile({ payday: 1 }), "2027-01", "2026-12-02");
+    expect(plan.basedOnMonths).toBe(2);
+    expect(plan.lines.find((l) => l.key === "transport")?.amountMinor).toBe(40000);
+  });
+
+  it("rent risk is judged on the planned payday's salary", () => {
+    const p = profile({
+      salaries: [
+        { from: "2026-11", amountMinor: 300000 },
+        { from: "2027-01", amountMinor: 600000 },
+      ],
+    });
+    const d = data({ expected: [expected({ expectedDate: "2027-01-10" })] });
+    expect(rentStatus(d, p, "2026-12-26")).toMatchObject({ perPaydayMinor: 280000, atRisk: false });
+  });
+
+  it("shrinks transport after upkeep is gone", () => {
+    const p = profile({ salaries: [{ from: "2026-12", amountMinor: 150000 }] });
+    const plan = paydayPlan(data(), p, "2026-12", "2026-12-06");
+    expect(amounts(plan)).toMatchObject({ rent: 140000, transport: 10000, upkeep: 0, savings: 0 });
+    expect(plan.shortfallMinor).toBe(150000);
+  });
+
+  it("averages the months, rounded to a pesewa", () => {
+    const month = (m: string, t: number, u: number) => [
+      txn("expense", `${m}-10`, t, { category: "Transport" }),
+      txn("expense", `${m}-11`, u, { category: "Food" }),
+    ];
+    const txns = [
+      ...month("2026-09", 10000, 30000),
+      ...month("2026-10", 20000, 30000),
+      ...month("2026-11", 25001, 30001),
+    ];
+    expect(livingAverages(txns, profile(), "2026-12")).toEqual({
+      transportMinor: 18334,
+      upkeepMinor: 30000,
+      basedOnMonths: 3,
+    });
+  });
+
+  it("says when a changed line was cut to fit the salary", () => {
+    const p = profile({ salaries: [{ from: "2026-12", amountMinor: 250000 }] });
+    const plans: PlanMonth[] = [
+      {
+        ...stamp,
+        id: "plan-2026-12",
+        kind: "plan",
+        month: "2026-12",
+        overrides: { upkeepMinor: 200000 },
+      },
+    ];
+    const upkeep = paydayPlan(data({ plans }), p, "2026-12", "2026-12-06").lines.find(
+      (l) => l.key === "upkeep",
+    );
+    expect(upkeep).toMatchObject({
+      amountMinor: 70000,
+      overridden: true,
+      reducedFromMinor: 200000,
+    });
+  });
+});
