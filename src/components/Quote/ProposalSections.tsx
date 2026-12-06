@@ -1,4 +1,5 @@
 import type React from "react";
+import { Link } from "react-router-dom";
 import { QuoteCard, SectionLabel } from "./QuoteShell";
 import type { ClientQuote, MaintenanceSection, NeedsGroup, NeedsTables } from "@/types/quote";
 import { formatMinor } from "@/utils/quoteMath";
@@ -232,9 +233,21 @@ export function Maintenance({ quote }: { quote: ClientQuote }) {
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-sm" style={{ color: "var(--text-secondary)" }}>
-            Optional, and not part of the total above. You can start a plan after launch.
-          </p>
+          {quote.maintenancePlanPath ? (
+            <p className="mt-3 text-sm" style={{ color: "var(--text-secondary)" }}>
+              Optional, and not part of the total above.{" "}
+              <Link
+                to={quote.maintenancePlanPath}
+                className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2 text-[var(--accent-teal)] hover:no-underline"
+              >
+                Choose a plan
+              </Link>
+            </p>
+          ) : (
+            <p className="mt-3 text-sm" style={{ color: "var(--text-secondary)" }}>
+              Optional, and not part of the total above. You can start a plan after launch.
+            </p>
+          )}
         </>
       )}
       {m.note.trim() && (

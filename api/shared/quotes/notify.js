@@ -109,7 +109,12 @@ function createNotifier({
           : { ok: false, error: client.error || admin.error };
       }),
     maintenanceOffer: (q, stages) =>
-      safe(() => to(q.clientEmail, T.maintenanceOffer(V.maintenanceOfferEmailView(q, stages)))),
+      safe(() =>
+        to(
+          q.clientEmail,
+          T.maintenanceOffer(V.maintenanceOfferEmailView(q, stages, { planUrl: planLink(q) })),
+        ),
+      ),
     planScheduled: (q, plan) =>
       safe(() => to(plan.clientEmail || q.clientEmail, T.planScheduled(planView(q, plan)))),
     planCancelled: (q, plan) =>

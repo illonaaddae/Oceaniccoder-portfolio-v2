@@ -310,3 +310,25 @@ describe("notify plan emails", () => {
     expect(send.mock.calls[0][0].html).not.toContain("/plan/");
   });
 });
+
+describe("notify.maintenanceOffer", () => {
+  it("links the offer email to the plan page", async () => {
+    const send = vi.fn().mockResolvedValue({ ok: true });
+    const n = createNotifier({ send, base: "https://oceaniccoder.dev", receiptSecret: "s" });
+    const q = {
+      ...quote("accepted"),
+      extras: {
+        maintenance: {
+          freeDays: 30,
+          plans: [
+            { id: "care", name: "Care", monthlyMinor: 40000, yearlyMinor: null, includes: "" },
+          ],
+        },
+      },
+    };
+    await n.maintenanceOffer(q, []);
+    const mail = send.mock.calls[0][0];
+    expect(mail.html).toMatch(/href="https:\/\/oceaniccoder\.dev\/plan\/q1\?s=[A-Za-z0-9_-]{32}"/);
+    expect(mail.text).toContain("Choose a plan: https://oceaniccoder.dev/plan/q1?s=");
+  });
+});
