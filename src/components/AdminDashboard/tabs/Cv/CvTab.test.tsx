@@ -1,6 +1,6 @@
 // Made-up people and organisations only.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { configure, render, screen, waitFor, within } from "@testing-library/react";
+import { configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CvData, CvEntry, CvProfile, CvPublishSummary } from "@/types/cv";
 import { ConfirmProvider } from "../../ConfirmContext";
@@ -159,8 +159,10 @@ const openTab = async (tab: string) =>
 const region = async (name: string) => {
   const tab = SECTION_TAB[name];
   if (tab) {
-    const button = await screen.findByRole("button", { name: tab }).catch(() => null);
-    if (button?.getAttribute("aria-pressed") === "false") await userEvent.click(button);
+    // Not caught: a tab that never appears should fail here, not as a
+    // missing region 3 seconds later.
+    const button = await screen.findByRole("button", { name: tab });
+    if (button.getAttribute("aria-pressed") === "false") await userEvent.click(button);
   }
   return screen.findByRole("region", { name });
 };
@@ -579,6 +581,18 @@ describe("CvTab profile", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Profile" }));
     await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Refresh to see the latest.");
+  });
+
+  it("leaves the import on Fill it in myself even when clicked the moment it appears", async () => {
+    load.mockReset().mockResolvedValue({ ...DATA, profile: null });
+    renderTab();
+    // No pause between the import appearing and the click, as on a busy
+    // machine: the click lands before the tab's after-render work runs.
+    const start = await screen.findByRole("region", { name: "Get started" });
+    fireEvent.click(within(start).getByRole("button", { name: "Fill it in myself" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument(),
+    );
   });
 
   it("needs a name before the first profile save, and the lists wait for it", async () => {
@@ -1116,9 +1130,11 @@ describe("CvTab AI project text", () => {
     const button = await bulk();
     await userEvent.click(button);
     await screen.findByText(/Wrote 0 of 2\./);
-    expect(
-      screen.getByRole("button", { name: "Write CV text with AI for 2 projects" }),
-    ).toHaveFocus();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Write CV text with AI for 2 projects" }),
+      ).toHaveFocus(),
+    );
     expect(updatePublic).not.toHaveBeenCalled();
   });
 
@@ -1317,7 +1333,9 @@ describe("CvTab import", () => {
     expect(importPreview).toHaveBeenCalledWith("The CV text", '"v1"');
 
     const review = await region("Here's what we found");
-    expect(within(review).getByRole("heading", { name: "Here's what we found" })).toHaveFocus();
+    await waitFor(() =>
+      expect(within(review).getByRole("heading", { name: "Here's what we found" })).toHaveFocus(),
+    );
     const job = within(review).getByRole("checkbox", { name: "Brightpath Software" });
     expect(job).toBeChecked();
     expect(job).toHaveAccessibleDescription(/Matches your site's Brightpath Software/);
@@ -1609,7 +1627,8 @@ describe("CvTab publish", () => {
     await confirmWith("Publish");
     expect(publish).toHaveBeenCalledWith('"v1"');
     await waitFor(() => expect(announced()).toMatch(/Published version 1/));
-    expect(screen.getByRole("heading", { name: "Public CV" })).toHaveFocus();
+    // Focus moves after the render that announces, so it is waited for too.
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Public CV" })).toHaveFocus());
   });
 
   it("says why a publish failed and keeps focus on the button", async () => {
@@ -1652,7 +1671,7 @@ describe("CvTab publish", () => {
     await waitFor(() =>
       expect(announced()).toMatch(/Rolled back to version 1\. Automatic updates are paused/),
     );
-    expect(screen.getByRole("heading", { name: "Public CV" })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Public CV" })).toHaveFocus());
   });
 
   it("pauses and turns automatic updates back on", async () => {
@@ -1727,7 +1746,9 @@ describe("CvTab publish", () => {
     expect(updatePublic).toHaveBeenCalledWith('"v1"');
     expect(publish).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByText("Your public CV is behind.")).toBeNull());
-    expect(screen.getByRole("heading", { name: "Your CV, step by step" })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Your CV, step by step" })).toHaveFocus(),
+    );
   });
 
   it("is behind when the public file is an older version than the live one", async () => {
