@@ -871,6 +871,85 @@ describe("payday plan records", () => {
     }
   });
 
+  async function rentSetup({ targetDate = "2027-01-29", balance = 1080000, profile = true } = {}) {
+    const { call, repo } = setup();
+    const rent = await makeFund(call, {
+      name: "Rent",
+      group: "rent",
+      targetMinor: 1080000,
+      targetDate,
+    });
+    if (balance)
+      await call({
+        action: "addTxn",
+        type: "opening",
+        date: "2026-11-01",
+        amountMinor: balance,
+        fundId: rent.id,
+      });
+    if (profile) await call(profileInput(rent.id));
+    const pay = (fields = {}) =>
+      call({
+        action: "payRent",
+        amountMinor: 1080000,
+        date: "2027-01-29",
+        nextTargetMinor: 1200000,
+        expectedUpdatedAt: rent.updatedAt,
+        ...fields,
+      });
+    return { call, repo, rent, pay };
+  }
+
+  it("payRent spends from the rent fund and moves the renewal a year ahead", async () => {
+    const { call, repo, rent, pay } = await rentSetup();
+    const write = vi.spyOn(repo, "write");
+    const res = await pay();
+    expect(res.status).toBe(200);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(res.body.txn).toMatchObject({
+      type: "fund_spend",
+      fundId: rent.id,
+      amountMinor: 1080000,
+      date: "2027-01-29",
+      category: "Rent",
+    });
+    expect(res.body.fund).toMatchObject({ targetDate: "2028-01-29", targetMinor: 1200000 });
+    const { funds } = (await call({ action: "list" })).body;
+    expect(funds[0]).toMatchObject({ targetDate: "2028-01-29", targetMinor: 1200000 });
+  });
+
+  it("29 Feb rolls to 28 Feb", async () => {
+    const { pay } = await rentSetup({ targetDate: "2028-02-29" });
+    const res = await pay({ date: "2028-02-29" });
+    expect(res.body.fund.targetDate).toBe("2029-02-28");
+  });
+
+  it("refuses more than the fund holds", async () => {
+    const { call, pay } = await rentSetup({ balance: 500000 });
+    const res = await pay();
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe("Rent only holds GH₵ 5,000.00.");
+    expect((await call({ action: "list" })).body.funds[0].targetDate).toBe("2027-01-29");
+  });
+
+  it("refuses with no rent fund in Plan settings", async () => {
+    const { pay } = await rentSetup({ profile: false });
+    expect((await pay()).status).toBe(409);
+  });
+
+  it("refuses a rent fund changed since the form opened", async () => {
+    const { pay } = await rentSetup();
+    expect((await pay({ expectedUpdatedAt: "2020-01-01T00:00:00.000Z" })).status).toBe(409);
+  });
+
+  it("refuses a rent fund with no renewal date, and amounts that aren't positive", async () => {
+    expect((await (await rentSetup({ targetDate: "" })).pay()).status).toBe(409);
+    const { pay } = await rentSetup();
+    expect((await pay({ amountMinor: 0 })).status).toBe(400);
+    expect((await pay({ nextTargetMinor: 0 })).status).toBe(400);
+    expect((await pay({ date: "soon" })).status).toBe(400);
+  });
+
   it("refuses replacing a profile that changed since the form opened", async () => {
     const { call } = setup({ ticking: true });
     await call(profileInput(""));

@@ -527,8 +527,56 @@ async function savePlanMonth(repo, input, now) {
   return { plan };
 }
 
+/** The same day a year later; 29 Feb becomes 28 Feb. */
+function nextYear(day) {
+  const [y, m, d] = day.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(y + 1, m, 0)).getUTCDate();
+  return `${y + 1}-${String(m).padStart(2, "0")}-${String(Math.min(d, lastDay)).padStart(2, "0")}`;
+}
+
+/**
+ * Records rent paid from the rent fund in Plan settings and rolls its goal
+ * over: the renewal date moves a year ahead and the target becomes next
+ * year's rent. One batch, so the goal never moves without the payment.
+ */
+async function payRent(repo, input, now) {
+  const opened = M.openedAt(input.expectedUpdatedAt);
+  const amountMinor = M.minor(input.amountMinor, "Rent paid", { positive: true });
+  const date = M.date(input.date, "Paid on");
+  const nextTargetMinor = M.minor(input.nextTargetMinor, "Next year's rent", { positive: true });
+  const { docs, version } = await readForWrite(repo, input);
+  const { funds, txns, profile } = byKind(docs);
+  const existing = funds.find((f) => profile && f.id === profile.rentFundId);
+  if (!existing) throw new HttpError(409, "Choose your rent fund in Plan settings first.");
+  checkUnchanged(existing, opened);
+  if (!existing.targetDate)
+    throw new HttpError(409, "Set the rent fund's renewal date first, then record the payment.");
+  const txn = stamp(
+    {
+      kind: "txn",
+      type: "fund_spend",
+      date,
+      amountMinor,
+      fundId: existing.id,
+      toFundId: "",
+      category: "Rent",
+      note: "",
+    },
+    now,
+  );
+  M.checkTxnAgainstLedger(txn, funds, txns);
+  const fund = touch(
+    existing,
+    { targetDate: nextYear(existing.targetDate), targetMinor: nextTargetMinor },
+    now,
+  );
+  await repo.write({ create: [txn], replace: [fund] }, version);
+  return { txn, fund };
+}
+
 module.exports = {
   list,
+  payRent,
   saveProfile,
   savePlanMonth,
   saveFund,

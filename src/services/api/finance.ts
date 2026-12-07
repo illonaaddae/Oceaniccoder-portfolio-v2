@@ -81,6 +81,17 @@ export const financeApi = {
   ) => call<{ expected: ExpectedIncome; txns: Txn[] }>("receiveExpected", { ...input, version }),
   saveProfile: (profile: ProfileInput, version: Version) =>
     call<{ profile: Profile; funds: Fund[] }>("saveProfile", { ...profile, version }),
+  /** Rent paid from the rent fund; its renewal moves a year ahead with next year's rent. */
+  payRent: (
+    input: {
+      amountMinor: number;
+      date: string;
+      nextTargetMinor: number;
+      /** The rent fund's updatedAt when the form opened. */
+      expectedUpdatedAt: string;
+    },
+    version: Version,
+  ) => call<{ txn: Txn; fund: Fund }>("payRent", { ...input, version }),
   savePlanMonth: (plan: PlanMonthInput, version: Version) =>
     call<{ plan: PlanMonth }>("savePlanMonth", { ...plan, version }),
   /** Brings new client payments from the site's quotes and invoices into Expected. */
