@@ -45,6 +45,13 @@ export interface Txn extends Stamped {
   toFundId: string;
   category: string;
   note: string;
+  /** On a rent payment from Record rent paid: the goal it rolled over, which deleting it puts back. */
+  rentRollover?: {
+    fromDate: string;
+    fromTargetMinor: number;
+    toDate: string;
+    toTargetMinor: number;
+  };
 }
 
 export interface BudgetLine {

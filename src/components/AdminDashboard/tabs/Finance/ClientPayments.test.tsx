@@ -438,6 +438,46 @@ describe("suggested split for client money with no fund", () => {
     );
   });
 
+  it("doesn't count the money being split as already on its way to rent", async () => {
+    list.mockResolvedValue({
+      ...ledger([entry({ depositFundId: "rent" })]),
+      funds,
+      profile,
+    });
+    render(
+      <ConfirmProvider>
+        <FinanceTab theme="light" />
+      </ConfirmProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Expected" }));
+    await userEvent.click(
+      within(row(SOURCE)).getByRole("button", { name: `It arrived: ${SOURCE}` }),
+    );
+    const form = screen.getByRole("form", { name: `Mark ${SOURCE} as received` });
+    await userEvent.click(within(form).getByRole("combobox", { name: /^Put it/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Split it between funds" }));
+    expect(line(form, "Rent fund")).toHaveValue("5000");
+  });
+
+  it("keeps money pointed at a fund since archived as cash, as before", async () => {
+    list.mockResolvedValue({
+      ...ledger([entry({ depositFundId: "gone" })]),
+      funds: [...funds, fund("gone", "Old pot", { archived: true })],
+      profile,
+    });
+    render(
+      <ConfirmProvider>
+        <FinanceTab theme="light" />
+      </ConfirmProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Expected" }));
+    await userEvent.click(
+      within(row(SOURCE)).getByRole("button", { name: `It arrived: ${SOURCE}` }),
+    );
+    const form = screen.getByRole("form", { name: `Mark ${SOURCE} as received` });
+    expect(within(form).queryByRole("group", { name: "Suggested split" })).not.toBeInTheDocument();
+  });
+
   it("shows no split without plan settings", async () => {
     const form = await openReceive(false);
     expect(within(form).queryByRole("group", { name: "Suggested split" })).not.toBeInTheDocument();

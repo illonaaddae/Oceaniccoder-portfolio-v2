@@ -918,6 +918,32 @@ describe("payday plan records", () => {
     expect(funds[0]).toMatchObject({ targetDate: "2028-01-29", targetMinor: 1200000 });
   });
 
+  it("deleting a rent payment puts the renewal and target back", async () => {
+    const { call, pay } = await rentSetup();
+    const { txn } = (await pay()).body;
+    expect((await call({ action: "deleteTxn", id: txn.id })).status).toBe(200);
+    const { funds, txns } = (await call({ action: "list" })).body;
+    expect(funds[0]).toMatchObject({ targetDate: "2027-01-29", targetMinor: 1080000 });
+    expect(txns.map((t) => t.type)).toEqual(["opening"]);
+  });
+
+  it("deleting a rent payment keeps a goal she has changed since", async () => {
+    const { call, pay } = await rentSetup();
+    const { txn, fund } = (await pay()).body;
+    await call({
+      action: "saveFund",
+      id: fund.id,
+      name: "Rent",
+      group: "rent",
+      targetMinor: 1300000,
+      targetDate: "2028-03-01",
+      expectedUpdatedAt: fund.updatedAt,
+    });
+    expect((await call({ action: "deleteTxn", id: txn.id })).status).toBe(200);
+    const { funds } = (await call({ action: "list" })).body;
+    expect(funds[0]).toMatchObject({ targetDate: "2028-03-01", targetMinor: 1300000 });
+  });
+
   it("29 Feb rolls to 28 Feb", async () => {
     const { pay } = await rentSetup({ targetDate: "2028-02-29" });
     const res = await pay({ date: "2028-02-29" });

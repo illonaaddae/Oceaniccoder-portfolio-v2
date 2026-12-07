@@ -134,7 +134,7 @@ async function addTxn(repo, input, now) {
   return { txn };
 }
 
-async function deleteTxn(repo, input) {
+async function deleteTxn(repo, input, now) {
   const txnId = M.id(input.id, "Transaction");
   const { docs, version } = await readForWrite(repo, input);
   const txn = findOrThrow(docs, "txn", txnId);
@@ -146,7 +146,15 @@ async function deleteTxn(repo, input) {
     );
   M.checkDeleteTouchesNoArchivedFund([txn], funds);
   M.checkDeleteAgainstLedger([txn.id], txns);
-  await repo.write({ remove: [txnId] }, version);
+  // A rent payment rolled its fund's goal a year ahead; deleting it puts the
+  // goal back, unless she has changed the goal since.
+  const rolled = txn.rentRollover;
+  const fund = rolled && funds.find((f) => f.id === txn.fundId);
+  const replace =
+    fund && fund.targetDate === rolled.toDate && fund.targetMinor === rolled.toTargetMinor
+      ? [touch(fund, { targetDate: rolled.fromDate, targetMinor: rolled.fromTargetMinor }, now)]
+      : [];
+  await repo.write({ remove: [txnId], replace }, version);
   return { deleted: txnId };
 }
 
@@ -561,13 +569,20 @@ async function payRent(repo, input, now) {
       toFundId: "",
       category: "Rent",
       note: "",
+      // What deleting this payment puts back.
+      rentRollover: {
+        fromDate: existing.targetDate,
+        fromTargetMinor: existing.targetMinor,
+        toDate: nextYear(existing.targetDate),
+        toTargetMinor: nextTargetMinor,
+      },
     },
     now,
   );
   M.checkTxnAgainstLedger(txn, funds, txns);
   const fund = touch(
     existing,
-    { targetDate: nextYear(existing.targetDate), targetMinor: nextTargetMinor },
+    { targetDate: txn.rentRollover.toDate, targetMinor: nextTargetMinor },
     now,
   );
   await repo.write({ create: [txn], replace: [fund] }, version);

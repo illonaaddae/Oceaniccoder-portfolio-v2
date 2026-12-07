@@ -170,11 +170,11 @@ function ReceiveForm({
   const [amount, setAmount] = useState(needsCedis(item) ? "" : minorToInput(item.amountMinor));
   const [date, setDate] = useState(item.sitePaidOn || today());
   const profile = state.data.profile;
-  // Money with no fund of its own starts as a split, when the plan is set up.
-  const [depositFundId, setDepositFundId] = useState(() => {
-    const fundId = state.selectableFundId(item.depositFundId);
-    return profile && !fundId ? SPLIT : fundId;
-  });
+  // Money never pointed at a fund starts as a split, when the plan is set up.
+  // One whose fund was archived since stays as cash, as before.
+  const [depositFundId, setDepositFundId] = useState(() =>
+    profile && !item.depositFundId ? SPLIT : state.selectableFundId(item.depositFundId),
+  );
   // Her own figures, once she edits a line; until then it follows the amount.
   const [ownLines, setOwnLines] = useState<SplitField[] | null>(null);
   const [category, setCategory] = useState("Freelance");
@@ -199,13 +199,19 @@ function ReceiveForm({
   const suggested = useMemo(
     () =>
       splitting && profile
-        ? suggestClientSplit(state.data, profile, typedMinor, today()).map((l) => ({
+        ? suggestClientSplit(
+            // This money is what is being split, so rent mustn't count it as on its way.
+            { ...state.data, expected: state.data.expected.filter((e) => e.id !== item.id) },
+            profile,
+            typedMinor,
+            today(),
+          ).map((l) => ({
             fundId: l.fundId,
             label: l.label,
             value: minorToInput(l.amountMinor),
           }))
         : [],
-    [splitting, profile, state.data, typedMinor],
+    [splitting, profile, state.data, typedMinor, item.id],
   );
   const lines = ownLines ?? suggested;
   const editLine = (fundId: string, value: string) =>
