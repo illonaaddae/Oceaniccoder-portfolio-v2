@@ -130,9 +130,9 @@ export function ProfileForm({
   const formRef = useFocusFirstField<HTMLFormElement>(Boolean(onCancel));
   const errorFor = (field: string) => (fieldError?.field === field ? fieldError.message : null);
 
-  /** A pot leaves out the fund the other pot uses, so one fund is never both. */
-  const besides = (funds: Fund[], own: string, other: string) =>
-    funds.filter((f) => f.id === own || f.id !== other);
+  /** A slot leaves out the funds the other slots use, so no fund is in two of them. */
+  const besides = (funds: Fund[], own: string, ...others: string[]) =>
+    funds.filter((f) => f.id === own || !others.includes(f.id));
   const optionsOf = (funds: Fund[]) => [
     ...funds.map((f) => ({ value: f.id, label: f.name })),
     { value: NEW, label: "Create a new one" },
@@ -338,7 +338,7 @@ export function ProfileForm({
           <Select
             label="Rent fund"
             value={rentFundId}
-            options={optionsOf(rentFunds)}
+            options={optionsOf(besides(rentFunds, rentFundId, shortTermFundId, longTermFundId))}
             onChange={setRentFundId}
           />
         )}
@@ -384,13 +384,13 @@ export function ProfileForm({
             <Select
               label="Short-term pot (within about 2 years)"
               value={shortTermFundId}
-              options={optionsOf(besides(shortFunds, shortTermFundId, longTermFundId))}
+              options={optionsOf(besides(shortFunds, shortTermFundId, longTermFundId, rentFundId))}
               onChange={setShortTermFundId}
             />
             <Select
               label="Long-term pot (5 years or more)"
               value={longTermFundId}
-              options={optionsOf(besides(longFunds, longTermFundId, shortTermFundId))}
+              options={optionsOf(besides(longFunds, longTermFundId, shortTermFundId, rentFundId))}
               onChange={setLongTermFundId}
             />
           </div>

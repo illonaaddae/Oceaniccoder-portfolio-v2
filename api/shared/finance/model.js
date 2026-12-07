@@ -282,7 +282,8 @@ function slots(input, funds) {
     longTermFundId: fundRef(input.longTermFundId, funds, "Long-term fund"),
   };
   const used = Object.values(refs).filter(Boolean);
-  if (new Set(used).size < used.length) throw invalid("Choose a different fund for each pot.");
+  if (new Set(used).size < used.length)
+    throw invalid("Use a different fund for rent and for each pot.");
   return refs;
 }
 

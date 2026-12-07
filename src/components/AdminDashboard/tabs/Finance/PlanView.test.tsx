@@ -309,6 +309,19 @@ describe("PlanView", () => {
     });
   });
 
+  it("doesn't offer a pot the fund rent already uses", async () => {
+    list.mockResolvedValue(
+      ledger({ profile: { ...profile, rentFundId: "short", shortTermFundId: "" } }),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByRole("combobox", { name: /Short-term pot/ }));
+    expect(screen.queryByRole("option", { name: "Treasury bills" })).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("combobox", { name: /Rent fund/ }));
+    expect(screen.queryByRole("option", { name: "Unit trust" })).not.toBeInTheDocument();
+  });
+
   it("asks for the year's rent before creating a Rent fund", async () => {
     list.mockResolvedValue(ledger({ profile: null, funds: [], expected: [] }));
     renderTab();

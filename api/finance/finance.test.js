@@ -1060,7 +1060,7 @@ describe("payday plan records", () => {
       profileInput(rent.id, { shortTermFundId: pot.id, longTermFundId: pot.id }),
     );
     expect(both.status).toBe(400);
-    expect(both.body.error).toBe("Choose a different fund for each pot.");
+    expect(both.body.error).toBe("Use a different fund for rent and for each pot.");
     const rentPot = await call(profileInput(rent.id, { longTermFundId: rent.id }));
     expect(rentPot.status).toBe(400);
     expect((await repo.read()).version).toBe(before);
