@@ -160,5 +160,16 @@ export type ExpectedInput = Pick<
   ExpectedIncome,
   "source" | "amountMinor" | "expectedDate" | "note" | "depositFundId"
 > & { id?: string } & OpenedOn;
-export type ProfileInput = Omit<Profile, keyof Stamped | "kind"> & OpenedOn;
+/** A fund Plan settings creates in the same save; the slot decides its kind. */
+export interface NewPlanFund {
+  name: string;
+  /** Rent only: the year's rent and the renewal date. */
+  targetMinor?: number;
+  targetDate?: string;
+}
+export type NewPlanFunds = Partial<
+  Record<"rent" | "emergency" | "shortTerm" | "longTerm", NewPlanFund>
+>;
+export type ProfileInput = Omit<Profile, keyof Stamped | "kind"> &
+  OpenedOn & { newFunds?: NewPlanFunds };
 export type PlanMonthInput = Pick<PlanMonth, "month" | "overrides">;

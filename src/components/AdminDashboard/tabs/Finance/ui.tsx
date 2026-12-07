@@ -14,7 +14,7 @@ type Theme = "light" | "dark";
 
 /** The dashboard theme, provided once by FinanceTab for the themed controls. */
 export const FinanceThemeContext = createContext<Theme>("dark");
-const useTheme = () => useContext(FinanceThemeContext);
+export const useTheme = () => useContext(FinanceThemeContext);
 
 export const muted: React.CSSProperties = { color: "var(--text-secondary)" };
 export const strong: React.CSSProperties = { color: "var(--text-primary)" };

@@ -156,6 +156,160 @@ describe("PlanView", () => {
     expect(saveProfile.mock.calls[0][1]).toBe('"v1"');
   });
 
+  it("with no funds yet, setup has no fund dropdowns and creates the funds the plan needs", async () => {
+    list.mockResolvedValue(ledger({ profile: null, funds: [], expected: [] }));
+    renderTab();
+    await screen.findByRole("heading", { name: "Set up your payday plan" });
+    expect(screen.queryByRole("combobox", { name: /Rent fund|pot/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/creates a Rent fund/)).toBeInTheDocument();
+    expect(screen.getByText(/creates an Emergency fund/)).toBeInTheDocument();
+    expect(screen.getByText(/creates a Short-term pot and a Long-term pot/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Take-home salary/), "6000");
+    await userEvent.type(screen.getByLabelText(/Rent for the year/), "10800");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({
+      rentFundId: "",
+      shortTermFundId: "",
+      longTermFundId: "",
+      newFunds: {
+        rent: { name: "Rent", targetMinor: 1080000, targetDate: "" },
+        emergency: { name: "Emergency fund" },
+        shortTerm: { name: "Short-term pot" },
+        longTerm: { name: "Long-term pot" },
+      },
+    });
+  });
+
+  it("offers the funds of the right kind, Create a new one, and Not used once set up", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByRole("combobox", { name: /Rent fund/ }));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Rent",
+      "Create a new one",
+      "Not used",
+    ]);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("combobox", { name: /Short-term pot/ }));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Treasury bills",
+      "Unit trust",
+      "Create a new one",
+      "Not used",
+    ]);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByText(/creates an Emergency fund/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({
+      rentFundId: "rent",
+      shortTermFundId: "short",
+      longTermFundId: "long",
+    });
+    expect(saveProfile.mock.calls[0][0].newFunds).toBeUndefined();
+  });
+
+  it("keeps an unlinked pot unlinked instead of creating one, and keeps the transport category", async () => {
+    list.mockResolvedValue(
+      ledger({ profile: { ...profile, shortTermFundId: "", transportCategory: "Trotro" } }),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    expect(screen.getByRole("combobox", { name: /Short-term pot/ })).toHaveTextContent("Not used");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({
+      shortTermFundId: "",
+      longTermFundId: "long",
+      transportCategory: "Trotro",
+    });
+    expect(saveProfile.mock.calls[0][0].newFunds).toBeUndefined();
+  });
+
+  it("keeps a slot linked to a fund of another kind when settings are saved", async () => {
+    list.mockResolvedValue(
+      ledger({
+        profile: { ...profile, longTermFundId: "car" },
+        funds: [...ledger().funds, fund("car", "Car savings", "goal")],
+      }),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    expect(screen.getByRole("combobox", { name: /Long-term pot/ })).toHaveTextContent(
+      "Car savings",
+    );
+    // Only the pot already linked to it offers a fund of another kind.
+    await userEvent.click(screen.getByRole("combobox", { name: /Short-term pot/ }));
+    expect(screen.queryByRole("option", { name: "Car savings" })).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({
+      rentFundId: "rent",
+      longTermFundId: "car",
+    });
+  });
+
+  it("leaves a saved plan's unused slots unused, even with no funds of their kind", async () => {
+    list.mockResolvedValue(
+      ledger({
+        profile: { ...profile, rentFundId: "", shortTermFundId: "", longTermFundId: "" },
+        funds: [fund("rent", "Rent", "rent"), fund("emergency", "Emergency", "emergency")],
+      }),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    expect(screen.getByRole("combobox", { name: /Rent fund/ })).toHaveTextContent("Not used");
+    expect(screen.getByRole("combobox", { name: /Short-term pot/ })).toHaveTextContent("Not used");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({
+      rentFundId: "",
+      shortTermFundId: "",
+      longTermFundId: "",
+    });
+    expect(saveProfile.mock.calls[0][0].newFunds).toBeUndefined();
+  });
+
+  it("asks for the rent and renewal when a new rent fund is chosen", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    expect(screen.queryByLabelText(/Rent for the year/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("combobox", { name: /Rent fund/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Create a new one" }));
+    await userEvent.type(screen.getByLabelText(/Rent for the year/), "12000");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({
+      rentFundId: "",
+      newFunds: { rent: { name: "Rent", targetMinor: 1200000 } },
+    });
+  });
+
+  it("keeps the transport category out of the form and the shares under More settings", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    expect(screen.queryByLabelText(/Spending category for transport/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Savings share/)).not.toBeVisible();
+    await userEvent.click(screen.getByText("More settings"));
+    expect(screen.getByLabelText(/Savings share/)).toBeVisible();
+  });
+
+  it("opens More settings to show a wrong share", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByText("More settings"));
+    const share = screen.getByLabelText(/Savings share/);
+    await userEvent.clear(share);
+    await userEvent.type(share, "200");
+    await userEvent.click(screen.getByText("More settings"));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(share).toBeVisible();
+    expect(share).toHaveFocus();
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+
   it("refuses a setup with a zero salary and focuses the field", async () => {
     list.mockResolvedValue(ledger({ profile: null }));
     renderTab();
