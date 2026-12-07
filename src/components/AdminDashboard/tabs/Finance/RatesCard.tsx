@@ -141,6 +141,7 @@ function RatesChart({
               tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
               width={48}
               domain={["auto", "auto"]}
+              tickFormatter={(v: number) => two(v)}
             />
             <Tooltip formatter={(v: number) => `GH₵ ${two(v)}`} />
             <Line
