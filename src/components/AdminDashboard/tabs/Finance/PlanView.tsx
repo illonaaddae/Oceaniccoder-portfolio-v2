@@ -18,10 +18,12 @@ import type { FinanceState } from "./useFinance";
 import {
   Button,
   Card,
+  DateField,
   FormError,
   MoneyField,
   ProgressBar,
   cedis,
+  focusField,
   inputToMinor,
   minorToInput,
   muted,
@@ -200,7 +202,147 @@ function LineRow({
   );
 }
 
-function RentCard({ rent, lineShortMinor }: { rent: RentStatus | null; lineShortMinor: number }) {
+const RENT_PAID_TOGGLE = "rent-paid-toggle";
+
+/**
+ * Rent paid from the rent fund. The renewal moves a year ahead and next
+ * year's rent becomes the target, so the plan starts saving for it.
+ */
+function RentPaidForm({
+  rent,
+  state,
+  today,
+  onDone,
+}: {
+  rent: RentStatus;
+  state: FinanceState;
+  today: string;
+  onDone: () => void;
+}) {
+  const fund = state.data.funds.find((f) => f.id === rent.fundId);
+  const renewsOn = rent.renewsOn ?? today;
+  const [amount, setAmount] = useState(
+    minorToInput(Math.min(rent.targetMinor, Math.max(0, rent.balanceMinor))),
+  );
+  const [date, setDate] = useState(renewsOn < today ? renewsOn : today);
+  const [next, setNext] = useState(minorToInput(rent.targetMinor));
+  const [openedAt] = useState(fund?.updatedAt ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const formRef = useFocusFirstField<HTMLFormElement>();
+  const errorFor = (field: string) => (fieldError?.field === field ? fieldError.message : null);
+  // Shown on the field it is about, so it is read with it.
+  const refuse = (message: string, field: string) => {
+    setError(null);
+    setFieldError({ field, message });
+    focusField(formRef.current, field);
+  };
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (saving) return;
+    const amountMinor = inputToMinor(amount);
+    if (amountMinor === null)
+      return refuse("Amounts must be numbers like 10800 or 10,800.", "paid");
+    if (!amountMinor) return refuse("Enter the rent you paid.", "paid");
+    const nextTargetMinor = inputToMinor(next);
+    if (nextTargetMinor === null)
+      return refuse("Amounts must be numbers like 10800 or 10,800.", "next");
+    if (!nextTargetMinor) return refuse("Enter next year's rent.", "next");
+    setSaving(true);
+    setError(null);
+    setFieldError(null);
+    try {
+      const saved = await state.mutate((version) =>
+        financeApi.payRent(
+          { amountMinor, date, nextTargetMinor, expectedUpdatedAt: openedAt },
+          version,
+        ),
+      );
+      state.announce(`Rent recorded. Next renewal ${dayLabel(saved.fund.targetDate)}.`);
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't record it.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form ref={formRef} onSubmit={submit} className="space-y-3" aria-label="Record rent paid">
+      <MoneyField
+        label="Paid from the Rent fund (GH₵)"
+        name="paid"
+        value={amount}
+        onChange={setAmount}
+        required
+        error={errorFor("paid")}
+      />
+      <DateField label="Paid on" value={date} onChange={setDate} required />
+      <MoneyField
+        label="Next year's rent (GH₵)"
+        name="next"
+        value={next}
+        onChange={setNext}
+        required
+        hint="Rent can rise. Check the new amount."
+        error={errorFor("next")}
+      />
+      <FormError message={error} />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" disabled={saving}>
+          {saving ? "Saving…" : "Record it"}
+        </Button>
+        <Button onClick={onDone}>Cancel</Button>
+      </div>
+    </form>
+  );
+}
+
+/** Whether the Record rent paid form is open, kept by PlanView: saving can change the card's layout. */
+interface RentPaidToggle {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}
+
+/** "Record rent paid", or its form while it is open. */
+function RentPaid({
+  rent,
+  state,
+  today,
+  toggle,
+}: {
+  rent: RentStatus;
+  state: FinanceState;
+  today: string;
+  toggle: RentPaidToggle;
+}) {
+  if (toggle.open)
+    return (
+      <RentPaidForm rent={rent} state={state} today={today} onDone={() => toggle.setOpen(false)} />
+    );
+  return (
+    <div className="w-fit">
+      <Button id={RENT_PAID_TOGGLE} onClick={() => toggle.setOpen(true)}>
+        Record rent paid
+      </Button>
+    </div>
+  );
+}
+
+function RentCard({
+  rent,
+  lineShortMinor,
+  state,
+  today,
+  toggle,
+}: {
+  rent: RentStatus | null;
+  lineShortMinor: number;
+  state: FinanceState;
+  today: string;
+  toggle: RentPaidToggle;
+}) {
   if (!rent)
     return (
       <Card title="Rent">
@@ -209,14 +351,23 @@ function RentCard({ rent, lineShortMinor }: { rent: RentStatus | null; lineShort
         </p>
       </Card>
     );
+  // With both a target and a date, setup is needed only because the date has passed.
+  if (rent.needsSetup && rent.renewsOn && rent.targetMinor > 0)
+    return (
+      <Card title="Rent">
+        <div className="space-y-3">
+          <p className="text-sm font-semibold" style={strong}>
+            Rent was due on {dayLabel(rent.renewsOn)}. Record it as paid.
+          </p>
+          <RentPaid rent={rent} state={state} today={today} toggle={toggle} />
+        </div>
+      </Card>
+    );
   if (rent.needsSetup)
     return (
       <Card title="Rent">
         <p className="text-sm" style={muted}>
-          {/* With both a target and a date, setup is needed only because the date has passed. */}
-          {rent.renewsOn && rent.targetMinor > 0
-            ? `The renewal date (${dayLabel(rent.renewsOn)}) has passed. Set the next one on the rent fund in Funds.`
-            : "Give the rent fund a target and a renewal date in Funds."}
+          Give the rent fund a target and a renewal date in Funds.
         </p>
       </Card>
     );
@@ -287,6 +438,7 @@ function RentCard({ rent, lineShortMinor }: { rent: RentStatus | null; lineShort
             )}
           </div>
         )}
+        <RentPaid rent={rent} state={state} today={today} toggle={toggle} />
       </div>
     </Card>
   );
@@ -295,6 +447,7 @@ function RentCard({ rent, lineShortMinor }: { rent: RentStatus | null; lineShort
 export function PlanView({ state }: { state: FinanceState }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editing, setEditing] = useState<PlanLine["key"] | null>(null);
+  const [rentPaidOpen, setRentPaidOpen] = useState(false);
   const focusAfter = useFocusAfterRender();
   const profile = state.data.profile;
 
@@ -405,7 +558,19 @@ export function PlanView({ state }: { state: FinanceState }) {
             </p>
           )}
         </Card>
-        <RentCard rent={plan.rent} lineShortMinor={plan.rentLineShortMinor} />
+        <RentCard
+          rent={plan.rent}
+          lineShortMinor={plan.rentLineShortMinor}
+          state={state}
+          today={today}
+          toggle={{
+            open: rentPaidOpen,
+            setOpen: (open) => {
+              setRentPaidOpen(open);
+              if (!open) focusAfter(() => document.getElementById(RENT_PAID_TOGGLE));
+            },
+          }}
+        />
       </div>
       {settingsOpen ? (
         <Card title="Plan settings">

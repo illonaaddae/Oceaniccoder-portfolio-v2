@@ -8,6 +8,7 @@ import { FaChevronRight } from "react-icons/fa";
 import type { Fund, NewPlanFunds, Profile, SalaryEntry } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
 import { addMonths, currentMonth } from "@/utils/finance/ledger";
+import { DEFAULT_CLIENT_EMERGENCY_SHARE_PCT } from "@/utils/finance/plan";
 import type { FinanceState } from "./useFinance";
 import {
   Button,
@@ -34,6 +35,7 @@ const DEFAULTS = {
   savingsSharePct: 20,
   emergencyMonths: 3,
   shortTermSharePct: 50,
+  clientEmergencySharePct: DEFAULT_CLIENT_EMERGENCY_SHARE_PCT,
   transportCategory: "Transport",
 };
 
@@ -41,7 +43,7 @@ const DEFAULTS = {
 const NEW = "new";
 
 /** Fields that sit under More settings, which opens to show a refusal. */
-const MORE_FIELDS = new Set(["savingsPct", "months", "shortPct"]);
+const MORE_FIELDS = new Set(["savingsPct", "months", "shortPct", "clientPct"]);
 
 /** A whole number typed in a field, or null when it isn't one in range. */
 function wholeIn(text: string, lo: number, hi: number): number | null {
@@ -116,6 +118,9 @@ export function ProfileForm({
   const [shortPct, setShortPct] = useState(
     String(profile?.shortTermSharePct ?? DEFAULTS.shortTermSharePct),
   );
+  const [clientPct, setClientPct] = useState(
+    String(profile?.clientEmergencySharePct ?? DEFAULTS.clientEmergencySharePct),
+  );
   const [openedAt] = useState(profile?.updatedAt);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
@@ -189,6 +194,9 @@ export function ProfileForm({
     if (emergencyMonths === null) return refuse("Emergency months are 0 to 24.", "months");
     const shortTermSharePct = wholeIn(shortPct, 0, 100);
     if (shortTermSharePct === null) return refuse("Short-term share is 0 to 100.", "shortPct");
+    const clientEmergencySharePct = wholeIn(clientPct, 0, 100);
+    if (clientEmergencySharePct === null)
+      return refuse("The client money share is 0 to 100.", "clientPct");
     const rentTargetMinor = rentFundId === NEW ? inputToMinor(rentTarget) : 0;
     if (rentTargetMinor === null)
       return refuse("Amounts must be numbers like 10800 or 10,800.", "rentTarget");
@@ -222,6 +230,7 @@ export function ProfileForm({
             savingsSharePct,
             emergencyMonths,
             shortTermSharePct,
+            clientEmergencySharePct,
             startTransportMinor,
             startUpkeepMinor,
             transportCategory: profile?.transportCategory ?? DEFAULTS.transportCategory,
@@ -438,6 +447,16 @@ export function ProfileForm({
             maxLength={3}
             hint="The rest goes to the long-term pot."
             error={errorFor("shortPct")}
+          />
+          <TextField
+            label="Client money: share to the Emergency fund (%)"
+            name="clientPct"
+            value={clientPct}
+            onChange={setClientPct}
+            inputMode="decimal"
+            maxLength={3}
+            hint="Client money not pointed at a fund fills rent first, then this share goes to the Emergency fund until it's full, and the rest to investing."
+            error={errorFor("clientPct")}
           />
         </div>
       </details>

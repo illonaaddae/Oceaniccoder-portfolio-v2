@@ -202,6 +202,26 @@ function parseExpected(input, { allowZero = false } = {}) {
   };
 }
 
+/**
+ * How received money is shared between funds: up to 5 lines, each a
+ * different fund and more than zero, together no more than what arrived.
+ * What isn't split stays as cash.
+ */
+function parseSplits(raw, amountMinor) {
+  const splits = list(raw, "Split", 5).map((line, i) => {
+    if (!line || typeof line !== "object") throw invalid(`Split line ${i + 1} is not valid.`);
+    return {
+      fundId: id(line.fundId, `Split line ${i + 1} fund`),
+      amountMinor: minor(line.amountMinor, `Split line ${i + 1}`, { positive: true }),
+    };
+  });
+  if (new Set(splits.map((s) => s.fundId)).size !== splits.length)
+    throw invalid("Each fund can appear in the split only once.");
+  if (splits.reduce((sum, s) => sum + s.amountMinor, 0) > amountMinor)
+    throw invalid("The split adds up to more than what arrived.");
+  return splits;
+}
+
 function wholeNumber(value, label, lo, hi) {
   if (!Number.isInteger(value) || value < lo || value > hi)
     throw invalid(`${label} must be a whole number from ${lo} to ${hi}.`);
@@ -241,6 +261,12 @@ function parseProfile(input, funds) {
     savingsSharePct: wholeNumber(input.savingsSharePct, "Savings share", 0, 100),
     emergencyMonths: wholeNumber(input.emergencyMonths, "Emergency fund months", 0, 24),
     shortTermSharePct: wholeNumber(input.shortTermSharePct, "Short-term share", 0, 100),
+    clientEmergencySharePct: wholeNumber(
+      input.clientEmergencySharePct ?? 50,
+      "Client money share to the Emergency fund",
+      0,
+      100,
+    ),
     startTransportMinor: minor(input.startTransportMinor ?? 0, "Starting transport"),
     startUpkeepMinor: minor(input.startUpkeepMinor ?? 0, "Starting upkeep"),
     transportCategory: text(input.transportCategory, "Transport category", 40) || "Transport",
@@ -414,6 +440,7 @@ module.exports = {
   parseTxn,
   parseBudget,
   parseExpected,
+  parseSplits,
   parseProfile,
   parseNewFunds,
   parsePlanMonth,

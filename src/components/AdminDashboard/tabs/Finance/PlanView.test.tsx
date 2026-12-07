@@ -7,12 +7,14 @@ import { ConfirmProvider } from "../../ConfirmContext";
 const list = vi.fn();
 const saveProfile = vi.fn();
 const savePlanMonth = vi.fn();
+const payRent = vi.fn();
 vi.mock("@/services/api/finance", () => ({
   financeApi: {
     list: () => list(),
     syncClientPayments: async () => ({ created: 0, updated: 0 }),
     saveProfile: (p: unknown, version: unknown) => saveProfile(p, version),
     savePlanMonth: (p: unknown, version: unknown) => savePlanMonth(p, version),
+    payRent: (p: unknown, version: unknown) => payRent(p, version),
   },
 }));
 
@@ -121,6 +123,7 @@ describe("PlanView", () => {
     list.mockReset().mockResolvedValue(ledger());
     saveProfile.mockReset().mockResolvedValue({ profile });
     savePlanMonth.mockReset().mockResolvedValue({ plan: {} });
+    payRent.mockReset();
   });
 
   afterEach(() => {
@@ -295,6 +298,36 @@ describe("PlanView", () => {
     expect(screen.getByLabelText(/Savings share/)).not.toBeVisible();
     await userEvent.click(screen.getByText("More settings"));
     expect(screen.getByLabelText(/Savings share/)).toBeVisible();
+  });
+
+  it("sets the client money share to the Emergency fund under More settings", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByText("More settings"));
+    const share = screen.getByLabelText(/^Client money: share to the Emergency fund \(%\)/);
+    expect(share).toHaveValue("50");
+    expect(
+      screen.getByText(
+        "Client money not pointed at a fund fills rent first, then this share goes to the Emergency fund until it's full, and the rest to investing.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.clear(share);
+    await userEvent.type(share, "30");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({ clientEmergencySharePct: 30 });
+  });
+
+  it("refuses a client money share over 100", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByText("More settings"));
+    const share = screen.getByLabelText(/^Client money: share to the Emergency fund/);
+    await userEvent.clear(share);
+    await userEvent.type(share, "101");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(share).toHaveFocus();
+    expect(saveProfile).not.toHaveBeenCalled();
   });
 
   it("opens More settings to show a wrong share", async () => {
@@ -675,5 +708,136 @@ describe("PlanView", () => {
     expect(await screen.findByText("Covered if the late money arrives.")).toBeInTheDocument();
     expect(screen.queryByText("Rent is covered.")).toBeNull();
     expect(screen.getByText("GH₵ 8,000.00 is needed now if it doesn't come.")).toBeInTheDocument();
+  });
+
+  describe("Record rent paid", () => {
+    const rentFund = fund("rent", "Rent", "rent", {
+      targetMinor: 1080000,
+      targetDate: "2027-01-29",
+    });
+    const saved = {
+      ...stamp,
+      id: "o",
+      kind: "txn" as const,
+      type: "opening" as const,
+      date: "2026-11-01",
+      amountMinor: 1080000,
+      fundId: "rent",
+      toFundId: "",
+      category: "",
+      note: "",
+    };
+    const withRent = (fields: Partial<FinanceData> = {}) =>
+      ledger({
+        funds: [rentFund, ...ledger().funds.slice(1)],
+        txns: [saved],
+        expected: [],
+        ...fields,
+      });
+
+    async function openForm() {
+      renderTab();
+      const card = (await screen.findByRole("heading", { name: "Rent" })).closest("section")!;
+      await userEvent.click(
+        within(card as HTMLElement).getByRole("button", { name: "Record rent paid" }),
+      );
+      return screen.getByRole("form", { name: "Record rent paid" });
+    }
+
+    beforeEach(() => {
+      list.mockResolvedValue(withRent());
+      payRent.mockResolvedValue({
+        txn: {},
+        fund: { ...rentFund, targetDate: "2028-01-29", targetMinor: 1200000 },
+      });
+    });
+
+    it("fills in the payment and next year's rent", async () => {
+      const form = await openForm();
+      expect(within(form).getByLabelText(/^Paid from the Rent fund \(GH₵\)/)).toHaveValue("10800");
+      expect(within(form).getByRole("button", { name: /^Paid on/ })).toHaveAccessibleName(
+        "Paid on(required) Dec 6, 2026",
+      );
+      expect(within(form).getByLabelText(/^Next year's rent \(GH₵\)/)).toHaveValue("10800");
+      expect(within(form).getByText("Rent can rise. Check the new amount.")).toBeInTheDocument();
+    });
+
+    it("pays no more than the fund holds by default", async () => {
+      list.mockResolvedValue(withRent({ txns: [{ ...saved, amountMinor: 500000 }] }));
+      const form = await openForm();
+      expect(within(form).getByLabelText(/^Paid from the Rent fund/)).toHaveValue("5000");
+    });
+
+    it("records it and says when the next renewal is", async () => {
+      const form = await openForm();
+      const next = within(form).getByLabelText(/^Next year's rent/);
+      await userEvent.clear(next);
+      await userEvent.type(next, "12000");
+      await userEvent.click(within(form).getByRole("button", { name: "Record it" }));
+      await waitFor(() => expect(payRent).toHaveBeenCalled());
+      expect(payRent.mock.calls[0][0]).toEqual({
+        amountMinor: 1080000,
+        date: "2026-12-06",
+        nextTargetMinor: 1200000,
+        expectedUpdatedAt: "2026-11-01",
+      });
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(
+          "Rent recorded. Next renewal 29 Jan 2028.",
+        ),
+      );
+    });
+
+    it("refuses no rent for next year and sends nothing", async () => {
+      const form = await openForm();
+      const next = within(form).getByLabelText(/^Next year's rent/);
+      await userEvent.clear(next);
+      await userEvent.type(next, "0");
+      await userEvent.click(within(form).getByRole("button", { name: "Record it" }));
+      expect(within(form).getByRole("alert")).toHaveTextContent("Enter next year's rent.");
+      expect(next).toHaveFocus();
+      expect(payRent).not.toHaveBeenCalled();
+    });
+
+    it("returns focus to Record rent paid after recording overdue rent", async () => {
+      vi.setSystemTime(new Date("2027-02-03T10:00:00"));
+      list.mockResolvedValueOnce(withRent()).mockResolvedValue(
+        withRent({
+          funds: [{ ...rentFund, targetDate: "2028-01-29" }, ...ledger().funds.slice(1)],
+          txns: [],
+        }),
+      );
+      renderTab();
+      await userEvent.click(await screen.findByRole("button", { name: "Record rent paid" }));
+      const form = screen.getByRole("form", { name: "Record rent paid" });
+      await userEvent.click(within(form).getByRole("button", { name: "Record it" }));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Record rent paid" })).toHaveFocus(),
+      );
+    });
+
+    it("ties a refusal to its field", async () => {
+      const form = await openForm();
+      const next = within(form).getByLabelText(/^Next year's rent/);
+      await userEvent.clear(next);
+      await userEvent.type(next, "0");
+      await userEvent.click(within(form).getByRole("button", { name: "Record it" }));
+      expect(next).toHaveAttribute("aria-invalid", "true");
+      expect(next).toHaveAccessibleDescription(/Enter next year's rent\./);
+    });
+
+    it("once the renewal date has passed, asks for it to be recorded, dated that day", async () => {
+      vi.setSystemTime(new Date("2027-02-03T10:00:00"));
+      renderTab();
+      expect(
+        await screen.findByText("Rent was due on 29 Jan 2027. Record it as paid."),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Set the next one on the rent fund/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Record rent paid" }));
+      const form = screen.getByRole("form", { name: "Record rent paid" });
+      expect(within(form).getByRole("button", { name: /^Paid on/ })).toHaveAccessibleName(
+        "Paid on(required) Jan 29, 2027",
+      );
+    });
   });
 });

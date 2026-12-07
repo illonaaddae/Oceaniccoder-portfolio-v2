@@ -45,6 +45,13 @@ export interface Txn extends Stamped {
   toFundId: string;
   category: string;
   note: string;
+  /** On a rent payment from Record rent paid: the goal it rolled over, which deleting it puts back. */
+  rentRollover?: {
+    fromDate: string;
+    fromTargetMinor: number;
+    toDate: string;
+    toTargetMinor: number;
+  };
 }
 
 export interface BudgetLine {
@@ -123,6 +130,12 @@ export interface Profile extends Stamped {
   emergencyMonths: number;
   /** The short-term pot's share of what is invested; the rest is long-term. */
   shortTermSharePct: number;
+  /**
+   * Client money not pointed at a fund: the share of what is left after rent
+   * that goes to the Emergency fund until it is full. Absent on older
+   * profiles, which means 50.
+   */
+  clientEmergencySharePct?: number;
   /** Used until about two months of spending have been recorded. */
   startTransportMinor: number;
   startUpkeepMinor: number;

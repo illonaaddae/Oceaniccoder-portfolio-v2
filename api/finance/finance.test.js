@@ -328,6 +328,84 @@ describe("/api/finance", () => {
     expect(txns).toHaveLength(2);
   });
 
+  async function splitSetup() {
+    const { call, repo } = setup();
+    const rent = await makeFund(call, { name: "Rent", group: "rent" });
+    const pot = await makeFund(call, { name: "Pot", group: "wealth" });
+    const exp = await call({ action: "saveExpected", source: "Client", amountMinor: 10000 });
+    const receive = (fields) =>
+      call({
+        action: "receiveExpected",
+        id: exp.body.expected.id,
+        amountMinor: 10000,
+        date: "2026-12-01",
+        ...fields,
+      });
+    return { call, repo, rent, pot, id: exp.body.expected.id, receive };
+  }
+
+  it("receive with splits deposits into each fund in one batch", async () => {
+    const { call, rent, pot, id, receive } = await splitSetup();
+    const res = await receive({
+      splits: [
+        { fundId: rent.id, amountMinor: 6000 },
+        { fundId: pot.id, amountMinor: 3000 },
+      ],
+    });
+    expect(res.status).toBe(200);
+    const { txns, expected } = (await call({ action: "list" })).body;
+    expect(txns.map((t) => [t.id, t.type, t.fundId, t.amountMinor])).toEqual([
+      [`rcv-${id}`, "income", "", 10000],
+      [`rcvd-${id}-1`, "deposit", rent.id, 6000],
+      [`rcvd-${id}-2`, "deposit", pot.id, 3000],
+    ]);
+    expect(expected[0].receivedTxnIds).toHaveLength(3);
+  });
+
+  it("refuses splits over the amount", async () => {
+    const { call, rent, pot, receive } = await splitSetup();
+    const res = await receive({
+      splits: [
+        { fundId: rent.id, amountMinor: 6000 },
+        { fundId: pot.id, amountMinor: 4001 },
+      ],
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("The split adds up to more than what arrived.");
+    expect((await call({ action: "list" })).body.txns).toHaveLength(0);
+  });
+
+  it("refuses splits that repeat a fund, have no amount or are too many", async () => {
+    const { rent, receive } = await splitSetup();
+    const line = { fundId: rent.id, amountMinor: 100 };
+    expect((await receive({ splits: [line, line] })).status).toBe(400);
+    expect((await receive({ splits: [{ ...line, amountMinor: 0 }] })).status).toBe(400);
+    expect((await receive({ splits: [{ ...line, fundId: "missing" }] })).status).toBe(400);
+    expect((await receive({ splits: Array.from({ length: 6 }, () => line) })).status).toBe(400);
+    expect((await receive({ splits: "rent" })).status).toBe(400);
+  });
+
+  it("refuses splits with a depositFundId", async () => {
+    const { rent, receive } = await splitSetup();
+    const res = await receive({
+      depositFundId: rent.id,
+      splits: [{ fundId: rent.id, amountMinor: 100 }],
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("undo removes every split deposit", async () => {
+    const { call, rent, pot, id, receive } = await splitSetup();
+    await receive({
+      splits: [
+        { fundId: rent.id, amountMinor: 6000 },
+        { fundId: pot.id, amountMinor: 3000 },
+      ],
+    });
+    expect((await call({ action: "unreceiveExpected", id })).status).toBe(200);
+    expect((await call({ action: "list" })).body.txns).toHaveLength(0);
+  });
+
   it("undoes a receive so a wrong amount can be corrected", async () => {
     const { call } = setup();
     const fund = await makeFund(call, { name: "Laptop", group: "goal" });
@@ -773,6 +851,129 @@ describe("payday plan records", () => {
     const listed = (await call({ action: "list" })).body;
     expect(listed.profile.payday).toBe(28);
     expect(listed.profile.createdAt).toBe(first.body.profile.createdAt);
+  });
+
+  it("profile stores clientEmergencySharePct 0–100", async () => {
+    const { call } = setup({ ticking: true });
+    const first = await call(profileInput(""));
+    expect(first.body.profile.clientEmergencySharePct).toBe(50);
+    const set = await call({
+      ...profileInput("", { clientEmergencySharePct: 30 }),
+      expectedUpdatedAt: first.body.profile.updatedAt,
+    });
+    expect(set.body.profile.clientEmergencySharePct).toBe(30);
+    for (const bad of [-1, 101, 12.5, "40"]) {
+      const res = await call({
+        ...profileInput("", { clientEmergencySharePct: bad }),
+        expectedUpdatedAt: set.body.profile.updatedAt,
+      });
+      expect(res.status).toBe(400);
+    }
+  });
+
+  async function rentSetup({ targetDate = "2027-01-29", balance = 1080000, profile = true } = {}) {
+    const { call, repo } = setup();
+    const rent = await makeFund(call, {
+      name: "Rent",
+      group: "rent",
+      targetMinor: 1080000,
+      targetDate,
+    });
+    if (balance)
+      await call({
+        action: "addTxn",
+        type: "opening",
+        date: "2026-11-01",
+        amountMinor: balance,
+        fundId: rent.id,
+      });
+    if (profile) await call(profileInput(rent.id));
+    const pay = (fields = {}) =>
+      call({
+        action: "payRent",
+        amountMinor: 1080000,
+        date: "2027-01-29",
+        nextTargetMinor: 1200000,
+        expectedUpdatedAt: rent.updatedAt,
+        ...fields,
+      });
+    return { call, repo, rent, pay };
+  }
+
+  it("payRent spends from the rent fund and moves the renewal a year ahead", async () => {
+    const { call, repo, rent, pay } = await rentSetup();
+    const write = vi.spyOn(repo, "write");
+    const res = await pay();
+    expect(res.status).toBe(200);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(res.body.txn).toMatchObject({
+      type: "fund_spend",
+      fundId: rent.id,
+      amountMinor: 1080000,
+      date: "2027-01-29",
+      category: "Rent",
+    });
+    expect(res.body.fund).toMatchObject({ targetDate: "2028-01-29", targetMinor: 1200000 });
+    const { funds } = (await call({ action: "list" })).body;
+    expect(funds[0]).toMatchObject({ targetDate: "2028-01-29", targetMinor: 1200000 });
+  });
+
+  it("deleting a rent payment puts the renewal and target back", async () => {
+    const { call, pay } = await rentSetup();
+    const { txn } = (await pay()).body;
+    expect((await call({ action: "deleteTxn", id: txn.id })).status).toBe(200);
+    const { funds, txns } = (await call({ action: "list" })).body;
+    expect(funds[0]).toMatchObject({ targetDate: "2027-01-29", targetMinor: 1080000 });
+    expect(txns.map((t) => t.type)).toEqual(["opening"]);
+  });
+
+  it("deleting a rent payment keeps a goal she has changed since", async () => {
+    const { call, pay } = await rentSetup();
+    const { txn, fund } = (await pay()).body;
+    await call({
+      action: "saveFund",
+      id: fund.id,
+      name: "Rent",
+      group: "rent",
+      targetMinor: 1300000,
+      targetDate: "2028-03-01",
+      expectedUpdatedAt: fund.updatedAt,
+    });
+    expect((await call({ action: "deleteTxn", id: txn.id })).status).toBe(200);
+    const { funds } = (await call({ action: "list" })).body;
+    expect(funds[0]).toMatchObject({ targetDate: "2028-03-01", targetMinor: 1300000 });
+  });
+
+  it("29 Feb rolls to 28 Feb", async () => {
+    const { pay } = await rentSetup({ targetDate: "2028-02-29" });
+    const res = await pay({ date: "2028-02-29" });
+    expect(res.body.fund.targetDate).toBe("2029-02-28");
+  });
+
+  it("refuses more than the fund holds", async () => {
+    const { call, pay } = await rentSetup({ balance: 500000 });
+    const res = await pay();
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe("Rent only holds GH₵ 5,000.00.");
+    expect((await call({ action: "list" })).body.funds[0].targetDate).toBe("2027-01-29");
+  });
+
+  it("refuses with no rent fund in Plan settings", async () => {
+    const { pay } = await rentSetup({ profile: false });
+    expect((await pay()).status).toBe(409);
+  });
+
+  it("refuses a rent fund changed since the form opened", async () => {
+    const { pay } = await rentSetup();
+    expect((await pay({ expectedUpdatedAt: "2020-01-01T00:00:00.000Z" })).status).toBe(409);
+  });
+
+  it("refuses a rent fund with no renewal date, and amounts that aren't positive", async () => {
+    expect((await (await rentSetup({ targetDate: "" })).pay()).status).toBe(409);
+    const { pay } = await rentSetup();
+    expect((await pay({ amountMinor: 0 })).status).toBe(400);
+    expect((await pay({ nextTargetMinor: 0 })).status).toBe(400);
+    expect((await pay({ date: "soon" })).status).toBe(400);
   });
 
   it("refuses replacing a profile that changed since the form opened", async () => {

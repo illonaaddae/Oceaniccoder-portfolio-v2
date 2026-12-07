@@ -134,7 +134,7 @@ async function addTxn(repo, input, now) {
   return { txn };
 }
 
-async function deleteTxn(repo, input) {
+async function deleteTxn(repo, input, now) {
   const txnId = M.id(input.id, "Transaction");
   const { docs, version } = await readForWrite(repo, input);
   const txn = findOrThrow(docs, "txn", txnId);
@@ -146,7 +146,15 @@ async function deleteTxn(repo, input) {
     );
   M.checkDeleteTouchesNoArchivedFund([txn], funds);
   M.checkDeleteAgainstLedger([txn.id], txns);
-  await repo.write({ remove: [txnId] }, version);
+  // A rent payment rolled its fund's goal a year ahead; deleting it puts the
+  // goal back, unless she has changed the goal since.
+  const rolled = txn.rentRollover;
+  const fund = rolled && funds.find((f) => f.id === txn.fundId);
+  const replace =
+    fund && fund.targetDate === rolled.toDate && fund.targetMinor === rolled.toTargetMinor
+      ? [touch(fund, { targetDate: rolled.fromDate, targetMinor: rolled.fromTargetMinor }, now)]
+      : [];
+  await repo.write({ remove: [txnId], replace }, version);
   return { deleted: txnId };
 }
 
@@ -237,7 +245,8 @@ async function setExpectedStatus(repo, input, now) {
 /**
  * Records expected income as received: one income transaction for the amount
  * that actually arrived and, if a fund was chosen, a deposit of it into that
- * fund. All in one batch, so the money is never half-recorded.
+ * fund (or a deposit per line of a split). All in one batch, so the money is
+ * never half-recorded.
  */
 async function receiveExpected(repo, input, now) {
   const { docs, version } = await readForWrite(repo, input);
@@ -247,6 +256,9 @@ async function receiveExpected(repo, input, now) {
   const amountMinor = M.minor(input.amountMinor, "Amount received", { positive: true });
   const receivedOn = M.date(input.date, "Date received");
   const depositFundId = input.depositFundId ? M.id(input.depositFundId, "Fund") : "";
+  const splits = M.parseSplits(input.splits, amountMinor);
+  if (depositFundId && splits.length)
+    throw new HttpError(400, "Choose one fund or a split, not both.");
   const { funds, txns } = byKind(docs);
 
   // Ids derived from the expected item: a second, overlapping receive creates
@@ -265,25 +277,27 @@ async function receiveExpected(repo, input, now) {
     },
     now,
   );
-  const create = [income];
-  if (depositFundId) {
-    const deposit = stamp(
+  // One line for the chosen fund, or one per line of a split; what isn't
+  // split stays as cash.
+  const lines = depositFundId ? [{ fundId: depositFundId, amountMinor }] : splits;
+  const deposits = lines.map((line, i) =>
+    stamp(
       {
-        id: `rcvd-${existing.id}`,
+        id: depositFundId ? `rcvd-${existing.id}` : `rcvd-${existing.id}-${i + 1}`,
         kind: "txn",
         type: "deposit",
         date: receivedOn,
-        amountMinor,
-        fundId: depositFundId,
+        amountMinor: line.amountMinor,
+        fundId: line.fundId,
         toFundId: "",
         category: "",
         note: existing.source,
       },
       now,
-    );
-    M.checkTxnAgainstLedger(deposit, funds, txns);
-    create.push(deposit);
-  }
+    ),
+  );
+  for (const deposit of deposits) M.checkTxnAgainstLedger(deposit, funds, txns);
+  const create = [income, ...deposits];
   const updated = touch(
     existing,
     {
@@ -521,8 +535,63 @@ async function savePlanMonth(repo, input, now) {
   return { plan };
 }
 
+/** The same day a year later; 29 Feb becomes 28 Feb. */
+function nextYear(day) {
+  const [y, m, d] = day.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(y + 1, m, 0)).getUTCDate();
+  return `${y + 1}-${String(m).padStart(2, "0")}-${String(Math.min(d, lastDay)).padStart(2, "0")}`;
+}
+
+/**
+ * Records rent paid from the rent fund in Plan settings and rolls its goal
+ * over: the renewal date moves a year ahead and the target becomes next
+ * year's rent. One batch, so the goal never moves without the payment.
+ */
+async function payRent(repo, input, now) {
+  const opened = M.openedAt(input.expectedUpdatedAt);
+  const amountMinor = M.minor(input.amountMinor, "Rent paid", { positive: true });
+  const date = M.date(input.date, "Paid on");
+  const nextTargetMinor = M.minor(input.nextTargetMinor, "Next year's rent", { positive: true });
+  const { docs, version } = await readForWrite(repo, input);
+  const { funds, txns, profile } = byKind(docs);
+  const existing = funds.find((f) => profile && f.id === profile.rentFundId);
+  if (!existing) throw new HttpError(409, "Choose your rent fund in Plan settings first.");
+  checkUnchanged(existing, opened);
+  if (!existing.targetDate)
+    throw new HttpError(409, "Set the rent fund's renewal date first, then record the payment.");
+  const txn = stamp(
+    {
+      kind: "txn",
+      type: "fund_spend",
+      date,
+      amountMinor,
+      fundId: existing.id,
+      toFundId: "",
+      category: "Rent",
+      note: "",
+      // What deleting this payment puts back.
+      rentRollover: {
+        fromDate: existing.targetDate,
+        fromTargetMinor: existing.targetMinor,
+        toDate: nextYear(existing.targetDate),
+        toTargetMinor: nextTargetMinor,
+      },
+    },
+    now,
+  );
+  M.checkTxnAgainstLedger(txn, funds, txns);
+  const fund = touch(
+    existing,
+    { targetDate: txn.rentRollover.toDate, targetMinor: nextTargetMinor },
+    now,
+  );
+  await repo.write({ create: [txn], replace: [fund] }, version);
+  return { txn, fund };
+}
+
 module.exports = {
   list,
+  payRent,
   saveProfile,
   savePlanMonth,
   saveFund,

@@ -16,6 +16,7 @@ import {
   paydayPlan,
   rentStatus,
   salaryFor,
+  suggestClientSplit,
 } from "./plan";
 
 const stamp = { scope: "me" as const, createdAt: "2026-11-01", updatedAt: "2026-11-01" };
@@ -521,5 +522,95 @@ describe("PR re-review fixes", () => {
     const plan = paydayPlan(d, profile(), "2027-01", "2027-01-06");
     expect(plan.rent).toMatchObject({ paydaysLeft: 1, perPaydayMinor: 280000, atRisk: true });
     expect(plan.rentLineShortMinor).toBe(140000);
+  });
+});
+
+describe("suggestClientSplit", () => {
+  // Rent still needs 280_000 by its renewal; the emergency target is 750_000.
+  const TODAY = "2026-12-06";
+  const nearlyFull = data({
+    txns: [txn("opening", "2026-10-01", 700000, { fundId: "emergency" })],
+  });
+  const byFund = (lines: ReturnType<typeof suggestClientSplit>) =>
+    Object.fromEntries(lines.map((l) => [l.fundId, l.amountMinor]));
+
+  it("fills rent first", () => {
+    const lines = suggestClientSplit(data(), profile(), 500000, TODAY);
+    expect(lines[0]).toEqual({ fundId: "rent", label: "rent", amountMinor: 280000 });
+    expect(suggestClientSplit(data(), profile(), 200000, TODAY)).toEqual([
+      { fundId: "rent", label: "rent", amountMinor: 200000 },
+    ]);
+  });
+
+  it("sends the emergency share of the rest, only up to its target", () => {
+    const lines = suggestClientSplit(nearlyFull, profile(), 500000, TODAY);
+    expect(lines.map((l) => l.fundId)).toEqual(["rent", "emergency", "short", "long"]);
+    expect(byFund(lines)).toEqual({ rent: 280000, emergency: 50000, short: 85000, long: 85000 });
+    // Far from its target, it takes its share: 50% of 220_000.
+    expect(byFund(suggestClientSplit(data(), profile(), 500000, TODAY)).emergency).toBe(110000);
+    expect(
+      byFund(suggestClientSplit(data(), profile({ clientEmergencySharePct: 0 }), 500000, TODAY))
+        .emergency,
+    ).toBeUndefined();
+  });
+
+  it("splits investing by the short-term share", () => {
+    const lines = suggestClientSplit(nearlyFull, profile(), 500001, TODAY);
+    expect(byFund(lines)).toMatchObject({ short: 85000, long: 85001 });
+    const quarter = suggestClientSplit(
+      nearlyFull,
+      profile({ shortTermSharePct: 25 }),
+      500000,
+      TODAY,
+    );
+    expect(byFund(quarter)).toMatchObject({ short: 42500, long: 127500 });
+  });
+
+  it("leaves out a pot with no fund", () => {
+    const lines = suggestClientSplit(nearlyFull, profile({ shortTermFundId: "" }), 500000, TODAY);
+    expect(byFund(lines)).toEqual({ rent: 280000, emergency: 50000, long: 85000 });
+  });
+
+  it("gives rent nothing when its goal needs setting up", () => {
+    const d = data({ funds: [fund("rent", "rent"), fund("short", "wealth")] });
+    const lines = suggestClientSplit(d, profile({ longTermFundId: "" }), 100000, TODAY);
+    expect(lines).toEqual([{ fundId: "short", label: "short", amountMinor: 50000 }]);
+  });
+
+  it("gives one line when both pots are the same fund", () => {
+    const lines = suggestClientSplit(
+      nearlyFull,
+      profile({ longTermFundId: "short" }),
+      500001,
+      TODAY,
+    );
+    expect(lines.map((l) => [l.fundId, l.amountMinor])).toEqual([
+      ["rent", 280000],
+      ["emergency", 50000],
+      ["short", 170001],
+    ]);
+  });
+
+  it("leaves out an archived pot", () => {
+    const d = data({
+      txns: nearlyFull.txns,
+      funds: data().funds.map((f) => (f.id === "long" ? { ...f, archived: true } : f)),
+    });
+    expect(byFund(suggestClientSplit(d, profile(), 500000, TODAY))).toEqual({
+      rent: 280000,
+      emergency: 50000,
+      short: 85000,
+    });
+  });
+
+  it("adds up to the amount or less", () => {
+    for (const amount of [0, 1, 99, 280000, 280001, 333333, 500000, 9999999]) {
+      for (const d of [data(), nearlyFull]) {
+        const lines = suggestClientSplit(d, profile(), amount, TODAY);
+        const total = lines.reduce((acc, l) => acc + l.amountMinor, 0);
+        expect(total).toBeLessThanOrEqual(amount);
+        expect(lines.every((l) => l.amountMinor > 0)).toBe(true);
+      }
+    }
   });
 });

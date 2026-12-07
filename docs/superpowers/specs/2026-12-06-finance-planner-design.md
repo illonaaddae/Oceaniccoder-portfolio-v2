@@ -238,3 +238,21 @@ These would make it a failure even if it worked:
   invoice opens the receive form with its amount and date filled in, and she confirms what
   arrived. An entry cancelled because its invoice was archived comes back when the invoice is
   restored; one she cancelled herself stays cancelled.
+
+## Decided while building PR 2b (for her review)
+
+- **Suggested split for client money with no fund:** the receive form starts on **Split it
+  between funds** when Plan settings are saved. Rent comes first, up to what rent still needs by
+  its renewal (nothing while the rent goal needs setting up). Then a share of the rest goes to the
+  Emergency fund, no more than it lacks of its target: **Client money: share to the Emergency fund
+  (%)** under More settings, 50% unless she changes it. With no single Emergency fund, that share
+  is invested too. The rest is invested by the short-term share, the odd pesewa to long-term. A
+  pot with no fund is left out, so its part stays as cash. She can change every line; the form
+  shows what is kept as cash and refuses a split over what arrived. She can still pick Keep as
+  cash or one fund instead.
+- **Record rent paid** is on the rent card, and once the renewal date passes the card leads with
+  "Rent was due on … Record it as paid." It spends from the Rent fund (category "Rent"), moves the
+  renewal a year ahead (29 Feb becomes 28 Feb) and makes next year's rent the target, which she
+  confirms (it starts at this year's: rent can rise). One batch. It needs the rent fund chosen in
+  Plan settings with a renewal date, and no more than the fund holds; she records the rest from
+  cash in Transactions.
