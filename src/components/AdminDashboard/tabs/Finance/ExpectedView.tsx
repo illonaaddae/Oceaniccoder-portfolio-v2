@@ -325,6 +325,7 @@ function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceStat
     paidOnSite &&
     item.currency !== "USD" &&
     item.amountMinor > 0 &&
+    !item.amountSetByOwner &&
     item.amountMinor === item.siteAmountMinor &&
     state.selectableFundId(item.depositFundId) !== "";
   const fundName = state.data.funds.find((f) => f.id === item.depositFundId)?.name;

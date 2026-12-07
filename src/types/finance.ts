@@ -95,6 +95,10 @@ export interface ExpectedIncome extends Stamped {
    * follows it until she changes the amount herself.
    */
   siteAmountMinor?: number | null;
+  /** She changed the amount herself, so it no longer follows the site. */
+  amountSetByOwner?: boolean;
+  /** Cancelled because its quote was cancelled or invoice archived, not by her. */
+  cancelledBySite?: boolean;
 }
 
 export type ExpectedLink =

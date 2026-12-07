@@ -211,7 +211,13 @@ async function saveExpected(repo, input, now) {
   checkUnchanged(existing, opened);
   if (existing.status !== "expected")
     throw new HttpError(409, "Only income that hasn't arrived yet can be edited.");
-  const expected = touch(existing, { ...fields, depositFundId }, now);
+  // On a client payment, an amount she changes is hers from then on: sync
+  // stops following the site's figure and one tap stops confirming it.
+  const ownAmount =
+    existing.linkKey && fields.amountMinor !== existing.amountMinor
+      ? { amountSetByOwner: fields.amountMinor !== existing.siteAmountMinor }
+      : {};
+  const expected = touch(existing, { ...fields, depositFundId, ...ownAmount }, now);
   await repo.write({ replace: [expected] }, version);
   return { expected };
 }
@@ -222,7 +228,8 @@ async function setExpectedStatus(repo, input, now) {
   if (input.status !== "cancelled" && input.status !== "expected")
     throw new HttpError(400, "Status must be cancelled or expected.");
   if (existing.status === "received") throw new HttpError(409, "This has already been received.");
-  const expected = touch(existing, { status: input.status }, now);
+  // Her own choice: sync never reverses it.
+  const expected = touch(existing, { status: input.status, cancelledBySite: false }, now);
   await repo.write({ replace: [expected] }, version);
   return { expected };
 }
@@ -360,6 +367,11 @@ function clientSyncWrites(docs, payments, now) {
       );
       continue;
     }
+    // Cancelled by an archive the site has since undone: expected again.
+    if (entry.status === "cancelled" && entry.cancelledBySite && !p.cancelled && !p.paidOn) {
+      replace.push(touch(entry, { status: "expected", cancelledBySite: false }, now));
+      continue;
+    }
     if (entry.status !== "expected") continue;
     const changes = {};
     if ((entry.sitePaidOn || "") !== p.paidOn) changes.sitePaidOn = p.paidOn;
@@ -370,10 +382,11 @@ function clientSyncWrites(docs, payments, now) {
         if (entry.foreignMinor !== p.amountMinor) changes.foreignMinor = p.amountMinor;
       } else if ((entry.siteAmountMinor ?? null) !== p.amountMinor) {
         changes.siteAmountMinor = p.amountMinor;
-        if (entry.amountMinor === entry.siteAmountMinor) changes.amountMinor = p.amountMinor;
+        if (!entry.amountSetByOwner) changes.amountMinor = p.amountMinor;
       }
     }
-    if (p.cancelled && !p.paidOn) changes.status = "cancelled";
+    if (p.cancelled && !p.paidOn)
+      Object.assign(changes, { status: "cancelled", cancelledBySite: true });
     if (Object.keys(changes).length) replace.push(touch(entry, changes, now));
   }
   return { create, replace };

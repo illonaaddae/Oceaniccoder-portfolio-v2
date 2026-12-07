@@ -173,6 +173,16 @@ describe("client payments in Expected", () => {
     expect(screen.getByRole("form", { name: `Mark ${SOURCE} as received` })).toBeInTheDocument();
   });
 
+  it("asks for the amount when she set it herself, even if it matches the site", async () => {
+    await openExpected([
+      entry({ amountSetByOwner: true, depositFundId: "rent", sitePaidOn: "2026-12-02" }),
+    ]);
+    await userEvent.click(
+      within(row(SOURCE)).getByRole("button", { name: `Paid. Confirm received: ${SOURCE}` }),
+    );
+    expect(receiveExpected).not.toHaveBeenCalled();
+  });
+
   it("opens the receive form, dated, for a paid entry with no fund", async () => {
     await openExpected([entry({ sitePaidOn: "2026-12-02" })]);
     await userEvent.click(

@@ -1309,6 +1309,51 @@ describe("client payments", () => {
     expect(entry).toMatchObject({ amountMinor: 90_000, siteAmountMinor: 70_000 });
   });
 
+  it("keeps her amount through revisions, even one that matches it", async () => {
+    const { repo, site, sync, call } = syncSetup({ quotes: [], payments: [], invoices: [inv()] });
+    await sync();
+    const entry = (await entries(repo))[0];
+    const save = (fields) =>
+      call({
+        action: "saveExpected",
+        id: entry.id,
+        source: entry.source,
+        amountMinor: 90_000,
+        expectedDate: entry.expectedDate,
+        note: "",
+        depositFundId: "",
+        ...fields,
+      });
+    await save();
+    site.invoices = [inv({ total: 900 })];
+    await sync();
+    // Editing another field keeps her amount hers.
+    await save({ note: "phoned" });
+    site.invoices = [inv({ total: 800 })];
+    await sync();
+    expect((await entries(repo))[0]).toMatchObject({
+      amountMinor: 90_000,
+      siteAmountMinor: 80_000,
+      amountSetByOwner: true,
+    });
+  });
+
+  it("restores an entry it cancelled when the invoice is restored, but not one she cancelled", async () => {
+    const { repo, site, sync, call } = syncSetup({
+      quotes: [],
+      payments: [],
+      invoices: [inv(), inv({ id: "i2", invoiceNumber: "INV-2026-0008" })],
+    });
+    await sync();
+    await call({ action: "setExpectedStatus", id: "cp-invoice-i2", status: "cancelled" });
+    site.invoices = site.invoices.map((i) => ({ ...i, archivedAt: "2026-12-05T00:00:00Z" }));
+    await sync();
+    site.invoices = site.invoices.map((i) => ({ ...i, archivedAt: null }));
+    await sync();
+    const byId = Object.fromEntries((await entries(repo)).map((e) => [e.id, e.status]));
+    expect(byId).toEqual({ "cp-invoice-i1": "expected", "cp-invoice-i2": "cancelled" });
+  });
+
   it("cancels an imported invoice once it is archived", async () => {
     const { repo, site, sync } = syncSetup({ quotes: [], payments: [], invoices: [inv()] });
     await sync();
