@@ -74,6 +74,8 @@ export const financeApi = {
       date: string;
       depositFundId: string;
       category?: string;
+      /** Shares it between funds (with depositFundId ""); the rest stays as cash. */
+      splits?: { fundId: string; amountMinor: number }[];
     },
     version: Version,
   ) => call<{ expected: ExpectedIncome; txns: Txn[] }>("receiveExpected", { ...input, version }),

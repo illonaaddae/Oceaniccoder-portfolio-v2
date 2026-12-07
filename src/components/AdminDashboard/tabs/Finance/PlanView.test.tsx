@@ -297,6 +297,36 @@ describe("PlanView", () => {
     expect(screen.getByLabelText(/Savings share/)).toBeVisible();
   });
 
+  it("sets the client money share to the Emergency fund under More settings", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByText("More settings"));
+    const share = screen.getByLabelText(/^Client money: share to the Emergency fund \(%\)/);
+    expect(share).toHaveValue("50");
+    expect(
+      screen.getByText(
+        "Client money not pointed at a fund fills rent first, then this share goes to the Emergency fund until it's full, and the rest to investing.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.clear(share);
+    await userEvent.type(share, "30");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({ clientEmergencySharePct: 30 });
+  });
+
+  it("refuses a client money share over 100", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByText("More settings"));
+    const share = screen.getByLabelText(/^Client money: share to the Emergency fund/);
+    await userEvent.clear(share);
+    await userEvent.type(share, "101");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(share).toHaveFocus();
+    expect(saveProfile).not.toHaveBeenCalled();
+  });
+
   it("opens More settings to show a wrong share", async () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));

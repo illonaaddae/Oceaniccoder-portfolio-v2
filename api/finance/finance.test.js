@@ -328,6 +328,84 @@ describe("/api/finance", () => {
     expect(txns).toHaveLength(2);
   });
 
+  async function splitSetup() {
+    const { call, repo } = setup();
+    const rent = await makeFund(call, { name: "Rent", group: "rent" });
+    const pot = await makeFund(call, { name: "Pot", group: "wealth" });
+    const exp = await call({ action: "saveExpected", source: "Client", amountMinor: 10000 });
+    const receive = (fields) =>
+      call({
+        action: "receiveExpected",
+        id: exp.body.expected.id,
+        amountMinor: 10000,
+        date: "2026-12-01",
+        ...fields,
+      });
+    return { call, repo, rent, pot, id: exp.body.expected.id, receive };
+  }
+
+  it("receive with splits deposits into each fund in one batch", async () => {
+    const { call, rent, pot, id, receive } = await splitSetup();
+    const res = await receive({
+      splits: [
+        { fundId: rent.id, amountMinor: 6000 },
+        { fundId: pot.id, amountMinor: 3000 },
+      ],
+    });
+    expect(res.status).toBe(200);
+    const { txns, expected } = (await call({ action: "list" })).body;
+    expect(txns.map((t) => [t.id, t.type, t.fundId, t.amountMinor])).toEqual([
+      [`rcv-${id}`, "income", "", 10000],
+      [`rcvd-${id}-1`, "deposit", rent.id, 6000],
+      [`rcvd-${id}-2`, "deposit", pot.id, 3000],
+    ]);
+    expect(expected[0].receivedTxnIds).toHaveLength(3);
+  });
+
+  it("refuses splits over the amount", async () => {
+    const { call, rent, pot, receive } = await splitSetup();
+    const res = await receive({
+      splits: [
+        { fundId: rent.id, amountMinor: 6000 },
+        { fundId: pot.id, amountMinor: 4001 },
+      ],
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("The split adds up to more than what arrived.");
+    expect((await call({ action: "list" })).body.txns).toHaveLength(0);
+  });
+
+  it("refuses splits that repeat a fund, have no amount or are too many", async () => {
+    const { rent, receive } = await splitSetup();
+    const line = { fundId: rent.id, amountMinor: 100 };
+    expect((await receive({ splits: [line, line] })).status).toBe(400);
+    expect((await receive({ splits: [{ ...line, amountMinor: 0 }] })).status).toBe(400);
+    expect((await receive({ splits: [{ ...line, fundId: "missing" }] })).status).toBe(400);
+    expect((await receive({ splits: Array.from({ length: 6 }, () => line) })).status).toBe(400);
+    expect((await receive({ splits: "rent" })).status).toBe(400);
+  });
+
+  it("refuses splits with a depositFundId", async () => {
+    const { rent, receive } = await splitSetup();
+    const res = await receive({
+      depositFundId: rent.id,
+      splits: [{ fundId: rent.id, amountMinor: 100 }],
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("undo removes every split deposit", async () => {
+    const { call, rent, pot, id, receive } = await splitSetup();
+    await receive({
+      splits: [
+        { fundId: rent.id, amountMinor: 6000 },
+        { fundId: pot.id, amountMinor: 3000 },
+      ],
+    });
+    expect((await call({ action: "unreceiveExpected", id })).status).toBe(200);
+    expect((await call({ action: "list" })).body.txns).toHaveLength(0);
+  });
+
   it("undoes a receive so a wrong amount can be corrected", async () => {
     const { call } = setup();
     const fund = await makeFund(call, { name: "Laptop", group: "goal" });
@@ -773,6 +851,24 @@ describe("payday plan records", () => {
     const listed = (await call({ action: "list" })).body;
     expect(listed.profile.payday).toBe(28);
     expect(listed.profile.createdAt).toBe(first.body.profile.createdAt);
+  });
+
+  it("profile stores clientEmergencySharePct 0–100", async () => {
+    const { call } = setup({ ticking: true });
+    const first = await call(profileInput(""));
+    expect(first.body.profile.clientEmergencySharePct).toBe(50);
+    const set = await call({
+      ...profileInput("", { clientEmergencySharePct: 30 }),
+      expectedUpdatedAt: first.body.profile.updatedAt,
+    });
+    expect(set.body.profile.clientEmergencySharePct).toBe(30);
+    for (const bad of [-1, 101, 12.5, "40"]) {
+      const res = await call({
+        ...profileInput("", { clientEmergencySharePct: bad }),
+        expectedUpdatedAt: set.body.profile.updatedAt,
+      });
+      expect(res.status).toBe(400);
+    }
   });
 
   it("refuses replacing a profile that changed since the form opened", async () => {

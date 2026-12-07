@@ -320,3 +320,53 @@ export function paydayPlan(
     basedOnMonths: living.basedOnMonths,
   };
 }
+
+export interface SplitLine {
+  fundId: string;
+  label: string;
+  amountMinor: number;
+}
+
+/** The client money share to the Emergency fund when the profile has none. */
+export const DEFAULT_CLIENT_EMERGENCY_SHARE_PCT = 50;
+
+/**
+ * A suggested split for client money that wasn't pointed at a fund: rent
+ * first, up to what it still needs by its renewal; then the profile's share
+ * of the rest to the Emergency fund, no more than it lacks of its target;
+ * then the rest to investing by the short-term share (the odd pesewa to
+ * long-term). A pot with no fund is left out, so its part stays as cash, and
+ * lines of 0 are dropped.
+ */
+export function suggestClientSplit(
+  data: FinanceData,
+  profile: Profile,
+  amountMinor: number,
+  today: string,
+): SplitLine[] {
+  const nameOf = (fundId: string) => data.funds.find((f) => f.id === fundId)?.name ?? "";
+  const plan = paydayPlan(data, profile, nextPaydayMonth(profile, today), today);
+  const lines: SplitLine[] = [];
+  const add = (fundId: string, minor: number) => {
+    if (fundId && minor > 0) lines.push({ fundId, label: nameOf(fundId), amountMinor: minor });
+  };
+
+  const rent = plan.rent;
+  const toRent = rent && !rent.needsSetup ? Math.min(amountMinor, rent.stillNeededMinor) : 0;
+  add(rent?.fundId ?? "", toRent);
+  let rest = amountMinor - toRent;
+
+  const emergencyFunds = data.funds.filter((f) => f.group === "emergency" && !f.archived);
+  if (emergencyFunds.length === 1) {
+    const share = profile.clientEmergencySharePct ?? DEFAULT_CLIENT_EMERGENCY_SHARE_PCT;
+    const gap = Math.max(0, plan.emergency.targetMinor - plan.emergency.balanceMinor);
+    const toEmergency = Math.min(Math.floor((rest * share) / 100), gap);
+    add(emergencyFunds[0].id, toEmergency);
+    rest -= toEmergency;
+  }
+
+  const shortTerm = Math.floor((rest * profile.shortTermSharePct) / 100);
+  add(profile.shortTermFundId, shortTerm);
+  add(profile.longTermFundId, rest - shortTerm);
+  return lines;
+}

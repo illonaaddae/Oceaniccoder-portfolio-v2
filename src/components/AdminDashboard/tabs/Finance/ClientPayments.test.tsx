@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ExpectedIncome, FinanceData, Fund } from "@/types/finance";
+import type { ExpectedIncome, FinanceData, Fund, Profile } from "@/types/finance";
 import { ConfirmProvider } from "../../ConfirmContext";
 
 const list = vi.fn();
@@ -310,5 +310,124 @@ describe("client payments in Expected", () => {
   it("offers no Same as… when there is nothing imported to link to", async () => {
     await openExpected([typed]);
     expect(screen.queryByRole("button", { name: /^Same as/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("suggested split for client money with no fund", () => {
+  const fund = (id: string, name: string, fields: Partial<Fund> = {}): Fund => ({
+    ...rent,
+    id,
+    name,
+    group: "wealth",
+    targetMinor: 0,
+    targetDate: "",
+    ...fields,
+  });
+  // Rent still needs GH₵ 5,000; no Emergency fund, so the rest is invested 50/50.
+  const funds = [
+    fund("rent", "Rent fund", { group: "rent", targetMinor: 500000, targetDate: "2099-01-29" }),
+    fund("short", "Short-term pot"),
+    fund("long", "Long-term pot"),
+  ];
+  const profile: Profile = {
+    ...stamp,
+    id: "profile",
+    kind: "profile",
+    salaries: [{ from: "2026-01", amountMinor: 600000 }],
+    payday: 25,
+    savingsSharePct: 20,
+    emergencyMonths: 3,
+    shortTermSharePct: 50,
+    startTransportMinor: 40000,
+    startUpkeepMinor: 120000,
+    transportCategory: "Transport",
+    rentFundId: "rent",
+    shortTermFundId: "short",
+    longTermFundId: "long",
+  };
+
+  async function openReceive(withProfile = true) {
+    list.mockResolvedValue({
+      ...ledger([entry()]),
+      funds,
+      profile: withProfile ? profile : null,
+    });
+    render(
+      <ConfirmProvider>
+        <FinanceTab theme="light" />
+      </ConfirmProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Expected" }));
+    await userEvent.click(
+      within(row(SOURCE)).getByRole("button", { name: `It arrived: ${SOURCE}` }),
+    );
+    return screen.getByRole("form", { name: `Mark ${SOURCE} as received` });
+  }
+
+  const line = (form: HTMLElement, name: string) =>
+    within(form).getByLabelText(new RegExp(`^${name} \\(GH₵\\)`));
+
+  beforeEach(() => {
+    list.mockReset();
+    sync.mockReset().mockResolvedValue({ created: 0, updated: 0 });
+    receiveExpected.mockReset().mockResolvedValue({});
+  });
+
+  it("suggests rent first, then investing, and keeps the rest as cash", async () => {
+    const form = await openReceive();
+    const split = within(form).getByRole("group", { name: "Suggested split" });
+    expect(line(split, "Rent fund")).toHaveValue("5000");
+    expect(line(split, "Short-term pot")).toHaveValue("1500");
+    expect(line(split, "Long-term pot")).toHaveValue("1500");
+    expect(split).toHaveTextContent("Kept as cash: GH₵ 0.00");
+  });
+
+  it("updates the cash line when she edits a line, and sends her split", async () => {
+    const form = await openReceive();
+    await userEvent.clear(line(form, "Short-term pot"));
+    await userEvent.type(line(form, "Short-term pot"), "1000");
+    expect(form).toHaveTextContent("Kept as cash: GH₵ 500.00");
+    await userEvent.click(within(form).getByRole("button", { name: "It arrived" }));
+    await waitFor(() => expect(receiveExpected).toHaveBeenCalled());
+    expect(receiveExpected.mock.calls[0][0]).toMatchObject({
+      amountMinor: 800000,
+      depositFundId: "",
+      splits: [
+        { fundId: "rent", amountMinor: 500000 },
+        { fundId: "short", amountMinor: 100000 },
+        { fundId: "long", amountMinor: 150000 },
+      ],
+    });
+  });
+
+  it("follows the amount until she edits a line", async () => {
+    const form = await openReceive();
+    const amount = within(form).getByLabelText(/^Amount that arrived/);
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "6000");
+    expect(line(form, "Rent fund")).toHaveValue("5000");
+    expect(line(form, "Short-term pot")).toHaveValue("500");
+    await userEvent.clear(line(form, "Long-term pot"));
+    await userEvent.type(line(form, "Long-term pot"), "200");
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "9000");
+    expect(line(form, "Short-term pot")).toHaveValue("500");
+    expect(form).toHaveTextContent("Kept as cash: GH₵ 3,300.00");
+  });
+
+  it("refuses a split over what arrived and sends nothing", async () => {
+    const form = await openReceive();
+    await userEvent.clear(line(form, "Long-term pot"));
+    await userEvent.type(line(form, "Long-term pot"), "1501");
+    await userEvent.click(within(form).getByRole("button", { name: "It arrived" }));
+    expect(within(form).getByRole("alert")).toHaveTextContent(
+      "The split adds up to more than what arrived.",
+    );
+    expect(receiveExpected).not.toHaveBeenCalled();
+  });
+
+  it("shows no split without plan settings", async () => {
+    const form = await openReceive(false);
+    expect(within(form).queryByRole("group", { name: "Suggested split" })).not.toBeInTheDocument();
   });
 });

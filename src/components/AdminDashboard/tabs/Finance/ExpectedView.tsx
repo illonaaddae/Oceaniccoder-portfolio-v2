@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ExpectedIncome } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
 import { today } from "@/utils/finance/ledger";
+import { suggestClientSplit } from "@/utils/finance/plan";
 import { useConfirm } from "../../ConfirmContext";
 import { INCOME_CATEGORIES } from "./TransactionsView";
 import type { FinanceState } from "./useFinance";
@@ -41,6 +42,17 @@ function fundChoices(state: FinanceState) {
     ...state.activeFunds.map((f) => ({ value: f.id, label: `Put into ${f.name}` })),
   ];
 }
+
+/** "Put it" value that shares the money between funds. Never a fund id (ids have no colon). */
+const SPLIT = "split:";
+
+interface SplitField {
+  fundId: string;
+  label: string;
+  value: string;
+}
+
+const splitFieldName = (fundId: string) => `split-${fundId}`;
 
 function ExpectedForm({
   item,
@@ -157,17 +169,41 @@ function ReceiveForm({
 }) {
   const [amount, setAmount] = useState(needsCedis(item) ? "" : minorToInput(item.amountMinor));
   const [date, setDate] = useState(item.sitePaidOn || today());
-  const [depositFundId, setDepositFundId] = useState(() =>
-    state.selectableFundId(item.depositFundId),
-  );
+  const profile = state.data.profile;
+  // Money with no fund of its own starts as a split, when the plan is set up.
+  const [depositFundId, setDepositFundId] = useState(() => {
+    const fundId = state.selectableFundId(item.depositFundId);
+    return profile && !fundId ? SPLIT : fundId;
+  });
+  // Her own figures, once she edits a line; until then it follows the amount.
+  const [ownLines, setOwnLines] = useState<SplitField[] | null>(null);
   const [category, setCategory] = useState("Freelance");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const formRef = useFocusFirstField<HTMLFormElement>();
-  const refuseAmount = (message: string) => {
+  const refuse = (message: string, field: string) => {
     setError(message);
-    focusField(formRef.current, "amount");
+    focusField(formRef.current, field);
   };
+  const refuseAmount = (message: string) => refuse(message, "amount");
+
+  const splitting = depositFundId === SPLIT && profile !== null;
+  const typedMinor = inputToMinor(amount) ?? 0;
+  const suggested = useMemo(
+    () =>
+      splitting && profile
+        ? suggestClientSplit(state.data, profile, typedMinor, today()).map((l) => ({
+            fundId: l.fundId,
+            label: l.label,
+            value: minorToInput(l.amountMinor),
+          }))
+        : [],
+    [splitting, profile, state.data, typedMinor],
+  );
+  const lines = ownLines ?? suggested;
+  const editLine = (fundId: string, value: string) =>
+    setOwnLines(lines.map((l) => (l.fundId === fundId ? { ...l, value } : l)));
+  const splitMinor = lines.reduce((acc, l) => acc + (inputToMinor(l.value) ?? 0), 0);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -175,13 +211,34 @@ function ReceiveForm({
     const amountMinor = inputToMinor(amount);
     if (amountMinor === null) return refuseAmount("Amounts must be numbers like 1200 or 1,200.50.");
     if (!amountMinor) return refuseAmount("Enter the amount that arrived.");
+    const splits: { fundId: string; amountMinor: number }[] = [];
+    if (splitting) {
+      for (const l of lines) {
+        const minor = inputToMinor(l.value);
+        if (minor === null)
+          return refuse("Amounts must be numbers like 1200 or 1,200.50.", splitFieldName(l.fundId));
+        if (minor > 0) splits.push({ fundId: l.fundId, amountMinor: minor });
+      }
+      if (splits.reduce((acc, l) => acc + l.amountMinor, 0) > amountMinor)
+        return refuse(
+          "The split adds up to more than what arrived.",
+          splitFieldName(lines[0].fundId),
+        );
+    }
     setSaving(true);
     setError(null);
     try {
       await state.mutate(
         (version) =>
           financeApi.receiveExpected(
-            { id: item.id, amountMinor, date, depositFundId, category },
+            {
+              id: item.id,
+              amountMinor,
+              date,
+              depositFundId: splitting ? "" : depositFundId,
+              category,
+              ...(splits.length > 0 && { splits }),
+            },
             version,
           ),
         { row: row.current },
@@ -219,10 +276,36 @@ function ReceiveForm({
         <Select
           label="Put it"
           value={depositFundId}
-          options={fundChoices(state)}
+          options={[
+            ...fundChoices(state),
+            ...(profile ? [{ value: SPLIT, label: "Split it between funds" }] : []),
+          ]}
           onChange={setDepositFundId}
         />
       </div>
+      {splitting && (
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-semibold" style={strong}>
+            Suggested split
+          </legend>
+          {lines.length > 0 && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {lines.map((l) => (
+                <MoneyField
+                  key={l.fundId}
+                  label={`${l.label} (GH₵)`}
+                  name={splitFieldName(l.fundId)}
+                  value={l.value}
+                  onChange={(value) => editLine(l.fundId, value)}
+                />
+              ))}
+            </div>
+          )}
+          <p className="text-sm" style={muted}>
+            Kept as cash: {cedis(Math.max(0, typedMinor - splitMinor))}
+          </p>
+        </fieldset>
+      )}
       <FormError message={error} />
       <div className="flex gap-2">
         <Button type="submit" variant="primary" disabled={saving}>

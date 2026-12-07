@@ -237,7 +237,8 @@ async function setExpectedStatus(repo, input, now) {
 /**
  * Records expected income as received: one income transaction for the amount
  * that actually arrived and, if a fund was chosen, a deposit of it into that
- * fund. All in one batch, so the money is never half-recorded.
+ * fund (or a deposit per line of a split). All in one batch, so the money is
+ * never half-recorded.
  */
 async function receiveExpected(repo, input, now) {
   const { docs, version } = await readForWrite(repo, input);
@@ -247,6 +248,9 @@ async function receiveExpected(repo, input, now) {
   const amountMinor = M.minor(input.amountMinor, "Amount received", { positive: true });
   const receivedOn = M.date(input.date, "Date received");
   const depositFundId = input.depositFundId ? M.id(input.depositFundId, "Fund") : "";
+  const splits = M.parseSplits(input.splits, amountMinor);
+  if (depositFundId && splits.length)
+    throw new HttpError(400, "Choose one fund or a split, not both.");
   const { funds, txns } = byKind(docs);
 
   // Ids derived from the expected item: a second, overlapping receive creates
@@ -265,25 +269,27 @@ async function receiveExpected(repo, input, now) {
     },
     now,
   );
-  const create = [income];
-  if (depositFundId) {
-    const deposit = stamp(
+  // One line for the chosen fund, or one per line of a split; what isn't
+  // split stays as cash.
+  const lines = depositFundId ? [{ fundId: depositFundId, amountMinor }] : splits;
+  const deposits = lines.map((line, i) =>
+    stamp(
       {
-        id: `rcvd-${existing.id}`,
+        id: depositFundId ? `rcvd-${existing.id}` : `rcvd-${existing.id}-${i + 1}`,
         kind: "txn",
         type: "deposit",
         date: receivedOn,
-        amountMinor,
-        fundId: depositFundId,
+        amountMinor: line.amountMinor,
+        fundId: line.fundId,
         toFundId: "",
         category: "",
         note: existing.source,
       },
       now,
-    );
-    M.checkTxnAgainstLedger(deposit, funds, txns);
-    create.push(deposit);
-  }
+    ),
+  );
+  for (const deposit of deposits) M.checkTxnAgainstLedger(deposit, funds, txns);
+  const create = [income, ...deposits];
   const updated = touch(
     existing,
     {
