@@ -1354,6 +1354,30 @@ describe("client payments", () => {
     expect(byId).toEqual({ "cp-invoice-i1": "expected", "cp-invoice-i2": "cancelled" });
   });
 
+  it("brings a restored entry's amount up to date", async () => {
+    const { repo, site, sync } = syncSetup({ quotes: [], payments: [], invoices: [inv()] });
+    await sync();
+    site.invoices = [inv({ archivedAt: "2026-12-05T00:00:00Z" })];
+    await sync();
+    site.invoices = [inv({ archivedAt: null })];
+    site.payments = [
+      {
+        id: "p1",
+        status: "success",
+        invoiceNumber: "INV-2026-0007",
+        currency: "GHS",
+        amount: 300,
+        paidAt: "2026-12-06T10:00:00Z",
+      },
+    ];
+    await sync();
+    expect((await entries(repo))[0]).toMatchObject({
+      status: "expected",
+      amountMinor: 70_000,
+      siteAmountMinor: 70_000,
+    });
+  });
+
   it("cancels an imported invoice once it is archived", async () => {
     const { repo, site, sync } = syncSetup({ quotes: [], payments: [], invoices: [inv()] });
     await sync();

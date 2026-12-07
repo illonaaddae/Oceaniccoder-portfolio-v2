@@ -183,6 +183,26 @@ describe("client payments in Expected", () => {
     expect(receiveExpected).not.toHaveBeenCalled();
   });
 
+  it("opens the form, filled in, for a paid invoice: its amount may have changed", async () => {
+    const name = "Ama · INV-2026-0007";
+    await openExpected([
+      entry({
+        id: "cp-invoice-i1",
+        source: name,
+        linkKey: "invoice:i1",
+        link: { type: "invoice", invoiceId: "i1", invoiceNumber: "INV-2026-0007" },
+        depositFundId: "rent",
+        sitePaidOn: "2026-12-02",
+      }),
+    ]);
+    await userEvent.click(
+      within(row(name)).getByRole("button", { name: `Paid. Confirm received: ${name}` }),
+    );
+    expect(receiveExpected).not.toHaveBeenCalled();
+    const form = screen.getByRole("form", { name: `Mark ${name} as received` });
+    expect(within(form).getByLabelText(/^Amount that arrived/)).toHaveValue("8000");
+  });
+
   it("opens the receive form, dated, for a paid entry with no fund", async () => {
     await openExpected([entry({ sitePaidOn: "2026-12-02" })]);
     await userEvent.click(

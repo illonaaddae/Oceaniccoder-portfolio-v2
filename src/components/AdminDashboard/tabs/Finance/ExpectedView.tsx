@@ -318,11 +318,14 @@ function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceStat
         (e) => e.status === "expected" && e.linkKey && e.id.startsWith("cp-"),
       );
   const paidOnSite = item.status === "expected" && Boolean(item.sitePaidOn);
-  // One tap records it only when nothing is in doubt: a cedi payment whose
-  // amount is still what the site says is owed, with a fund to go to. A USD
-  // payment, or an amount she changed, opens the form for what arrived.
+  // One tap records it only when nothing is in doubt: a cedi quote stage whose
+  // amount is still what the site says, with a fund to go to. An invoice, a
+  // USD payment, or an amount she changed opens the form for what arrived.
   const oneTap =
     paidOnSite &&
+    // A quote stage's amount is fixed once accepted; an invoice's can be
+    // revised between checks, so she confirms what arrived.
+    item.link?.type === "stage" &&
     item.currency !== "USD" &&
     item.amountMinor > 0 &&
     !item.amountSetByOwner &&

@@ -234,3 +234,7 @@ These would make it a failure even if it worked:
   says, pointed at a fund. A USD payment, or an amount she changed, opens the form for what
   arrived.
 - **A stage paid before it fell due** counts toward rent from its paid date.
+- **One tap is for quote stages only.** An invoice can be revised between checks, so a paid
+  invoice opens the receive form with its amount and date filled in, and she confirms what
+  arrived. An entry cancelled because its invoice was archived comes back when the invoice is
+  restored; one she cancelled herself stays cancelled.

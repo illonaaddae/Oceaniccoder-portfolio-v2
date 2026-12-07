@@ -367,13 +367,12 @@ function clientSyncWrites(docs, payments, now) {
       );
       continue;
     }
-    // Cancelled by an archive the site has since undone: expected again.
-    if (entry.status === "cancelled" && entry.cancelledBySite && !p.cancelled && !p.paidOn) {
-      replace.push(touch(entry, { status: "expected", cancelledBySite: false }, now));
-      continue;
-    }
-    if (entry.status !== "expected") continue;
     const changes = {};
+    // Cancelled by an archive the site has since undone: expected again, and
+    // brought up to date below like any other entry.
+    if (entry.status === "cancelled" && entry.cancelledBySite && !p.cancelled && !p.paidOn)
+      Object.assign(changes, { status: "expected", cancelledBySite: false });
+    else if (entry.status !== "expected") continue;
     if ((entry.sitePaidOn || "") !== p.paidOn) changes.sitePaidOn = p.paidOn;
     if (!entry.expectedDate && p.dueOn) changes.expectedDate = p.dueOn;
     // A revised or part-paid invoice: follow what is still owed, while unpaid.
