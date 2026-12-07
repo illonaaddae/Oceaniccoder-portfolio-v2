@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import type { ExpectedIncome } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
 import { today } from "@/utils/finance/ledger";
-import { suggestClientSplit } from "@/utils/finance/plan";
+import { cedisFor, suggestClientSplit } from "@/utils/finance/plan";
 import { useConfirm } from "../../ConfirmContext";
 import { INCOME_CATEGORIES } from "./TransactionsView";
 import type { FinanceState } from "./useFinance";
@@ -22,6 +22,7 @@ import {
   strong,
   useFocusAfterRender,
   useFocusFirstField,
+  usd,
 } from "./ui";
 
 /** "Q-2026-0003" or "INV-2026-0007" for an entry brought in from the site. */
@@ -30,11 +31,16 @@ function linkLabel(item: ExpectedIncome) {
   return item.link.type === "stage" ? item.link.quoteNumber : item.link.invoiceNumber;
 }
 
-const usd = (cents: number) =>
-  `US$ ${(cents / 100).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
 /** A USD client payment still waiting for its amount in cedis. */
 const needsCedis = (item: ExpectedIncome) => item.currency === "USD" && !item.amountMinor;
+
+/** "7 Dec" for a "2026-12-07" day. */
+const shortDay = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
 
 function fundChoices(state: FinanceState) {
   return [
@@ -420,6 +426,7 @@ function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceStat
         (e) => e.status === "expected" && e.linkKey && e.id.startsWith("cp-"),
       );
   const paidOnSite = item.status === "expected" && Boolean(item.sitePaidOn);
+  const converted = cedisFor(item, state.data.rates);
   // One tap records it only when nothing is in doubt: a cedi quote stage whose
   // amount is still what the site says, with a fund to go to. An invoice, a
   // USD payment, or an amount she changed opens the form for what arrived.
@@ -562,7 +569,9 @@ function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceStat
       </p>
       {item.status === "expected" && needsCedis(item) && (
         <p className="text-xs" style={muted}>
-          Add the cedi amount to count it.
+          {converted.convertedAt
+            ? `Counted as ≈ ${cedis(converted.amountMinor)} at ${shortDay(converted.convertedAt.day)}'s rate (GH₵ ${converted.convertedAt.rate} per US$). Enter the cedis that arrive.`
+            : "Add the cedi amount to count it."}
         </p>
       )}
       {paidOnSite && (
@@ -675,7 +684,10 @@ export function ExpectedView({ state }: { state: FinanceState }) {
   );
   const pending = all.filter((e) => e.status === "expected");
   const done = all.filter((e) => e.status !== "expected");
-  const pendingTotal = pending.reduce((acc, e) => acc + e.amountMinor, 0);
+  const pendingTotal = pending.reduce(
+    (acc, e) => acc + cedisFor(e, state.data.rates).amountMinor,
+    0,
+  );
 
   return (
     <div className="space-y-4">

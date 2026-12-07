@@ -2,7 +2,7 @@
 // (rent top-up, transport, upkeep, savings, then the two investment pots),
 // and whether rent is on track for its renewal. Pure functions over the
 // ledger, worked out on every render like the rest of the Finance tab.
-import type { ExpectedIncome, FinanceData, Profile, Txn } from "@/types/finance";
+import type { ExpectedIncome, FinanceData, Profile, Rate, Txn } from "@/types/finance";
 import { addMonths, fundBalances, monthOf } from "./ledger";
 
 /** Months with spending that the averages use, and the fewest that replace the starting figures. */
@@ -145,6 +145,25 @@ const ceilCedi = (minor: number) => Math.ceil(minor / 100) * 100;
 
 const sumOf = (items: { amountMinor: number }[]) => items.reduce((a, e) => a + e.amountMinor, 0);
 
+/**
+ * What an expected entry counts as, in pesewas. A USD client payment with no
+ * cedis entered yet counts at the latest kept day's rate, rounded down to the
+ * pesewa, and says which rate; with no rate kept it counts nothing.
+ */
+export function cedisFor(
+  entry: ExpectedIncome,
+  rates: Rate[] | undefined,
+): { amountMinor: number; convertedAt?: { rate: number; day: string } } {
+  if (entry.currency !== "USD" || entry.amountMinor > 0 || !entry.foreignMinor)
+    return { amountMinor: entry.amountMinor };
+  const latest = rates?.length ? rates[rates.length - 1] : null;
+  if (!latest) return { amountMinor: 0 };
+  return {
+    amountMinor: Math.floor(entry.foreignMinor * latest.usd),
+    convertedAt: { rate: latest.usd, day: latest.day },
+  };
+}
+
 /** Whether rent will be covered by its renewal, and what each payday must add. Null without a rent fund. */
 export function rentStatus(data: FinanceData, profile: Profile, today: string): RentStatus | null {
   const fund = data.funds.find((f) => f.id === profile.rentFundId);
@@ -171,10 +190,15 @@ export function rentStatus(data: FinanceData, profile: Profile, today: string): 
       needsSetup: true,
     };
 
-  const counted = data.expected.filter(
+  // USD payments still waiting for their cedis count at the day's rate.
+  const priced = data.expected.map((e) => ({
+    ...e,
+    amountMinor: cedisFor(e, data.rates).amountMinor,
+  }));
+  const counted = priced.filter(
     (e) =>
       e.status === "expected" &&
-      // A USD payment still waiting for its cedis counts nothing yet.
+      // A USD payment with neither cedis nor a kept rate counts nothing yet.
       e.amountMinor > 0 &&
       e.depositFundId === fund.id &&
       // A stage paid on the site before it fell due has only its paid date.

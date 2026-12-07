@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import type { Fund, FundGroup } from "@/types/finance";
+import type { ExpectedIncome, Fund, FundGroup, Rate } from "@/types/finance";
+import { cedisFor } from "@/utils/finance/plan";
 import {
   activeBudget,
   contributedInto,
@@ -13,7 +14,14 @@ import {
 } from "@/utils/finance/ledger";
 import { progress, projectedMonth, shortfallByDate } from "@/utils/finance/projection";
 import type { FinanceState } from "./useFinance";
-import { Card, ProgressBar, Stat, cedis, monthLabel, muted, strong } from "./ui";
+import { Card, ProgressBar, Stat, cedis, monthLabel, muted, strong, usd } from "./ui";
+
+/** A pending entry's amount: a USD one waiting for its cedis shows dollars, ≈ cedis at the day's rate. */
+function pendingAmount(e: ExpectedIncome, rates: Rate[] | undefined) {
+  if (e.currency !== "USD" || e.amountMinor) return cedis(e.amountMinor);
+  const c = cedisFor(e, rates);
+  return `${usd(e.foreignMinor ?? 0)}${c.convertedAt ? ` ≈ ${cedis(c.amountMinor)}` : ""}`;
+}
 
 function FundLine({
   fund,
@@ -270,7 +278,7 @@ export function OverviewView({ state }: { state: FinanceState }) {
                     {e.expectedDate && <span style={muted}> · {e.expectedDate}</span>}
                   </span>
                   <span className="tabular-nums" style={muted}>
-                    {cedis(e.amountMinor)}
+                    {pendingAmount(e, state.data.rates)}
                   </span>
                 </li>
               ))}
