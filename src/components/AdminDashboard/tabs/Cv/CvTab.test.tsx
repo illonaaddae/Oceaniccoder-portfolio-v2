@@ -1640,7 +1640,8 @@ describe("CvTab publish", () => {
     await userEvent.click(button);
     await confirmWith("Publish");
     expect(await screen.findByRole("alert")).toHaveTextContent("nothing to put on the CV yet");
-    expect(button).toHaveFocus();
+    // The closing dialog hands focus back; wait for it rather than race it.
+    await waitFor(() => expect(button).toHaveFocus());
     expect(button).not.toHaveAttribute("aria-disabled");
   });
 
