@@ -3,7 +3,10 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { FinanceData } from "@/types/finance";
 
 const list = vi.fn();
-vi.mock("@/services/api/finance", () => ({ financeApi: { list: () => list() } }));
+const sync = vi.fn();
+vi.mock("@/services/api/finance", () => ({
+  financeApi: { list: () => list(), syncClientPayments: () => sync() },
+}));
 
 const { useFinance } = await import("./useFinance");
 
@@ -33,7 +36,10 @@ function deferred<T>() {
 }
 
 describe("useFinance", () => {
-  beforeEach(() => list.mockReset());
+  beforeEach(() => {
+    list.mockReset();
+    sync.mockReset().mockResolvedValue({ created: 0, updated: 0 });
+  });
 
   it("stamps the time only on a successful load and marks a failed reload stale", async () => {
     list.mockRejectedValueOnce(new Error("Sign in again."));
@@ -163,5 +169,54 @@ describe("useFinance", () => {
       await first;
     });
     expect(result.current.data.budgets).toHaveLength(2);
+  });
+
+  it("syncs client payments after loading and reloads when something changed", async () => {
+    list.mockResolvedValueOnce(ledger(0)).mockResolvedValueOnce(ledger(2, '"v2"'));
+    sync.mockResolvedValueOnce({ created: 1, updated: 0 });
+    const { result } = renderHook(() => useFinance());
+    await waitFor(() => expect(result.current.data.budgets).toHaveLength(2));
+    expect(sync).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(result.current.clientSyncError).toBeNull();
+  });
+
+  it("doesn't reload when the sync changed nothing", async () => {
+    list.mockResolvedValue(ledger(0));
+    const { result } = renderHook(() => useFinance());
+    await waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the ledger when the sync fails, with a quiet notice, and tries again on refresh", async () => {
+    list.mockResolvedValue(ledger(1));
+    sync.mockRejectedValueOnce(new Error("Couldn't check your quotes"));
+    const { result } = renderHook(() => useFinance());
+    await waitFor(() =>
+      expect(result.current.clientSyncError).toBe(
+        "Couldn't check your quotes and invoices for client payments. Try Refresh.",
+      ),
+    );
+    expect(result.current.data.budgets).toHaveLength(1);
+    expect(result.current.error).toBeNull();
+    await act(() => result.current.refresh());
+    expect(sync).toHaveBeenCalledTimes(2);
+    expect(result.current.clientSyncError).toBeNull();
+  });
+
+  it("doesn't sync after a change, only on load and refresh", async () => {
+    list.mockResolvedValue(ledger(0));
+    const { result } = renderHook(() => useFinance());
+    await waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+    await act(() => result.current.mutate(async () => ({})));
+    expect(sync).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't sync when the load failed", async () => {
+    list.mockRejectedValue(new Error("Sign in again."));
+    const { result } = renderHook(() => useFinance());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(sync).not.toHaveBeenCalled();
   });
 });

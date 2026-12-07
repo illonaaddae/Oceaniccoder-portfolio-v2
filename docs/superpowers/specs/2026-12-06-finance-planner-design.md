@@ -200,3 +200,23 @@ These would make it a failure even if it worked:
 - **When the salary doesn't cover the lines,** savings shrinks first, then upkeep, then transport;
   rent is never cut, and the shortfall is shown.
 - **A fund used in Plan settings** can't be deleted (it can still be archived).
+
+## Decided while building PR 2 (for her review)
+
+- **Which client payments come in:** the unpaid stages of accepted quotes, and sent standalone
+  invoices (numbers not starting `Q-`). Stages already paid when this shipped are past income and
+  aren't imported.
+- **They come in by themselves** when Finance opens and on Refresh. If the site can't be read,
+  Finance still loads and says so quietly.
+- **Imported entries start pointed at no fund.** She points each one, for example West Africa
+  Wander at the Rent fund.
+- **Dates:** an imported stage counts from the day it became due; a later stage has no date until
+  it falls due. Sync never changes a date or amount she set.
+- **USD payments** show the dollar amount and count once she enters the cedis. Converting at the
+  day's rate comes with the rates in PR 3.
+- **Paid on the site:** the entry says so and shows **Paid. Confirm received**. In cedis and
+  pointed at a fund, that is one tap; otherwise it opens the receive form, dated. Until she
+  confirms it still counts, and it is never shown as late.
+- **A cancelled quote** cancels its imported entries that haven't arrived.
+- **Same as…** links an entry she typed by hand to the imported one. Hers keeps its fund, date and
+  note, takes the quote's amount (hers, for a USD payment), and the imported entry goes.

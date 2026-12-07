@@ -34,7 +34,7 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
   const [view, setView] = useState<View>("plan");
 
   async function refresh() {
-    if (await state.reload()) state.announce(`Updated ${timeOf(new Date())}`);
+    if (await state.refresh()) state.announce(`Updated ${timeOf(new Date())}`);
   }
 
   return (
@@ -69,6 +69,12 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
           <div className="mb-4">
             <ErrorBanner message={state.error} onDismiss={state.clearError} />
           </div>
+        )}
+        {/* Read out through the status region above when it appears. */}
+        {state.clientSyncError && (
+          <p className="mb-4 text-sm" style={muted}>
+            {state.clientSyncError}
+          </p>
         )}
         {!state.loaded ? (
           <p className="text-sm" style={muted} role="status">

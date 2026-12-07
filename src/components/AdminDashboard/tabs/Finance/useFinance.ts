@@ -80,9 +80,32 @@ export function useFinance() {
     pending.next.find((el) => el?.isConnected)?.focus();
   });
 
+  // Client payments from the site's quotes and invoices come into Expected
+  // when the tab opens and on Refresh, not after every change. A failed check
+  // leaves the ledger as it is and says so quietly.
+  const [clientSyncError, setClientSyncError] = useState<string | null>(null);
+  const syncClientPayments = useCallback(async () => {
+    try {
+      const { created, updated } = await financeApi.syncClientPayments();
+      setClientSyncError(null);
+      if (created + updated > 0) await reload();
+    } catch {
+      const message = "Couldn't check your quotes and invoices for client payments. Try Refresh.";
+      setClientSyncError(message);
+      announce(message);
+    }
+  }, [reload, announce]);
+
+  /** Loads the ledger, then brings in new client payments. Resolves as reload does. */
+  const refresh = useCallback(async (): Promise<boolean> => {
+    const loadedOk = await reload();
+    if (loadedOk) await syncClientPayments();
+    return loadedOk;
+  }, [reload, syncClientPayments]);
+
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    void refresh();
+  }, [refresh]);
 
   /**
    * Runs a change, then reloads. `change` gets the version of the ledger on
@@ -182,6 +205,8 @@ export function useFinance() {
     announce,
     clearError: () => setError(null),
     reload,
+    refresh,
+    clientSyncError,
     mutate,
     balances,
     cash,
