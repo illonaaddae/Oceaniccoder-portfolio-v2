@@ -219,6 +219,38 @@ describe("rentStatus", () => {
     expect(status?.late.map((e) => e.id)).toEqual(["wa"]);
   });
 
+  it("money paid on the site but not yet confirmed is not late", () => {
+    const d = data({ expected: [expected({ sitePaidOn: "2026-12-19" })] });
+    const status = rentStatus(d, profile(), "2026-12-21");
+    expect(status?.late).toEqual([]);
+    expect(status).toMatchObject({
+      countedExpectedMinor: 800000,
+      perPaydayWithoutLateMinor: 140000,
+    });
+  });
+
+  it("a USD entry with no cedi amount counts nothing", () => {
+    const d = data({
+      expected: [expected({ currency: "USD", foreignMinor: 50000, amountMinor: 0 })],
+    });
+    expect(rentStatus(d, profile(), "2026-12-06")?.countedExpectedMinor).toBe(0);
+  });
+
+  it("an imported entry pointed at no fund doesn't count beside her own", () => {
+    const d = data({
+      expected: [
+        expected(),
+        expected({
+          id: "cp-stage-q1-balance",
+          depositFundId: "",
+          linkKey: "stage:q1:balance",
+          expectedDate: "2026-11-29",
+        }),
+      ],
+    });
+    expect(rentStatus(d, profile(), "2026-12-06")?.countedExpectedMinor).toBe(800000);
+  });
+
   it("ignores expected money that is undated, due after renewal, received, or for another fund", () => {
     const d = data({
       expected: [

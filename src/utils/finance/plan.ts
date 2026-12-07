@@ -178,7 +178,8 @@ export function rentStatus(data: FinanceData, profile: Profile, today: string): 
       e.expectedDate !== "" &&
       e.expectedDate <= renewsOn,
   );
-  const late = counted.filter((e) => e.expectedDate < today);
+  // Paid on the site and waiting for her to confirm it arrived: not late.
+  const late = counted.filter((e) => e.expectedDate < today && !e.sitePaidOn);
   const countedExpectedMinor = sumOf(counted);
   const stillNeededMinor = Math.max(0, fund.targetMinor - balanceMinor - countedExpectedMinor);
   const withoutLate = Math.max(

@@ -77,7 +77,24 @@ export interface ExpectedIncome extends Stamped {
   /** What actually arrived, which can differ from `amountMinor`. */
   receivedMinor?: number | null;
   receivedTxnIds: string[];
+  /**
+   * Set on a client payment brought in from the site's quotes and invoices:
+   * `stage:<quoteId>:<stageId>` or `invoice:<invoiceId>`; "" or absent on an
+   * entry typed by hand. The server owns these link fields.
+   */
+  linkKey?: string;
+  link?: ExpectedLink | null;
+  /** The client payment's currency. A USD one counts once she enters the cedis. */
+  currency?: "GHS" | "USD";
+  /** A USD payment's amount in cents; null otherwise. */
+  foreignMinor?: number | null;
+  /** The day the site recorded the client's payment, waiting for her to confirm; "" if not. */
+  sitePaidOn?: string;
 }
+
+export type ExpectedLink =
+  | { type: "stage"; quoteId: string; stageId: string; quoteNumber: string }
+  | { type: "invoice"; invoiceId: string; invoiceNumber: string };
 
 export interface SalaryEntry {
   /** First month this take-home salary applies to, "YYYY-MM". */

@@ -81,6 +81,15 @@ export const financeApi = {
     call<{ profile: Profile; funds: Fund[] }>("saveProfile", { ...profile, version }),
   savePlanMonth: (plan: PlanMonthInput, version: Version) =>
     call<{ plan: PlanMonth }>("savePlanMonth", { ...plan, version }),
+  /** Brings new client payments from the site's quotes and invoices into Expected. */
+  syncClientPayments: () =>
+    call<{ created: number; updated: number }>("syncClientPayments", { version: null }),
+  linkExpected: (id: string, importedId: string, version: Version) =>
+    call<{ expected: ExpectedIncome; deleted: string }>("linkExpected", {
+      id,
+      importedId,
+      version,
+    }),
   unreceiveExpected: (id: string, version: Version) =>
     call<{ expected: ExpectedIncome }>("unreceiveExpected", { id, version }),
 };
