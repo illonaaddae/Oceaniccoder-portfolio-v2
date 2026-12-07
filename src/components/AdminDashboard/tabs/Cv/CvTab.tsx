@@ -37,8 +37,10 @@ export default function CvTab({ theme }: { theme: "light" | "dark" }) {
   const importing = importState === "open" || (importState === "auto" && unnamed);
   // Once shown, the import stays until the owner ends it, even if a reload
   // brings a name in from another tab.
+  // Only from "auto": on a busy device "Fill it in myself" can be clicked
+  // before this runs, and that "done" must not be turned back into "open".
   useEffect(() => {
-    if (importState === "auto" && unnamed) setImportState("open");
+    if (importState === "auto" && unnamed) setImportState((now) => (now === "auto" ? "open" : now));
   }, [importState, unnamed]);
   const importStateNow = useRef(importState);
   importStateNow.current = importState;
