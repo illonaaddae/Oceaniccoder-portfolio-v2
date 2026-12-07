@@ -275,4 +275,4 @@ function createCosmosQuoteRepo(db, { locks } = {}) {
 // paymentIdFor lives in shared/tokens.js. It is re-exported here because
 // the cutover tooling (scripts/lib/reconcile.mjs and its tests, on another
 // branch) imports it from this file.
-module.exports = { createCosmosQuoteRepo, paymentIdFor };
+module.exports = { createCosmosQuoteRepo, paymentIdFor, toQuote };
