@@ -13,6 +13,7 @@ import {
   wealthStreak,
 } from "@/utils/finance/ledger";
 import { progress, projectedMonth, shortfallByDate } from "@/utils/finance/projection";
+import { RatesCard } from "./RatesCard";
 import type { FinanceState } from "./useFinance";
 import { Card, ProgressBar, Stat, cedis, monthLabel, muted, strong, usd } from "./ui";
 
@@ -285,6 +286,7 @@ export function OverviewView({ state }: { state: FinanceState }) {
             </ul>
           )}
         </Card>
+        <RatesCard rates={state.data.rates ?? []} />
       </div>
     </div>
   );
