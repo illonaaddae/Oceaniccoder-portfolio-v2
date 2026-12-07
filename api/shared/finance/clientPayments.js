@@ -51,32 +51,51 @@ function fromQuote(quote, payments, nowMs) {
   );
 }
 
+/** A payment row's amount in minor units (rows from Appwrite hold major `amount`). */
+function rowMinor(p) {
+  return Number.isInteger(p.amountMinor) ? p.amountMinor : Math.round(Number(p.amount || 0) * 100);
+}
+
+/**
+ * A standalone invoice, by the same rules as the Invoices view's balance: an
+ * invoice with no currency is in cedis; what is left is the total less its
+ * successful payments in its currency; it is paid when marked paid or when
+ * those payments cover it, on the day of the latest one. An archived invoice
+ * not yet paid is flagged cancelled, so its Finance entry stops counting.
+ */
 function fromInvoice(invoice, payments, now) {
   if (invoice.status !== "sent" && invoice.status !== "paid") return null;
-  if (invoice.archivedAt) return null;
   if (typeof invoice.invoiceNumber !== "string" || invoice.invoiceNumber.startsWith("Q-"))
     return null;
-  if (!CURRENCIES.has(invoice.currency)) return null;
-  const amountMinor = Math.round(Number(invoice.total) * 100);
-  if (!Number.isFinite(amountMinor) || amountMinor <= 0) return null;
-  let paidOn = "";
-  if (invoice.status === "paid") {
-    // Invoice payment rows carry the invoice number but no kind.
-    const row = payments.find(
-      (p) => p.status === "success" && p.invoiceNumber === invoice.invoiceNumber && dayOf(p.paidAt),
-    );
-    // Paid is paid: with no date to read, today stands in rather than "".
-    paidOn = (row && dayOf(row.paidAt)) || dayOf(invoice.updatedAt) || dayOf(now.toISOString());
-  }
+  const currency = invoice.currency || "GHS";
+  if (!CURRENCIES.has(currency)) return null;
+  const totalMinor = Math.round(Number(invoice.total) * 100);
+  if (!Number.isFinite(totalMinor) || totalMinor <= 0) return null;
+  // Invoice payment rows carry the invoice number but no kind.
+  const rows = payments.filter(
+    (p) =>
+      p.status === "success" &&
+      p.invoiceNumber === invoice.invoiceNumber &&
+      (p.currency || "GHS") === currency,
+  );
+  const paidMinor = rows.reduce((sum, p) => sum + rowMinor(p), 0);
+  const lastPaidOn = rows
+    .map((p) => dayOf(p.paidAt))
+    .filter(Boolean)
+    .sort()
+    .at(-1);
+  const paid = invoice.status === "paid" || paidMinor >= totalMinor;
+  // Paid is paid: with no date to read, today stands in rather than "".
+  const paidOn = paid ? lastPaidOn || dayOf(invoice.updatedAt) || dayOf(now.toISOString()) : "";
   return {
     linkKey: `invoice:${invoice.id}`,
     link: { type: "invoice", invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber },
     source: `${invoice.clientName} · ${invoice.invoiceNumber}`,
-    currency: invoice.currency,
-    amountMinor,
+    currency,
+    amountMinor: paid ? totalMinor : totalMinor - paidMinor,
     dueOn: dayOf(invoice.dueDate),
     paidOn,
-    cancelled: false,
+    cancelled: !paid && Boolean(invoice.archivedAt),
   };
 }
 

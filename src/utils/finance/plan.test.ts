@@ -229,6 +229,11 @@ describe("rentStatus", () => {
     });
   });
 
+  it("a stage paid on the site before it was due counts toward rent", () => {
+    const d = data({ expected: [expected({ expectedDate: "", sitePaidOn: "2026-12-02" })] });
+    expect(rentStatus(d, profile(), "2026-12-06")?.countedExpectedMinor).toBe(800000);
+  });
+
   it("a USD entry with no cedi amount counts nothing", () => {
     const d = data({
       expected: [expected({ currency: "USD", foreignMinor: 50000, amountMinor: 0 })],

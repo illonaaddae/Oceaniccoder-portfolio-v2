@@ -1273,6 +1273,60 @@ describe("client payments", () => {
     expect(res.status).toBe(409);
   });
 
+  function inv(fields = {}) {
+    return {
+      id: "i1",
+      invoiceNumber: "INV-2026-0007",
+      clientName: "Ama",
+      status: "sent",
+      currency: "GHS",
+      total: 1000,
+      dueDate: "2026-12-20",
+      updatedAt: "2026-12-01T00:00:00Z",
+      ...fields,
+    };
+  }
+
+  it("keeps an imported invoice's amount in step with the site until she changes it", async () => {
+    const { repo, site, sync, call } = syncSetup({ quotes: [], payments: [], invoices: [inv()] });
+    await sync();
+    site.invoices = [inv({ total: 800 })];
+    await sync();
+    let entry = (await entries(repo))[0];
+    expect(entry).toMatchObject({ amountMinor: 80_000, siteAmountMinor: 80_000 });
+    await call({
+      action: "saveExpected",
+      id: entry.id,
+      source: entry.source,
+      amountMinor: 90_000,
+      expectedDate: entry.expectedDate,
+      note: "",
+      depositFundId: "",
+    });
+    site.invoices = [inv({ total: 700 })];
+    await sync();
+    entry = (await entries(repo))[0];
+    expect(entry).toMatchObject({ amountMinor: 90_000, siteAmountMinor: 70_000 });
+  });
+
+  it("cancels an imported invoice once it is archived", async () => {
+    const { repo, site, sync } = syncSetup({ quotes: [], payments: [], invoices: [inv()] });
+    await sync();
+    site.invoices = [inv({ archivedAt: "2026-12-05T00:00:00Z" })];
+    await sync();
+    expect((await entries(repo))[0].status).toBe("cancelled");
+  });
+
+  it("doesn't import an invoice archived before it was ever brought in", async () => {
+    const { repo, sync } = syncSetup({
+      quotes: [],
+      payments: [],
+      invoices: [inv({ archivedAt: "2026-12-05T00:00:00Z" })],
+    });
+    await sync();
+    expect(await entries(repo)).toEqual([]);
+  });
+
   it("keeps the link and the site payment after a receive is undone", async () => {
     const { repo, site, sync, call } = syncSetup();
     await sync();

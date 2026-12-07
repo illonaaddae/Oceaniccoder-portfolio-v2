@@ -90,6 +90,11 @@ export interface ExpectedIncome extends Stamped {
   foreignMinor?: number | null;
   /** The day the site recorded the client's payment, waiting for her to confirm; "" if not. */
   sitePaidOn?: string;
+  /**
+   * What the site says is still owed, in cedis (null for USD). The amount
+   * follows it until she changes the amount herself.
+   */
+  siteAmountMinor?: number | null;
 }
 
 export type ExpectedLink =

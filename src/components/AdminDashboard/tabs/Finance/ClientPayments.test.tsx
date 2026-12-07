@@ -62,6 +62,7 @@ function entry(fields: Partial<ExpectedIncome> = {}): ExpectedIncome {
     currency: "GHS",
     foreignMinor: null,
     sitePaidOn: "",
+    siteAmountMinor: 800000,
     ...fields,
   };
 }
@@ -141,6 +142,35 @@ describe("client payments in Expected", () => {
       '"v1"',
     );
     expect(await screen.findByText(`Recorded ${SOURCE} as received`)).toBeInTheDocument();
+  });
+
+  it("never confirms a USD entry in one tap, even with its cedis entered", async () => {
+    await openExpected([
+      entry({
+        currency: "USD",
+        foreignMinor: 50000,
+        amountMinor: 650000,
+        siteAmountMinor: null,
+        depositFundId: "rent",
+        sitePaidOn: "2026-12-02",
+      }),
+    ]);
+    await userEvent.click(
+      within(row(SOURCE)).getByRole("button", { name: `Paid. Confirm received: ${SOURCE}` }),
+    );
+    expect(receiveExpected).not.toHaveBeenCalled();
+    expect(screen.getByRole("form", { name: `Mark ${SOURCE} as received` })).toBeInTheDocument();
+  });
+
+  it("asks for the amount when hers differs from what the site says", async () => {
+    await openExpected([
+      entry({ amountMinor: 900000, depositFundId: "rent", sitePaidOn: "2026-12-02" }),
+    ]);
+    await userEvent.click(
+      within(row(SOURCE)).getByRole("button", { name: `Paid. Confirm received: ${SOURCE}` }),
+    );
+    expect(receiveExpected).not.toHaveBeenCalled();
+    expect(screen.getByRole("form", { name: `Mark ${SOURCE} as received` })).toBeInTheDocument();
   });
 
   it("opens the receive form, dated, for a paid entry with no fund", async () => {

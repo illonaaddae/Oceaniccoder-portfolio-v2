@@ -318,9 +318,15 @@ function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceStat
         (e) => e.status === "expected" && e.linkKey && e.id.startsWith("cp-"),
       );
   const paidOnSite = item.status === "expected" && Boolean(item.sitePaidOn);
-  // One tap records it: the amount is known in cedis and it has a fund to go to.
+  // One tap records it only when nothing is in doubt: a cedi payment whose
+  // amount is still what the site says is owed, with a fund to go to. A USD
+  // payment, or an amount she changed, opens the form for what arrived.
   const oneTap =
-    paidOnSite && !needsCedis(item) && state.selectableFundId(item.depositFundId) !== "";
+    paidOnSite &&
+    item.currency !== "USD" &&
+    item.amountMinor > 0 &&
+    item.amountMinor === item.siteAmountMinor &&
+    state.selectableFundId(item.depositFundId) !== "";
   const fundName = state.data.funds.find((f) => f.id === item.depositFundId)?.name;
   const confirm = useConfirm();
   // A change is running; its buttons stay disabled so it can't be sent twice.

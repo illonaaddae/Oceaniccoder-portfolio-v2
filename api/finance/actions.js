@@ -24,7 +24,14 @@ const { readForWrite: readVersioned, STALE, CONFLICT } = require("../shared/pers
 const { clientPaymentsFrom, entryIdFor } = require("../shared/finance/clientPayments");
 
 /** Fields that only sync and linking set; an entry the owner typed has these. */
-const UNLINKED = { linkKey: "", link: null, currency: "GHS", foreignMinor: null, sitePaidOn: "" };
+const UNLINKED = {
+  linkKey: "",
+  link: null,
+  currency: "GHS",
+  foreignMinor: null,
+  sitePaidOn: "",
+  siteAmountMinor: null,
+};
 
 function byKind(docs) {
   const out = { funds: [], txns: [], budgets: [], expected: [], profile: null, plans: [] };
@@ -344,6 +351,9 @@ function clientSyncWrites(docs, payments, now) {
             currency: p.currency,
             foreignMinor: usd ? p.amountMinor : null,
             sitePaidOn: "",
+            // What the site says is owed, in cedis; the amount follows it
+            // until she changes the amount herself.
+            siteAmountMinor: usd ? null : p.amountMinor,
           },
           now,
         ),
@@ -354,6 +364,15 @@ function clientSyncWrites(docs, payments, now) {
     const changes = {};
     if ((entry.sitePaidOn || "") !== p.paidOn) changes.sitePaidOn = p.paidOn;
     if (!entry.expectedDate && p.dueOn) changes.expectedDate = p.dueOn;
+    // A revised or part-paid invoice: follow what is still owed, while unpaid.
+    if (!p.paidOn) {
+      if (p.currency === "USD") {
+        if (entry.foreignMinor !== p.amountMinor) changes.foreignMinor = p.amountMinor;
+      } else if ((entry.siteAmountMinor ?? null) !== p.amountMinor) {
+        changes.siteAmountMinor = p.amountMinor;
+        if (entry.amountMinor === entry.siteAmountMinor) changes.amountMinor = p.amountMinor;
+      }
+    }
     if (p.cancelled && !p.paidOn) changes.status = "cancelled";
     if (Object.keys(changes).length) replace.push(touch(entry, changes, now));
   }
@@ -418,6 +437,7 @@ async function linkExpected(repo, input, now) {
       link: imported.link,
       currency: imported.currency,
       foreignMinor: imported.foreignMinor ?? null,
+      siteAmountMinor: imported.siteAmountMinor ?? null,
       sitePaidOn: imported.sitePaidOn || "",
       amountMinor: usd ? hers.amountMinor : imported.amountMinor,
       expectedDate: hers.expectedDate || imported.expectedDate,

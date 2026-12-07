@@ -195,14 +195,78 @@ describe("clientPaymentsFrom: invoices", () => {
     expect(items[0].paidOn).toBe("2026-12-07");
   });
 
-  it("skips quote-stage invoices, drafts and archived invoices", () => {
+  it("skips quote-stage invoices, drafts and other currencies", () => {
     const invoices = [
       invoice({ id: "i2", invoiceNumber: "Q-2026-0003-INV-2" }),
       invoice({ id: "i3", status: "draft" }),
-      invoice({ id: "i4", archivedAt: "2026-12-01T00:00:00Z" }),
       invoice({ id: "i5", currency: "EUR" }),
     ];
     expect(clientPaymentsFrom({ quotes: [], payments: [], invoices }, NOW)).toEqual([]);
+  });
+
+  it("flags an archived unpaid invoice as cancelled", () => {
+    const items = clientPaymentsFrom(
+      { quotes: [], payments: [], invoices: [invoice({ archivedAt: "2026-12-01T00:00:00Z" })] },
+      NOW,
+    );
+    expect(items[0]).toMatchObject({ linkKey: "invoice:i1", cancelled: true, paidOn: "" });
+  });
+
+  it("treats an invoice with no currency as cedis", () => {
+    const items = clientPaymentsFrom(
+      { quotes: [], payments: [], invoices: [invoice({ currency: undefined })] },
+      NOW,
+    );
+    expect(items[0]).toMatchObject({ currency: "GHS", amountMinor: 150_050 });
+  });
+
+  const row = (id, amount, paidAt, fields = {}) => ({
+    id,
+    status: "success",
+    invoiceNumber: "INV-2026-0007",
+    currency: "GHS",
+    amount,
+    paidAt,
+    ...fields,
+  });
+
+  it("brings in only what is left on a part-paid invoice", () => {
+    const items = clientPaymentsFrom(
+      {
+        quotes: [],
+        payments: [
+          row("p1", 500, "2026-11-20T10:00:00Z"),
+          // Another currency or another invoice doesn't count toward this one.
+          row("p2", 100, "2026-11-21T10:00:00Z", { currency: "USD" }),
+          row("p3", 100, "2026-11-21T10:00:00Z", { invoiceNumber: "INV-2026-0008" }),
+        ],
+        invoices: [invoice()],
+      },
+      NOW,
+    );
+    expect(items[0]).toMatchObject({ amountMinor: 100_050, paidOn: "" });
+  });
+
+  it("dates a paid invoice from the payment that settled it", () => {
+    const payments = [
+      row("p2", 1000.5, "2026-12-15T10:00:00Z"),
+      row("p1", 500, "2026-11-20T10:00:00Z"),
+    ];
+    for (const order of [payments, [...payments].reverse()]) {
+      const items = clientPaymentsFrom(
+        { quotes: [], payments: order, invoices: [invoice({ status: "paid" })] },
+        NOW,
+      );
+      expect(items[0].paidOn).toBe("2026-12-15");
+    }
+  });
+
+  it("reads a sent invoice its payments have covered as paid", () => {
+    const items = clientPaymentsFrom(
+      { quotes: [], payments: [row("p1", 1500.5, "2026-12-03T10:00:00Z")], invoices: [invoice()] },
+      NOW,
+    );
+    expect(items[0].paidOn).toBe("2026-12-03");
   });
 
   it("takes a date-time due date as its date, and none as no date", () => {

@@ -224,3 +224,13 @@ These would make it a failure even if it worked:
   due date back; if she sets an entry from a cancelled quote back to expected, the next sync
   cancels it again. Each happens once. Only entries sync brought in can be removed by **Same
   as…**, so one she typed and linked earlier is never deleted by a later link.
+- **Invoices follow the Invoices view's balance:** an imported invoice expects what is still owed
+  (its total less successful payments in its currency; no currency means cedis). While it is
+  unpaid, its amount follows a revised total or a part payment, unless she changed the amount
+  herself. A paid invoice is dated by the payment that settled it. Archiving an unpaid invoice
+  cancels its entry. A part payment that arrived earlier isn't recorded in Finance by itself; she
+  records it if she wants it in her ledger.
+- **One tap only when nothing is in doubt:** a cedi payment whose amount is still what the site
+  says, pointed at a fund. A USD payment, or an amount she changed, opens the form for what
+  arrived.
+- **A stage paid before it fell due** counts toward rent from its paid date.
