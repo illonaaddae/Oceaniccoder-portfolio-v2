@@ -27,6 +27,10 @@ describe("parseRates", () => {
       body({ GHS: "12", GBP: 0.8, EUR: 0.9 }),
       body({ GHS: 12, EUR: 0.9 }),
       body({ GHS: 12, GBP: 0.8, EUR: Infinity }),
+      // A wrong unit: cedis per unit far outside anything plausible.
+      body({ GHS: 0.0001, GBP: 0.8, EUR: 0.9 }),
+      body({ GHS: 12000, GBP: 0.8, EUR: 0.9 }),
+      body({ GHS: 12, GBP: 0.00001, EUR: 0.9 }),
       null,
       "nope",
     ])

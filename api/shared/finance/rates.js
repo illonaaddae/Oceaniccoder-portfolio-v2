@@ -9,7 +9,13 @@
 
 const RATES_URL = "https://open.er-api.com/v6/latest/USD";
 const SOURCE = "https://www.exchangerate-api.com";
-const TIMEOUT_MS = 8000;
+// A small static file: a source slower than this is treated as down.
+const TIMEOUT_MS = 4000;
+/** After a failed fetch, loads don't ask again for this long. */
+const COOLDOWN_MS = 15 * 60 * 1000;
+// Cedis per unit outside this is a wrong unit or a broken answer, not a rate.
+const MIN_PLAUSIBLE = 1;
+const MAX_PLAUSIBLE = 1000;
 /** The most kept days `list` returns: enough for the chart's 8 weeks and then some. */
 const KEPT_DAYS = 120;
 
@@ -23,7 +29,7 @@ function parseRates(body, day, now) {
     throw new Error("The rates answer wasn't usable.");
   const { GHS, GBP, EUR } = rates;
   if (![GHS, GBP, EUR].every(positive)) throw new Error("The rates answer is missing a rate.");
-  return {
+  const record = {
     id: `rate-${day}`,
     kind: "rate",
     day,
@@ -33,6 +39,9 @@ function parseRates(body, day, now) {
     source: SOURCE,
     fetchedAt: now.toISOString(),
   };
+  if (![record.usd, record.gbp, record.eur].every((n) => n >= MIN_PLAUSIBLE && n <= MAX_PLAUSIBLE))
+    throw new Error("The rates answer is out of any plausible range.");
+  return record;
 }
 
 /** The endpoint's JSON, or throws (bad status, no answer before the deadline). */
@@ -48,4 +57,4 @@ async function fetchRates({ fetch, timeoutMs = TIMEOUT_MS }) {
   }
 }
 
-module.exports = { parseRates, fetchRates, RATES_URL, SOURCE, KEPT_DAYS };
+module.exports = { parseRates, fetchRates, RATES_URL, SOURCE, KEPT_DAYS, COOLDOWN_MS };

@@ -37,5 +37,7 @@ module.exports = createHandler({
   clientPayments: () => (clientPayments ??= createCosmosClientPaymentsSource(getDatabase())),
   // The day's cedi rates (../shared/finance/rates.js).
   fetch: (...args) => fetch(...args),
+  // Per instance: after a failed rate fetch, loads skip it for a while.
+  rateCooldown: { until: 0 },
 });
 module.exports.createHandler = createHandler;

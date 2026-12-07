@@ -96,11 +96,19 @@ async function list(repo, _input, now = new Date(), deps = {}) {
   return { ...out, version };
 }
 
+/**
+ * Today's rate, fetched and kept, or null. After a failure this instance
+ * doesn't ask again for a while (`deps.rateCooldown`), so a source that is
+ * down doesn't slow every load and every save's reload.
+ */
 async function todaysRate(repo, deps, today, now) {
+  const cooldown = deps.rateCooldown;
+  if (cooldown && now.getTime() < cooldown.until) return null;
   let rate;
   try {
     rate = stamp(Rates.parseRates(await Rates.fetchRates(deps), today, now), now);
   } catch (err) {
+    if (cooldown) cooldown.until = now.getTime() + Rates.COOLDOWN_MS;
     deps.log?.warn?.(`finance.rates fetch failed: ${err.message}`);
     return null;
   }

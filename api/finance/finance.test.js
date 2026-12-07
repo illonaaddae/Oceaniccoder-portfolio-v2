@@ -7,7 +7,14 @@ const { createFakeFinanceRepo } = await import("../shared/finance/repo.js");
 const NOW = new Date("2026-11-05T09:00:00.000Z");
 
 /** `ticking` moves the clock on a second per request, so updatedAt differs per write. */
-function setup({ admin = true, docs = [], ticking = false, source = null, fetch } = {}) {
+function setup({
+  admin = true,
+  docs = [],
+  ticking = false,
+  source = null,
+  fetch,
+  rateCooldown = { until: 0 },
+} = {}) {
   const repo = createFakeFinanceRepo(docs);
   let requests = 0;
   const handler = createHandler({
@@ -17,6 +24,7 @@ function setup({ admin = true, docs = [], ticking = false, source = null, fetch 
     now: () => (ticking ? new Date(NOW.getTime() + 1000 * requests++) : NOW),
     clientPayments: () => source,
     fetch,
+    rateCooldown,
   });
   // Like a client that has just loaded: a write without its own `version`
   // carries the current one. Tests about stale screens pass theirs.
@@ -1675,6 +1683,22 @@ describe("the day's cedi rates", () => {
       expect(res.body.rates.map((r) => r.day)).toEqual(["2026-11-04"]);
       expect((await repo.read()).docs.filter((d) => d.kind === "rate")).toHaveLength(1);
     }
+  });
+
+  it("after a failed fetch, waits 15 minutes before asking the source again", async () => {
+    const fetch = vi.fn(async () => {
+      throw new Error("down");
+    });
+    const rateCooldown = { until: 0 };
+    const { call } = setup({ fetch, rateCooldown });
+    await call({ action: "list" });
+    await call({ action: "list" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(rateCooldown.until).toBe(NOW.getTime() + 15 * 60 * 1000);
+    // Once the pause is over, the next load tries again.
+    rateCooldown.until = NOW.getTime() - 1;
+    await call({ action: "list" });
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the rates outside the ledger version, so an open form still saves", async () => {
