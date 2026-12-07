@@ -577,6 +577,32 @@ describe("suggestClientSplit", () => {
     expect(lines).toEqual([{ fundId: "short", label: "short", amountMinor: 50000 }]);
   });
 
+  it("gives one line when both pots are the same fund", () => {
+    const lines = suggestClientSplit(
+      nearlyFull,
+      profile({ longTermFundId: "short" }),
+      500001,
+      TODAY,
+    );
+    expect(lines.map((l) => [l.fundId, l.amountMinor])).toEqual([
+      ["rent", 280000],
+      ["emergency", 50000],
+      ["short", 170001],
+    ]);
+  });
+
+  it("leaves out an archived pot", () => {
+    const d = data({
+      txns: nearlyFull.txns,
+      funds: data().funds.map((f) => (f.id === "long" ? { ...f, archived: true } : f)),
+    });
+    expect(byFund(suggestClientSplit(d, profile(), 500000, TODAY))).toEqual({
+      rent: 280000,
+      emergency: 50000,
+      short: 85000,
+    });
+  });
+
   it("adds up to the amount or less", () => {
     for (const amount of [0, 1, 99, 280000, 280001, 333333, 500000, 9999999]) {
       for (const d of [data(), nearlyFull]) {

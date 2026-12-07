@@ -186,6 +186,13 @@ function ReceiveForm({
     focusField(formRef.current, field);
   };
   const refuseAmount = (message: string) => refuse(message, "amount");
+  // A refusal about a split line shows on that line, so it is read with it.
+  const [lineError, setLineError] = useState<{ fundId: string; message: string } | null>(null);
+  const refuseLine = (message: string, fundId: string) => {
+    setError(null);
+    setLineError({ fundId, message });
+    focusField(formRef.current, splitFieldName(fundId));
+  };
 
   const splitting = depositFundId === SPLIT && profile !== null;
   const typedMinor = inputToMinor(amount) ?? 0;
@@ -216,17 +223,15 @@ function ReceiveForm({
       for (const l of lines) {
         const minor = inputToMinor(l.value);
         if (minor === null)
-          return refuse("Amounts must be numbers like 1200 or 1,200.50.", splitFieldName(l.fundId));
+          return refuseLine("Amounts must be numbers like 1200 or 1,200.50.", l.fundId);
         if (minor > 0) splits.push({ fundId: l.fundId, amountMinor: minor });
       }
       if (splits.reduce((acc, l) => acc + l.amountMinor, 0) > amountMinor)
-        return refuse(
-          "The split adds up to more than what arrived.",
-          splitFieldName(lines[0].fundId),
-        );
+        return refuseLine("The split adds up to more than what arrived.", lines[0].fundId);
     }
     setSaving(true);
     setError(null);
+    setLineError(null);
     try {
       await state.mutate(
         (version) =>
@@ -280,11 +285,16 @@ function ReceiveForm({
             ...fundChoices(state),
             ...(profile ? [{ value: SPLIT, label: "Split it between funds" }] : []),
           ]}
-          onChange={setDepositFundId}
+          onChange={(value) => {
+            // A fresh choice starts from a fresh suggestion.
+            setDepositFundId(value);
+            setOwnLines(null);
+            setLineError(null);
+          }}
         />
       </div>
       {splitting && (
-        <fieldset className="space-y-3">
+        <fieldset className="min-w-0 space-y-3">
           <legend className="text-sm font-semibold" style={strong}>
             Suggested split
           </legend>
@@ -297,12 +307,15 @@ function ReceiveForm({
                   name={splitFieldName(l.fundId)}
                   value={l.value}
                   onChange={(value) => editLine(l.fundId, value)}
+                  error={lineError?.fundId === l.fundId ? lineError.message : null}
                 />
               ))}
             </div>
           )}
           <p className="text-sm" style={muted}>
-            Kept as cash: {cedis(Math.max(0, typedMinor - splitMinor))}
+            {splitMinor > typedMinor
+              ? `Over by ${cedis(splitMinor - typedMinor)}`
+              : `Kept as cash: ${cedis(typedMinor - splitMinor)}`}
           </p>
         </fieldset>
       )}

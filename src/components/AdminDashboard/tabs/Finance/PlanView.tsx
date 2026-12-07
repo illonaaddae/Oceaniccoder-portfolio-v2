@@ -228,10 +228,14 @@ function RentPaidForm({
   const [next, setNext] = useState(minorToInput(rent.targetMinor));
   const [openedAt] = useState(fund?.updatedAt ?? "");
   const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const formRef = useFocusFirstField<HTMLFormElement>();
+  const errorFor = (field: string) => (fieldError?.field === field ? fieldError.message : null);
+  // Shown on the field it is about, so it is read with it.
   const refuse = (message: string, field: string) => {
-    setError(message);
+    setError(null);
+    setFieldError({ field, message });
     focusField(formRef.current, field);
   };
 
@@ -248,6 +252,7 @@ function RentPaidForm({
     if (!nextTargetMinor) return refuse("Enter next year's rent.", "next");
     setSaving(true);
     setError(null);
+    setFieldError(null);
     try {
       const saved = await state.mutate((version) =>
         financeApi.payRent(
@@ -271,6 +276,7 @@ function RentPaidForm({
         value={amount}
         onChange={setAmount}
         required
+        error={errorFor("paid")}
       />
       <DateField label="Paid on" value={date} onChange={setDate} required />
       <MoneyField
@@ -280,6 +286,7 @@ function RentPaidForm({
         onChange={setNext}
         required
         hint="Rent can rise. Check the new amount."
+        error={errorFor("next")}
       />
       <FormError message={error} />
       <div className="flex flex-wrap gap-2">
@@ -292,33 +299,31 @@ function RentPaidForm({
   );
 }
 
+/** Whether the Record rent paid form is open, kept by PlanView: saving can change the card's layout. */
+interface RentPaidToggle {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}
+
 /** "Record rent paid", or its form while it is open. */
 function RentPaid({
   rent,
   state,
   today,
+  toggle,
 }: {
   rent: RentStatus;
   state: FinanceState;
   today: string;
+  toggle: RentPaidToggle;
 }) {
-  const [open, setOpen] = useState(false);
-  const focusAfter = useFocusAfterRender();
-  if (open)
+  if (toggle.open)
     return (
-      <RentPaidForm
-        rent={rent}
-        state={state}
-        today={today}
-        onDone={() => {
-          setOpen(false);
-          focusAfter(() => document.getElementById(RENT_PAID_TOGGLE));
-        }}
-      />
+      <RentPaidForm rent={rent} state={state} today={today} onDone={() => toggle.setOpen(false)} />
     );
   return (
     <div className="w-fit">
-      <Button id={RENT_PAID_TOGGLE} onClick={() => setOpen(true)}>
+      <Button id={RENT_PAID_TOGGLE} onClick={() => toggle.setOpen(true)}>
         Record rent paid
       </Button>
     </div>
@@ -330,11 +335,13 @@ function RentCard({
   lineShortMinor,
   state,
   today,
+  toggle,
 }: {
   rent: RentStatus | null;
   lineShortMinor: number;
   state: FinanceState;
   today: string;
+  toggle: RentPaidToggle;
 }) {
   if (!rent)
     return (
@@ -352,7 +359,7 @@ function RentCard({
           <p className="text-sm font-semibold" style={strong}>
             Rent was due on {dayLabel(rent.renewsOn)}. Record it as paid.
           </p>
-          <RentPaid rent={rent} state={state} today={today} />
+          <RentPaid rent={rent} state={state} today={today} toggle={toggle} />
         </div>
       </Card>
     );
@@ -431,7 +438,7 @@ function RentCard({
             )}
           </div>
         )}
-        <RentPaid rent={rent} state={state} today={today} />
+        <RentPaid rent={rent} state={state} today={today} toggle={toggle} />
       </div>
     </Card>
   );
@@ -440,6 +447,7 @@ function RentCard({
 export function PlanView({ state }: { state: FinanceState }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editing, setEditing] = useState<PlanLine["key"] | null>(null);
+  const [rentPaidOpen, setRentPaidOpen] = useState(false);
   const focusAfter = useFocusAfterRender();
   const profile = state.data.profile;
 
@@ -555,6 +563,13 @@ export function PlanView({ state }: { state: FinanceState }) {
           lineShortMinor={plan.rentLineShortMinor}
           state={state}
           today={today}
+          toggle={{
+            open: rentPaidOpen,
+            setOpen: (open) => {
+              setRentPaidOpen(open);
+              if (!open) focusAfter(() => document.getElementById(RENT_PAID_TOGGLE));
+            },
+          }}
         />
       </div>
       {settingsOpen ? (

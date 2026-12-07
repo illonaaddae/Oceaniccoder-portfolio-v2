@@ -799,6 +799,33 @@ describe("PlanView", () => {
       expect(payRent).not.toHaveBeenCalled();
     });
 
+    it("returns focus to Record rent paid after recording overdue rent", async () => {
+      vi.setSystemTime(new Date("2027-02-03T10:00:00"));
+      list.mockResolvedValueOnce(withRent()).mockResolvedValue(
+        withRent({
+          funds: [{ ...rentFund, targetDate: "2028-01-29" }, ...ledger().funds.slice(1)],
+          txns: [],
+        }),
+      );
+      renderTab();
+      await userEvent.click(await screen.findByRole("button", { name: "Record rent paid" }));
+      const form = screen.getByRole("form", { name: "Record rent paid" });
+      await userEvent.click(within(form).getByRole("button", { name: "Record it" }));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Record rent paid" })).toHaveFocus(),
+      );
+    });
+
+    it("ties a refusal to its field", async () => {
+      const form = await openForm();
+      const next = within(form).getByLabelText(/^Next year's rent/);
+      await userEvent.clear(next);
+      await userEvent.type(next, "0");
+      await userEvent.click(within(form).getByRole("button", { name: "Record it" }));
+      expect(next).toHaveAttribute("aria-invalid", "true");
+      expect(next).toHaveAccessibleDescription(/Enter next year's rent\./);
+    });
+
     it("once the renewal date has passed, asks for it to be recorded, dated that day", async () => {
       vi.setSystemTime(new Date("2027-02-03T10:00:00"));
       renderTab();

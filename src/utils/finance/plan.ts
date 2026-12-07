@@ -335,7 +335,8 @@ export const DEFAULT_CLIENT_EMERGENCY_SHARE_PCT = 50;
  * first, up to what it still needs by its renewal; then the profile's share
  * of the rest to the Emergency fund, no more than it lacks of its target;
  * then the rest to investing by the short-term share (the odd pesewa to
- * long-term). A pot with no fund is left out, so its part stays as cash, and
+ * long-term). A pot with no fund (or an archived one) is left out, so its
+ * part stays as cash; two pots on one fund make one line; and
  * lines of 0 are dropped.
  */
 export function suggestClientSplit(
@@ -344,11 +345,16 @@ export function suggestClientSplit(
   amountMinor: number,
   today: string,
 ): SplitLine[] {
-  const nameOf = (fundId: string) => data.funds.find((f) => f.id === fundId)?.name ?? "";
   const plan = paydayPlan(data, profile, nextPaydayMonth(profile, today), today);
   const lines: SplitLine[] = [];
+  // An archived or missing fund can't take money, so its part stays as cash;
+  // two pots on the same fund make one line.
   const add = (fundId: string, minor: number) => {
-    if (fundId && minor > 0) lines.push({ fundId, label: nameOf(fundId), amountMinor: minor });
+    const fund = data.funds.find((f) => f.id === fundId && !f.archived);
+    if (!fund || minor <= 0) return;
+    const same = lines.find((l) => l.fundId === fundId);
+    if (same) same.amountMinor += minor;
+    else lines.push({ fundId, label: fund.name, amountMinor: minor });
   };
 
   const rent = plan.rent;

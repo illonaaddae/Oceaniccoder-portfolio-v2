@@ -426,6 +426,18 @@ describe("suggested split for client money with no fund", () => {
     expect(receiveExpected).not.toHaveBeenCalled();
   });
 
+  it("ties an over-split to the split and says by how much", async () => {
+    const form = await openReceive();
+    await userEvent.clear(line(form, "Long-term pot"));
+    await userEvent.type(line(form, "Long-term pot"), "1600");
+    expect(form).toHaveTextContent("Over by GH₵ 100.00");
+    await userEvent.click(within(form).getByRole("button", { name: "It arrived" }));
+    expect(line(form, "Rent fund")).toHaveAttribute("aria-invalid", "true");
+    expect(line(form, "Rent fund")).toHaveAccessibleDescription(
+      /The split adds up to more than what arrived\./,
+    );
+  });
+
   it("shows no split without plan settings", async () => {
     const form = await openReceive(false);
     expect(within(form).queryByRole("group", { name: "Suggested split" })).not.toBeInTheDocument();
