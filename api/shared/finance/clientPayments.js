@@ -51,7 +51,7 @@ function fromQuote(quote, payments, nowMs) {
   );
 }
 
-function fromInvoice(invoice, payments) {
+function fromInvoice(invoice, payments, now) {
   if (invoice.status !== "sent" && invoice.status !== "paid") return null;
   if (invoice.archivedAt) return null;
   if (typeof invoice.invoiceNumber !== "string" || invoice.invoiceNumber.startsWith("Q-"))
@@ -61,14 +61,12 @@ function fromInvoice(invoice, payments) {
   if (!Number.isFinite(amountMinor) || amountMinor <= 0) return null;
   let paidOn = "";
   if (invoice.status === "paid") {
+    // Invoice payment rows carry the invoice number but no kind.
     const row = payments.find(
-      (p) =>
-        p.kind === "invoice" &&
-        p.status === "success" &&
-        p.invoiceNumber === invoice.invoiceNumber &&
-        dayOf(p.paidAt),
+      (p) => p.status === "success" && p.invoiceNumber === invoice.invoiceNumber && dayOf(p.paidAt),
     );
-    paidOn = row ? dayOf(row.paidAt) : dayOf(invoice.updatedAt);
+    // Paid is paid: with no date to read, today stands in rather than "".
+    paidOn = (row && dayOf(row.paidAt)) || dayOf(invoice.updatedAt) || dayOf(now.toISOString());
   }
   return {
     linkKey: `invoice:${invoice.id}`,
@@ -87,7 +85,7 @@ function clientPaymentsFrom({ quotes, payments, invoices }, now) {
   const nowMs = now.getTime();
   return [
     ...quotes.flatMap((q) => fromQuote(q, payments, nowMs)),
-    ...invoices.map((i) => fromInvoice(i, payments)).filter(Boolean),
+    ...invoices.map((i) => fromInvoice(i, payments, now)).filter(Boolean),
   ];
 }
 
@@ -110,10 +108,7 @@ function createCosmosClientPaymentsSource(db) {
           db.container("quotes"),
           "SELECT * FROM c WHERE c.status IN ('accepted', 'cancelled')",
         ),
-        queryAll(
-          db.container("payments"),
-          "SELECT * FROM c WHERE c.status = 'success' AND (c.kind = 'quote' OR c.kind = 'invoice')",
-        ),
+        queryAll(db.container("payments"), "SELECT * FROM c WHERE c.status = 'success'"),
         queryAll(db.container("invoices"), "SELECT * FROM c WHERE c.status IN ('sent', 'paid')"),
       ]);
       return {

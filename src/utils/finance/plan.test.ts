@@ -234,6 +234,8 @@ describe("rentStatus", () => {
       expected: [expected({ currency: "USD", foreignMinor: 50000, amountMinor: 0 })],
     });
     expect(rentStatus(d, profile(), "2026-12-06")?.countedExpectedMinor).toBe(0);
+    // Past due, it isn't named as late rent at GH₵ 0.00 either.
+    expect(rentStatus(d, profile(), "2026-12-21")?.late).toEqual([]);
   });
 
   it("an imported entry pointed at no fund doesn't count beside her own", () => {

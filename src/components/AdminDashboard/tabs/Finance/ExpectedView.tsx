@@ -257,7 +257,8 @@ function LinkForm({
     const imported = candidates.find((c) => c.id === importedId);
     if (!imported) {
       setError("Choose the client payment this is.");
-      formRef.current?.querySelector("select")?.focus();
+      // Select is a button that opens a list, not a native <select>.
+      formRef.current?.querySelector<HTMLElement>("[aria-haspopup]")?.focus();
       return;
     }
     setSaving(true);
@@ -288,7 +289,10 @@ function LinkForm({
         value={importedId}
         options={[
           { value: "", label: "Choose a client payment" },
-          ...candidates.map((c) => ({ value: c.id, label: c.source })),
+          ...candidates.map((c) => ({
+            value: c.id,
+            label: `${c.source} · ${needsCedis(c) ? usd(c.foreignMinor ?? 0) : cedis(c.amountMinor)}`,
+          })),
         ]}
         onChange={setImportedId}
       />
@@ -305,10 +309,14 @@ function LinkForm({
 
 function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceState }) {
   const [mode, setMode] = useState<"view" | "edit" | "receive" | "link">("view");
-  // Client payments a hand-typed entry could be the same money as.
+  // Client payments sync brought in that a hand-typed entry could be the
+  // same money as. An entry she typed and linked earlier is never offered:
+  // linking removes the other entry.
   const candidates = item.linkKey
     ? []
-    : state.data.expected.filter((e) => e.status === "expected" && e.linkKey && e.id !== item.id);
+    : state.data.expected.filter(
+        (e) => e.status === "expected" && e.linkKey && e.id.startsWith("cp-"),
+      );
   const paidOnSite = item.status === "expected" && Boolean(item.sitePaidOn);
   // One tap records it: the amount is known in cedis and it has a fund to go to.
   const oneTap =
@@ -327,7 +335,11 @@ function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceStat
   /** Closes a form and puts focus back on the button that opened it. */
   const closeForm = (key: Opener) => {
     setMode("view");
-    focusLater(() => openers.current[key]);
+    // The opener can be gone (after a link there is nothing left to link),
+    // so the entry's name takes focus instead.
+    focusLater(
+      () => openers.current[key] ?? rowRef.current?.querySelector<HTMLElement>("[data-row-name]"),
+    );
   };
 
   async function setStatus(status: "expected" | "cancelled") {
@@ -438,7 +450,7 @@ function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceStat
       </p>
       {item.status === "expected" && needsCedis(item) && (
         <p className="text-xs" style={muted}>
-          {usd(item.foreignMinor ?? 0)}. Add the cedi amount to count it.
+          Add the cedi amount to count it.
         </p>
       )}
       {paidOnSite && (
@@ -503,7 +515,7 @@ function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceStat
           {candidates.length > 0 && (
             <Button
               ref={opener("link")}
-              label={`Same as a client payment: ${item.source}`}
+              label={`Same as…: ${item.source}`}
               onClick={() => setMode("link")}
               disabled={busy}
             >

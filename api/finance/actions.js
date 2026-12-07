@@ -403,7 +403,9 @@ async function linkExpected(repo, input, now) {
   const imported = findOrThrow(docs, "expected", M.id(input.importedId, "Client payment"));
   if (hers.status !== "expected" || imported.status !== "expected")
     throw new HttpError(409, "Only income that hasn't arrived yet can be linked.");
-  if (hers.linkKey || !imported.linkKey || hers.id === imported.id)
+  // Only an entry sync brought in may be removed by linking; one she typed
+  // and linked earlier keeps its own fund, date and note.
+  if (hers.linkKey || !imported.linkKey || !imported.id.startsWith("cp-"))
     throw new HttpError(
       409,
       "Link an entry you typed to one from your quotes or invoices. Refresh and try again.",

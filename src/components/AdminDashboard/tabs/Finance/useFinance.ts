@@ -84,23 +84,28 @@ export function useFinance() {
   // when the tab opens and on Refresh, not after every change. A failed check
   // leaves the ledger as it is and says so quietly.
   const [clientSyncError, setClientSyncError] = useState<string | null>(null);
-  const syncClientPayments = useCallback(async () => {
+  /** Resolves true when the check ran, false when it failed (and said so). */
+  const syncClientPayments = useCallback(async (): Promise<boolean> => {
     try {
       const { created, updated } = await financeApi.syncClientPayments();
       setClientSyncError(null);
       if (created + updated > 0) await reload();
+      return true;
     } catch {
       const message = "Couldn't check your quotes and invoices for client payments. Try Refresh.";
       setClientSyncError(message);
       announce(message);
+      return false;
     }
   }, [reload, announce]);
 
-  /** Loads the ledger, then brings in new client payments. Resolves as reload does. */
+  /**
+   * Loads the ledger, then brings in new client payments. Resolves true only
+   * when both worked, so "Updated" is never said over a failed check.
+   */
   const refresh = useCallback(async (): Promise<boolean> => {
     const loadedOk = await reload();
-    if (loadedOk) await syncClientPayments();
-    return loadedOk;
+    return loadedOk && (await syncClientPayments());
   }, [reload, syncClientPayments]);
 
   useEffect(() => {

@@ -220,3 +220,7 @@ These would make it a failure even if it worked:
 - **A cancelled quote** cancels its imported entries that haven't arrived.
 - **Same as…** links an entry she typed by hand to the imported one. Hers keeps its fund, date and
   note, takes the quote's amount (hers, for a USD payment), and the imported entry goes.
+- **Known limits of sync:** if she clears the date on an imported entry, the next sync puts the
+  due date back; if she sets an entry from a cancelled quote back to expected, the next sync
+  cancels it again. Each happens once. Only entries sync brought in can be removed by **Same
+  as…**, so one she typed and linked earlier is never deleted by a later link.

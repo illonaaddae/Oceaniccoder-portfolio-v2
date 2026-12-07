@@ -174,6 +174,8 @@ export function rentStatus(data: FinanceData, profile: Profile, today: string): 
   const counted = data.expected.filter(
     (e) =>
       e.status === "expected" &&
+      // A USD payment still waiting for its cedis counts nothing yet.
+      e.amountMinor > 0 &&
       e.depositFundId === fund.id &&
       e.expectedDate !== "" &&
       e.expectedDate <= renewsOn,

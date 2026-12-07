@@ -160,7 +160,7 @@ describe("client payments in Expected", () => {
       entry({ currency: "USD", foreignMinor: 50000, amountMinor: 0, sitePaidOn: "2026-12-02" }),
     ]);
     const r = row(SOURCE);
-    expect(within(r).getByText("US$ 500.00. Add the cedi amount to count it.")).toBeInTheDocument();
+    expect(within(r).getByText("Add the cedi amount to count it.")).toBeInTheDocument();
     // Paid but in dollars: the form opens for the cedis that arrived.
     await userEvent.click(
       within(r).getByRole("button", { name: `Paid. Confirm received: ${SOURCE}` }),
@@ -184,14 +184,67 @@ describe("client payments in Expected", () => {
     expect(within(row(SOURCE)).queryByRole("button", { name: /^Same as/ })).not.toBeInTheDocument();
     await userEvent.click(
       within(row("West Africa balance")).getByRole("button", {
-        name: "Same as a client payment: West Africa balance",
+        name: "Same as…: West Africa balance",
       }),
     );
     await userEvent.click(screen.getByRole("combobox", { name: /^Same as/ }));
-    await userEvent.click(screen.getByRole("option", { name: SOURCE }));
+    await userEvent.click(screen.getByRole("option", { name: `${SOURCE} · GH₵ 8,000.00` }));
     await userEvent.click(screen.getByRole("button", { name: "Link" }));
     expect(linkExpected).toHaveBeenCalledWith("e1", "cp-stage-q1-balance", '"v1"');
     expect(await screen.findByText("Linked to Q-2026-0003")).toBeInTheDocument();
+  });
+
+  it("puts focus on the entry after linking it", async () => {
+    // After the link the row has nothing left to link, so Same as… is gone.
+    list.mockResolvedValueOnce(ledger([typed, entry()]));
+    list.mockResolvedValue(ledger([{ ...typed, linkKey: "stage:q1:balance", link: entry().link }]));
+    render(
+      <ConfirmProvider>
+        <FinanceTab theme="light" />
+      </ConfirmProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Expected" }));
+    await userEvent.click(screen.getByRole("button", { name: "Same as…: West Africa balance" }));
+    await userEvent.click(screen.getByRole("combobox", { name: /^Same as/ }));
+    await userEvent.click(screen.getByRole("option", { name: `${SOURCE} · GH₵ 8,000.00` }));
+    await userEvent.click(screen.getByRole("button", { name: "Link" }));
+    await waitFor(() => expect(document.activeElement).toHaveTextContent(/^West Africa balance$/));
+  });
+
+  it("moves focus to the choice when Link is pressed with nothing chosen", async () => {
+    await openExpected([typed, entry()]);
+    await userEvent.click(screen.getByRole("button", { name: "Same as…: West Africa balance" }));
+    await userEvent.click(screen.getByRole("button", { name: "Link" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose the client payment this is.");
+    expect(screen.getByRole("combobox", { name: /^Same as/ })).toHaveFocus();
+    expect(linkExpected).not.toHaveBeenCalled();
+  });
+
+  it("offers only entries brought in from the site, not one she typed and linked", async () => {
+    await openExpected([
+      typed,
+      entry({ id: "e2", source: "Linked by hand", depositFundId: "rent" }),
+      entry(),
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: "Same as…: West Africa balance" }));
+    await userEvent.click(screen.getByRole("combobox", { name: /^Same as/ }));
+    expect(screen.queryByRole("option", { name: /^Linked by hand/ })).toBeNull();
+    expect(screen.getByRole("option", { name: `${SOURCE} · GH₵ 8,000.00` })).toBeInTheDocument();
+  });
+
+  it("says a failed check out loud, and doesn't then say Updated", async () => {
+    sync.mockRejectedValue(new Error("down"));
+    await openExpected([typed]);
+    const notice = "Couldn't check your quotes and invoices for client payments. Try Refresh.";
+    await waitFor(() => expect(screen.getAllByText(notice).length).toBeGreaterThan(0));
+    await userEvent.click(screen.getByRole("button", { name: /Refresh/ }));
+    await waitFor(() => expect(sync).toHaveBeenCalledTimes(2));
+    const live = screen
+      .getAllByRole("status")
+      .map((el) => el.textContent)
+      .join(" ");
+    expect(live).toContain(notice);
+    expect(live).not.toMatch(/Updated/);
   });
 
   it("offers no Same as… when there is nothing imported to link to", async () => {

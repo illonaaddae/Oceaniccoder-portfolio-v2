@@ -168,8 +168,8 @@ describe("clientPaymentsFrom: invoices", () => {
         quotes: [],
         payments: [
           {
+            // The webhook writes invoice payment rows with no kind.
             id: "p9",
-            kind: "invoice",
             status: "success",
             invoiceNumber: "INV-2026-0007",
             paidAt: "2026-12-21T09:00:00Z",
@@ -185,6 +185,14 @@ describe("clientPaymentsFrom: invoices", () => {
     );
     expect(withRow[0].paidOn).toBe("2026-12-21");
     expect(withoutRow[0].paidOn).toBe("2026-12-10");
+  });
+
+  it("never reads a paid invoice with no dates as unpaid", () => {
+    const items = clientPaymentsFrom(
+      { quotes: [], payments: [], invoices: [invoice({ status: "paid", updatedAt: undefined })] },
+      NOW,
+    );
+    expect(items[0].paidOn).toBe("2026-12-07");
   });
 
   it("skips quote-stage invoices, drafts and archived invoices", () => {
@@ -247,6 +255,7 @@ describe("createCosmosClientPaymentsSource", () => {
     expect(queries.quotes).toMatch(/accepted/);
     expect(queries.quotes).toMatch(/cancelled/);
     expect(queries.payments).toMatch(/success/);
+    expect(queries.payments).not.toMatch(/kind = 'invoice'/);
     expect(queries.invoices).toMatch(/sent/);
   });
 });

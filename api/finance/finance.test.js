@@ -1263,6 +1263,16 @@ describe("client payments", () => {
     expect((await link(hers.id, "missing")).status).toBe(404);
   });
 
+  it("refuses to link to an entry she typed herself, even once it is linked", async () => {
+    const { sync, call } = syncSetup();
+    const first = await handTyped(call);
+    const second = await handTyped(call, { source: "Second" });
+    await sync();
+    await call({ action: "linkExpected", id: first.id, importedId: "cp-stage-q1-balance" });
+    const res = await call({ action: "linkExpected", id: second.id, importedId: first.id });
+    expect(res.status).toBe(409);
+  });
+
   it("keeps the link and the site payment after a receive is undone", async () => {
     const { repo, site, sync, call } = syncSetup();
     await sync();
