@@ -75,7 +75,8 @@ export function ProfileForm({
   const fundsFor = (group: Fund["group"], ...linked: (string | undefined)[]) =>
     state.activeFunds.filter((f) => f.group === group || linked.includes(f.id));
   const rentFunds = fundsFor("rent", profile?.rentFundId);
-  const potFunds = fundsFor("wealth", profile?.shortTermFundId, profile?.longTermFundId);
+  const shortFunds = fundsFor("wealth", profile?.shortTermFundId);
+  const longFunds = fundsFor("wealth", profile?.longTermFundId);
   const hasEmergency = state.activeFunds.some((f) => f.group === "emergency");
   /**
    * A slot's starting value: the fund it is linked to. Settings saved before
@@ -99,10 +100,10 @@ export function ProfileForm({
   const [rentTarget, setRentTarget] = useState("");
   const [rentDate, setRentDate] = useState("");
   const [shortTermFundId, setShortTermFundId] = useState(() =>
-    startSlot(profile?.shortTermFundId ?? "", potFunds, false),
+    startSlot(profile?.shortTermFundId ?? "", shortFunds, false),
   );
   const [longTermFundId, setLongTermFundId] = useState(() =>
-    startSlot(profile?.longTermFundId ?? "", potFunds, false),
+    startSlot(profile?.longTermFundId ?? "", longFunds, false),
   );
   const [transport, setTransport] = useState(minorToInput(profile?.startTransportMinor ?? 0));
   const [upkeep, setUpkeep] = useState(minorToInput(profile?.startUpkeepMinor ?? 0));
@@ -364,18 +365,18 @@ export function ProfileForm({
             something unexpected happens.
           </p>
         )}
-        {showSlot(potFunds) ? (
+        {showSlot(shortFunds) || showSlot(longFunds) ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Select
               label="Short-term pot (within about 2 years)"
               value={shortTermFundId}
-              options={optionsOf(potFunds)}
+              options={optionsOf(shortFunds)}
               onChange={setShortTermFundId}
             />
             <Select
               label="Long-term pot (5 years or more)"
               value={longTermFundId}
-              options={optionsOf(potFunds)}
+              options={optionsOf(longFunds)}
               onChange={setLongTermFundId}
             />
           </div>

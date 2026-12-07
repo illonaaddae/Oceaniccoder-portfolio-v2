@@ -239,6 +239,10 @@ describe("PlanView", () => {
     expect(screen.getByRole("combobox", { name: /Long-term pot/ })).toHaveTextContent(
       "Car savings",
     );
+    // Only the pot already linked to it offers a fund of another kind.
+    await userEvent.click(screen.getByRole("combobox", { name: /Short-term pot/ }));
+    expect(screen.queryByRole("option", { name: "Car savings" })).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(saveProfile).toHaveBeenCalled());
     expect(saveProfile.mock.calls[0][0]).toMatchObject({
