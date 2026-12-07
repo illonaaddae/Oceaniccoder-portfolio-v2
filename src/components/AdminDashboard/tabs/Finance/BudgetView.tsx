@@ -1,7 +1,13 @@
 import { useRef, useState } from "react";
 import type { Budget, BudgetLine } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
-import { activeBudget, addMonths, currentMonth, lineActual } from "@/utils/finance/ledger";
+import {
+  activeBudget,
+  addMonths,
+  categoryKey,
+  currentMonth,
+  lineActual,
+} from "@/utils/finance/ledger";
 import { useConfirm } from "../../ConfirmContext";
 import type { FinanceState } from "./useFinance";
 import {
@@ -109,6 +115,17 @@ function BudgetEditor({
       );
     const unnamed = lines.find((l) => !l.label.trim());
     if (unnamed) return refuse("Every line needs a name.", `line-${unnamed.id}-label`);
+    // Spending counts under a line by category ignoring case, so two such
+    // lines would both count the same money.
+    const spending = lines.filter((l) => !l.fundId);
+    const repeat = spending.find((l, i) =>
+      spending.slice(0, i).some((e) => categoryKey(e.label) === categoryKey(l.label)),
+    );
+    if (repeat)
+      return refuse(
+        `"${repeat.label.trim()}" is the same category as another line. Use one line for it.`,
+        `line-${repeat.id}-label`,
+      );
     const out: BudgetLine[] = lines.map((l, i) => ({
       id: l.id,
       label: l.label.trim(),
@@ -140,7 +157,7 @@ function BudgetEditor({
           label="Plan starts in"
           value={month}
           onChange={setMonth}
-          hint="It applies from this month until a later plan starts. Saving the same month replaces it."
+          hint="It repeats every month from here, with no end date, until you save a plan that starts later. Saving the same month replaces it."
         />
         <MoneyField label="Take-home pay (GH₵)" name="net" value={net} onChange={setNet} required />
       </div>
@@ -205,6 +222,13 @@ function BudgetEditor({
       </div>
     </form>
   );
+}
+
+/** The months a plan covers: up to the month before the next plan, or onwards. */
+function planMonths(start: string, nextStart?: string): string {
+  if (!nextStart) return `${monthLabel(start)} onwards`;
+  const end = addMonths(nextStart, -1);
+  return end === start ? `${monthLabel(start)} only` : `${monthLabel(start)} to ${monthLabel(end)}`;
 }
 
 export function BudgetView({ state }: { state: FinanceState }) {
@@ -384,14 +408,14 @@ export function BudgetView({ state }: { state: FinanceState }) {
       {plans.length > 0 && (
         <Card title="All plans">
           <ul data-row-list tabIndex={-1} className="space-y-1 text-sm">
-            {plans.map((p) => (
+            {plans.map((p, i) => (
               <li
                 key={p.id}
                 id={`plan-${p.id}`}
                 className="flex flex-wrap items-center justify-between gap-2"
               >
                 <span data-row-name tabIndex={-1} style={strong}>
-                  From {monthLabel(p.month)}
+                  {planMonths(p.month, plans[i + 1]?.month)}
                 </span>
                 <span className="flex items-center gap-2">
                   <span className="tabular-nums" style={muted}>

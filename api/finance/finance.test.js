@@ -295,6 +295,21 @@ describe("/api/finance", () => {
     expect(res.status).toBe(400);
   });
 
+  it("refuses two spending lines that differ only in case or spaces", async () => {
+    const { call } = setup();
+    const res = await call({
+      action: "saveBudget",
+      month: "2026-11",
+      netIncomeMinor: 5000,
+      lines: [
+        { id: "a", label: "Food", amountMinor: 100 },
+        { id: "b", label: " food ", amountMinor: 200 },
+      ],
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain("Food");
+  });
+
   it("records overlapping receives of the same payment only once", async () => {
     const { call } = setup();
     const fund = await makeFund(call, { name: "Laptop", group: "goal" });

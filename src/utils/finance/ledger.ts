@@ -145,7 +145,10 @@ export function activeBudget(budgets: Budget[], month: string): Budget | null {
 }
 
 /** The category an expense counts under; one without a category is "Other". */
-const categoryOf = (t: Txn) => t.category || "Other";
+const categoryOf = (t: Txn) => t.category.trim() || "Other";
+
+/** Category names compare ignoring case and surrounding spaces. */
+export const categoryKey = (name: string) => (name.trim() || "Other").toLowerCase();
 
 /**
  * What actually happened against one budget line in a month. A saving line
@@ -156,7 +159,7 @@ const categoryOf = (t: Txn) => t.category || "Other";
 export function lineActual(line: BudgetLine, txns: Txn[], month: string): number {
   if (line.fundId) return contributedInto(txns, new Set([line.fundId]), month);
   return inMonth(txns, month)
-    .filter((t) => t.type === "expense" && categoryOf(t) === line.label)
+    .filter((t) => t.type === "expense" && categoryKey(categoryOf(t)) === categoryKey(line.label))
     .reduce((acc, t) => acc + t.amountMinor, 0);
 }
 
@@ -219,11 +222,14 @@ export function spendingByCategory(
   month: string,
 ): CategorySpend[] {
   const rows = new Map<string, CategorySpend>();
+  // Keyed ignoring case; the first spelling seen (the plan's, then the
+  // earliest expense's) is the one shown.
   const row = (category: string) => {
-    const existing = rows.get(category);
+    const key = categoryKey(category);
+    const existing = rows.get(key);
     if (existing) return existing;
-    const created = { category, spentMinor: 0, plannedMinor: 0 };
-    rows.set(category, created);
+    const created = { category: category.trim() || "Other", spentMinor: 0, plannedMinor: 0 };
+    rows.set(key, created);
     return created;
   };
   for (const line of budget?.lines ?? []) {
