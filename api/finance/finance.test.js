@@ -7,7 +7,7 @@ const { createFakeFinanceRepo } = await import("../shared/finance/repo.js");
 const NOW = new Date("2026-11-05T09:00:00.000Z");
 
 /** `ticking` moves the clock on a second per request, so updatedAt differs per write. */
-function setup({ admin = true, docs = [], ticking = false } = {}) {
+function setup({ admin = true, docs = [], ticking = false, source = null } = {}) {
   const repo = createFakeFinanceRepo(docs);
   let requests = 0;
   const handler = createHandler({
@@ -15,6 +15,7 @@ function setup({ admin = true, docs = [], ticking = false } = {}) {
       admin ? { user: { email: "owner@example.com" } } : { status: 401, error: "Sign in" },
     repo: () => repo,
     now: () => (ticking ? new Date(NOW.getTime() + 1000 * requests++) : NOW),
+    clientPayments: () => source,
   });
   // Like a client that has just loaded: a write without its own `version`
   // carries the current one. Tests about stale screens pass theirs.
@@ -956,5 +957,343 @@ describe("payday plan records", () => {
     expect(
       (await call({ action: "savePlanMonth", month: "2026-12", overrides: {}, version })).status,
     ).toBe(409);
+  });
+});
+
+describe("client payments", () => {
+  function quote(overrides = {}) {
+    return {
+      id: "q1",
+      quoteNumber: "Q-2026-0003",
+      clientName: "West Africa Wander",
+      status: "accepted",
+      currency: "GHS",
+      totalMinor: 2_000_000,
+      respondedAt: "2026-11-22T10:00:00Z",
+      schedule: [
+        { id: "deposit", label: "Deposit", percent: 60 },
+        { id: "balance", label: "Balance", percent: 40 },
+      ],
+      payState: { due: { balance: "2026-11-29T09:00:00Z" } },
+      ...overrides,
+    };
+  }
+  const depositPaid = {
+    id: "p1",
+    kind: "quote",
+    status: "success",
+    quoteNumber: "Q-2026-0003",
+    stageId: "deposit",
+    paidAt: "2026-11-23T12:00:00Z",
+  };
+  const balancePaid = {
+    ...depositPaid,
+    id: "p2",
+    stageId: "balance",
+    paidAt: "2026-12-02T15:00:00Z",
+  };
+
+  /** A source whose rows the test can change between syncs. */
+  function siteWith(rows) {
+    const site = { quotes: [quote()], payments: [depositPaid], invoices: [], ...rows };
+    return { site, source: { read: async () => structuredClone(site) } };
+  }
+
+  function syncSetup(rows, opts = {}) {
+    const { site, source } = siteWith(rows);
+    const s = setup({ source, ...opts });
+    const sync = () => s.call({ action: "syncClientPayments", version: "ignored" });
+    return { ...s, site, sync };
+  }
+
+  const entries = async (repo) => (await repo.read()).docs.filter((d) => d.kind === "expected");
+
+  // Handler time is the test clock; sync dates come from the site's rows.
+  it("adds each unpaid client payment to Expected, pointed at no fund", async () => {
+    const { repo, sync } = syncSetup();
+    const res = await sync();
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ created: 1, updated: 0 });
+    const [entry] = await entries(repo);
+    expect(entry).toMatchObject({
+      id: "cp-stage-q1-balance",
+      kind: "expected",
+      source: "West Africa Wander · Q-2026-0003 Balance",
+      amountMinor: 800_000,
+      expectedDate: "2026-11-29",
+      depositFundId: "",
+      status: "expected",
+      receivedTxnIds: [],
+      linkKey: "stage:q1:balance",
+      link: { type: "stage", quoteId: "q1", stageId: "balance", quoteNumber: "Q-2026-0003" },
+      currency: "GHS",
+      foreignMinor: null,
+      sitePaidOn: "",
+    });
+  });
+
+  it("adds nothing the second time, without writing", async () => {
+    const { repo, sync } = syncSetup();
+    await sync();
+    const before = (await repo.read()).version;
+    expect((await sync()).body).toEqual({ created: 0, updated: 0 });
+    expect((await repo.read()).version).toBe(before);
+  });
+
+  it("adds one entry when two syncs run at once", async () => {
+    const { repo, sync } = syncSetup();
+    const results = await Promise.all([sync(), sync()]);
+    expect(results.map((r) => r.status)).toEqual([200, 200]);
+    expect(await entries(repo)).toHaveLength(1);
+  });
+
+  it("doesn't import a stage already paid, or a cancelled quote", async () => {
+    const paidSite = syncSetup({ payments: [depositPaid, balancePaid] });
+    await paidSite.sync();
+    expect(await entries(paidSite.repo)).toEqual([]);
+    const cancelled = syncSetup({ quotes: [quote({ status: "cancelled" })] });
+    await cancelled.sync();
+    expect(await entries(cancelled.repo)).toEqual([]);
+  });
+
+  it("marks a linked entry paid on the site, and clears it if the payment goes", async () => {
+    const { repo, site, sync } = syncSetup();
+    await sync();
+    site.payments = [depositPaid, balancePaid];
+    expect((await sync()).body).toEqual({ created: 0, updated: 1 });
+    expect((await entries(repo))[0]).toMatchObject({
+      sitePaidOn: "2026-12-02",
+      status: "expected",
+    });
+    site.payments = [depositPaid];
+    await sync();
+    expect((await entries(repo))[0].sitePaidOn).toBe("");
+  });
+
+  it("fills the date when a later stage falls due, but keeps a date she set", async () => {
+    const { repo, site, sync, call } = syncSetup({ quotes: [quote({ payState: { due: {} } })] });
+    await sync();
+    expect((await entries(repo))[0].expectedDate).toBe("");
+    site.quotes = [quote()];
+    await sync();
+    const entry = (await entries(repo))[0];
+    expect(entry.expectedDate).toBe("2026-11-29");
+    await call({
+      action: "saveExpected",
+      id: entry.id,
+      source: entry.source,
+      amountMinor: entry.amountMinor,
+      expectedDate: "2027-01-15",
+      note: "",
+      depositFundId: "",
+    });
+    site.quotes = [quote({ payState: { due: { balance: "2026-12-01T00:00:00Z" } } })];
+    await sync();
+    expect((await entries(repo))[0].expectedDate).toBe("2027-01-15");
+  });
+
+  it("cancels the entries of a cancelled quote, but not one already received", async () => {
+    const { repo, site, sync, call } = syncSetup({
+      quotes: [
+        quote(),
+        quote({
+          id: "q2",
+          quoteNumber: "Q-2026-0004",
+          schedule: [{ id: "full", label: "Full", percent: 100 }],
+        }),
+      ],
+    });
+    await sync();
+    await call({
+      action: "receiveExpected",
+      id: "cp-stage-q2-full",
+      amountMinor: 2_000_000,
+      date: "2026-12-05",
+      depositFundId: "",
+    });
+    site.quotes = site.quotes.map((q) => ({ ...q, status: "cancelled" }));
+    await sync();
+    const byId = Object.fromEntries((await entries(repo)).map((e) => [e.id, e.status]));
+    expect(byId).toEqual({ "cp-stage-q1-balance": "cancelled", "cp-stage-q2-full": "received" });
+  });
+
+  it("imports a USD stage with no cedi amount", async () => {
+    const { repo, sync } = syncSetup({ quotes: [quote({ currency: "USD", totalMinor: 125_000 })] });
+    await sync();
+    expect((await entries(repo))[0]).toMatchObject({
+      currency: "USD",
+      foreignMinor: 50_000,
+      amountMinor: 0,
+    });
+  });
+
+  it("allows 0 cedis only on a USD entry", async () => {
+    const { repo, sync, call } = syncSetup({ quotes: [quote({ currency: "USD" })] });
+    await sync();
+    const usd = (await entries(repo))[0];
+    const save = (fields) =>
+      call({
+        action: "saveExpected",
+        source: "X",
+        expectedDate: "",
+        note: "",
+        depositFundId: "",
+        ...fields,
+      });
+    expect((await save({ id: usd.id, source: usd.source, amountMinor: 0 })).status).toBe(200);
+    expect((await save({ id: usd.id, source: usd.source, amountMinor: 650_000 })).status).toBe(200);
+    expect((await save({ amountMinor: 0 })).status).toBe(400);
+  });
+
+  it("keeps the link when she edits an imported entry, and ignores link fields sent in", async () => {
+    const { repo, sync, call } = syncSetup();
+    await sync();
+    const fund = await makeFund(call, { name: "Rent", group: "rent" });
+    const entry = (await entries(repo))[0];
+    const res = await call({
+      action: "saveExpected",
+      id: entry.id,
+      source: entry.source,
+      amountMinor: entry.amountMinor,
+      expectedDate: entry.expectedDate,
+      note: "",
+      depositFundId: fund.id,
+      linkKey: "invoice:forged",
+      sitePaidOn: "2026-01-01",
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.expected).toMatchObject({
+      depositFundId: fund.id,
+      linkKey: "stage:q1:balance",
+      sitePaidOn: "",
+    });
+    const typed = await call({
+      action: "saveExpected",
+      source: "Typed",
+      amountMinor: 100,
+      expectedDate: "",
+      note: "",
+      depositFundId: "",
+      linkKey: "stage:q1:deposit",
+      link: { type: "stage" },
+    });
+    expect(typed.body.expected).toMatchObject({
+      linkKey: "",
+      link: null,
+      currency: "GHS",
+      foreignMinor: null,
+      sitePaidOn: "",
+    });
+  });
+
+  async function handTyped(call, fields = {}) {
+    const res = await call({
+      action: "saveExpected",
+      source: "West Africa balance",
+      amountMinor: 750_000,
+      expectedDate: "2027-01-10",
+      note: "chased by phone",
+      depositFundId: "",
+      ...fields,
+    });
+    return res.body.expected;
+  }
+
+  it("links a hand-typed entry: her fund, date and note stay, the imported one goes", async () => {
+    const { repo, sync, call } = syncSetup();
+    const rent = await makeFund(call, { name: "Rent", group: "rent" });
+    const hers = await handTyped(call, { depositFundId: rent.id });
+    await sync();
+    const res = await call({
+      action: "linkExpected",
+      id: hers.id,
+      importedId: "cp-stage-q1-balance",
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.deleted).toBe("cp-stage-q1-balance");
+    const all = await entries(repo);
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({
+      id: hers.id,
+      depositFundId: rent.id,
+      expectedDate: "2027-01-10",
+      note: "chased by phone",
+      amountMinor: 800_000,
+      linkKey: "stage:q1:balance",
+      currency: "GHS",
+    });
+    // Sync matches on the link, so the imported entry never comes back.
+    expect((await sync()).body).toEqual({ created: 0, updated: 0 });
+    expect(await entries(repo)).toHaveLength(1);
+  });
+
+  it("keeps her cedi amount when linking to a USD payment", async () => {
+    const { repo, sync, call } = syncSetup({ quotes: [quote({ currency: "USD" })] });
+    const hers = await handTyped(call);
+    await sync();
+    await call({ action: "linkExpected", id: hers.id, importedId: "cp-stage-q1-balance" });
+    expect((await entries(repo))[0]).toMatchObject({
+      amountMinor: 750_000,
+      currency: "USD",
+      foreignMinor: 800_000,
+    });
+  });
+
+  it("refuses to link a linked, received or cancelled entry on either side", async () => {
+    const { sync, call } = syncSetup({
+      quotes: [
+        quote(),
+        quote({
+          id: "q2",
+          quoteNumber: "Q-2026-0004",
+          schedule: [{ id: "full", label: "Full", percent: 100 }],
+        }),
+      ],
+    });
+    const hers = await handTyped(call);
+    const other = await handTyped(call, { source: "Other" });
+    await sync();
+    const link = (id, importedId) => call({ action: "linkExpected", id, importedId });
+    expect((await link(hers.id, other.id)).status).toBe(409);
+    expect((await link("cp-stage-q1-balance", "cp-stage-q2-full")).status).toBe(409);
+    await call({ action: "setExpectedStatus", id: "cp-stage-q2-full", status: "cancelled" });
+    expect((await link(hers.id, "cp-stage-q2-full")).status).toBe(409);
+    await call({ action: "setExpectedStatus", id: other.id, status: "cancelled" });
+    expect((await link(other.id, "cp-stage-q1-balance")).status).toBe(409);
+    expect((await link(hers.id, "missing")).status).toBe(404);
+  });
+
+  it("keeps the link and the site payment after a receive is undone", async () => {
+    const { repo, site, sync, call } = syncSetup();
+    await sync();
+    site.payments = [depositPaid, balancePaid];
+    await sync();
+    await call({
+      action: "receiveExpected",
+      id: "cp-stage-q1-balance",
+      amountMinor: 800_000,
+      date: "2026-12-02",
+      depositFundId: "",
+    });
+    await call({ action: "unreceiveExpected", id: "cp-stage-q1-balance" });
+    expect((await entries(repo))[0]).toMatchObject({
+      status: "expected",
+      linkKey: "stage:q1:balance",
+      sitePaidOn: "2026-12-02",
+    });
+    expect((await sync()).body).toEqual({ created: 0, updated: 0 });
+  });
+
+  it("answers 503 and writes nothing when the site can't be read", async () => {
+    const { repo, call } = setup({
+      source: {
+        read: async () => {
+          throw new Error("throttled");
+        },
+      },
+    });
+    const res = await call({ action: "syncClientPayments" });
+    expect(res.status).toBe(503);
+    expect(await entries(repo)).toEqual([]);
   });
 });

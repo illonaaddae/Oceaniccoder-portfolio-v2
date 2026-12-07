@@ -20,7 +20,11 @@
 const { HttpError } = require("../shared/http");
 const M = require("../shared/finance/model");
 const { stamp } = require("../shared/finance/repo");
-const { readForWrite: readVersioned } = require("../shared/personal");
+const { readForWrite: readVersioned, STALE, CONFLICT } = require("../shared/personal");
+const { clientPaymentsFrom, entryIdFor } = require("../shared/finance/clientPayments");
+
+/** Fields that only sync and linking set; an entry the owner typed has these. */
+const UNLINKED = { linkKey: "", link: null, currency: "GHS", foreignMinor: null, sitePaidOn: "" };
 
 function byKind(docs) {
   const out = { funds: [], txns: [], budgets: [], expected: [], profile: null, plans: [] };
@@ -174,20 +178,29 @@ async function deleteBudget(repo, input) {
 }
 
 async function saveExpected(repo, input, now) {
-  const fields = M.parseExpected(input);
   const depositFundId = input.depositFundId ? M.id(input.depositFundId, "Fund") : "";
   const opened = M.openedAt(input.expectedUpdatedAt);
   const { docs, version } = await readForWrite(repo, input);
   if (depositFundId) findOrThrow(docs, "fund", depositFundId);
   if (!input.id) {
+    const fields = M.parseExpected(input);
     const expected = stamp(
-      { kind: "expected", ...fields, depositFundId, status: "expected", receivedTxnIds: [] },
+      {
+        kind: "expected",
+        ...fields,
+        depositFundId,
+        status: "expected",
+        receivedTxnIds: [],
+        ...UNLINKED,
+      },
       now,
     );
     await repo.write({ create: [expected] }, version);
     return { expected };
   }
   const existing = findOrThrow(docs, "expected", M.id(input.id, "Expected income"));
+  // The link fields aren't in `fields`, so an edit keeps them as they are.
+  const fields = M.parseExpected(input, { allowZero: existing.currency === "USD" });
   checkUnchanged(existing, opened);
   if (existing.status !== "expected")
     throw new HttpError(409, "Only income that hasn't arrived yet can be edited.");
@@ -295,6 +308,124 @@ async function unreceiveExpected(repo, input, now) {
   return { expected: updated };
 }
 
+/**
+ * The writes that bring Expected in line with the site's client payments:
+ *   - a new entry for each unpaid, uncancelled payment no entry is linked to
+ *     (matched on linkKey, so one she linked by hand is never re-added);
+ *   - on linked entries still expected: the site's paid date (set or
+ *     cleared), the due date once a later stage falls due (only while she
+ *     hasn't set one), and cancelling when the quote was cancelled.
+ * Amounts and dates she set are never changed.
+ */
+function clientSyncWrites(docs, payments, now) {
+  const expected = docs.filter((d) => d.kind === "expected");
+  const byLink = new Map(expected.filter((e) => e.linkKey).map((e) => [e.linkKey, e]));
+  const create = [];
+  const replace = [];
+  for (const p of payments) {
+    const entry = byLink.get(p.linkKey);
+    if (!entry) {
+      if (p.paidOn || p.cancelled) continue;
+      const usd = p.currency === "USD";
+      create.push(
+        stamp(
+          {
+            id: entryIdFor(p.linkKey),
+            kind: "expected",
+            source: p.source.slice(0, 80),
+            amountMinor: usd ? 0 : p.amountMinor,
+            expectedDate: p.dueOn,
+            note: "",
+            depositFundId: "",
+            status: "expected",
+            receivedTxnIds: [],
+            linkKey: p.linkKey,
+            link: p.link,
+            currency: p.currency,
+            foreignMinor: usd ? p.amountMinor : null,
+            sitePaidOn: "",
+          },
+          now,
+        ),
+      );
+      continue;
+    }
+    if (entry.status !== "expected") continue;
+    const changes = {};
+    if ((entry.sitePaidOn || "") !== p.paidOn) changes.sitePaidOn = p.paidOn;
+    if (!entry.expectedDate && p.dueOn) changes.expectedDate = p.dueOn;
+    if (p.cancelled && !p.paidOn) changes.status = "cancelled";
+    if (Object.keys(changes).length) replace.push(touch(entry, changes, now));
+  }
+  return { create, replace };
+}
+
+/**
+ * Brings the quotes and invoices the site holds into Expected. It writes
+ * only what it works out from the site's rows and the ledger it reads, never
+ * values from the screen, so it doesn't check the screen's version. A write
+ * that lands in between (another sync, or the owner saving) makes it read
+ * again and work the writes out afresh.
+ */
+async function syncClientPayments(repo, input, now, deps) {
+  let rows;
+  try {
+    rows = await deps.clientPayments().read();
+  } catch (err) {
+    throw Object.assign(
+      new HttpError(503, "Couldn't check your quotes and invoices for client payments."),
+      { cause: err },
+    );
+  }
+  const payments = clientPaymentsFrom(rows, now);
+  for (let attempt = 0; ; attempt++) {
+    const { docs, version } = await repo.read();
+    const { create, replace } = clientSyncWrites(docs, payments, now);
+    if (!create.length && !replace.length) return { created: 0, updated: 0 };
+    try {
+      await repo.write({ create, replace }, version);
+      return { created: create.length, updated: replace.length };
+    } catch (err) {
+      if ((err !== STALE && err !== CONFLICT) || attempt >= 2) throw err;
+    }
+  }
+}
+
+/**
+ * Links an entry she typed by hand to the client payment sync imported for
+ * the same money: hers keeps its fund, date and note and takes the link and
+ * the site's amount (her own for a USD payment, which she keeps in cedis);
+ * the imported entry is removed. One write.
+ */
+async function linkExpected(repo, input, now) {
+  const { docs, version } = await readForWrite(repo, input);
+  const hers = findOrThrow(docs, "expected", M.id(input.id, "Expected income"));
+  const imported = findOrThrow(docs, "expected", M.id(input.importedId, "Client payment"));
+  if (hers.status !== "expected" || imported.status !== "expected")
+    throw new HttpError(409, "Only income that hasn't arrived yet can be linked.");
+  if (hers.linkKey || !imported.linkKey || hers.id === imported.id)
+    throw new HttpError(
+      409,
+      "Link an entry you typed to one from your quotes or invoices. Refresh and try again.",
+    );
+  const usd = imported.currency === "USD";
+  const linked = touch(
+    hers,
+    {
+      linkKey: imported.linkKey,
+      link: imported.link,
+      currency: imported.currency,
+      foreignMinor: imported.foreignMinor ?? null,
+      sitePaidOn: imported.sitePaidOn || "",
+      amountMinor: usd ? hers.amountMinor : imported.amountMinor,
+      expectedDate: hers.expectedDate || imported.expectedDate,
+    },
+    now,
+  );
+  await repo.write({ replace: [linked], remove: [imported.id] }, version);
+  return { expected: linked, deleted: imported.id };
+}
+
 /** Creates or replaces a fixed-id record (the profile, a month's plan). */
 async function saveSingle(repo, docs, version, existing, fields, now) {
   if (existing) {
@@ -370,4 +501,6 @@ module.exports = {
   setExpectedStatus,
   receiveExpected,
   unreceiveExpected,
+  syncClientPayments,
+  linkExpected,
 };
