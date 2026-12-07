@@ -202,6 +202,25 @@ describe("one definition of spent", () => {
     expect(lineActual(plan.lines[1], txns, "2027-01")).toBe(20);
     expect(monthSummary(txns, funds, "2027-01").spent).toBe(50);
   });
+
+  it("counts a category the same whatever its case or spaces, under the plan's spelling", () => {
+    const plan = budget("2027-01", [
+      { id: "u", label: "Utilities", amountMinor: 300, fundId: "" },
+      { id: "o", label: "other", amountMinor: 200, fundId: "" },
+    ]);
+    const txns = [
+      txn("expense", "2027-01-03", 50, { category: "Other" }),
+      txn("expense", "2027-01-04", 10, { category: "" }),
+      txn("expense", "2027-01-05", 40, { category: " utilities " }),
+    ];
+    expect(lineActual(plan.lines[0], txns, "2027-01")).toBe(40);
+    expect(lineActual(plan.lines[1], txns, "2027-01")).toBe(60);
+    const spending = spendingByCategory(txns, plan, "2027-01");
+    expect(spending).toEqual([
+      { category: "other", spentMinor: 60, plannedMinor: 200 },
+      { category: "Utilities", spentMinor: 40, plannedMinor: 300 },
+    ]);
+  });
 });
 
 describe("projection", () => {

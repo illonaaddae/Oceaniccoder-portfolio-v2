@@ -171,6 +171,17 @@ function parseBudget(input) {
       fundId: raw.fundId ? id(raw.fundId, `Line ${i + 1} fund`) : "",
     };
   });
+  // Spending is matched to a line by category ignoring case, so two lines
+  // that differ only in case would both count the same spending.
+  const seen = new Map();
+  for (const line of lines.filter((l) => !l.fundId)) {
+    const key = line.label.trim().toLowerCase();
+    if (seen.has(key))
+      throw invalid(
+        `"${seen.get(key)}" and "${line.label.trim()}" are the same category. Use one line.`,
+      );
+    seen.set(key, line.label.trim());
+  }
   return {
     month: month(input.month, "Starts in"),
     netIncomeMinor: minor(input.netIncomeMinor, "Take-home pay"),

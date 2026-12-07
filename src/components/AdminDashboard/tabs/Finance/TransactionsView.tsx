@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { Budget, Profile, Txn, TxnType } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
-import { activeBudget, currentMonth, monthOf, today } from "@/utils/finance/ledger";
+import { activeBudget, categoryKey, currentMonth, monthOf, today } from "@/utils/finance/ledger";
 import { useConfirm } from "../../ConfirmContext";
 import type { FinanceState } from "./useFinance";
 import {
@@ -49,28 +49,87 @@ const NEEDS_FUND = new Set<TxnType>(["deposit", "withdrawal", "transfer", "fund_
 // category; it is filed under the fund's name, as the Funds view does.
 const HAS_CATEGORY = new Set<TxnType>(["income", "expense"]);
 
+/** Spending categories offered without a budget; "Other" takes a name of her own. */
+export const SPEND_CATEGORIES = [
+  "Food & groceries",
+  "Transport",
+  "Utilities",
+  "Airtime & data",
+  "Eating out",
+  "Household",
+  "Health",
+  "Personal care",
+  "Clothing",
+  "Family support",
+  "Giving",
+  "Entertainment",
+  "Education",
+  "Subscriptions",
+  "Other",
+];
+
+/** Each name once, ignoring case (the first spelling wins), with "Other" last. */
+function categoryList(...groups: string[][]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const name of groups.flat()) {
+    const key = name.trim().toLowerCase();
+    if (!key || key === "other" || seen.has(key)) continue;
+    seen.add(key);
+    out.push(name.trim());
+  }
+  return [...out, "Other"];
+}
+
+/** Categories used before for this type of transaction, A to Z. */
+const usedBefore = (txns: Txn[], type: TxnType) =>
+  [...new Set(txns.filter((t) => t.type === type).map((t) => t.category))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+
 /**
  * Spending categories to record under: the budget's spending lines, the payday
- * plan's transport category (so transport can be recorded without a budget
- * line for it), and "Other".
+ * plan's transport category, the built-in list, then any she typed before.
  */
 export function spendCategoriesFor(
   budgets: Budget[],
   profile: Profile | null,
   month: string,
+  txns: Txn[],
 ): string[] {
   const budget = activeBudget(budgets, month);
-  const lines = budget?.lines.filter((l) => !l.fundId).map((l) => l.label) ?? [];
-  // The first is the form's default: a budget line, else "Other", never the
-  // transport category, so an expense isn't filed as transport by accident.
-  return [
-    ...new Set([
-      ...lines,
-      ...(lines.length ? [] : ["Other"]),
-      ...(profile?.transportCategory ? [profile.transportCategory] : []),
-      "Other",
-    ]),
-  ];
+  return categoryList(
+    budget?.lines.filter((l) => !l.fundId).map((l) => l.label) ?? [],
+    profile?.transportCategory ? [profile.transportCategory] : [],
+    SPEND_CATEGORIES,
+    usedBefore(txns, "expense"),
+  );
+}
+
+/**
+ * The spending form's starting category: the budget's first spending line,
+ * else "Other". Never transport, so an expense isn't filed there by accident.
+ */
+export function defaultSpendCategory(budgets: Budget[], month: string): string {
+  const label =
+    activeBudget(budgets, month)
+      ?.lines.find((l) => !l.fundId)
+      ?.label.trim() ?? "";
+  return categoryKey(label) === "other" ? "Other" : label;
+}
+
+/**
+ * The category a name typed under Other files as: a listed category's own
+ * spelling when it matches ignoring case and spaces, so totals don't split.
+ */
+export function ownCategoryName(typed: string, categories: string[]): string {
+  const name = typed.trim();
+  if (!name) return "Other";
+  return categories.find((c) => c.toLowerCase() === name.toLowerCase()) ?? name;
+}
+
+export function incomeCategoriesFor(txns: Txn[]): string[] {
+  return categoryList(INCOME_CATEGORIES, usedBefore(txns, "income"));
 }
 
 export function TxnForm({ state, onDone }: { state: FinanceState; onDone: () => void }) {
@@ -79,13 +138,18 @@ export function TxnForm({ state, onDone }: { state: FinanceState; onDone: () => 
     state.data.budgets,
     state.data.profile,
     currentMonth(),
+    state.data.txns,
   );
+  const incomeCategories = incomeCategoriesFor(state.data.txns);
+  const spendDefault = defaultSpendCategory(state.data.budgets, currentMonth());
   const [type, setType] = useState<TxnType>("expense");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(today());
   const [fundId, setFundId] = useState(funds[0]?.id ?? "");
   const [toFundId, setToFundId] = useState(funds[1]?.id ?? "");
-  const [category, setCategory] = useState(spendCategories[0]);
+  const [category, setCategory] = useState(spendDefault);
+  // The name typed when the category is "Other"; empty files it as "Other".
+  const [ownCategory, setOwnCategory] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -95,7 +159,7 @@ export function TxnForm({ state, onDone }: { state: FinanceState; onDone: () => 
     focusField(formRef.current, "amount");
   };
 
-  const categories = type === "income" ? INCOME_CATEGORIES : spendCategories;
+  const categories = type === "income" ? incomeCategories : spendCategories;
   // Wealth is never spent from directly, so a payment can't come from it.
   const spendable = funds.filter((f) => f.group !== "wealth");
   const fromFunds = type === "fund_spend" ? spendable : funds;
@@ -104,7 +168,8 @@ export function TxnForm({ state, onDone }: { state: FinanceState; onDone: () => 
 
   function changeType(next: TxnType) {
     setType(next);
-    setCategory(next === "income" ? INCOME_CATEGORIES[0] : spendCategories[0]);
+    setOwnCategory("");
+    setCategory(next === "income" ? INCOME_CATEGORIES[0] : spendDefault);
     if (next === "fund_spend" && !spendable.some((f) => f.id === fundId))
       setFundId(spendable[0]?.id ?? "");
   }
@@ -132,7 +197,9 @@ export function TxnForm({ state, onDone }: { state: FinanceState; onDone: () => 
             fundId: NEEDS_FUND.has(type) ? fundId : "",
             toFundId: type === "transfer" ? toFundId : "",
             category: HAS_CATEGORY.has(type)
-              ? category
+              ? category === "Other"
+                ? ownCategoryName(ownCategory, categories)
+                : category
               : type === "fund_spend"
                 ? (funds.find((f) => f.id === fundId)?.name ?? "")
                 : "",
@@ -186,6 +253,15 @@ export function TxnForm({ state, onDone }: { state: FinanceState; onDone: () => 
             value={category}
             options={categories.map((c) => ({ value: c, label: c }))}
             onChange={setCategory}
+          />
+        )}
+        {HAS_CATEGORY.has(type) && category === "Other" && (
+          <TextField
+            label="Name the category (optional)"
+            value={ownCategory}
+            onChange={setOwnCategory}
+            maxLength={40}
+            hint="Leave it empty to file this under Other."
           />
         )}
         <TextField label="Note" value={note} onChange={setNote} maxLength={200} />
