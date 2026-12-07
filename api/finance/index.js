@@ -19,7 +19,7 @@ function createHandler(deps) {
       const { action, ...input } = readJson(req);
       const fn = Object.prototype.hasOwnProperty.call(actions, action) ? actions[action] : null;
       if (!fn) return send(context, 400, { error: `Unknown action: ${String(action)}` });
-      const body = await fn(deps.repo(), input, deps.now(), deps);
+      const body = await fn(deps.repo(), input, deps.now(), { ...deps, log: context.log });
       return send(context, 200, body);
     } catch (err) {
       return handleError(context, err, "finance");
@@ -35,5 +35,7 @@ module.exports = createHandler({
   now: () => new Date(),
   // Quotes, payments and invoices in the `portfolio` database, read only.
   clientPayments: () => (clientPayments ??= createCosmosClientPaymentsSource(getDatabase())),
+  // The day's cedi rates (../shared/finance/rates.js).
+  fetch: (...args) => fetch(...args),
 });
 module.exports.createHandler = createHandler;

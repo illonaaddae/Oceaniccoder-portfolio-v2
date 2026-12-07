@@ -161,6 +161,20 @@ export interface PlanMonth extends Stamped {
   overrides: PlanOverrides;
 }
 
+/**
+ * One UTC day's mid-market rates in cedis per unit, from ExchangeRate-API.
+ * For following the cedi and counting USD client payments, not trading.
+ */
+export interface Rate {
+  id: string;
+  day: string;
+  usd: number;
+  gbp: number;
+  eur: number;
+  source: string;
+  fetchedAt: string;
+}
+
 export interface FinanceData {
   funds: Fund[];
   txns: Txn[];
@@ -169,6 +183,8 @@ export interface FinanceData {
   /** Null until the payday plan is set up. */
   profile: Profile | null;
   plans: PlanMonth[];
+  /** Kept days of cedi rates, oldest first; missing from data loaded before rates existed. */
+  rates?: Rate[];
   /**
    * The ledger version this data was read at, sent back with every write so a
    * write from a screen that is behind the ledger is refused. Null before the

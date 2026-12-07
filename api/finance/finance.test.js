@@ -7,7 +7,7 @@ const { createFakeFinanceRepo } = await import("../shared/finance/repo.js");
 const NOW = new Date("2026-11-05T09:00:00.000Z");
 
 /** `ticking` moves the clock on a second per request, so updatedAt differs per write. */
-function setup({ admin = true, docs = [], ticking = false, source = null } = {}) {
+function setup({ admin = true, docs = [], ticking = false, source = null, fetch } = {}) {
   const repo = createFakeFinanceRepo(docs);
   let requests = 0;
   const handler = createHandler({
@@ -16,6 +16,7 @@ function setup({ admin = true, docs = [], ticking = false, source = null } = {})
     repo: () => repo,
     now: () => (ticking ? new Date(NOW.getTime() + 1000 * requests++) : NOW),
     clientPayments: () => source,
+    fetch,
   });
   // Like a client that has just loaded: a write without its own `version`
   // carries the current one. Tests about stale screens pass theirs.
@@ -1629,5 +1630,85 @@ describe("client payments", () => {
     const res = await call({ action: "syncClientPayments" });
     expect(res.status).toBe(503);
     expect(await entries(repo)).toEqual([]);
+  });
+});
+
+describe("the day's cedi rates", () => {
+  const ratesBody = { result: "success", rates: { USD: 1, GHS: 12, GBP: 0.8, EUR: 0.9 } };
+  const answering = (body) => vi.fn(async () => ({ ok: true, json: async () => body }));
+
+  it("fetches today's rates once on the first load of the day, and keeps them", async () => {
+    const fetch = answering(ratesBody);
+    const { call } = setup({ fetch });
+    const first = (await call({ action: "list" })).body;
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(first.rates).toEqual([
+      expect.objectContaining({ id: "rate-2026-11-05", day: "2026-11-05", usd: 12, gbp: 15 }),
+    ]);
+    const second = (await call({ action: "list" })).body;
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(second.rates).toHaveLength(1);
+  });
+
+  it("still loads, with the days it kept, when the source fails or answers nonsense", async () => {
+    const kept = {
+      id: "rate-2026-11-04",
+      scope: "me",
+      kind: "rate",
+      day: "2026-11-04",
+      usd: 11,
+      gbp: 14,
+      eur: 12,
+      source: "https://www.exchangerate-api.com",
+      fetchedAt: "2026-11-04T08:00:00.000Z",
+    };
+    for (const fetch of [
+      vi.fn(async () => {
+        throw new Error("down");
+      }),
+      vi.fn(async () => ({ ok: false })),
+      answering({ result: "success", rates: { GHS: 0 } }),
+    ]) {
+      const { call, repo } = setup({ fetch, docs: [kept] });
+      const res = await call({ action: "list" });
+      expect(res.status).toBe(200);
+      expect(res.body.rates.map((r) => r.day)).toEqual(["2026-11-04"]);
+      expect((await repo.read()).docs.filter((d) => d.kind === "rate")).toHaveLength(1);
+    }
+  });
+
+  it("keeps the rates outside the ledger version, so an open form still saves", async () => {
+    const { call } = setup({ fetch: answering(ratesBody) });
+    // The load that stores today's rate hands back the version the form uses.
+    const loaded = (await call({ action: "list" })).body;
+    const saved = await call({
+      action: "saveFund",
+      name: "Rent",
+      group: "rent",
+      version: loaded.version,
+    });
+    expect(saved.status).toBe(200);
+  });
+
+  it("sorts the kept days oldest first and returns at most the last 120", async () => {
+    const days = Array.from({ length: 130 }, (_, i) => {
+      const day = new Date(Date.UTC(2026, 5, 1 + i)).toISOString().slice(0, 10);
+      return {
+        id: `rate-${day}`,
+        scope: "me",
+        kind: "rate",
+        day,
+        usd: 11,
+        gbp: 14,
+        eur: 12,
+        source: "x",
+        fetchedAt: "x",
+      };
+    });
+    const { call } = setup({ docs: days.reverse() });
+    const { rates } = (await call({ action: "list" })).body;
+    expect(rates).toHaveLength(120);
+    expect(rates[0].day < rates[119].day).toBe(true);
+    expect(rates[119].day).toBe("2026-10-08");
   });
 });
