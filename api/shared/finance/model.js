@@ -189,10 +189,14 @@ function parseBudget(input) {
   };
 }
 
-function parseExpected(input) {
+/**
+ * The fields the owner edits on expected income. A USD client payment may
+ * keep 0 cedis (`allowZero`) until she enters what it will be in cedis.
+ */
+function parseExpected(input, { allowZero = false } = {}) {
   return {
     source: text(input.source, "Source", 80, { required: true }),
-    amountMinor: minor(input.amountMinor, "Amount", { positive: true }),
+    amountMinor: minor(input.amountMinor, "Amount", { positive: !allowZero }),
     expectedDate: date(input.expectedDate, "Expected date", { required: false }),
     note: text(input.note, "Note", 200),
   };

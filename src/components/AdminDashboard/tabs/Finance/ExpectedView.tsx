@@ -23,6 +23,18 @@ import {
   useFocusFirstField,
 } from "./ui";
 
+/** "Q-2026-0003" or "INV-2026-0007" for an entry brought in from the site. */
+function linkLabel(item: ExpectedIncome) {
+  if (!item.link) return "";
+  return item.link.type === "stage" ? item.link.quoteNumber : item.link.invoiceNumber;
+}
+
+const usd = (cents: number) =>
+  `US$ ${(cents / 100).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** A USD client payment still waiting for its amount in cedis. */
+const needsCedis = (item: ExpectedIncome) => item.currency === "USD" && !item.amountMinor;
+
 function fundChoices(state: FinanceState) {
   return [
     { value: "", label: "Keep as cash" },
@@ -61,7 +73,8 @@ function ExpectedForm({
     if (saving) return;
     const amountMinor = inputToMinor(amount);
     if (amountMinor === null) return refuseAmount("Amounts must be numbers like 1200 or 1,200.50.");
-    if (!amountMinor) return refuseAmount("Enter an amount more than zero.");
+    if (!amountMinor && item?.currency !== "USD")
+      return refuseAmount("Enter an amount more than zero.");
     setSaving(true);
     setError(null);
     try {
@@ -104,11 +117,11 @@ function ExpectedForm({
           placeholder="Client balance, bonus, family"
         />
         <MoneyField
-          label="Amount (GH₵)"
+          label={item?.currency === "USD" ? "Amount in cedis (GH₵)" : "Amount (GH₵)"}
           name="amount"
           value={amount}
           onChange={setAmount}
-          required
+          required={item?.currency !== "USD"}
         />
         <DateField label="Expected on" value={expectedDate} onChange={setExpectedDate} />
         <Select
@@ -142,8 +155,8 @@ function ReceiveForm({
   row: React.RefObject<HTMLLIElement | null>;
   onDone: () => void;
 }) {
-  const [amount, setAmount] = useState(minorToInput(item.amountMinor));
-  const [date, setDate] = useState(today());
+  const [amount, setAmount] = useState(needsCedis(item) ? "" : minorToInput(item.amountMinor));
+  const [date, setDate] = useState(item.sitePaidOn || today());
   const [depositFundId, setDepositFundId] = useState(() =>
     state.selectableFundId(item.depositFundId),
   );
@@ -221,22 +234,122 @@ function ReceiveForm({
   );
 }
 
+/** Links an entry typed by hand to the client payment brought in for the same money. */
+function LinkForm({
+  item,
+  candidates,
+  state,
+  onDone,
+}: {
+  item: ExpectedIncome;
+  candidates: ExpectedIncome[];
+  state: FinanceState;
+  onDone: () => void;
+}) {
+  const [importedId, setImportedId] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const formRef = useFocusFirstField<HTMLFormElement>();
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (saving) return;
+    const imported = candidates.find((c) => c.id === importedId);
+    if (!imported) {
+      setError("Choose the client payment this is.");
+      // Select is a button that opens a list, not a native <select>.
+      formRef.current?.querySelector<HTMLElement>("[aria-haspopup]")?.focus();
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await state.mutate((version) => financeApi.linkExpected(item.id, imported.id, version));
+      state.announce(`Linked to ${linkLabel(imported)}`);
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't link it.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form
+      ref={formRef}
+      onSubmit={submit}
+      className="mt-3 space-y-3"
+      aria-label={`Link ${item.source} to a client payment`}
+    >
+      <p className="text-xs" style={muted}>
+        If this is the same money as a payment from your quotes or invoices, link them. Yours keeps
+        its fund, date and note, and the other entry goes, so it isn&apos;t counted twice.
+      </p>
+      <Select
+        label="Same as"
+        value={importedId}
+        options={[
+          { value: "", label: "Choose a client payment" },
+          ...candidates.map((c) => ({
+            value: c.id,
+            label: `${c.source} · ${needsCedis(c) ? usd(c.foreignMinor ?? 0) : cedis(c.amountMinor)}`,
+          })),
+        ]}
+        onChange={setImportedId}
+      />
+      <FormError message={error} />
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" disabled={saving}>
+          {saving ? "Linking…" : "Link"}
+        </Button>
+        <Button onClick={onDone}>Cancel</Button>
+      </div>
+    </form>
+  );
+}
+
 function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceState }) {
-  const [mode, setMode] = useState<"view" | "edit" | "receive">("view");
+  const [mode, setMode] = useState<"view" | "edit" | "receive" | "link">("view");
+  // Client payments sync brought in that a hand-typed entry could be the
+  // same money as. An entry she typed and linked earlier is never offered:
+  // linking removes the other entry.
+  const candidates = item.linkKey
+    ? []
+    : state.data.expected.filter(
+        (e) => e.status === "expected" && e.linkKey && e.id.startsWith("cp-"),
+      );
+  const paidOnSite = item.status === "expected" && Boolean(item.sitePaidOn);
+  // One tap records it only when nothing is in doubt: a cedi quote stage whose
+  // amount is still what the site says, with a fund to go to. An invoice, a
+  // USD payment, or an amount she changed opens the form for what arrived.
+  const oneTap =
+    paidOnSite &&
+    // A quote stage's amount is fixed once accepted; an invoice's can be
+    // revised between checks, so she confirms what arrived.
+    item.link?.type === "stage" &&
+    item.currency !== "USD" &&
+    item.amountMinor > 0 &&
+    !item.amountSetByOwner &&
+    item.amountMinor === item.siteAmountMinor &&
+    state.selectableFundId(item.depositFundId) !== "";
   const fundName = state.data.funds.find((f) => f.id === item.depositFundId)?.name;
   const confirm = useConfirm();
   // A change is running; its buttons stay disabled so it can't be sent twice.
   const [busy, setBusy] = useState(false);
   const rowRef = useRef<HTMLLIElement>(null);
-  const openers = useRef<Partial<Record<"receive" | "edit", HTMLButtonElement | null>>>({});
-  const opener = (key: "receive" | "edit") => (el: HTMLButtonElement | null) => {
+  type Opener = "receive" | "edit" | "link";
+  const openers = useRef<Partial<Record<Opener, HTMLButtonElement | null>>>({});
+  const opener = (key: Opener) => (el: HTMLButtonElement | null) => {
     openers.current[key] = el;
   };
   const focusLater = useFocusAfterRender();
   /** Closes a form and puts focus back on the button that opened it. */
-  const closeForm = (key: "receive" | "edit") => {
+  const closeForm = (key: Opener) => {
     setMode("view");
-    focusLater(() => openers.current[key]);
+    // The opener can be gone (after a link there is nothing left to link),
+    // so the entry's name takes focus instead.
+    focusLater(
+      () => openers.current[key] ?? rowRef.current?.querySelector<HTMLElement>("[data-row-name]"),
+    );
   };
 
   async function setStatus(status: "expected" | "cancelled") {
@@ -252,6 +365,31 @@ function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceStat
       );
     } catch (err) {
       state.report(err, "Couldn't update it.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmReceived() {
+    setBusy(true);
+    try {
+      await state.mutate(
+        (version) =>
+          financeApi.receiveExpected(
+            {
+              id: item.id,
+              amountMinor: item.amountMinor,
+              date: item.sitePaidOn ?? "",
+              depositFundId: item.depositFundId,
+              category: "Freelance",
+            },
+            version,
+          ),
+        { row: rowRef.current },
+      );
+      state.announce(`Recorded ${item.source} as received`);
+    } catch (err) {
+      state.report(err, "Couldn't record it.");
     } finally {
       setBusy(false);
     }
@@ -299,13 +437,20 @@ function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceStat
           {item.source}
         </span>
         <span className="tabular-nums font-semibold" style={strong}>
-          {cedis(
-            item.status === "received"
-              ? (item.receivedMinor ?? item.amountMinor)
-              : item.amountMinor,
-          )}
+          {needsCedis(item) && item.status !== "received"
+            ? usd(item.foreignMinor ?? 0)
+            : cedis(
+                item.status === "received"
+                  ? (item.receivedMinor ?? item.amountMinor)
+                  : item.amountMinor,
+              )}
         </span>
       </div>
+      {item.link && (
+        <p className="text-xs" style={muted}>
+          From {linkLabel(item)}
+        </p>
+      )}
       <p className="text-xs" style={muted}>
         {item.status === "received"
           ? `Received ${item.receivedOn}${typeof item.receivedMinor === "number" && item.receivedMinor !== item.amountMinor ? ` · expected ${cedis(item.amountMinor)}` : ""}`
@@ -313,6 +458,16 @@ function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceStat
             ? "Not coming"
             : `${item.expectedDate ? `Expected ${item.expectedDate}` : "No date yet"}${fundName ? ` · goes to ${fundName}` : ""}`}
       </p>
+      {item.status === "expected" && needsCedis(item) && (
+        <p className="text-xs" style={muted}>
+          Add the cedi amount to count it.
+        </p>
+      )}
+      {paidOnSite && (
+        <p className="text-xs font-semibold" style={{ color: "var(--status-success-text)" }}>
+          Paid on the site on {item.sitePaidOn}. Confirm it reached you.
+        </p>
+      )}
       {item.note && (
         <p className="text-xs" style={muted}>
           {item.note}
@@ -321,17 +476,37 @@ function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceStat
       {mode === "receive" && (
         <ReceiveForm item={item} state={state} row={rowRef} onDone={() => closeForm("receive")} />
       )}
+      {mode === "link" && (
+        <LinkForm
+          item={item}
+          candidates={candidates}
+          state={state}
+          onDone={() => closeForm("link")}
+        />
+      )}
       {mode === "view" && item.status === "expected" && (
         <div className="mt-2 flex flex-wrap gap-2">
-          <Button
-            ref={opener("receive")}
-            variant="primary"
-            label={`It arrived: ${item.source}`}
-            onClick={() => setMode("receive")}
-            disabled={busy}
-          >
-            It arrived
-          </Button>
+          {paidOnSite ? (
+            <Button
+              ref={opener("receive")}
+              variant="primary"
+              label={`Paid. Confirm received: ${item.source}`}
+              onClick={() => (oneTap ? void confirmReceived() : setMode("receive"))}
+              disabled={busy}
+            >
+              Paid. Confirm received
+            </Button>
+          ) : (
+            <Button
+              ref={opener("receive")}
+              variant="primary"
+              label={`It arrived: ${item.source}`}
+              onClick={() => setMode("receive")}
+              disabled={busy}
+            >
+              It arrived
+            </Button>
+          )}
           <Button
             ref={opener("edit")}
             label={`Edit ${item.source}`}
@@ -347,6 +522,16 @@ function ExpectedRow({ item, state }: { item: ExpectedIncome; state: FinanceStat
           >
             Not coming
           </Button>
+          {candidates.length > 0 && (
+            <Button
+              ref={opener("link")}
+              label={`Same as…: ${item.source}`}
+              onClick={() => setMode("link")}
+              disabled={busy}
+            >
+              Same as…
+            </Button>
+          )}
         </div>
       )}
       {item.status === "received" && (
@@ -395,7 +580,7 @@ export function ExpectedView({ state }: { state: FinanceState }) {
       <p className="text-sm" style={muted}>
         Money you're waiting for: client balances, bonuses, family help. None of it counts in any
         total until you mark it as arrived; then it's recorded once, as income, and put where you
-        choose.
+        choose. Payments still due on your quotes and invoices are added here by themselves.
       </p>
       {adding ? (
         <Card title="Add expected income">

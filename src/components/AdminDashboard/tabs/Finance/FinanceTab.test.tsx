@@ -15,6 +15,7 @@ const saveBudget = vi.fn();
 vi.mock("@/services/api/finance", () => ({
   financeApi: {
     list: () => list(),
+    syncClientPayments: async () => ({ created: 0, updated: 0 }),
     addTxn: (t: unknown) => addTxn(t),
     setExpectedStatus: (id: string, status: string) => setExpectedStatus(id, status),
     saveFund: (f: unknown, version: unknown) => saveFund(f, version),

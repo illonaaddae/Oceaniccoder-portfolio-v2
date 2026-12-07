@@ -10,6 +10,7 @@ const savePlanMonth = vi.fn();
 vi.mock("@/services/api/finance", () => ({
   financeApi: {
     list: () => list(),
+    syncClientPayments: async () => ({ created: 0, updated: 0 }),
     saveProfile: (p: unknown, version: unknown) => saveProfile(p, version),
     savePlanMonth: (p: unknown, version: unknown) => savePlanMonth(p, version),
   },

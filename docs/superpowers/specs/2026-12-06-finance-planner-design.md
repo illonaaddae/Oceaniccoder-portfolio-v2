@@ -200,3 +200,41 @@ These would make it a failure even if it worked:
 - **When the salary doesn't cover the lines,** savings shrinks first, then upkeep, then transport;
   rent is never cut, and the shortfall is shown.
 - **A fund used in Plan settings** can't be deleted (it can still be archived).
+
+## Decided while building PR 2 (for her review)
+
+- **Which client payments come in:** the unpaid stages of accepted quotes, and sent standalone
+  invoices (numbers not starting `Q-`). Stages already paid when this shipped are past income and
+  aren't imported.
+- **They come in by themselves** when Finance opens and on Refresh. If the site can't be read,
+  Finance still loads and says so quietly.
+- **Imported entries start pointed at no fund.** She points each one, for example West Africa
+  Wander at the Rent fund.
+- **Dates:** an imported stage counts from the day it became due; a later stage has no date until
+  it falls due. Sync never changes a date or amount she set.
+- **USD payments** show the dollar amount and count once she enters the cedis. Converting at the
+  day's rate comes with the rates in PR 3.
+- **Paid on the site:** the entry says so and shows **Paid. Confirm received**. In cedis and
+  pointed at a fund, that is one tap; otherwise it opens the receive form, dated. Until she
+  confirms it still counts, and it is never shown as late.
+- **A cancelled quote** cancels its imported entries that haven't arrived.
+- **Same as…** links an entry she typed by hand to the imported one. Hers keeps its fund, date and
+  note, takes the quote's amount (hers, for a USD payment), and the imported entry goes.
+- **Known limits of sync:** if she clears the date on an imported entry, the next sync puts the
+  due date back; if she sets an entry from a cancelled quote back to expected, the next sync
+  cancels it again. Each happens once. Only entries sync brought in can be removed by **Same
+  as…**, so one she typed and linked earlier is never deleted by a later link.
+- **Invoices follow the Invoices view's balance:** an imported invoice expects what is still owed
+  (its total less successful payments in its currency; no currency means cedis). While it is
+  unpaid, its amount follows a revised total or a part payment, unless she changed the amount
+  herself. A paid invoice is dated by the payment that settled it. Archiving an unpaid invoice
+  cancels its entry. A part payment that arrived earlier isn't recorded in Finance by itself; she
+  records it if she wants it in her ledger.
+- **One tap only when nothing is in doubt:** a cedi payment whose amount is still what the site
+  says, pointed at a fund. A USD payment, or an amount she changed, opens the form for what
+  arrived.
+- **A stage paid before it fell due** counts toward rent from its paid date.
+- **One tap is for quote stages only.** An invoice can be revised between checks, so a paid
+  invoice opens the receive form with its amount and date filled in, and she confirms what
+  arrived. An entry cancelled because its invoice was archived comes back when the invoice is
+  restored; one she cancelled herself stays cancelled.

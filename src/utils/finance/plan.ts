@@ -174,11 +174,15 @@ export function rentStatus(data: FinanceData, profile: Profile, today: string): 
   const counted = data.expected.filter(
     (e) =>
       e.status === "expected" &&
+      // A USD payment still waiting for its cedis counts nothing yet.
+      e.amountMinor > 0 &&
       e.depositFundId === fund.id &&
-      e.expectedDate !== "" &&
-      e.expectedDate <= renewsOn,
+      // A stage paid on the site before it fell due has only its paid date.
+      (e.expectedDate || e.sitePaidOn || "") !== "" &&
+      (e.expectedDate || e.sitePaidOn || "") <= renewsOn,
   );
-  const late = counted.filter((e) => e.expectedDate < today);
+  // Paid on the site and waiting for her to confirm it arrived: not late.
+  const late = counted.filter((e) => e.expectedDate < today && !e.sitePaidOn);
   const countedExpectedMinor = sumOf(counted);
   const stillNeededMinor = Math.max(0, fund.targetMinor - balanceMinor - countedExpectedMinor);
   const withoutLate = Math.max(
