@@ -270,3 +270,30 @@ These would make it a failure even if it worked:
   down to the pesewa, and say which rate. Entering the cedis replaces the estimate. Overview
   shows "US$ 500.00 ≈ GH₵ 5,953.30" instead of GH₵ 0.00.
 - **The rates card is on Overview**, after "Expected, not counted yet".
+
+## Decided while building PR 3b (for her review)
+
+- **Rates are dated by the provider's snapshot.** A record's day is when ExchangeRate-API
+  published it, and Finance fetches again only after the provider's next update is due (a
+  load just after midnight used to keep yesterday's rates under today's date). The chart
+  covers 56 calendar days on a time axis.
+- **The brief's facts are worked out on the server** with a copy of the payday plan's maths
+  (`api/shared/finance/plan.js`), because the payday run has no browser. Every plan in the
+  client's tests is worked out both ways and must match.
+- **One Gemini call** with Google Search and a JSON schema. The server drops any option from an
+  institution not on the list, for a product the list doesn't give that institution, or without
+  an https source, a rate between 0 and 100% and a date checked no later than today. Learning
+  links must be https.
+- **Allow-list seed:** 70 entries checked on 8 Dec 2026 against the Bank of Ghana's bank list
+  and Treasury bill page, the SEC Ghana licensee lists (fund managers, unit trusts, mutual
+  funds, broker-dealers) and the Ghana Stock Exchange's dealing members. It includes Petra
+  Securities (Achieve), Plus Income Fund (DigiSave's fund, Black Star Advisors) and Sentinel
+  Ghana Fixed Income Trust. No official page we fetched linked DigiSave Plus to Sentinel. NPRA
+  pension managers aren't separate entries; most appear under their SEC fund entries. Sites
+  that didn't load were left out. She can remove any entry and add her own in Brief settings.
+- **The payday run** is `/api/payday-brief-due` (outside `/api/finance*`, which is admin-only),
+  called by a new `payday-brief` job in the daily workflow. It writes only on her payday when
+  the month has no brief, after creating a payday marker, so a retry writes nothing. If the AI
+  fails, the job fails (GitHub emails her) and she can press Write a brief.
+- **Cap:** 3 a calendar month by default, counted before the call; a failed call counts. Two
+  presses at once: the second is told a brief is already being written.
