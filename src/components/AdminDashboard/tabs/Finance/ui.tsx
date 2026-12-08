@@ -219,6 +219,10 @@ export function TextField({
 }
 
 /** A GH₵ amount typed as text ("1,250.50"); the parent parses it with inputToMinor. */
+/** A US dollar amount from cents, "US$ 500.00". */
+export const usd = (cents: number) =>
+  `US$ ${(cents / 100).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 export function MoneyField(props: {
   label: string;
   name?: string;

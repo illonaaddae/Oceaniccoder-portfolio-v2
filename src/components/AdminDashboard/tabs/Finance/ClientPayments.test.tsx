@@ -77,8 +77,9 @@ const typed = entry({
   link: null,
 });
 
-function ledger(expected: ExpectedIncome[]): FinanceData {
+function ledger(expected: ExpectedIncome[], rates: FinanceData["rates"] = []): FinanceData {
   return {
+    rates,
     funds: [rent],
     txns: [],
     budgets: [],
@@ -89,8 +90,8 @@ function ledger(expected: ExpectedIncome[]): FinanceData {
   };
 }
 
-async function openExpected(expected: ExpectedIncome[]) {
-  list.mockResolvedValue(ledger(expected));
+async function openExpected(expected: ExpectedIncome[], rates: FinanceData["rates"] = []) {
+  list.mockResolvedValue(ledger(expected, rates));
   render(
     <ConfirmProvider>
       <FinanceTab theme="light" />
@@ -229,6 +230,34 @@ describe("client payments in Expected", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await userEvent.click(within(row(SOURCE)).getByRole("button", { name: `Edit ${SOURCE}` }));
     expect(screen.getByLabelText("Amount in cedis (GH₵)")).toBeInTheDocument();
+  });
+
+  it("counts a USD entry at the day's rate until its cedis are entered", async () => {
+    const rates = [
+      {
+        id: "rate-2026-12-07",
+        day: "2026-12-07",
+        usd: 11.9066,
+        gbp: 15,
+        eur: 13,
+        source: "https://www.exchangerate-api.com",
+        fetchedAt: "2026-12-07T08:00:00.000Z",
+      },
+    ];
+    await openExpected([entry({ currency: "USD", foreignMinor: 50000, amountMinor: 0 })], rates);
+    const r = row(SOURCE);
+    expect(within(r).getByText("US$ 500.00")).toBeInTheDocument();
+    expect(
+      within(r).getByText(
+        "Counted as ≈ GH₵ 5,953.30 at 7 Dec's rate (GH₵ 11.9066 per US$). Enter the cedis that arrive.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(r).queryByText("Add the cedi amount to count it.")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Waiting for" })).toHaveTextContent("GH₵ 5,953.30");
+    await userEvent.click(screen.getByRole("button", { name: "Overview" }));
+    expect(screen.getByRole("region", { name: "Expected, not counted yet" })).toHaveTextContent(
+      "US$ 500.00 ≈ GH₵ 5,953.30",
+    );
   });
 
   it("lets an unpaid USD entry be saved with no cedi amount yet", async () => {

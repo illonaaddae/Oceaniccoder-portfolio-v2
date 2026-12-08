@@ -142,6 +142,26 @@ describe("FinanceTab", () => {
     expect(within(cash).getByText("GH₵ 160.00")).toBeInTheDocument();
   });
 
+  it("shows the day's cedi rates on Overview", async () => {
+    list.mockReset().mockResolvedValue({
+      ...data,
+      rates: [
+        {
+          id: "rate-2026-12-07",
+          day: "2026-12-07",
+          usd: 11.9066,
+          gbp: 15.1214,
+          eur: 12.978,
+          source: "https://www.exchangerate-api.com",
+          fetchedAt: "2026-12-07T08:00:00.000Z",
+        },
+      ],
+    });
+    await renderOverview();
+    const card = await screen.findByRole("region", { name: "Cedi rates" });
+    expect(within(card).getByText("US$1 = GH₵ 11.91")).toBeInTheDocument();
+  });
+
   it("only asks for a budget when there isn't one for the month", async () => {
     const { unmount } = await renderOverview();
     expect(await screen.findByText("Set a budget to see the plan")).toBeInTheDocument();

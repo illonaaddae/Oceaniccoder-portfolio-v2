@@ -256,3 +256,17 @@ These would make it a failure even if it worked:
   confirms (it starts at this year's: rent can rise). One batch. It needs the rent fund chosen in
   Plan settings with a renewal date, and no more than the fund holds; she records the rest from
   cash in Transactions.
+
+## Decided while building PR 3a (for her review)
+
+- **Rate source:** ExchangeRate-API's free daily endpoint, fetched on the server on the first
+  Finance load of each UTC day and kept, one record a day. These are mid-market rates, not the
+  Bank of Ghana's interbank rate; the card says so and shows the source link its free terms ask
+  for. A failed fetch keeps the days already stored, and Finance still loads.
+- **History starts the day this shipped.** The chart shows the last 8 weeks of kept days, one
+  currency at a time, with a table of the same figures for screen readers.
+- **Rates never make a form stale:** they are written outside the ledger version.
+- **USD client payments** with no cedis entered count at the latest kept day's rate, rounded
+  down to the pesewa, and say which rate. Entering the cedis replaces the estimate. Overview
+  shows "US$ 500.00 ≈ GH₵ 5,953.30" instead of GH₵ 0.00.
+- **The rates card is on Overview**, after "Expected, not counted yet".

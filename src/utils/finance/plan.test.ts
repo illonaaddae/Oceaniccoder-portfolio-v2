@@ -10,6 +10,7 @@ import type {
   TxnType,
 } from "@/types/finance";
 import {
+  cedisFor,
   livingAverages,
   nextPaydayMonth,
   paydayOn,
@@ -242,6 +243,43 @@ describe("rentStatus", () => {
     expect(rentStatus(d, profile(), "2026-12-06")?.countedExpectedMinor).toBe(0);
     // Past due, it isn't named as late rent at GH₵ 0.00 either.
     expect(rentStatus(d, profile(), "2026-12-21")?.late).toEqual([]);
+  });
+
+  const rate = (day: string, usd: number) => ({
+    id: `rate-${day}`,
+    day,
+    usd,
+    gbp: 15,
+    eur: 13,
+    source: "https://www.exchangerate-api.com",
+    fetchedAt: `${day}T08:00:00.000Z`,
+  });
+
+  it("a USD entry with no cedi amount counts at the latest day's rate, rounded down", () => {
+    const d = data({
+      expected: [expected({ currency: "USD", foreignMinor: 50000, amountMinor: 0 })],
+      rates: [rate("2026-12-05", 11.5), rate("2026-12-06", 11.9066)],
+    });
+    expect(rentStatus(d, profile(), "2026-12-06")?.countedExpectedMinor).toBe(595330);
+  });
+
+  it("a USD entry with its cedis entered counts the cedis, not the rate", () => {
+    const d = data({
+      expected: [expected({ currency: "USD", foreignMinor: 50000, amountMinor: 600000 })],
+      rates: [rate("2026-12-06", 11.9066)],
+    });
+    expect(rentStatus(d, profile(), "2026-12-06")?.countedExpectedMinor).toBe(600000);
+  });
+
+  it("cedisFor says which rate converted an entry", () => {
+    const usdEntry = expected({ currency: "USD", foreignMinor: 12345, amountMinor: 0 });
+    expect(cedisFor(usdEntry, [rate("2026-12-06", 11.9066)])).toEqual({
+      amountMinor: 146986,
+      convertedAt: { rate: 11.9066, day: "2026-12-06" },
+    });
+    expect(cedisFor(usdEntry, [])).toEqual({ amountMinor: 0 });
+    expect(cedisFor(usdEntry, undefined)).toEqual({ amountMinor: 0 });
+    expect(cedisFor(expected(), [rate("2026-12-06", 11.9)])).toEqual({ amountMinor: 800000 });
   });
 
   it("an imported entry pointed at no fund doesn't count beside her own", () => {
