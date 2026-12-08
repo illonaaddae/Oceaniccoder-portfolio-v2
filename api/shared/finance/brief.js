@@ -1,0 +1,332 @@
+/* global module, require, process, setTimeout, clearTimeout, AbortController */
+// The payday brief: what goes to the AI, the one grounded Gemini call, and
+// the check of its answer before anything is stored or shown.
+//
+// The prompt carries amounts only, worked out from the payday plan: no fund
+// names, notes, institutions she uses, categories, client names or quotes.
+// The answer may only name institutions on the allow-list (licensed by the
+// Bank of Ghana, the SEC Ghana or the NPRA, or the Ghana Stock Exchange);
+// every option needs an https source, a rate and the date it was checked.
+// It is a starting list for her review, not financial advice.
+
+const { HttpError } = require("../http");
+const { paydayPlan, nextPaydayMonth, fundBalances } = require("./plan");
+
+const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/";
+const DEFAULTS = { model: "gemini-3.8-flash", cap: 3 };
+const TIMEOUT_MS = 40_000;
+const KINDS = [
+  "tbill",
+  "fixed_deposit",
+  "money_market",
+  "bond",
+  "unit_trust",
+  "mutual_fund",
+  "shares",
+];
+const POTS = ["shortTerm", "longTerm"];
+const MAX = { split: 1200, cedi: 600, product: 120, fit: 300, title: 120, options: 6, learn: 2 };
+
+const UNUSABLE = "The AI's answer couldn't be used. Try again.";
+
+/** The brief's settings: on with the Gemini key unless FINANCE_AI=off. */
+function briefConfig(env = process.env) {
+  const cap = Number(env.FINANCE_BRIEF_MONTHLY_CAP);
+  const off = env.FINANCE_AI === "off";
+  return {
+    enabled: Boolean(env.CV_AI_API_KEY) && !off,
+    off,
+    apiKey: env.CV_AI_API_KEY || "",
+    model: env.FINANCE_AI_MODEL || DEFAULTS.model,
+    cap: Number.isInteger(cap) && cap > 0 ? cap : DEFAULTS.cap,
+  };
+}
+
+const cedis = (minor) => Math.round(minor) / 100;
+
+/**
+ * What the AI is told: the plan for the next payday, in cedis, by line key.
+ * Nothing here is a name or a note; the facts are picked field by field.
+ */
+function briefFacts({ data, profile, today }) {
+  const month = nextPaydayMonth(profile, today);
+  const plan = paydayPlan(data, profile, month, today);
+  const balances = fundBalances(data.txns);
+  const pot = (key, fundId) => ({
+    thisPaydayCedis: cedis(plan.lines.find((l) => l.key === key)?.amountMinor ?? 0),
+    balanceCedis: cedis(balances.get(fundId) ?? 0),
+  });
+  return {
+    month,
+    salaryCedis: cedis(plan.salaryMinor),
+    split: plan.lines.map((l) => ({ line: l.key, cedis: cedis(l.amountMinor) })),
+    shortfallCedis: cedis(plan.shortfallMinor),
+    pots: {
+      shortTerm: pot("shortTerm", profile.shortTermFundId),
+      longTerm: pot("longTerm", profile.longTermFundId),
+    },
+    emergency: {
+      balanceCedis: cedis(plan.emergency.balanceMinor),
+      goalCedis: cedis(plan.emergency.targetMinor),
+    },
+    rent:
+      plan.rent && !plan.rent.needsSetup
+        ? {
+            stillNeededCedis: cedis(plan.rent.stillNeededMinor),
+            paydaysLeft: plan.rent.paydaysLeft,
+            atRisk: plan.rent.atRisk,
+          }
+        : null,
+  };
+}
+
+const SYSTEM = [
+  "You write a short monthly money brief for one person in Ghana, paid in Ghana cedis.",
+  "Search the web for current rates. Reply with JSON only, in the given schema.",
+  "Rules:",
+  "- split: this month's split in plain words, from the facts given. Under 120 words.",
+  "- pots: for shortTerm (money needed within about a year, easy to withdraw) and longTerm",
+  "  (years), 2 to 4 current options each in Ghana: Treasury bills (91, 182, 364 days), fixed",
+  "  deposits, money market funds, bonds, mutual and unit trust funds, Ghana Stock Exchange shares.",
+  "- Only use institutions from the given list, by their id. Never name any other bank, fund,",
+  "  app or broker. If you can't find a current rate for one, leave it out.",
+  "- Each option: the product's name, its kind, its yearly rate in percent, the date that rate",
+  "  was published (YYYY-MM-DD, not after today), the https page you found it on, the",
+  "  institution's https site, and one sentence on how it fits the pot.",
+  "- learn: one or two https links (video or article) for a beginner, on what fits this month.",
+  "- cedi: two sentences on the cedi against the US dollar, pound and euro this month.",
+  "- Plain words. No promises of returns. This is not financial advice.",
+].join("\n");
+
+const SCHEMA = {
+  type: "object",
+  properties: {
+    split: { type: "string" },
+    pots: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          pot: { type: "string", enum: POTS },
+          options: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                institutionId: { type: "string" },
+                product: { type: "string" },
+                kind: { type: "string", enum: KINDS },
+                ratePct: { type: "number" },
+                rateAsOf: { type: "string", description: "YYYY-MM-DD" },
+                sourceUrl: { type: "string" },
+                providerUrl: { type: "string" },
+                fit: { type: "string" },
+              },
+              required: [
+                "institutionId",
+                "product",
+                "kind",
+                "ratePct",
+                "rateAsOf",
+                "sourceUrl",
+                "providerUrl",
+                "fit",
+              ],
+            },
+          },
+        },
+        required: ["pot", "options"],
+      },
+    },
+    learn: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { title: { type: "string" }, url: { type: "string" } },
+        required: ["title", "url"],
+      },
+    },
+    cedi: { type: "string" },
+  },
+  required: ["split", "pots", "learn", "cedi"],
+};
+
+/** The generateContent body: rules, facts, the allow-list, Google Search and the JSON schema. */
+function buildBriefRequest(facts, allowList, today) {
+  const institutions = allowList.map(({ id, name, regulator, kinds }) => ({
+    id,
+    name,
+    regulator,
+    kinds,
+  }));
+  const text = [
+    `Today is ${today}.`,
+    `This month's facts (amounts in GH₵): ${JSON.stringify(facts)}`,
+    `Institutions you may use (id, name, regulator, what they offer): ${JSON.stringify(institutions)}`,
+  ].join("\n");
+  return {
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: "user", parts: [{ text }] }],
+    tools: [{ googleSearch: {} }],
+    generationConfig: {
+      responseFormat: { text: { mimeType: "APPLICATION_JSON", schema: SCHEMA } },
+    },
+  };
+}
+
+function parseJson(text) {
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(text.trim());
+  try {
+    return JSON.parse(fenced ? fenced[1] : text.trim());
+  } catch {
+    throw new HttpError(502, UNUSABLE);
+  }
+}
+
+function isHttps(value) {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * One grounded generateContent call: `{ json, grounding, usage }`, or an
+ * HttpError she can act on. The key goes in a header, never the URL. The
+ * deadline covers sending, waiting and reading.
+ */
+async function requestBrief({ config, fetch, body, deadlineMs = TIMEOUT_MS }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), deadlineMs);
+  const late = () => new HttpError(503, "The AI didn't answer in time. Try again.");
+  try {
+    let res;
+    try {
+      res = await fetch(
+        `${GEMINI_BASE}models/${encodeURIComponent(config.model)}:generateContent`,
+        {
+          method: "POST",
+          headers: { "x-goog-api-key": config.apiKey, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        },
+      );
+    } catch {
+      throw late();
+    }
+    if (res.status === 429)
+      throw new HttpError(503, "The AI is busy or out of free requests. Try again later.");
+    if (res.status === 401 || res.status === 403)
+      throw new HttpError(502, "The AI refused the key. Check CV_AI_API_KEY.");
+    if (!res.ok) throw new HttpError(502, "The AI service had a problem. Try again.");
+    let answer;
+    try {
+      answer = await res.json();
+    } catch {
+      if (controller.signal.aborted) throw late();
+      throw new HttpError(502, UNUSABLE);
+    }
+    const candidate = answer?.candidates?.[0];
+    const text = (candidate?.content?.parts ?? [])
+      .filter((p) => !p.thought && typeof p.text === "string")
+      .map((p) => p.text)
+      .join("");
+    const meta = candidate?.groundingMetadata ?? {};
+    const rendered = meta.searchEntryPoint?.renderedContent;
+    return {
+      json: parseJson(text),
+      grounding: {
+        chunks: (meta.groundingChunks ?? [])
+          .map((c) => c?.web)
+          .filter((w) => w && isHttps(w.uri))
+          .map((w) => ({ title: clip(w.title, MAX.title) || w.uri, uri: w.uri })),
+        suggestionsHtml: typeof rendered === "string" ? rendered : "",
+      },
+      usage: answer?.usageMetadata ?? {},
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Trimmed text on one line, cut to `max`; "" for anything that isn't text. */
+function clip(value, max) {
+  if (typeof value !== "string") return "";
+  // eslint-disable-next-line no-control-regex
+  const out = value
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return out.length > max ? `${out.slice(0, max - 1).trimEnd()}…` : out;
+}
+
+const isDay = (value) =>
+  typeof value === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+
+function checkOption(o, byId, today) {
+  if (!o || typeof o !== "object") return null;
+  const institution = byId.get(o.institutionId);
+  if (!institution || !institution.kinds.includes(o.kind)) return null;
+  const product = clip(o.product, MAX.product);
+  const rate = o.ratePct;
+  if (!product || typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0 || rate >= 100)
+    return null;
+  if (!isDay(o.rateAsOf) || o.rateAsOf > today) return null;
+  if (!isHttps(o.sourceUrl) || !isHttps(o.providerUrl)) return null;
+  return {
+    institutionId: institution.id,
+    product,
+    kind: o.kind,
+    ratePct: rate,
+    rateAsOf: o.rateAsOf,
+    sourceUrl: o.sourceUrl,
+    providerUrl: o.providerUrl,
+    fit: clip(o.fit, MAX.fit),
+    institutionName: institution.name,
+    regulator: institution.regulator,
+  };
+}
+
+/**
+ * The brief as stored and shown, or HttpError 502. Options from institutions
+ * not on the list, for products the list doesn't give them, or without an
+ * https source, a rate and a date checked are dropped; so are non-https
+ * learning links.
+ */
+function checkBrief(json, allowList, today) {
+  if (!json || typeof json !== "object" || Array.isArray(json)) throw new HttpError(502, UNUSABLE);
+  const split = clip(json.split, MAX.split);
+  if (!split) throw new HttpError(502, UNUSABLE);
+  const byId = new Map(allowList.map((i) => [i.id, i]));
+  const given = Array.isArray(json.pots) ? json.pots : [];
+  const pots = POTS.map((pot) => {
+    const options = given
+      .filter((p) => p && p.pot === pot && Array.isArray(p.options))
+      .flatMap((p) => p.options)
+      .map((o) => checkOption(o, byId, today))
+      .filter(Boolean)
+      .slice(0, MAX.options);
+    return { pot, options };
+  });
+  const learn = (Array.isArray(json.learn) ? json.learn : [])
+    .filter((l) => l && isHttps(l.url) && clip(l.title, MAX.title))
+    .slice(0, MAX.learn)
+    .map((l) => ({ title: clip(l.title, MAX.title), url: l.url }));
+  return { split, pots, learn, cedi: clip(json.cedi, MAX.cedi) };
+}
+
+module.exports = {
+  briefConfig,
+  briefFacts,
+  buildBriefRequest,
+  requestBrief,
+  checkBrief,
+  isHttps,
+  GEMINI_BASE,
+  KINDS,
+};
