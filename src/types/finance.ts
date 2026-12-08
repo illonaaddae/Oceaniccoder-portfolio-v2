@@ -177,6 +177,63 @@ export interface Rate {
   nextUpdateAt?: string;
 }
 
+export type Regulator = "BoG" | "SEC" | "NPRA" | "GSE";
+export type InvestmentKind =
+  "tbill" | "fixed_deposit" | "money_market" | "bond" | "unit_trust" | "mutual_fund" | "shares";
+
+/**
+ * An institution the payday brief may name: from the regulators' own lists
+ * (with the page and the date it was checked), or one she added (`own`).
+ */
+export interface Institution {
+  id: string;
+  name: string;
+  regulator: Regulator;
+  kinds: InvestmentKind[];
+  url: string;
+  listUrl?: string;
+  checkedOn: string;
+  own?: boolean;
+}
+
+export interface InstitutionInput {
+  id?: string;
+  name: string;
+  regulator: Regulator;
+  kinds: InvestmentKind[];
+  url: string;
+}
+
+/** One option in a pot, as checked on the server: on the list, with an https source and a date. */
+export interface BriefOption {
+  institutionId: string;
+  institutionName: string;
+  regulator: Regulator;
+  product: string;
+  kind: InvestmentKind;
+  ratePct: number;
+  rateAsOf: string;
+  sourceUrl: string;
+  providerUrl: string;
+  fit: string;
+}
+
+/** A payday brief, written by AI (Google Gemini) and kept read-only. */
+export interface Brief {
+  id: string;
+  month: string;
+  by: "owner" | "payday";
+  createdAt: string;
+  model: string;
+  split: string;
+  pots: { pot: "shortTerm" | "longTerm"; options: BriefOption[] }[];
+  learn: { title: string; url: string }[];
+  cedi: string;
+  sources: { title: string; uri: string }[];
+  /** Google's Search suggestions (HTML it requires shown); rendered only in a sandboxed frame. */
+  suggestionsHtml: string;
+}
+
 export interface FinanceData {
   funds: Fund[];
   txns: Txn[];
@@ -187,6 +244,14 @@ export interface FinanceData {
   plans: PlanMonth[];
   /** Kept days of cedi rates, oldest first; missing from data loaded before rates existed. */
   rates?: Rate[];
+  /** This month's and last month's briefs, newest first. */
+  briefs?: Brief[];
+  /** Briefs left this calendar month. */
+  briefsLeft?: number;
+  /** Why the brief can't be written (off, or no key), or null when it can. */
+  briefSetup?: string | null;
+  /** The institutions the brief may name. */
+  institutions?: Institution[];
   /**
    * The ledger version this data was read at, sent back with every write so a
    * write from a screen that is behind the ledger is refused. Null before the

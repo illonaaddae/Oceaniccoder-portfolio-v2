@@ -1,6 +1,9 @@
 import { apiUrl } from "@/utils/apiUrl";
 import { adminHeaders } from "./adminHeaders";
 import type {
+  Brief,
+  Institution,
+  InstitutionInput,
   Budget,
   BudgetInput,
   ExpectedIncome,
@@ -52,6 +55,12 @@ type Version = string | null;
 
 export const financeApi = {
   list: () => call<FinanceData>("list"),
+  /** Writes the month's next brief; outside the ledger version, so it needs none. */
+  writeBrief: () => call<{ brief: Brief; left: number }>("writeBrief"),
+  saveInstitution: (institution: InstitutionInput, version: Version) =>
+    call<{ institution: Institution }>("saveInstitution", { ...institution, version }),
+  deleteInstitution: (id: string, version: Version) =>
+    call<{ deleted: string }>("deleteInstitution", { id, version }),
   saveFund: (fund: FundInput, version: Version) =>
     call<{ fund: Fund }>("saveFund", { ...fund, version }),
   deleteFund: (id: string, version: Version) =>

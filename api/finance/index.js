@@ -6,6 +6,7 @@ const { send, readJson, handleError } = require("../shared/http");
 const { createCosmosFinanceRepo } = require("../shared/finance/repo");
 const { getDatabase } = require("../shared/cosmos");
 const { createCosmosClientPaymentsSource } = require("../shared/finance/clientPayments");
+const { briefConfig } = require("../shared/finance/brief");
 const actions = require("./actions");
 
 function createHandler(deps) {
@@ -35,7 +36,9 @@ module.exports = createHandler({
   now: () => new Date(),
   // Quotes, payments and invoices in the `portfolio` database, read only.
   clientPayments: () => (clientPayments ??= createCosmosClientPaymentsSource(getDatabase())),
-  // The day's cedi rates (../shared/finance/rates.js).
+  // The payday brief's settings, read on every call (../shared/finance/brief.js).
+  briefConfig: () => briefConfig(),
+  // The day's cedi rates (../shared/finance/rates.js) and the brief's Gemini call.
   fetch: (...args) => fetch(...args),
   // Per instance: after a failed rate fetch, loads skip it for a while.
   rateCooldown: { until: 0 },

@@ -16,6 +16,7 @@ function setup({
   rateCooldown = { until: 0 },
   now: at = NOW,
   repo = createFakeFinanceRepo(docs),
+  brief = { enabled: false, off: false, apiKey: "", model: "m", cap: 3 },
 } = {}) {
   let requests = 0;
   const handler = createHandler({
@@ -26,6 +27,7 @@ function setup({
     clientPayments: () => source,
     fetch,
     rateCooldown,
+    briefConfig: () => brief,
   });
   // Like a client that has just loaded: a write without its own `version`
   // carries the current one. Tests about stale screens pass theirs.
@@ -1812,5 +1814,193 @@ describe("the day's cedi rates", () => {
     expect(rates).toHaveLength(120);
     expect(rates[0].day < rates[119].day).toBe(true);
     expect(rates[119].day).toBe("2026-10-08");
+  });
+});
+
+describe("the payday brief", () => {
+  const ON = { enabled: true, off: false, apiKey: "k", model: "gemini-test", cap: 3 };
+  const base = {
+    scope: "me",
+    createdAt: "2026-11-01T00:00:00.000Z",
+    updatedAt: "2026-11-01T00:00:00.000Z",
+  };
+  const ledger = () => [
+    {
+      ...base,
+      id: "profile",
+      kind: "profile",
+      salaries: [{ from: "2026-01", amountMinor: 900000 }],
+      payday: 25,
+      savingsSharePct: 10,
+      emergencyMonths: 3,
+      shortTermSharePct: 40,
+      startTransportMinor: 60000,
+      startUpkeepMinor: 150000,
+      transportCategory: "Transport",
+      rentFundId: "",
+      shortTermFundId: "",
+      longTermFundId: "",
+    },
+  ];
+  const answer = {
+    split: "Rent first, then the rest.",
+    pots: [],
+    learn: [],
+    cedi: "Steady.",
+  };
+  // One fetch for both outside calls: Gemini gets the brief, the rate source fails.
+  const ai = (json = answer) =>
+    vi.fn(async (url) => {
+      if (!String(url).includes("generativelanguage")) throw new Error("no rates in this test");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: { parts: [{ text: JSON.stringify(json) }] },
+              groundingMetadata: {
+                groundingChunks: [{ web: { uri: "https://example.com/r", title: "r" } }],
+                searchEntryPoint: { renderedContent: "<p>chips</p>" },
+              },
+            },
+          ],
+          usageMetadata: {},
+        }),
+      };
+    });
+  const aiCalls = (fetch) =>
+    fetch.mock.calls.filter(([url]) => String(url).includes("generativelanguage")).length;
+
+  it("writes a brief by hand, keeps it, and says how many are left", async () => {
+    const fetch = ai();
+    const { call } = setup({ docs: ledger(), fetch, brief: ON });
+    const res = await call({ action: "writeBrief" });
+    expect(res.status).toBe(200);
+    expect(res.body.left).toBe(2);
+    expect(res.body.brief).toMatchObject({
+      id: "brief-2026-11-1",
+      kind: "brief",
+      month: "2026-11",
+      by: "owner",
+      model: "gemini-test",
+      split: "Rent first, then the rest.",
+      sources: [{ title: "r", uri: "https://example.com/r" }],
+      suggestionsHtml: "<p>chips</p>",
+    });
+    const listed = (await call({ action: "list" })).body;
+    expect(listed.briefs.map((b) => b.id)).toEqual(["brief-2026-11-1"]);
+    expect(listed.briefsLeft).toBe(2);
+    expect(listed.briefSetup).toBeNull();
+  });
+
+  it("doesn't call the AI when it's off or has no key, and says why", async () => {
+    for (const [brief, message] of [
+      [{ ...ON, enabled: false, off: true }, "switched off"],
+      [{ ...ON, enabled: false, apiKey: "" }, "isn't set up"],
+    ]) {
+      const fetch = ai();
+      const { call } = setup({ docs: ledger(), fetch, brief });
+      const res = await call({ action: "writeBrief" });
+      expect(res.status).toBe(503);
+      expect(res.body.error).toContain(message);
+      expect(aiCalls(fetch)).toBe(0);
+      expect((await call({ action: "list" })).body.briefSetup).toContain(message);
+    }
+  });
+
+  it("counts a brief before the call, so a failed one still counts", async () => {
+    const fetch = vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) }));
+    const { call } = setup({ docs: ledger(), fetch, brief: ON });
+    expect((await call({ action: "writeBrief" })).status).toBe(502);
+    expect((await call({ action: "list" })).body.briefsLeft).toBe(2);
+  });
+
+  it("stops at the month's cap without calling the AI", async () => {
+    const fetch = ai();
+    const { call } = setup({ docs: ledger(), fetch, brief: { ...ON, cap: 2 } });
+    await call({ action: "writeBrief" });
+    await call({ action: "writeBrief" });
+    const res = await call({ action: "writeBrief" });
+    expect(res.status).toBe(429);
+    expect(res.body.error).toBe(
+      "You've had this month's 2 briefs. The next comes on payday next month.",
+    );
+    expect(aiCalls(fetch)).toBe(2);
+  });
+
+  it("lets at most the briefs left reach the AI when presses come at once", async () => {
+    const fetch = ai();
+    const { call } = setup({ docs: ledger(), fetch, brief: ON });
+    await call({ action: "writeBrief" });
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => call({ action: "writeBrief" })),
+    );
+    expect(aiCalls(fetch)).toBeLessThanOrEqual(3);
+    expect(results.filter((r) => r.status === 200).length).toBeLessThanOrEqual(2);
+    expect((await call({ action: "list" })).body.briefsLeft).toBeGreaterThanOrEqual(0);
+  });
+
+  it("asks for the plan first when there is none", async () => {
+    const fetch = ai();
+    const { call } = setup({ fetch, brief: ON });
+    const res = await call({ action: "writeBrief" });
+    expect(res.status).toBe(400);
+    expect(aiCalls(fetch)).toBe(0);
+  });
+});
+
+describe("the brief's licensed institutions", () => {
+  const mine = {
+    name: "My credit union",
+    regulator: "BoG",
+    kinds: ["fixed_deposit"],
+    url: "https://example.org",
+  };
+
+  it("adds her own, lists them with the seed, and removes them", async () => {
+    const { call } = setup();
+    const saved = await call({ action: "saveInstitution", ...mine });
+    expect(saved.status).toBe(200);
+    expect(saved.body.institution).toMatchObject({
+      kind: "institution",
+      ...mine,
+      url: "https://example.org/",
+    });
+    const listed = (await call({ action: "list" })).body.institutions;
+    expect(listed).toContainEqual(expect.objectContaining({ name: "My credit union", own: true }));
+    const id = saved.body.institution.id;
+    expect((await call({ action: "deleteInstitution", id })).status).toBe(200);
+    expect((await call({ action: "list" })).body.institutions.some((i) => i.id === id)).toBe(false);
+  });
+
+  it("refuses an entry it can't use", async () => {
+    const { call } = setup();
+    for (const bad of [
+      { ...mine, name: "" },
+      { ...mine, name: "x".repeat(81) },
+      { ...mine, regulator: "FBI" },
+      { ...mine, kinds: [] },
+      { ...mine, kinds: ["crypto"] },
+      { ...mine, url: "http://example.org" },
+      { ...mine, url: "javascript:alert(1)" },
+    ])
+      expect((await call({ action: "saveInstitution", ...bad })).status).toBe(400);
+  });
+
+  it("hides a seed entry she removes", async () => {
+    const { SEED } = await import("../shared/finance/institutions.js");
+    const { call } = setup();
+    const seedId = SEED[0].id;
+    expect((await call({ action: "deleteInstitution", id: seedId })).status).toBe(200);
+    const listed = (await call({ action: "list" })).body.institutions;
+    expect(listed.some((i) => i.id === seedId)).toBe(false);
+    expect((await call({ action: "deleteInstitution", id: seedId })).status).toBe(404);
+  });
+
+  it("refuses a change from a screen that is behind", async () => {
+    const { call } = setup();
+    const res = await call({ action: "saveInstitution", ...mine, version: '"old"' });
+    expect(res.status).toBe(409);
   });
 });

@@ -23,6 +23,8 @@ const M = require("../shared/finance/model");
 const { stamp } = require("../shared/finance/repo");
 const { readForWrite: readVersioned, STALE, CONFLICT } = require("../shared/personal");
 const { clientPaymentsFrom, entryIdFor } = require("../shared/finance/clientPayments");
+const I = require("../shared/finance/institutions");
+const { writeBriefFor, briefsFor, notSetUp } = require("../shared/finance/briefRun");
 
 /** Fields that only sync and linking set; an entry the owner typed has these. */
 const UNLINKED = {
@@ -95,7 +97,15 @@ async function list(repo, _input, now = new Date(), deps = {}) {
     if (rate) out.rates.push(rate);
   }
   out.rates = out.rates.slice(-Rates.KEPT_DAYS);
-  return { ...out, version };
+  const config = deps.briefConfig ? deps.briefConfig() : null;
+  const briefs = config ? briefsFor(docs, config, now) : { briefs: [], briefsLeft: 0 };
+  return {
+    ...out,
+    ...briefs,
+    briefSetup: config ? notSetUp(config) : "The brief isn't set up.",
+    institutions: I.allowList(docs),
+    version,
+  };
 }
 
 /** Whether the provider should have published after the newest kept snapshot. */
@@ -654,8 +664,51 @@ async function payRent(repo, input, now) {
   return { txn, fund };
 }
 
+/** Writes this month's next payday brief by hand (shared/finance/briefRun.js). */
+async function writeBrief(repo, _input, now, deps) {
+  const { docs } = await repo.read();
+  return writeBriefFor(
+    { repo, config: deps.briefConfig(), fetch: deps.fetch, log: deps.log },
+    { docs, now, by: "owner" },
+  );
+}
+
+/** Adds one of her own institutions to the brief's list, or changes one. */
+async function saveInstitution(repo, input, now) {
+  const fields = I.parseInstitution(input);
+  const { docs, version } = await readForWrite(repo, input);
+  if (!input.id) {
+    const institution = stamp({ kind: "institution", ...fields }, now);
+    await repo.write({ create: [institution] }, version);
+    return { institution };
+  }
+  const existing = findOrThrow(docs, "institution", M.id(input.id, "Institution"));
+  const institution = touch(existing, fields, now);
+  await repo.write({ replace: [institution] }, version);
+  return { institution };
+}
+
+/** Takes an institution off the brief's list: hers are deleted, seed entries hidden. */
+async function deleteInstitution(repo, input, now) {
+  const instId = M.id(input.id, "Institution");
+  const { docs, version } = await readForWrite(repo, input);
+  if (docs.some((d) => d.kind === "institution" && d.id === instId)) {
+    await repo.write({ remove: [instId] }, version);
+    return { deleted: instId };
+  }
+  const removedId = `${I.REMOVED_PREFIX}${instId}`;
+  if (!I.SEED.some((s) => s.id === instId) || docs.some((d) => d.id === removedId))
+    throw new HttpError(404, "That institution is no longer on the list. Refresh and try again.");
+  const marker = stamp({ id: removedId, kind: "institution-removed", seedId: instId }, now);
+  await repo.write({ create: [marker] }, version);
+  return { deleted: instId };
+}
+
 module.exports = {
   list,
+  writeBrief,
+  saveInstitution,
+  deleteInstitution,
   payRent,
   saveProfile,
   savePlanMonth,
