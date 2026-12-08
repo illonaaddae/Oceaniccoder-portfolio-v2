@@ -258,6 +258,17 @@ describe("requestBrief", () => {
     await expect(requestBrief({ config, fetch: status(500), body: {} })).rejects.toMatchObject({
       status: 502,
     });
+    // Gemini's own status and message are kept for the log, never the key.
+    const refused = async () => ({
+      ok: false,
+      status: 400,
+      text: async () => '{"error":{"message":"Unknown name responseFormat"}}',
+    });
+    const err = await requestBrief({ config, fetch: refused, body: {} }).catch((e) => e);
+    expect(err.status).toBe(502);
+    expect(err.detail).toContain("400");
+    expect(err.detail).toContain("Unknown name responseFormat");
+    expect(err.detail).not.toContain("secret-key");
     const hanging = (_u, { signal }) =>
       new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("x"))));
     await expect(
@@ -313,6 +324,30 @@ describe("checkBrief", () => {
     expect(out.cedi).toBe("The cedi held steady.");
   });
 
+  it("links the provider to the institution's own listed site, never one the AI gives", () => {
+    const out = checkBrief(
+      brief([
+        { pot: "shortTerm", options: [option({ providerUrl: "https://unlicensed-app.example" })] },
+      ]),
+      allow,
+      "2026-11-25",
+    );
+    expect(out.pots[0].options[0].providerUrl).toBe("https://databankgroup.com");
+  });
+
+  it("drops links too long to be real", () => {
+    const long = `https://x.com/${"a".repeat(2100)}`;
+    const out = checkBrief(
+      brief([{ pot: "shortTerm", options: [option({ sourceUrl: long })] }], {
+        learn: [{ title: "t", url: long }],
+      }),
+      allow,
+      "2026-11-25",
+    );
+    expect(out.pots[0].options).toEqual([]);
+    expect(out.learn).toEqual([]);
+  });
+
   it("drops options it can't stand behind", () => {
     const bad = [
       option({ institutionId: "made-up-bank" }),
@@ -322,7 +357,6 @@ describe("checkBrief", () => {
       option({ sourceUrl: "javascript:alert(1)" }),
       option({ sourceUrl: "http://databankgroup.com" }),
       option({ sourceUrl: "/relative" }),
-      option({ providerUrl: "http://databankgroup.com" }),
       option({ rateAsOf: "" }),
       option({ rateAsOf: "last week" }),
       option({ rateAsOf: "2026-12-30" }),

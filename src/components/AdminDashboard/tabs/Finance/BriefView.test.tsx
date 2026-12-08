@@ -123,18 +123,22 @@ describe("BriefView", () => {
 
   it("lists each pot's options with the rate, the date checked, the source and the provider", async () => {
     await openBrief();
-    const pot = await screen.findByRole("region", { name: "Short-term pot" });
+    const pot = (await screen.findByRole("heading", { name: "Short-term pot" })).closest(
+      "section",
+    )!;
     expect(within(pot).getByText("91-day Treasury bill")).toBeInTheDocument();
     expect(within(pot).getByText("11.2% a year")).toBeInTheDocument();
     expect(within(pot).getByText("Checked 19 Dec 2026")).toBeInTheDocument();
     const source = within(pot).getByRole("link", { name: /^Source for 91-day Treasury bill/ });
     expect(source).toHaveAttribute("href", "https://www.bog.gov.gh/treasury");
-    const provider = within(pot).getByRole("link", { name: /^Bank of Ghana website/ });
+    const provider = within(pot).getByRole("link", {
+      name: /^Provider for Bank of Ghana: their website/,
+    });
     for (const link of [source, provider]) {
       expect(link).toHaveAttribute("target", "_blank");
       expect(link).toHaveAttribute("rel", "noopener noreferrer");
     }
-    const long = screen.getByRole("region", { name: "Long-term pot" });
+    const long = screen.getByRole("heading", { name: "Long-term pot" }).closest("section")!;
     expect(
       within(long).getByText("No option could be checked for this pot this time."),
     ).toBeInTheDocument();

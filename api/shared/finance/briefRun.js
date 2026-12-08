@@ -96,7 +96,7 @@ async function writeBriefFor({ repo, config, fetch, log }, { docs, now, by }) {
   try {
     result = await B.requestBrief({ config, fetch, body });
   } catch (err) {
-    log?.warn?.(`finance.brief failed: ${err.status ?? 500}`);
+    log?.warn?.(`finance.brief failed: ${err.status ?? 500} ${err.detail ?? ""}`.trim());
     throw err;
   }
   const checked = B.checkBrief(result.json, allow, today);

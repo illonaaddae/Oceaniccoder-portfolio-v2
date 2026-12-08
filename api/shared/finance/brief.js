@@ -91,8 +91,8 @@ const SYSTEM = [
   "- Only use institutions from the given list, by their id. Never name any other bank, fund,",
   "  app or broker. If you can't find a current rate for one, leave it out.",
   "- Each option: the product's name, its kind, its yearly rate in percent, the date that rate",
-  "  was published (YYYY-MM-DD, not after today), the https page you found it on, the",
-  "  institution's https site, and one sentence on how it fits the pot.",
+  "  was published (YYYY-MM-DD, not after today), the https page you found it on, and one",
+  "  sentence on how it fits the pot.",
   "- learn: one or two https links (video or article) for a beginner, on what fits this month.",
   "- cedi: two sentences on the cedi against the US dollar, pound and euro this month.",
   "- Plain words. No promises of returns. This is not financial advice.",
@@ -119,7 +119,6 @@ const SCHEMA = {
                 ratePct: { type: "number" },
                 rateAsOf: { type: "string", description: "YYYY-MM-DD" },
                 sourceUrl: { type: "string" },
-                providerUrl: { type: "string" },
                 fit: { type: "string" },
               },
               required: [
@@ -129,7 +128,6 @@ const SCHEMA = {
                 "ratePct",
                 "rateAsOf",
                 "sourceUrl",
-                "providerUrl",
                 "fit",
               ],
             },
@@ -183,8 +181,11 @@ function parseJson(text) {
   }
 }
 
+/** The longest link kept; anything longer isn't a real page address. */
+const URL_MAX = 2000;
+
 function isHttps(value) {
-  if (typeof value !== "string") return false;
+  if (typeof value !== "string" || value.length > URL_MAX) return false;
   try {
     const url = new URL(value);
     return url.protocol === "https:" && !url.username && !url.password;
@@ -221,7 +222,18 @@ async function requestBrief({ config, fetch, body, deadlineMs = TIMEOUT_MS }) {
       throw new HttpError(503, "The AI is busy or out of free requests. Try again later.");
     if (res.status === 401 || res.status === 403)
       throw new HttpError(502, "The AI refused the key. Check CV_AI_API_KEY.");
-    if (!res.ok) throw new HttpError(502, "The AI service had a problem. Try again.");
+    if (!res.ok) {
+      const err = new HttpError(502, "The AI service had a problem. Try again.");
+      // Gemini's own status and message, for the log (the key is in a header, not here).
+      let said = "";
+      try {
+        said = typeof res.text === "function" ? await res.text() : "";
+      } catch {
+        said = "";
+      }
+      err.detail = `${res.status} ${clip(said, 200)}`.trim();
+      throw err;
+    }
     let answer;
     try {
       answer = await res.json();
@@ -277,7 +289,7 @@ function checkOption(o, byId, today) {
   if (!product || typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0 || rate >= 100)
     return null;
   if (!isDay(o.rateAsOf) || o.rateAsOf > today) return null;
-  if (!isHttps(o.sourceUrl) || !isHttps(o.providerUrl)) return null;
+  if (!isHttps(o.sourceUrl)) return null;
   return {
     institutionId: institution.id,
     product,
@@ -285,7 +297,9 @@ function checkOption(o, byId, today) {
     ratePct: rate,
     rateAsOf: o.rateAsOf,
     sourceUrl: o.sourceUrl,
-    providerUrl: o.providerUrl,
+    // The institution's own site from the list, never a link the AI chose:
+    // a look-alike site under a licensed name is what the list is there to stop.
+    providerUrl: institution.url,
     fit: clip(o.fit, MAX.fit),
     institutionName: institution.name,
     regulator: institution.regulator,

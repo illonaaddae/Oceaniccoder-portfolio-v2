@@ -2,7 +2,7 @@
 // when she presses Write a brief, within the month's cap. The server checks
 // every option before it is kept (licensed institutions only, an https
 // source, a rate and the date it was checked), so this view only shows.
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { financeApi } from "@/services/api/finance";
 import type { Brief, BriefOption, Institution, InvestmentKind, Regulator } from "@/types/finance";
 import type { FinanceState } from "./useFinance";
@@ -58,21 +58,36 @@ const longMonth = (month: string) =>
 
 const headingId = (brief: Brief) => `${brief.id}-title`;
 
-/** A link that opens in a new tab, saying so to screen readers. */
-function OutLink({ href, label, children }: { href: string; label?: string; children: string }) {
+/**
+ * A link that opens in a new tab, saying so to screen readers. `more` is
+ * read after the visible text, so the name starts with what is shown (for
+ * voice control) and still says which page it is.
+ */
+function OutLink({ href, more = "", children }: { href: string; more?: string; children: string }) {
   const theme = useTheme();
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={label ? `${label} (opens in a new tab)` : undefined}
       className={`inline-flex min-h-11 items-center rounded underline underline-offset-2 ${focusRing(theme)}`}
       style={strong}
     >
-      {children}
-      {!label && <span className="sr-only"> (opens in a new tab)</span>}
+      {children} <span className="sr-only">{`${more}(opens in a new tab)`}</span>
     </a>
+  );
+}
+
+/** A disclosure's summary: keeps its marker, 44px tall, with the card's focus ring. */
+function Summary({ children, quiet }: { children: string; quiet?: boolean }) {
+  const theme = useTheme();
+  return (
+    <summary
+      className={`cursor-pointer rounded py-3 text-sm font-semibold ${focusRing(theme)}`}
+      style={quiet ? muted : strong}
+    >
+      {children}
+    </summary>
   );
 }
 
@@ -85,7 +100,7 @@ export function BriefView({ state }: { state: FinanceState }) {
       <WriteCard state={state} />
       {latest ? (
         <Card>
-          <BriefArticle brief={latest} />
+          <BriefArticle brief={latest} level={2} />
         </Card>
       ) : (
         <Card>
@@ -100,14 +115,9 @@ export function BriefView({ state }: { state: FinanceState }) {
             {earlier.map((b) => (
               <li key={b.id}>
                 <details>
-                  <summary
-                    className="flex min-h-11 cursor-pointer items-center text-sm font-semibold"
-                    style={strong}
-                  >
-                    {`Brief for ${longMonth(b.month)}, written ${dayLabel(b.createdAt)}`}
-                  </summary>
+                  <Summary>{`Brief for ${longMonth(b.month)}, written ${dayLabel(b.createdAt)}`}</Summary>
                   <div className="pt-2">
-                    <BriefArticle brief={b} />
+                    <BriefArticle brief={b} level={3} />
                   </div>
                 </details>
               </li>
@@ -182,31 +192,34 @@ function WriteCard({ state }: { state: FinanceState }) {
   );
 }
 
-function BriefArticle({ brief }: { brief: Brief }) {
+/** One brief. `level` is its heading's level: 2 for the latest, 3 under Earlier briefs. */
+function BriefArticle({ brief, level }: { brief: Brief; level: 2 | 3 }) {
   const id = headingId(brief);
+  const Title = `h${level}` as "h2" | "h3";
+  const Part = `h${level + 1}` as "h3" | "h4";
   return (
     <article aria-labelledby={id} className="space-y-4">
       <div className="space-y-1">
-        <h2 id={id} tabIndex={-1} className="text-lg font-semibold outline-none" style={strong}>
+        <Title id={id} tabIndex={-1} className="text-lg font-semibold outline-none" style={strong}>
           {`Brief for ${longMonth(brief.month)}`}
-        </h2>
+        </Title>
         <p className="text-xs" style={muted}>
           {`Written by AI (Google Gemini) on ${dayLabel(brief.createdAt)}. Not licensed financial advice. Check the rate with the provider before you invest.`}
         </p>
       </div>
-      <section aria-label="This month's split" className="space-y-1">
-        <h3 className="text-sm font-semibold" style={strong}>
+      <section className="space-y-1">
+        <Part className="text-sm font-semibold" style={strong}>
           This month&apos;s split
-        </h3>
+        </Part>
         <p className="text-sm" style={strong}>
           {brief.split}
         </p>
       </section>
       {brief.pots.map((p) => (
-        <section key={p.pot} aria-label={POT_TITLES[p.pot]} className="space-y-2">
-          <h3 className="text-sm font-semibold" style={strong}>
+        <section key={p.pot} className="space-y-2">
+          <Part className="text-sm font-semibold" style={strong}>
             {POT_TITLES[p.pot]}
-          </h3>
+          </Part>
           {p.options.length === 0 ? (
             <p className="text-sm" style={muted}>
               No option could be checked for this pot this time.
@@ -221,10 +234,10 @@ function BriefArticle({ brief }: { brief: Brief }) {
         </section>
       ))}
       {brief.learn.length > 0 && (
-        <section aria-label="To learn" className="space-y-1">
-          <h3 className="text-sm font-semibold" style={strong}>
+        <section className="space-y-1">
+          <Part className="text-sm font-semibold" style={strong}>
             To learn
-          </h3>
+          </Part>
           <ul className="text-sm">
             {brief.learn.map((l) => (
               <li key={l.url}>
@@ -235,10 +248,10 @@ function BriefArticle({ brief }: { brief: Brief }) {
         </section>
       )}
       {brief.cedi && (
-        <section aria-label="The cedi" className="space-y-1">
-          <h3 className="text-sm font-semibold" style={strong}>
+        <section className="space-y-1">
+          <Part className="text-sm font-semibold" style={strong}>
             The cedi
-          </h3>
+          </Part>
           <p className="text-sm" style={strong}>
             {brief.cedi}
           </p>
@@ -246,12 +259,7 @@ function BriefArticle({ brief }: { brief: Brief }) {
       )}
       {brief.sources.length > 0 && (
         <details className="text-sm">
-          <summary
-            className="flex min-h-11 cursor-pointer items-center font-semibold"
-            style={muted}
-          >
-            {`Pages the AI searched (${brief.sources.length})`}
-          </summary>
+          <Summary quiet>{`Pages the AI searched (${brief.sources.length})`}</Summary>
           <ul>
             {brief.sources.map((s) => (
               <li key={s.uri}>
@@ -265,12 +273,15 @@ function BriefArticle({ brief }: { brief: Brief }) {
         // Google requires its search suggestions to be shown with grounded
         // answers. Its HTML runs in a frame with no scripts and no access to
         // this page; links in it open in a new tab.
-        <iframe
-          title="Search suggestions from Google"
-          sandbox="allow-popups allow-popups-to-escape-sandbox"
-          srcDoc={brief.suggestionsHtml}
-          className="h-24 w-full rounded-lg border-0"
-        />
+        // Google styles them for a light page, so they sit on white in both themes.
+        <div className="rounded-lg bg-white p-1">
+          <iframe
+            title="Search suggestions from Google"
+            sandbox="allow-popups allow-popups-to-escape-sandbox"
+            srcDoc={brief.suggestionsHtml}
+            className="h-28 w-full border-0"
+          />
+        </div>
       )}
     </article>
   );
@@ -289,10 +300,10 @@ function OptionItem({ option: o }: { option: BriefOption }) {
       <p style={muted}>{`Checked ${dayLabel(o.rateAsOf)}`}</p>
       {o.fit && <p style={strong}>{o.fit}</p>}
       <div className="flex flex-wrap gap-x-4">
-        <OutLink href={o.sourceUrl} label={`Source for ${o.product}`}>
+        <OutLink href={o.sourceUrl} more={`for ${o.product} `}>
           Source
         </OutLink>
-        <OutLink href={o.providerUrl} label={`${o.institutionName} website`}>
+        <OutLink href={o.providerUrl} more={`for ${o.institutionName}: their website `}>
           Provider
         </OutLink>
       </div>
@@ -308,15 +319,11 @@ function SettingsCard({ state }: { state: FinanceState }) {
         <p className="text-sm" style={muted}>
           The brief sends Google Gemini your plan&apos;s amounts only: salary, the split, the
           pots&apos; amounts and balances, and the emergency fund and rent figures. No fund names,
-          notes, clients, or where you keep your money.
+          notes, clients, or where you keep your money. It also sends the names on the list below,
+          including any you add, so the brief can suggest them.
         </p>
         <details>
-          <summary
-            className="flex min-h-11 cursor-pointer items-center text-sm font-semibold"
-            style={strong}
-          >
-            {`Institutions the brief may name (${institutions.length})`}
-          </summary>
+          <Summary>{`Institutions the brief may name (${institutions.length})`}</Summary>
           <p className="mb-2 text-xs" style={muted}>
             Taken from the regulators&apos; own lists. A starting list for your review, not proof of
             anyone&apos;s licence.
@@ -341,6 +348,8 @@ function InstitutionRow({
   state: FinanceState;
 }) {
   const [busy, setBusy] = useState(false);
+  // The row itself: some browsers and voice control don't focus a pressed button.
+  const rowRef = useRef<HTMLLIElement>(null);
   async function remove(row: HTMLElement | null) {
     setBusy(true);
     try {
@@ -355,6 +364,7 @@ function InstitutionRow({
   const checked = `Checked ${dayLabel(i.checkedOn)}`;
   return (
     <li
+      ref={rowRef}
       className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-sm"
       style={{ borderColor: "var(--border-subtle)" }}
     >
@@ -367,10 +377,7 @@ function InstitutionRow({
         </p>
         <p className="text-xs" style={muted}>
           {i.listUrl ? (
-            <OutLink
-              href={i.listUrl}
-              label={`${checked}, on the ${regulatorName(i.regulator)} list`}
-            >
+            <OutLink href={i.listUrl} more={`on the ${regulatorName(i.regulator)} list `}>
               {checked}
             </OutLink>
           ) : (
@@ -382,10 +389,7 @@ function InstitutionRow({
         variant="danger"
         disabled={busy}
         label={`Remove ${i.name}`}
-        onClick={() => {
-          const row = document.activeElement?.closest("li") as HTMLElement | null;
-          void remove(row);
-        }}
+        onClick={() => void remove(rowRef.current)}
       >
         Remove
       </Button>
@@ -394,7 +398,8 @@ function InstitutionRow({
 }
 
 function AddInstitution({ state }: { state: FinanceState }) {
-  const kindsId = useId();
+  const theme = useTheme();
+  const titleId = useId();
   const [name, setName] = useState("");
   const [regulator, setRegulator] = useState<Regulator>("BoG");
   const [kinds, setKinds] = useState<InvestmentKind[]>([]);
@@ -423,27 +428,27 @@ function AddInstitution({ state }: { state: FinanceState }) {
   return (
     <form
       className="space-y-3"
-      aria-label="Add an institution"
+      aria-labelledby={titleId}
       onSubmit={(e) => {
         e.preventDefault();
         void add();
       }}
     >
-      <h3 className="text-sm font-semibold" style={strong}>
+      <h3 id={titleId} className="text-sm font-semibold" style={strong}>
         Add an institution
       </h3>
       <TextField label="Name" name="name" value={name} onChange={setName} required maxLength={80} />
       <Select label="Licensed by" value={regulator} options={REGULATORS} onChange={setRegulator} />
       <fieldset className="space-y-1">
-        <legend id={kindsId} className="text-xs font-semibold" style={muted}>
-          What it offers
+        <legend className="text-xs font-semibold" style={muted}>
+          What it offers (choose at least one)
         </legend>
         <div className="grid grid-cols-1 sm:grid-cols-2">
           {(Object.keys(KIND_LABELS) as InvestmentKind[]).map((k) => (
             <label key={k} className="flex min-h-11 items-center gap-2 text-sm" style={strong}>
               <input
                 type="checkbox"
-                className="h-5 w-5 accent-[var(--accent-teal)]"
+                className={`h-5 w-5 rounded accent-[var(--accent-teal)] ${focusRing(theme)}`}
                 checked={kinds.includes(k)}
                 onChange={(e) =>
                   setKinds((now) => (e.target.checked ? [...now, k] : now.filter((x) => x !== k)))

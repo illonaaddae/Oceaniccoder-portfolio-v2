@@ -297,3 +297,11 @@ These would make it a failure even if it worked:
   fails, the job fails (GitHub emails her) and she can press Write a brief.
 - **Cap:** 3 a calendar month by default, counted before the call; a failed call counts. Two
   presses at once: the second is told a brief is already being written.
+- **Provider links come from the list, not the AI.** Each option's provider link is the
+  institution's own site as listed (checked for the seed, entered by her for her own), so a
+  look-alike site can never appear under a licensed name. The AI still gives the source page
+  for each rate. The AI's free text (the split, the fit, the cedi note) is not policed beyond
+  length; the prompt tells it to name no one off the list.
+- **Her own institutions are sent by name.** The prompt carries the allow-list's names,
+  regulators and kinds, including entries she adds, so the brief can suggest them; Brief
+  settings says so. Their websites are not sent.
