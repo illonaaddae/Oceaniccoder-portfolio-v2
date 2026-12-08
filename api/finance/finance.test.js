@@ -1061,6 +1061,32 @@ describe("payday plan records", () => {
     expect((await repo.read()).version).toBe(before);
   });
 
+  it("refuses one fund for both investment pots, or for rent and a pot", async () => {
+    const { call, repo } = setup();
+    const rent = await makeFund(call, { name: "Rent", group: "rent" });
+    const pot = await makeFund(call, { name: "Achieve", group: "wealth" });
+    const before = (await repo.read()).version;
+    const both = await call(
+      profileInput(rent.id, { shortTermFundId: pot.id, longTermFundId: pot.id }),
+    );
+    expect(both.status).toBe(400);
+    expect(both.body.error).toBe("Use a different fund for rent and for each pot.");
+    const rentPot = await call(profileInput(rent.id, { longTermFundId: rent.id }));
+    expect(rentPot.status).toBe(400);
+    expect((await repo.read()).version).toBe(before);
+  });
+
+  it("refuses a new Rent fund without the year's rent", async () => {
+    const { call, repo } = setup();
+    const before = (await repo.read()).version;
+    for (const rent of [{ name: "Rent" }, { name: "Rent", targetMinor: 0 }]) {
+      const res = await call(profileInput("", { newFunds: { rent } }));
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe("Enter the year's rent for the new Rent fund.");
+    }
+    expect((await repo.read()).version).toBe(before);
+  });
+
   it("refuses a second emergency fund, and new funds with a profile it refuses", async () => {
     const { call, repo } = setup();
     await makeFund(call, { name: "Emergency", group: "emergency" });

@@ -196,9 +196,9 @@ describe("PlanView", () => {
     ]);
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("combobox", { name: /Short-term pot/ }));
+    // Unit trust is the long-term pot, so the short-term pot doesn't offer it.
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
       "Treasury bills",
-      "Unit trust",
       "Create a new one",
       "Not used",
     ]);
@@ -289,6 +289,50 @@ describe("PlanView", () => {
       rentFundId: "",
       newFunds: { rent: { name: "Rent", targetMinor: 1200000 } },
     });
+  });
+
+  it("never offers one fund for both pots, and frees a fund the other pot lets go", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByRole("combobox", { name: /Long-term pot/ }));
+    expect(screen.queryByRole("option", { name: "Treasury bills" })).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("combobox", { name: /Short-term pot/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Not used" }));
+    await userEvent.click(screen.getByRole("combobox", { name: /Long-term pot/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Treasury bills" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+    expect(saveProfile.mock.calls[0][0]).toMatchObject({
+      shortTermFundId: "",
+      longTermFundId: "short",
+    });
+  });
+
+  it("doesn't offer a pot the fund rent already uses", async () => {
+    list.mockResolvedValue(
+      ledger({ profile: { ...profile, rentFundId: "short", shortTermFundId: "" } }),
+    );
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await userEvent.click(screen.getByRole("combobox", { name: /Short-term pot/ }));
+    expect(screen.queryByRole("option", { name: "Treasury bills" })).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("combobox", { name: /Rent fund/ }));
+    expect(screen.queryByRole("option", { name: "Unit trust" })).not.toBeInTheDocument();
+  });
+
+  it("asks for the year's rent before creating a Rent fund", async () => {
+    list.mockResolvedValue(ledger({ profile: null, funds: [], expected: [] }));
+    renderTab();
+    await screen.findByRole("heading", { name: "Set up your payday plan" });
+    await userEvent.type(screen.getByLabelText(/Take-home salary/), "6000");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    const field = screen.getByLabelText(/Rent for the year/);
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(/Enter the year's rent, like 10800\./);
+    expect(field).toHaveFocus();
+    expect(saveProfile).not.toHaveBeenCalled();
   });
 
   it("keeps the transport category out of the form and the shares under More settings", async () => {
