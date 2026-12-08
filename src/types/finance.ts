@@ -173,6 +173,8 @@ export interface Rate {
   eur: number;
   source: string;
   fetchedAt: string;
+  /** When the provider's next snapshot is due; the server fetches again after it. */
+  nextUpdateAt?: string;
 }
 
 export interface FinanceData {

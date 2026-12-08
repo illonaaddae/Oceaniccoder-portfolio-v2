@@ -79,43 +79,60 @@ function readForWrite(repo, input) {
 }
 
 /**
- * Every record, plus the kept days of cedi rates (oldest first). The first
- * load of a UTC day also fetches and keeps that day's rates. The rate is
- * written on its own etag, outside the version, so it never makes an open
- * form stale; a failed fetch just leaves the days already kept.
+ * Every record, plus the kept days of cedi rates (oldest first). A load after
+ * the newest kept snapshot's `nextUpdateAt` (or with none kept) fetches the
+ * provider's current one and keeps it. The rate is written on its own etag,
+ * outside the version, so it never makes an open form stale; a failed fetch
+ * just leaves the days already kept.
  */
 async function list(repo, _input, now = new Date(), deps = {}) {
   const { docs, version } = await repo.read();
   const out = byKind(docs);
-  const today = now.toISOString().slice(0, 10);
-  if (deps.fetch && !out.rates.some((r) => r.day === today)) {
-    const rate = await todaysRate(repo, deps, today, now);
+  out.rates.sort((a, b) => a.day.localeCompare(b.day));
+  const newest = out.rates[out.rates.length - 1];
+  if (deps.fetch && newSnapshotDue(newest, now)) {
+    const rate = await fetchSnapshot(repo, deps, newest, now);
     if (rate) out.rates.push(rate);
   }
-  out.rates = out.rates.sort((a, b) => a.day.localeCompare(b.day)).slice(-Rates.KEPT_DAYS);
+  out.rates = out.rates.slice(-Rates.KEPT_DAYS);
   return { ...out, version };
 }
 
+/** Whether the provider should have published after the newest kept snapshot. */
+function newSnapshotDue(newest, now) {
+  if (!newest) return true;
+  const due = Date.parse(newest.nextUpdateAt);
+  return Number.isFinite(due) ? now.getTime() >= due : newest.day < now.toISOString().slice(0, 10);
+}
+
 /**
- * Today's rate, fetched and kept, or null. After a failure this instance
- * doesn't ask again for a while (`deps.rateCooldown`), so a source that is
- * down doesn't slow every load and every save's reload.
+ * The provider's new snapshot, kept, or null. After a failure, or when the
+ * provider is late and still serves the snapshot already kept, this instance
+ * doesn't ask again for a while (`deps.rateCooldown`), so a slow or late
+ * source doesn't slow every load and every save's reload.
  */
-async function todaysRate(repo, deps, today, now) {
+async function fetchSnapshot(repo, deps, newest, now) {
   const cooldown = deps.rateCooldown;
   if (cooldown && now.getTime() < cooldown.until) return null;
+  const pause = () => {
+    if (cooldown) cooldown.until = now.getTime() + Rates.COOLDOWN_MS;
+  };
   let rate;
   try {
-    rate = stamp(Rates.parseRates(await Rates.fetchRates(deps), today, now), now);
+    rate = stamp(Rates.parseRates(await Rates.fetchRates(deps), now), now);
   } catch (err) {
-    if (cooldown) cooldown.until = now.getTime() + Rates.COOLDOWN_MS;
+    pause();
     deps.log?.warn?.(`finance.rates fetch failed: ${err.message}`);
+    return null;
+  }
+  if (newest && rate.day <= newest.day) {
+    pause();
     return null;
   }
   try {
     await repo.swap(rate, null);
   } catch (err) {
-    // Another load stored today's rate first: theirs and ours are the same day.
+    // Another load stored this snapshot first: theirs and ours are the same.
     if (err.status !== 409) deps.log?.warn?.(`finance.rates store failed: ${err.message}`);
   }
   return rate;

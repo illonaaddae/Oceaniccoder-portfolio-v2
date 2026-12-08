@@ -1,12 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseRates, fetchRates, RATES_URL } from "./rates.js";
 
-const body = (rates, extra = {}) => ({ result: "success", rates: { USD: 1, ...rates }, ...extra });
+// The provider's snapshot: published 00:02 UTC on 7 Dec, next one 00:02 UTC on 8 Dec.
+const LAST = Date.UTC(2026, 11, 7, 0, 2) / 1000;
+const NEXT = Date.UTC(2026, 11, 8, 0, 2) / 1000;
+const body = (rates, extra = {}) => ({
+  result: "success",
+  time_last_update_unix: LAST,
+  time_next_update_unix: NEXT,
+  rates: { USD: 1, ...rates },
+  ...extra,
+});
 const NOW = new Date("2026-12-07T09:00:00.000Z");
 
 describe("parseRates", () => {
   it("gives cedis per US dollar, pound and euro, to 4 decimals", () => {
-    expect(parseRates(body({ GHS: 12, GBP: 0.8, EUR: 0.9 }), "2026-12-07", NOW)).toEqual({
+    expect(parseRates(body({ GHS: 12, GBP: 0.8, EUR: 0.9 }), NOW)).toEqual({
       id: "rate-2026-12-07",
       kind: "rate",
       day: "2026-12-07",
@@ -15,7 +24,24 @@ describe("parseRates", () => {
       eur: 13.3333,
       source: "https://www.exchangerate-api.com",
       fetchedAt: "2026-12-07T09:00:00.000Z",
+      nextUpdateAt: "2026-12-08T00:02:00.000Z",
     });
+  });
+
+  it("dates the rates by the provider's snapshot, not by when they were fetched", () => {
+    // Fetched just after midnight, before the provider's 8 Dec update.
+    const early = new Date("2026-12-08T00:01:00.000Z");
+    const rate = parseRates(body({ GHS: 12, GBP: 0.8, EUR: 0.9 }), early);
+    expect(rate.day).toBe("2026-12-07");
+    expect(rate.id).toBe("rate-2026-12-07");
+  });
+
+  it("asks again in an hour when the provider doesn't say when it next updates", () => {
+    const rate = parseRates(
+      body({ GHS: 12, GBP: 0.8, EUR: 0.9 }, { time_next_update_unix: undefined }),
+      NOW,
+    );
+    expect(rate.nextUpdateAt).toBe("2026-12-07T10:00:00.000Z");
   });
 
   it("refuses an answer it can't trust", () => {
@@ -31,10 +57,14 @@ describe("parseRates", () => {
       body({ GHS: 0.0001, GBP: 0.8, EUR: 0.9 }),
       body({ GHS: 12000, GBP: 0.8, EUR: 0.9 }),
       body({ GHS: 12, GBP: 0.00001, EUR: 0.9 }),
+      // No snapshot time, or one that isn't a time.
+      body({ GHS: 12, GBP: 0.8, EUR: 0.9 }, { time_last_update_unix: undefined }),
+      body({ GHS: 12, GBP: 0.8, EUR: 0.9 }, { time_last_update_unix: "yesterday" }),
+      body({ GHS: 12, GBP: 0.8, EUR: 0.9 }, { time_last_update_unix: -5 }),
       null,
       "nope",
     ])
-      expect(() => parseRates(bad, "2026-12-07", NOW)).toThrow();
+      expect(() => parseRates(bad, NOW)).toThrow();
   });
 });
 

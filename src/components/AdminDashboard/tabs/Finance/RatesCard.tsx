@@ -11,8 +11,10 @@ import {
 import type { Rate } from "@/types/finance";
 import { Card, focusRing, muted, strong, useTheme } from "./ui";
 
-/** The chart covers the last 8 weeks of kept days. */
+/** The chart covers the 8 weeks up to the latest kept day, in calendar days. */
 const CHART_DAYS = 56;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const dayMs = (day: string) => Date.parse(`${day}T00:00:00Z`);
 
 const CURRENCIES = [
   { key: "usd", code: "USD", symbol: "US$", name: "US dollar" },
@@ -26,7 +28,7 @@ const two = (n: number) =>
 
 /** "7 Dec 2026", or "7 Dec" for the chart's axis. */
 const dayLabel = (day: string, year = true) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+  new Date(dayMs(day)).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     ...(year && { year: "numeric" }),
@@ -41,7 +43,9 @@ const dayLabel = (day: string, year = true) =>
 export function RatesCard({ rates }: { rates: Rate[] }) {
   const [shown, setShown] = useState<Currency>(CURRENCIES[0]);
   const latest = rates[rates.length - 1];
-  const recent = rates.slice(-CHART_DAYS);
+  // Days the owner didn't open Finance have no rate, so cut by date, not by count.
+  const since = latest ? dayMs(latest.day) - (CHART_DAYS - 1) * DAY_MS : 0;
+  const recent = rates.filter((r) => dayMs(r.day) >= since);
 
   return (
     <Card title="Cedi rates">
@@ -99,7 +103,9 @@ function RatesChart({
 }) {
   const theme = useTheme();
   const caption = `Cedis per ${shown.name}, since ${dayLabel(days[0].day)}`;
-  const points = days.map((d) => ({ day: dayLabel(d.day, false), cedis: d[shown.key] }));
+  // A time axis, so a gap of missed days takes its true width on the chart.
+  const points = days.map((d) => ({ t: dayMs(d.day), cedis: d[shown.key] }));
+  const tickDay = (t: number) => dayLabel(new Date(t).toISOString().slice(0, 10), false);
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Currency in the chart">
@@ -132,7 +138,11 @@ function RatesChart({
           <LineChart data={points} margin={{ left: 0, right: 16, top: 4, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
             <XAxis
-              dataKey="day"
+              dataKey="t"
+              type="number"
+              scale="time"
+              domain={["dataMin", "dataMax"]}
+              tickFormatter={tickDay}
               tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
               interval="preserveStartEnd"
               minTickGap={24}
@@ -143,7 +153,10 @@ function RatesChart({
               domain={["auto", "auto"]}
               tickFormatter={(v: number) => two(v)}
             />
-            <Tooltip formatter={(v: number) => `GH₵ ${two(v)}`} />
+            <Tooltip
+              labelFormatter={(t: number) => tickDay(t)}
+              formatter={(v: number) => `GH₵ ${two(v)}`}
+            />
             <Line
               isAnimationActive={false}
               type="monotone"

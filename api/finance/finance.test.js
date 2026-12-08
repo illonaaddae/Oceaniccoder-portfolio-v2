@@ -14,14 +14,15 @@ function setup({
   source = null,
   fetch,
   rateCooldown = { until: 0 },
+  now: at = NOW,
+  repo = createFakeFinanceRepo(docs),
 } = {}) {
-  const repo = createFakeFinanceRepo(docs);
   let requests = 0;
   const handler = createHandler({
     requireAdmin: async () =>
       admin ? { user: { email: "owner@example.com" } } : { status: 401, error: "Sign in" },
     repo: () => repo,
-    now: () => (ticking ? new Date(NOW.getTime() + 1000 * requests++) : NOW),
+    now: () => (ticking ? new Date(at.getTime() + 1000 * requests++) : at),
     clientPayments: () => source,
     fetch,
     rateCooldown,
@@ -1642,7 +1643,15 @@ describe("client payments", () => {
 });
 
 describe("the day's cedi rates", () => {
-  const ratesBody = { result: "success", rates: { USD: 1, GHS: 12, GBP: 0.8, EUR: 0.9 } };
+  // The provider's 5 Nov snapshot, published 00:02 UTC; the next is due 00:02 on 6 Nov.
+  const snapshot = (day, extra = {}) => ({
+    result: "success",
+    time_last_update_unix: Date.parse(`${day}T00:02:00Z`) / 1000,
+    time_next_update_unix: Date.parse(`${day}T00:02:00Z`) / 1000 + 86400,
+    rates: { USD: 1, GHS: 12, GBP: 0.8, EUR: 0.9 },
+    ...extra,
+  });
+  const ratesBody = snapshot("2026-11-05");
   const answering = (body) => vi.fn(async () => ({ ok: true, json: async () => body }));
 
   it("fetches today's rates once on the first load of the day, and keeps them", async () => {
@@ -1712,6 +1721,49 @@ describe("the day's cedi rates", () => {
       version: loaded.version,
     });
     expect(saved.status).toBe(200);
+  });
+
+  it("keeps a snapshot under the provider's day, and fetches again once its next one is due", async () => {
+    // Opened at 00:01 on 6 Nov: the provider still serves 5 Nov's rates.
+    const fetch = vi.fn(async () => ({ ok: true, json: async () => body }));
+    let body = ratesBody;
+    const rateCooldown = { until: 0 };
+    const early = setup({ fetch, rateCooldown, now: new Date("2026-11-06T00:01:00.000Z") });
+    const first = (await early.call({ action: "list" })).body;
+    expect(first.rates.map((r) => r.day)).toEqual(["2026-11-05"]);
+    // Before the provider's next update, loads don't ask again.
+    await early.call({ action: "list" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    // At noon the 6 Nov snapshot is out: the next load fetches and keeps it.
+    body = snapshot("2026-11-06");
+    const later = setup({
+      fetch,
+      rateCooldown,
+      repo: early.repo,
+      now: new Date("2026-11-06T12:00:00.000Z"),
+    });
+    const second = (await later.call({ action: "list" })).body;
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(second.rates.map((r) => r.day)).toEqual(["2026-11-05", "2026-11-06"]);
+  });
+
+  it("when the provider is late, waits 15 minutes before asking again", async () => {
+    // 5 Nov's snapshot said the next was due at 00:02 on 6 Nov, but at noon it's still 5 Nov's.
+    const fetch = answering(ratesBody);
+    const rateCooldown = { until: 0 };
+    const first = setup({ fetch, now: new Date("2026-11-05T09:00:00.000Z") });
+    await first.call({ action: "list" });
+    const late = setup({
+      fetch,
+      rateCooldown,
+      repo: first.repo,
+      now: new Date("2026-11-06T12:00:00.000Z"),
+    });
+    const res = (await late.call({ action: "list" })).body;
+    expect(res.rates.map((r) => r.day)).toEqual(["2026-11-05"]);
+    await late.call({ action: "list" });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(rateCooldown.until).toBe(Date.parse("2026-11-06T12:00:00.000Z") + 15 * 60 * 1000);
   });
 
   it("sorts the kept days oldest first and returns at most the last 120", async () => {

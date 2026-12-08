@@ -74,6 +74,19 @@ describe("RatesCard", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(57);
   });
 
+  it("counts the 8 weeks in calendar days, so days missed don't stretch the chart back", () => {
+    // Weekly visits: 12 kept days spread over 11 weeks.
+    const days = Array.from({ length: 12 }, (_, i) =>
+      rate(new Date(Date.UTC(2026, 8, 21 + 7 * i)).toISOString().slice(0, 10), 11),
+    );
+    render(<RatesCard rates={days} />);
+    // The last is 7 Dec; 8 weeks back reaches 13 Oct, so the first charted is 19 Oct.
+    const table = screen.getByRole("table", {
+      name: "Cedis per US dollar, since 19 Oct 2026",
+    });
+    expect(within(table).getAllByRole("row")).toHaveLength(9);
+  });
+
   it("says so when no rates could be loaded", () => {
     render(<RatesCard rates={[]} />);
     expect(screen.getByText("Rates couldn't be loaded today.")).toBeInTheDocument();
