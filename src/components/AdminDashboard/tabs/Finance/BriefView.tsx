@@ -115,7 +115,7 @@ export function BriefView({ state }: { state: FinanceState }) {
             {earlier.map((b) => (
               <li key={b.id}>
                 <details>
-                  <Summary>{`Brief for ${longMonth(b.month)}, written ${dayLabel(b.createdAt)}`}</Summary>
+                  <Summary>{`Brief for ${longMonth(b.planMonth ?? b.month)}, written ${dayLabel(b.createdAt)}`}</Summary>
                   <div className="pt-2">
                     <BriefArticle brief={b} level={3} />
                   </div>
@@ -201,7 +201,7 @@ function BriefArticle({ brief, level }: { brief: Brief; level: 2 | 3 }) {
     <article aria-labelledby={id} className="space-y-4">
       <div className="space-y-1">
         <Title id={id} tabIndex={-1} className="text-lg font-semibold outline-none" style={strong}>
-          {`Brief for ${longMonth(brief.month)}`}
+          {`Brief for ${longMonth(brief.planMonth ?? brief.month)}`}
         </Title>
         <p className="text-xs" style={muted}>
           {`Written by AI (Google Gemini) on ${dayLabel(brief.createdAt)}. Not licensed financial advice. Check the rate with the provider before you invest.`}

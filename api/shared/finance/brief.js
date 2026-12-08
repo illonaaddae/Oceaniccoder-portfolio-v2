@@ -275,10 +275,12 @@ function clip(value, max) {
   return out.length > max ? `${out.slice(0, max - 1).trimEnd()}…` : out;
 }
 
-const isDay = (value) =>
-  typeof value === "string" &&
-  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-  new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+/** A real day "YYYY-MM-DD"; "2026-12-00" or "2026-13-01" is not one (and doesn't throw). */
+function isDay(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const day = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value;
+}
 
 function checkOption(o, byId, today) {
   if (!o || typeof o !== "object") return null;

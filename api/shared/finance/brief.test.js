@@ -360,6 +360,9 @@ describe("checkBrief", () => {
       option({ rateAsOf: "" }),
       option({ rateAsOf: "last week" }),
       option({ rateAsOf: "2026-12-30" }),
+      // Shaped like a date but not one: dropped, not a crash.
+      option({ rateAsOf: "2026-12-00" }),
+      option({ rateAsOf: "2026-13-01" }),
       option({ ratePct: "24%" }),
       option({ ratePct: -1 }),
       option({ ratePct: 250 }),

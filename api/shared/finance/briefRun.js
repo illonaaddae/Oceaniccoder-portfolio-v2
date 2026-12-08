@@ -89,7 +89,8 @@ async function writeBriefFor({ repo, config, fetch, log }, { docs, now, by }) {
   }
   data.rates.sort((a, b) => a.day.localeCompare(b.day));
   const allow = allowList(docs);
-  const body = B.buildBriefRequest(B.briefFacts({ data, profile, today }), allow, today);
+  const facts = B.briefFacts({ data, profile, today });
+  const body = B.buildBriefRequest(facts, allow, today);
 
   const started = Date.now();
   let result;
@@ -110,6 +111,8 @@ async function writeBriefFor({ repo, config, fetch, log }, { docs, now, by }) {
       id: `brief-${month}-${n}`,
       kind: "brief",
       month,
+      // The payday whose split it describes: next month's once this month's has passed.
+      planMonth: facts.month,
       by,
       model: config.model,
       ...checked,

@@ -24,6 +24,11 @@ describe("the seed of licensed institutions", () => {
     }
   });
 
+  it("lists each institution once, so removing it takes it off the list", () => {
+    const names = SEED.map((s) => s.name.toLowerCase());
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it("includes Treasury bills and the funds behind her DigiSave goals", () => {
     const ids = SEED.map((s) => s.id);
     for (const id of [

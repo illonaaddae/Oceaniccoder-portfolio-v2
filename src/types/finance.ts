@@ -221,7 +221,10 @@ export interface BriefOption {
 /** A payday brief, written by AI (Google Gemini) and kept read-only. */
 export interface Brief {
   id: string;
+  /** The calendar month it was written in, which the monthly cap counts. */
   month: string;
+  /** The payday month its split is for; absent on none written so far, then `month`. */
+  planMonth?: string;
   by: "owner" | "payday";
   createdAt: string;
   model: string;

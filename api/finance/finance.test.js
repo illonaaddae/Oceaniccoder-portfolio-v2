@@ -1894,6 +1894,19 @@ describe("the payday brief", () => {
     expect(listed.briefSetup).toBeNull();
   });
 
+  it("names a brief written after payday for the payday its split is for", async () => {
+    // 26 Nov, the day after a 25th payday: the split shown is December's.
+    const { call } = setup({
+      docs: ledger(),
+      fetch: ai(),
+      brief: ON,
+      now: new Date("2026-11-26T09:00:00.000Z"),
+    });
+    const { brief } = (await call({ action: "writeBrief" })).body;
+    expect(brief.month).toBe("2026-11");
+    expect(brief.planMonth).toBe("2026-12");
+  });
+
   it("doesn't call the AI when it's off or has no key, and says why", async () => {
     for (const [brief, message] of [
       [{ ...ON, enabled: false, off: true }, "switched off"],

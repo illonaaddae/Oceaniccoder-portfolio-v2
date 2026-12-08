@@ -11,6 +11,8 @@
 // Each `url` is the institution's own https site, opened when checked; where
 // a listed site didn't load, the group's site that did is used. Kinds come
 // from the schemes' names on the lists ("Money Market", "Fixed Income").
+// Each institution is listed once, so removing it takes it off the list:
+// Petra Securities, also a GSE dealing member, keeps its SEC entry.
 // Left out: CalBank (site timed out) and brokers whose sites didn't load.
 // A starting list for her review, not legal confirmation of any licence.
 
@@ -570,15 +572,6 @@ const SEED = [
     regulator: "GSE",
     kinds: ["shares"],
     url: "https://securities.nthc.com.gh/",
-    listUrl: "https://gse.com.gh/licensed-dealing-members/",
-    checkedOn: "2026-12-08",
-  },
-  {
-    id: "gse-petra-securities-limited",
-    name: "PETRA SECURITIES LIMITED",
-    regulator: "GSE",
-    kinds: ["shares"],
-    url: "https://petraonline.com/",
     listUrl: "https://gse.com.gh/licensed-dealing-members/",
     checkedOn: "2026-12-08",
   },

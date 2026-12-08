@@ -284,7 +284,7 @@ These would make it a failure even if it worked:
   institution not on the list, for a product the list doesn't give that institution, or without
   an https source, a rate between 0 and 100% and a date checked no later than today. Learning
   links must be https.
-- **Allow-list seed:** 70 entries checked on 8 Dec 2026 against the Bank of Ghana's bank list
+- **Allow-list seed:** 69 entries (Petra Securities once, under the SEC) checked on 8 Dec 2026 against the Bank of Ghana's bank list
   and Treasury bill page, the SEC Ghana licensee lists (fund managers, unit trusts, mutual
   funds, broker-dealers) and the Ghana Stock Exchange's dealing members. It includes Petra
   Securities (Achieve), Plus Income Fund (DigiSave's fund, Black Star Advisors) and Sentinel
@@ -305,3 +305,5 @@ These would make it a failure even if it worked:
 - **Her own institutions are sent by name.** The prompt carries the allow-list's names,
   regulators and kinds, including entries she adds, so the brief can suggest them; Brief
   settings says so. Their websites are not sent.
+- **A brief is titled by the payday its split is for.** One written after this month's payday
+  describes next month's split and says so; the monthly cap still counts by calendar month.

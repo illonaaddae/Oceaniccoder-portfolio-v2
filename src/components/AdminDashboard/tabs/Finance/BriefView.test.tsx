@@ -205,6 +205,20 @@ describe("BriefView", () => {
     expect(screen.queryByRole("button", { name: "Write a brief" })).not.toBeInTheDocument();
   });
 
+  it("titles a brief by the payday its split is for", async () => {
+    list.mockResolvedValue(
+      ledger({
+        briefs: [
+          brief({ month: "2026-12", planMonth: "2027-01", createdAt: "2026-12-26T09:00:00.000Z" }),
+        ],
+      }),
+    );
+    await openBrief();
+    expect(
+      await screen.findByRole("article", { name: "Brief for January 2027" }),
+    ).toBeInTheDocument();
+  });
+
   it("keeps earlier briefs under Earlier briefs", async () => {
     const older = brief({
       id: "brief-2026-11-1",
