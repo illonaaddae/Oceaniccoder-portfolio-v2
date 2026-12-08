@@ -213,8 +213,8 @@ function BriefArticle({ brief }: { brief: Brief }) {
             </p>
           ) : (
             <ul className="space-y-3">
-              {p.options.map((o, i) => (
-                <OptionItem key={`${o.institutionId}-${i}`} option={o} />
+              {p.options.map((o) => (
+                <OptionItem key={`${o.institutionId} ${o.product} ${o.sourceUrl}`} option={o} />
               ))}
             </ul>
           )}
