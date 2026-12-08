@@ -130,6 +130,9 @@ export function ProfileForm({
   const formRef = useFocusFirstField<HTMLFormElement>(Boolean(onCancel));
   const errorFor = (field: string) => (fieldError?.field === field ? fieldError.message : null);
 
+  /** A slot leaves out the funds the other slots use, so no fund is in two of them. */
+  const besides = (funds: Fund[], own: string, ...others: string[]) =>
+    funds.filter((f) => f.id === own || !others.includes(f.id));
   const optionsOf = (funds: Fund[]) => [
     ...funds.map((f) => ({ value: f.id, label: f.name })),
     { value: NEW, label: "Create a new one" },
@@ -200,6 +203,8 @@ export function ProfileForm({
     const rentTargetMinor = rentFundId === NEW ? inputToMinor(rentTarget) : 0;
     if (rentTargetMinor === null)
       return refuse("Amounts must be numbers like 10800 or 10,800.", "rentTarget");
+    if (rentFundId === NEW && !rentTargetMinor)
+      return refuse("Enter the year's rent, like 10800.", "rentTarget");
 
     const newFunds: NewPlanFunds = {};
     if (rentFundId === NEW)
@@ -333,7 +338,7 @@ export function ProfileForm({
           <Select
             label="Rent fund"
             value={rentFundId}
-            options={optionsOf(rentFunds)}
+            options={optionsOf(besides(rentFunds, rentFundId, shortTermFundId, longTermFundId))}
             onChange={setRentFundId}
           />
         )}
@@ -379,13 +384,13 @@ export function ProfileForm({
             <Select
               label="Short-term pot (within about 2 years)"
               value={shortTermFundId}
-              options={optionsOf(shortFunds)}
+              options={optionsOf(besides(shortFunds, shortTermFundId, longTermFundId, rentFundId))}
               onChange={setShortTermFundId}
             />
             <Select
               label="Long-term pot (5 years or more)"
               value={longTermFundId}
-              options={optionsOf(longFunds)}
+              options={optionsOf(besides(longFunds, longTermFundId, shortTermFundId, rentFundId))}
               onChange={setLongTermFundId}
             />
           </div>

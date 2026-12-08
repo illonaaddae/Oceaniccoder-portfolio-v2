@@ -270,10 +270,21 @@ function parseProfile(input, funds) {
     startTransportMinor: minor(input.startTransportMinor ?? 0, "Starting transport"),
     startUpkeepMinor: minor(input.startUpkeepMinor ?? 0, "Starting upkeep"),
     transportCategory: text(input.transportCategory, "Transport category", 40) || "Transport",
+    ...slots(input, funds),
+  };
+}
+
+/** The rent fund and the two pots: each one a fund of hers, and no fund in two of them. */
+function slots(input, funds) {
+  const refs = {
     rentFundId: fundRef(input.rentFundId, funds, "Rent fund"),
     shortTermFundId: fundRef(input.shortTermFundId, funds, "Short-term fund"),
     longTermFundId: fundRef(input.longTermFundId, funds, "Long-term fund"),
   };
+  const used = Object.values(refs).filter(Boolean);
+  if (new Set(used).size < used.length)
+    throw invalid("Use a different fund for rent and for each pot.");
+  return refs;
 }
 
 /** The funds Plan settings can create, by slot, and the kind each one is. */
@@ -304,6 +315,8 @@ function parseNewFunds(raw, input) {
       targetMinor: slot === "rent" ? fields.targetMinor : 0,
       targetDate: slot === "rent" ? fields.targetDate : "",
     });
+    if (slot === "rent" && fund.targetMinor <= 0)
+      throw invalid("Enter the year's rent for the new Rent fund.");
     return { slot, ref: spec.ref, fund };
   });
 }
