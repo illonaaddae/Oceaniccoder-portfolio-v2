@@ -252,14 +252,14 @@ async function requestBrief({ config, fetch, body, deadlineMs = TIMEOUT_MS }) {
   }
 }
 
+// Control characters in the AI's text are replaced, never shown.
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]+/g;
+
 /** Trimmed text on one line, cut to `max`; "" for anything that isn't text. */
 function clip(value, max) {
   if (typeof value !== "string") return "";
-  // eslint-disable-next-line no-control-regex
-  const out = value
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const out = value.replace(CONTROL_CHARS, " ").replace(/\s+/g, " ").trim();
   return out.length > max ? `${out.slice(0, max - 1).trimEnd()}…` : out;
 }
 
