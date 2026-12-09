@@ -5,7 +5,7 @@ import { createFakeFinanceRepo } from "../shared/finance/repo.js";
 const { createHandler } = await import("./index.js");
 
 const SECRET = "cron-secret-value";
-const ON = { enabled: true, off: false, apiKey: "k", model: "gemini-test", cap: 3 };
+const ON = { enabled: true, off: false, apiKey: "k", model: "gpt-test", cap: 3 };
 const base = {
   scope: "me",
   createdAt: "2026-11-01T00:00:00.000Z",
@@ -27,16 +27,21 @@ const profile = (payday) => ({
   shortTermFundId: "",
   longTermFundId: "",
 });
-const gemini = () =>
+const openai = () =>
   vi.fn(async () => ({
     ok: true,
     status: 200,
     json: async () => ({
-      candidates: [
+      status: "completed",
+      output: [
         {
-          content: {
-            parts: [{ text: JSON.stringify({ split: "s", pots: [], learn: [], cedi: "c" }) }],
-          },
+          type: "message",
+          content: [
+            {
+              type: "output_text",
+              text: JSON.stringify({ split: "s", pots: [], learn: [], cedi: "c" }),
+            },
+          ],
         },
       ],
     }),
@@ -44,7 +49,7 @@ const gemini = () =>
 
 function setup({ docs = [profile(25)], config = ON, at = "2026-11-25T08:00:00.000Z" } = {}) {
   const repo = createFakeFinanceRepo(docs);
-  const fetch = gemini();
+  const fetch = openai();
   let now = new Date(at);
   const handler = createHandler({
     repo: () => repo,

@@ -218,7 +218,7 @@ export interface BriefOption {
   fit: string;
 }
 
-/** A payday brief, written by AI (Google Gemini) and kept read-only. */
+/** A payday brief, written by AI (OpenAI, with web search) and kept read-only. */
 export interface Brief {
   id: string;
   /** The calendar month it was written in, which the monthly cap counts. */
@@ -232,9 +232,8 @@ export interface Brief {
   pots: { pot: "shortTerm" | "longTerm"; options: BriefOption[] }[];
   learn: { title: string; url: string }[];
   cedi: string;
+  /** The pages the AI cited, shown as links. */
   sources: { title: string; uri: string }[];
-  /** Google's Search suggestions (HTML it requires shown); rendered only in a sandboxed frame. */
-  suggestionsHtml: string;
 }
 
 export interface FinanceData {

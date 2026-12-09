@@ -13,7 +13,6 @@ const { allowList } = require("./institutions");
 const { paydayOn } = require("./plan");
 
 const SOURCES_MAX = 10;
-const SUGGESTIONS_MAX = 20_000;
 
 const monthOfDate = (now) => now.toISOString().slice(0, 7);
 const dayOf = (now) => now.toISOString().slice(0, 10);
@@ -27,7 +26,7 @@ function previousMonth(month) {
 /** Why the brief can't be written, or null. */
 function notSetUp(config) {
   if (config.off) return "The brief is switched off (FINANCE_AI=off).";
-  if (!config.enabled) return "The brief isn't set up. Add CV_AI_API_KEY in Azure.";
+  if (!config.enabled) return "The brief isn't set up. Add OPENAI_API_KEY in Azure.";
   return null;
 }
 
@@ -104,7 +103,7 @@ async function writeBriefFor({ repo, config, fetch, log }, { docs, now, by }) {
   const usage = result.usage;
   log?.info?.(
     `finance.brief model=${config.model} ms=${Date.now() - started} ` +
-      `in=${usage.promptTokenCount ?? 0} out=${usage.candidatesTokenCount ?? 0}`,
+      `in=${usage.in} out=${usage.out}`,
   );
   const brief = stamp(
     {
@@ -116,11 +115,7 @@ async function writeBriefFor({ repo, config, fetch, log }, { docs, now, by }) {
       by,
       model: config.model,
       ...checked,
-      sources: result.grounding.chunks.slice(0, SOURCES_MAX),
-      suggestionsHtml:
-        result.grounding.suggestionsHtml.length <= SUGGESTIONS_MAX
-          ? result.grounding.suggestionsHtml
-          : "",
+      sources: result.sources.slice(0, SOURCES_MAX),
     },
     now,
   );

@@ -1,6 +1,6 @@
 /* global module, require, process, setTimeout, clearTimeout, AbortController */
-// The payday brief: what goes to the AI, the one grounded Gemini call, and
-// the check of its answer before anything is stored or shown.
+// The payday brief: what goes to the AI, the one OpenAI call with web search,
+// and the check of its answer before anything is stored or shown.
 //
 // The prompt carries amounts only, worked out from the payday plan: no fund
 // names, notes, institutions she uses, categories, client names or quotes.
@@ -12,8 +12,10 @@
 const { HttpError } = require("../http");
 const { paydayPlan, nextPaydayMonth, fundBalances } = require("./plan");
 
-const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/";
-const DEFAULTS = { model: "gemini-3.8-flash", cap: 3 };
+const OPENAI_RESPONSES = "https://api.openai.com/v1/responses";
+const DEFAULTS = { model: "gpt-4.1-mini", cap: 3 };
+// A brief is well under this; the cap bounds what one call can cost.
+const MAX_OUTPUT_TOKENS = 4000;
 const TIMEOUT_MS = 40_000;
 const KINDS = [
   "tbill",
@@ -29,14 +31,14 @@ const MAX = { split: 1200, cedi: 600, product: 120, fit: 300, title: 120, option
 
 const UNUSABLE = "The AI's answer couldn't be used. Try again.";
 
-/** The brief's settings: on with the Gemini key unless FINANCE_AI=off. */
+/** The brief's settings: on with the OpenAI key unless FINANCE_AI=off. */
 function briefConfig(env = process.env) {
   const cap = Number(env.FINANCE_BRIEF_MONTHLY_CAP);
   const off = env.FINANCE_AI === "off";
   return {
-    enabled: Boolean(env.CV_AI_API_KEY) && !off,
+    enabled: Boolean(env.OPENAI_API_KEY) && !off,
     off,
-    apiKey: env.CV_AI_API_KEY || "",
+    apiKey: env.OPENAI_API_KEY || "",
     model: env.FINANCE_AI_MODEL || DEFAULTS.model,
     cap: Number.isInteger(cap) && cap > 0 ? cap : DEFAULTS.cap,
   };
@@ -121,6 +123,7 @@ const SCHEMA = {
                 sourceUrl: { type: "string" },
                 fit: { type: "string" },
               },
+              additionalProperties: false,
               required: [
                 "institutionId",
                 "product",
@@ -133,6 +136,7 @@ const SCHEMA = {
             },
           },
         },
+        additionalProperties: false,
         required: ["pot", "options"],
       },
     },
@@ -141,15 +145,20 @@ const SCHEMA = {
       items: {
         type: "object",
         properties: { title: { type: "string" }, url: { type: "string" } },
+        additionalProperties: false,
         required: ["title", "url"],
       },
     },
     cedi: { type: "string" },
   },
+  additionalProperties: false,
   required: ["split", "pots", "learn", "cedi"],
 };
 
-/** The generateContent body: rules, facts, the allow-list, Google Search and the JSON schema. */
+/**
+ * The Responses API body, without the model: rules, facts, the allow-list,
+ * web search from Ghana and the strict JSON schema. Not stored at OpenAI.
+ */
 function buildBriefRequest(facts, allowList, today) {
   const institutions = allowList.map(({ id, name, regulator, kinds }) => ({
     id,
@@ -163,12 +172,12 @@ function buildBriefRequest(facts, allowList, today) {
     `Institutions you may use (id, name, regulator, what they offer): ${JSON.stringify(institutions)}`,
   ].join("\n");
   return {
-    systemInstruction: { parts: [{ text: SYSTEM }] },
-    contents: [{ role: "user", parts: [{ text }] }],
-    tools: [{ googleSearch: {} }],
-    generationConfig: {
-      responseFormat: { text: { mimeType: "APPLICATION_JSON", schema: SCHEMA } },
-    },
+    instructions: SYSTEM,
+    input: [{ role: "user", content: text }],
+    tools: [{ type: "web_search", user_location: { type: "approximate", country: "GH" } }],
+    text: { format: { type: "json_schema", name: "payday_brief", strict: true, schema: SCHEMA } },
+    max_output_tokens: MAX_OUTPUT_TOKENS,
+    store: false,
   };
 }
 
@@ -194,8 +203,19 @@ function isHttps(value) {
   }
 }
 
+/** The pages the answer cites, https only, each once. */
+function citedPages(content) {
+  const seen = new Map();
+  for (const part of content)
+    for (const note of part?.annotations ?? []) {
+      if (note?.type !== "url_citation" || !isHttps(note.url) || seen.has(note.url)) continue;
+      seen.set(note.url, { title: clip(note.title, MAX.title) || note.url, uri: note.url });
+    }
+  return [...seen.values()];
+}
+
 /**
- * One grounded generateContent call: `{ json, grounding, usage }`, or an
+ * One Responses API call with web search: `{ json, sources, usage }`, or an
  * HttpError she can act on. The key goes in a header, never the URL. The
  * deadline covers sending, waiting and reading.
  */
@@ -206,25 +226,25 @@ async function requestBrief({ config, fetch, body, deadlineMs = TIMEOUT_MS }) {
   try {
     let res;
     try {
-      res = await fetch(
-        `${GEMINI_BASE}models/${encodeURIComponent(config.model)}:generateContent`,
-        {
-          method: "POST",
-          headers: { "x-goog-api-key": config.apiKey, "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal: controller.signal,
-        },
-      );
+      res = await fetch(OPENAI_RESPONSES, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, model: config.model }),
+        signal: controller.signal,
+      });
     } catch {
       throw late();
     }
     if (res.status === 429)
-      throw new HttpError(503, "The AI is busy or out of free requests. Try again later.");
+      throw new HttpError(
+        503,
+        "The AI is busy or the OpenAI account is out of credit. Try again later.",
+      );
     if (res.status === 401 || res.status === 403)
-      throw new HttpError(502, "The AI refused the key. Check CV_AI_API_KEY.");
+      throw new HttpError(502, "The AI refused the key. Check OPENAI_API_KEY.");
     if (!res.ok) {
       const err = new HttpError(502, "The AI service had a problem. Try again.");
-      // Gemini's own status and message, for the log (the key is in a header, not here).
+      // OpenAI's own status and message, for the log (the key is in a header, not here).
       let said = "";
       try {
         said = typeof res.text === "function" ? await res.text() : "";
@@ -241,23 +261,19 @@ async function requestBrief({ config, fetch, body, deadlineMs = TIMEOUT_MS }) {
       if (controller.signal.aborted) throw late();
       throw new HttpError(502, UNUSABLE);
     }
-    const candidate = answer?.candidates?.[0];
-    const text = (candidate?.content?.parts ?? [])
-      .filter((p) => !p.thought && typeof p.text === "string")
-      .map((p) => p.text)
+    // A cut-off answer (token cap, content filter) is half a JSON object.
+    if (answer?.status !== "completed") throw new HttpError(502, UNUSABLE);
+    const content = (Array.isArray(answer.output) ? answer.output : [])
+      .filter((item) => item?.type === "message")
+      .flatMap((item) => (Array.isArray(item.content) ? item.content : []));
+    const text = content
+      .filter((part) => part?.type === "output_text" && typeof part.text === "string")
+      .map((part) => part.text)
       .join("");
-    const meta = candidate?.groundingMetadata ?? {};
-    const rendered = meta.searchEntryPoint?.renderedContent;
     return {
       json: parseJson(text),
-      grounding: {
-        chunks: (meta.groundingChunks ?? [])
-          .map((c) => c?.web)
-          .filter((w) => w && isHttps(w.uri))
-          .map((w) => ({ title: clip(w.title, MAX.title) || w.uri, uri: w.uri })),
-        suggestionsHtml: typeof rendered === "string" ? rendered : "",
-      },
-      usage: answer?.usageMetadata ?? {},
+      sources: citedPages(content),
+      usage: { in: answer.usage?.input_tokens ?? 0, out: answer.usage?.output_tokens ?? 0 },
     };
   } finally {
     clearTimeout(timer);
@@ -343,6 +359,6 @@ module.exports = {
   requestBrief,
   checkBrief,
   isHttps,
-  GEMINI_BASE,
+  OPENAI_RESPONSES,
   KINDS,
 };

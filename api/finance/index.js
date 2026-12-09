@@ -38,7 +38,7 @@ module.exports = createHandler({
   clientPayments: () => (clientPayments ??= createCosmosClientPaymentsSource(getDatabase())),
   // The payday brief's settings, read on every call (../shared/finance/brief.js).
   briefConfig: () => briefConfig(),
-  // The day's cedi rates (../shared/finance/rates.js) and the brief's Gemini call.
+  // The day's cedi rates (../shared/finance/rates.js) and the brief's OpenAI call.
   fetch: (...args) => fetch(...args),
   // Per instance: after a failed rate fetch, loads skip it for a while.
   rateCooldown: { until: 0 },
