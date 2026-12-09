@@ -915,7 +915,10 @@ describe("PlanView", () => {
       renderTab();
       expect(await amountOf("Bills and utilities")).toBe("GH₵ 330.00");
       const row = screen.getByText("Bills and utilities", { selector: "p" }).closest("li")!;
-      expect(within(row).getByText("2 bills; change them under Bills")).toBeInTheDocument();
+      // Still on the starting figures: the starting upkeep shouldn't count the bills again.
+      expect(
+        within(row).getByText("2 bills, set under Bills · keep them out of starting upkeep"),
+      ).toBeInTheDocument();
       expect(within(row).queryByRole("button", { name: /Change/ })).toBeNull();
     });
 

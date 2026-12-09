@@ -2117,6 +2117,44 @@ describe("bills and utilities", () => {
     expect(stale.status).toBe(409);
   });
 
+  it("cuts a long name to fit the category it defaults to, so the bill can be paid", async () => {
+    const { call } = setup();
+    const name = "Family streaming and cloud storage subscription";
+    const { bill } = (await call({ ...internet, name })).body;
+    expect(bill.category).toBe(name.slice(0, 40).trim());
+    const paid = await call({
+      action: "addTxn",
+      type: "expense",
+      date: "2026-11-05",
+      amountMinor: 25000,
+      category: bill.category,
+    });
+    expect(paid.status).toBe(200);
+  });
+
+  it("refuses a transport category that an active bill is paid from", async () => {
+    const { call } = setup();
+    const rent = await makeFund(call, { name: "Rent", group: "rent" });
+    await call({ ...internet, name: "Data", category: "Data" });
+    const profile = {
+      action: "saveProfile",
+      salaries: [{ from: "2026-12", amountMinor: 600000 }],
+      payday: 25,
+      savingsSharePct: 20,
+      emergencyMonths: 3,
+      shortTermSharePct: 50,
+      startTransportMinor: 40000,
+      startUpkeepMinor: 150000,
+      rentFundId: rent.id,
+      shortTermFundId: "",
+      longTermFundId: "",
+    };
+    const clash = await call({ ...profile, transportCategory: " data " });
+    expect(clash.status).toBe(409);
+    expect(clash.body.error).toContain("Data");
+    expect((await call({ ...profile, transportCategory: "Transport" })).status).toBe(200);
+  });
+
   it("deletes a bill and keeps the payments made for it", async () => {
     const { call } = setup();
     const { bill } = (await call(internet)).body;

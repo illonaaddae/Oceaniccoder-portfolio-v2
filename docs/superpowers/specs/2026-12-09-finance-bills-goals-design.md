@@ -103,3 +103,17 @@ its source and date.
   price. **Builder's recommendation, for her to confirm:** plan the house as land first, then
   building stages, each a dated goal. Add a mortgage check later if she wants to compare.
 - **A progress page:** net worth over time, savings rate, and months covered over time.
+
+## Decided while building (for her review)
+
+- **Transport and bills don't overlap.** Plan settings refuse a transport category that an
+  active bill is paid from, and a bill can't use the transport category. Either way, the same
+  spending would count twice.
+- **Long bill names:** a bill's category defaults to its name, cut to 40 characters (the most a
+  spending category holds), so a long-named bill can still be paid.
+- **No double funding:** a goal fund that the plan already pays as the rent fund or an
+  investment pot gets nothing under Set aside.
+- **Starting upkeep:** while upkeep is still the starting figure, the Bills line reminds her to
+  keep bills out of it. The Plan settings hint now says the same.
+- **Client money:** the suggested split for client money still goes to rent, the emergency fund
+  and the pots, not to goals.

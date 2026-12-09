@@ -120,13 +120,22 @@ function setAsideParts(funds, balances, profile, today) {
     return f.targetMinor > 0 ? Math.min(f.monthlyMinor, need) : f.monthlyMinor;
   };
   const dated = (f) => (f.targetMinor > 0 && f.targetDate ? f.targetDate : "9999-99-99");
-  return funds
-    .filter((f) => f.group === "goal" && !f.archived)
-    .sort(
-      (a, b) => dated(a).localeCompare(dated(b)) || a.sort - b.sort || a.name.localeCompare(b.name),
-    )
-    .map((f) => ({ fundId: f.id, label: f.name, amountMinor: wanted(f), wantedMinor: wanted(f) }))
-    .filter((p) => p.amountMinor > 0);
+  return (
+    funds
+      // A fund the plan already pays as rent or a pot isn't paid twice.
+      .filter(
+        (f) =>
+          f.group === "goal" &&
+          !f.archived &&
+          ![profile.rentFundId, profile.shortTermFundId, profile.longTermFundId].includes(f.id),
+      )
+      .sort(
+        (a, b) =>
+          dated(a).localeCompare(dated(b)) || a.sort - b.sort || a.name.localeCompare(b.name),
+      )
+      .map((f) => ({ fundId: f.id, label: f.name, amountMinor: wanted(f), wantedMinor: wanted(f) }))
+      .filter((p) => p.amountMinor > 0)
+  );
 }
 
 function cedisFor(entry, rates = []) {

@@ -541,7 +541,12 @@ export function PlanView({ state }: { state: FinanceState }) {
         : `emergency fund ${cedis(plan.emergency.balanceMinor)} of ${cedis(plan.emergency.targetMinor)}`
       : undefined;
 
-  const billsNote = `${activeBills} bill${activeBills === 1 ? "" : "s"}; change them under Bills`;
+  const billsNote = [
+    `${activeBills} bill${activeBills === 1 ? "" : "s"}, set under Bills`,
+    starting && "keep them out of starting upkeep",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const noteFor = (l: PlanLine): string | undefined =>
     ({ transport: starting, upkeep: starting, savings: savingsNote, bills: billsNote })[
       l.key as "transport" | "upkeep" | "savings" | "bills"
@@ -586,7 +591,8 @@ export function PlanView({ state }: { state: FinanceState }) {
             {fixed.map((l) =>
               l.key === "setAside" ? (
                 <LineRow key={l.key} line={l} editable={false} open={false} onToggle={() => {}}>
-                  <ul className="mt-1 space-y-0.5 text-xs" style={muted}>
+                  {/* Lined up with the amounts above, left of the Change column. */}
+                  <ul className="mt-1 space-y-0.5 pr-[5rem] text-xs" style={muted}>
                     {(l.parts ?? []).map((p) => (
                       <li key={p.fundId} className="flex justify-between gap-3">
                         <span>{p.label}</span>

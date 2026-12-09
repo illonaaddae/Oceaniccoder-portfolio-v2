@@ -631,6 +631,15 @@ async function saveProfile(repo, input, now) {
   }));
   const refs = Object.fromEntries(created.filter((c) => c.ref).map((c) => [c.ref, c.doc.id]));
   const fields = M.parseProfile({ ...input, ...refs }, funds.concat(created.map((c) => c.doc)));
+  // Spending in a bill's category is the bill's; as transport too it would count twice.
+  const billOnTransport = byKind(docs).bills.find(
+    (b) => !b.archived && sameCategory(b.category, fields.transportCategory),
+  );
+  if (billOnTransport)
+    throw new HttpError(
+      409,
+      `${billOnTransport.name} is paid from "${billOnTransport.category}", so it can't be the transport category. Pick another one.`,
+    );
   checkUnchanged(existing, opened);
   const record = { id: "profile", kind: "profile", ...fields };
   const profile = existing ? touch(existing, record, now) : stamp(record, now);

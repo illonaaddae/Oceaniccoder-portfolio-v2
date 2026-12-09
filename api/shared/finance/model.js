@@ -243,7 +243,8 @@ function parseBill(input) {
     type,
     amountMinor: minor(input.amountMinor, "Amount", { positive: true }),
     dueDay: type === "fixed" ? wholeNumber(input.dueDay, "Due day", 1, 31) : 0,
-    category: text(input.category, "Category", 40) || name,
+    // A spending category holds 40 characters, so a longer name is cut to fit.
+    category: text(input.category, "Category", 40) || name.slice(0, 40).trim(),
     archived: input.archived === true,
   };
 }

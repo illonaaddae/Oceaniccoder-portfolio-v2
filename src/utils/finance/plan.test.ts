@@ -781,6 +781,20 @@ describe("bills, setting aside and months covered", () => {
     expect(linesOf(plan).indexOf("setAside")).toBe(linesOf(plan).indexOf("savings") + 1);
   });
 
+  it("sets nothing aside for a goal fund the plan already pays as rent or a pot", () => {
+    const funds = [
+      fund("rent", "goal", { targetMinor: 1080000, targetDate: "2027-02-01" }),
+      fund("emergency", "emergency"),
+      fund("short", "goal", { monthlyMinor: 50000 }),
+      fund("long", "goal", { monthlyMinor: 50000 }),
+      fund("car", "goal", { name: "Car", monthlyMinor: 50000 }),
+    ];
+    const plan = paydayPlan(data({ funds }), profile(), "2026-12", today);
+    expect(plan.lines.find((l) => l.key === "setAside")?.parts?.map((p) => p.fundId)).toEqual([
+      "car",
+    ]);
+  });
+
   it("never sets aside more than a monthly goal still needs", () => {
     const funds = [
       ...data().funds,
