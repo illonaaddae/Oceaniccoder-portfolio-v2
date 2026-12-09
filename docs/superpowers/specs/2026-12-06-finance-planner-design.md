@@ -103,8 +103,10 @@ These would make it a failure even if it worked:
   - Storage: the Cosmos `personal` database, `finance` container, partition `/scope`.
 - **Money:** Ghana cedis, stored as pesewas, using the existing rules (balances worked out from
   transactions; one version document guards every write).
-- **AI:** the Gemini key the CV drafts use (`CV_AI_API_KEY`), with Google Search grounding so
-  the brief can cite current sources.
+- **AI:** OpenAI, on the key the site chatbot uses (`OPENAI_API_KEY`), through the Responses
+  API with its web search tool so the brief can cite current sources. (Gemini was dropped on
+  9 Dec 2026: it hadn't worked for her before.) The pages the AI cites are shown as links, as
+  OpenAI asks.
   - The monthly cap is counted atomically on the server, like `CV_DRAFT_DAILY_CAP`.
   - `FINANCE_AI=off` is the kill switch.
   - The brief's prompt carries amounts only: no names, clients, employer or notes.
@@ -280,7 +282,9 @@ These would make it a failure even if it worked:
 - **The brief's facts are worked out on the server** with a copy of the payday plan's maths
   (`api/shared/finance/plan.js`), because the payday run has no browser. Every plan in the
   client's tests is worked out both ways and must match.
-- **One Gemini call** with Google Search and a JSON schema. The server drops any option from an
+- **One OpenAI call** (default model `gpt-4.1-mini`, `FINANCE_AI_MODEL` to change it) with web
+  search from Ghana (at most 6 searches), a strict JSON schema, at most 4,000 output tokens,
+  and `store: false`. The server drops any option from an
   institution not on the list, for a product the list doesn't give that institution, or without
   an https source, a rate between 0 and 100% and a date checked no later than today. Learning
   links must be https.

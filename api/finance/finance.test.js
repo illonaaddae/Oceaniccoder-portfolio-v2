@@ -1818,7 +1818,7 @@ describe("the day's cedi rates", () => {
 });
 
 describe("the payday brief", () => {
-  const ON = { enabled: true, off: false, apiKey: "k", model: "gemini-test", cap: 3 };
+  const ON = { enabled: true, off: false, apiKey: "k", model: "gpt-test", cap: 3 };
   const base = {
     scope: "me",
     createdAt: "2026-11-01T00:00:00.000Z",
@@ -1848,29 +1848,33 @@ describe("the payday brief", () => {
     learn: [],
     cedi: "Steady.",
   };
-  // One fetch for both outside calls: Gemini gets the brief, the rate source fails.
+  // One fetch for both outside calls: OpenAI gets the brief, the rate source fails.
   const ai = (json = answer) =>
     vi.fn(async (url) => {
-      if (!String(url).includes("generativelanguage")) throw new Error("no rates in this test");
+      if (!String(url).includes("api.openai.com")) throw new Error("no rates in this test");
       return {
         ok: true,
         status: 200,
         json: async () => ({
-          candidates: [
+          status: "completed",
+          output: [
             {
-              content: { parts: [{ text: JSON.stringify(json) }] },
-              groundingMetadata: {
-                groundingChunks: [{ web: { uri: "https://example.com/r", title: "r" } }],
-                searchEntryPoint: { renderedContent: "<p>chips</p>" },
-              },
+              type: "message",
+              content: [
+                {
+                  type: "output_text",
+                  text: JSON.stringify(json),
+                  annotations: [{ type: "url_citation", url: "https://example.com/r", title: "r" }],
+                },
+              ],
             },
           ],
-          usageMetadata: {},
+          usage: { input_tokens: 1, output_tokens: 1 },
         }),
       };
     });
   const aiCalls = (fetch) =>
-    fetch.mock.calls.filter(([url]) => String(url).includes("generativelanguage")).length;
+    fetch.mock.calls.filter(([url]) => String(url).includes("api.openai.com")).length;
 
   it("writes a brief by hand, keeps it, and says how many are left", async () => {
     const fetch = ai();
@@ -1883,11 +1887,11 @@ describe("the payday brief", () => {
       kind: "brief",
       month: "2026-11",
       by: "owner",
-      model: "gemini-test",
+      model: "gpt-test",
       split: "Rent first, then the rest.",
       sources: [{ title: "r", uri: "https://example.com/r" }],
-      suggestionsHtml: "<p>chips</p>",
     });
+    expect(res.body.brief).not.toHaveProperty("suggestionsHtml");
     const listed = (await call({ action: "list" })).body;
     expect(listed.briefs.map((b) => b.id)).toEqual(["brief-2026-11-1"]);
     expect(listed.briefsLeft).toBe(2);
@@ -1910,7 +1914,7 @@ describe("the payday brief", () => {
   it("doesn't call the AI when it's off or has no key, and says why", async () => {
     for (const [brief, message] of [
       [{ ...ON, enabled: false, off: true }, "switched off"],
-      [{ ...ON, enabled: false, apiKey: "" }, "isn't set up"],
+      [{ ...ON, enabled: false, apiKey: "" }, "Add OPENAI_API_KEY"],
     ]) {
       const fetch = ai();
       const { call } = setup({ docs: ledger(), fetch, brief });

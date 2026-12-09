@@ -49,8 +49,7 @@ const brief = (fields: Partial<Brief> = {}): Brief => ({
   ],
   learn: [{ title: "How T-bills work", url: "https://www.youtube.com/watch?v=abc" }],
   cedi: "The cedi eased against the dollar.",
-  sources: [{ title: "bog.gov.gh", uri: "https://vertexaisearch.cloud.google.com/x" }],
-  suggestionsHtml: "<div>Google chips</div>",
+  sources: [{ title: "Treasury bill rates", uri: "https://www.bog.gov.gh/rates" }],
   ...fields,
 });
 
@@ -112,7 +111,7 @@ describe("BriefView", () => {
     const article = await screen.findByRole("article", { name: "Brief for December 2026" });
     expect(
       within(article).getByText(
-        "Written by AI (Google Gemini) on 25 Dec 2026. Not licensed financial advice. Check the rate with the provider before you invest.",
+        "Written by AI (OpenAI) on 25 Dec 2026. Not licensed financial advice. Check the rate with the provider before you invest.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -148,12 +147,14 @@ describe("BriefView", () => {
     );
   });
 
-  it("shows Google's search suggestions in a sandboxed frame", async () => {
+  it("shows the pages the AI cited as links, not folded away", async () => {
     await openBrief();
-    const frame = await screen.findByTitle("Search suggestions from Google");
-    expect(frame.tagName).toBe("IFRAME");
-    expect(frame).toHaveAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
-    expect(frame).toHaveAttribute("srcdoc", "<div>Google chips</div>");
+    const article = await screen.findByRole("article", { name: "Brief for December 2026" });
+    expect(within(article).getByRole("heading", { name: "Pages the AI cited" })).toBeVisible();
+    const page = within(article).getByRole("link", { name: /^Treasury bill rates/ });
+    expect(page).toHaveAttribute("href", "https://www.bog.gov.gh/rates");
+    expect(page).toBeVisible();
+    expect(article.querySelector("iframe")).toBeNull();
   });
 
   it("writes a brief, says so while it waits, and moves to the new brief", async () => {
@@ -237,9 +238,7 @@ describe("BriefView", () => {
   it("says what goes to the AI, and edits the institutions it may name", async () => {
     await openBrief();
     const settings = await screen.findByRole("region", { name: "Brief settings" });
-    expect(
-      within(settings).getByText(/sends Google Gemini your plan's amounts only/),
-    ).toBeInTheDocument();
+    expect(within(settings).getByText(/sends OpenAI your plan's amounts only/)).toBeInTheDocument();
     await userEvent.click(within(settings).getByText("Institutions the brief may name (1)"));
     expect(
       within(settings).getByText("Bank of Ghana", { selector: "[data-row-name]" }),

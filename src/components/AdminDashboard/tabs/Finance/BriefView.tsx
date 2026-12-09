@@ -1,4 +1,4 @@
-// The payday brief: written by AI (Google Gemini) once a month on payday, or
+// The payday brief: written by AI (OpenAI, with web search) once a month on payday, or
 // when she presses Write a brief, within the month's cap. The server checks
 // every option before it is kept (licensed institutions only, an https
 // source, a rate and the date it was checked), so this view only shows.
@@ -79,12 +79,12 @@ function OutLink({ href, more = "", children }: { href: string; more?: string; c
 }
 
 /** A disclosure's summary: keeps its marker, 44px tall, with the card's focus ring. */
-function Summary({ children, quiet }: { children: string; quiet?: boolean }) {
+function Summary({ children }: { children: string }) {
   const theme = useTheme();
   return (
     <summary
       className={`cursor-pointer rounded py-3 text-sm font-semibold ${focusRing(theme)}`}
-      style={quiet ? muted : strong}
+      style={strong}
     >
       {children}
     </summary>
@@ -204,7 +204,7 @@ function BriefArticle({ brief, level }: { brief: Brief; level: 2 | 3 }) {
           {`Brief for ${longMonth(brief.planMonth ?? brief.month)}`}
         </Title>
         <p className="text-xs" style={muted}>
-          {`Written by AI (Google Gemini) on ${dayLabel(brief.createdAt)}. Not licensed financial advice. Check the rate with the provider before you invest.`}
+          {`Written by AI (OpenAI) on ${dayLabel(brief.createdAt)}. Not licensed financial advice. Check the rate with the provider before you invest.`}
         </p>
       </div>
       <section className="space-y-1">
@@ -258,30 +258,19 @@ function BriefArticle({ brief, level }: { brief: Brief; level: 2 | 3 }) {
         </section>
       )}
       {brief.sources.length > 0 && (
-        <details className="text-sm">
-          <Summary quiet>{`Pages the AI searched (${brief.sources.length})`}</Summary>
-          <ul>
+        // OpenAI asks that the pages behind a web-search answer stay visible as links.
+        <section className="space-y-1">
+          <Part className="text-sm font-semibold" style={strong}>
+            Pages the AI cited
+          </Part>
+          <ul className="text-sm">
             {brief.sources.map((s) => (
               <li key={s.uri}>
                 <OutLink href={s.uri}>{s.title}</OutLink>
               </li>
             ))}
           </ul>
-        </details>
-      )}
-      {brief.suggestionsHtml && (
-        // Google requires its search suggestions to be shown with grounded
-        // answers. Its HTML runs in a frame with no scripts and no access to
-        // this page; links in it open in a new tab.
-        // Google styles them for a light page, so they sit on white in both themes.
-        <div className="rounded-lg bg-white p-1">
-          <iframe
-            title="Search suggestions from Google"
-            sandbox="allow-popups allow-popups-to-escape-sandbox"
-            srcDoc={brief.suggestionsHtml}
-            className="h-28 w-full border-0"
-          />
-        </div>
+        </section>
       )}
     </article>
   );
@@ -317,9 +306,9 @@ function SettingsCard({ state }: { state: FinanceState }) {
     <Card title="Brief settings">
       <div className="space-y-4">
         <p className="text-sm" style={muted}>
-          The brief sends Google Gemini your plan&apos;s amounts only: salary, the split, the
-          pots&apos; amounts and balances, and the emergency fund and rent figures. No fund names,
-          notes, clients, or where you keep your money. It also sends the names on the list below,
+          The brief sends OpenAI your plan&apos;s amounts only: salary, the split, the pots&apos;
+          amounts and balances, and the emergency fund and rent figures. No fund names, notes,
+          clients, or where you keep your money. It also sends the names on the list below,
           including any you add, so the brief can suggest them.
         </p>
         <details>

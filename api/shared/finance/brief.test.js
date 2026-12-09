@@ -5,7 +5,7 @@ import {
   buildBriefRequest,
   requestBrief,
   checkBrief,
-  GEMINI_BASE,
+  OPENAI_RESPONSES,
 } from "./brief.js";
 
 const stamp = { scope: "me", createdAt: "2026-11-01", updatedAt: "2026-11-01" };
@@ -115,24 +115,26 @@ const allow = [
 ];
 
 describe("briefConfig", () => {
-  it("is on with the Gemini key, three a month by default, and off with FINANCE_AI=off", () => {
-    expect(briefConfig({ CV_AI_API_KEY: "k" })).toEqual({
+  it("is on with the OpenAI key, three a month by default, and off with FINANCE_AI=off", () => {
+    expect(briefConfig({ OPENAI_API_KEY: "k" })).toEqual({
       enabled: true,
       off: false,
       apiKey: "k",
-      model: "gemini-3.8-flash",
+      model: "gpt-4.1-mini",
       cap: 3,
     });
-    expect(briefConfig({ CV_AI_API_KEY: "k", FINANCE_AI: "off" })).toMatchObject({
+    // The CV tab's Gemini key alone doesn't turn the brief on.
+    expect(briefConfig({ CV_AI_API_KEY: "g" })).toMatchObject({ enabled: false, apiKey: "" });
+    expect(briefConfig({ OPENAI_API_KEY: "k", FINANCE_AI: "off" })).toMatchObject({
       enabled: false,
       off: true,
     });
     expect(briefConfig({})).toMatchObject({ enabled: false, off: false });
     expect(
-      briefConfig({ CV_AI_API_KEY: "k", FINANCE_AI_MODEL: "m", FINANCE_BRIEF_MONTHLY_CAP: "5" }),
+      briefConfig({ OPENAI_API_KEY: "k", FINANCE_AI_MODEL: "m", FINANCE_BRIEF_MONTHLY_CAP: "5" }),
     ).toMatchObject({ model: "m", cap: 5 });
     for (const bad of ["0", "-1", "two", "1.5"])
-      expect(briefConfig({ CV_AI_API_KEY: "k", FINANCE_BRIEF_MONTHLY_CAP: bad }).cap).toBe(3);
+      expect(briefConfig({ OPENAI_API_KEY: "k", FINANCE_BRIEF_MONTHLY_CAP: bad }).cap).toBe(3);
   });
 });
 
@@ -188,100 +190,134 @@ describe("buildBriefRequest", () => {
     "2026-11-25",
   );
 
-  it("asks with Google Search and for JSON in the brief's shape", () => {
-    expect(body.tools).toEqual([{ googleSearch: {} }]);
-    const { mimeType, schema } = body.generationConfig.responseFormat.text;
-    expect(mimeType).toBe("APPLICATION_JSON");
+  it("asks with web search from Ghana and for strict JSON in the brief's shape", () => {
+    expect(body.tools).toEqual([
+      { type: "web_search", user_location: { type: "approximate", country: "GH" } },
+    ]);
+    const { type, strict, schema } = body.text.format;
+    expect(type).toBe("json_schema");
+    expect(strict).toBe(true);
     expect(schema.required).toEqual(["split", "pots", "learn", "cedi"]);
+    expect(schema.additionalProperties).toBe(false);
+    expect(body.store).toBe(false);
+    expect(body.max_tool_calls).toBe(6);
   });
 
   it("names only the allow-list's institutions, by id, and today's date", () => {
-    const text = JSON.stringify(body.contents);
+    const text = JSON.stringify(body.input);
     expect(text).toContain("sec-databank");
     expect(text).toContain("bog-treasury");
     expect(text).toContain("2026-11-25");
     expect(text).not.toContain("Madam Esi");
+    expect(body.instructions).toContain("not financial advice");
   });
 });
 
 describe("requestBrief", () => {
-  const config = briefConfig({ CV_AI_API_KEY: "secret-key" });
-  const answer = (json, grounding = {}) => ({
+  const config = briefConfig({ OPENAI_API_KEY: "secret-key" });
+  const message = (text, annotations = []) => ({
+    type: "message",
+    role: "assistant",
+    content: [{ type: "output_text", text, annotations }],
+  });
+  const answer = (output, f = {}) => ({
     ok: true,
     status: 200,
     json: async () => ({
-      candidates: [
-        {
-          content: { parts: [{ text: "thinking", thought: true }, { text: JSON.stringify(json) }] },
-          groundingMetadata: grounding,
-        },
-      ],
-      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 20 },
+      status: "completed",
+      output,
+      usage: { input_tokens: 10, output_tokens: 20 },
+      ...f,
     }),
   });
 
-  it("sends the key in a header, never the URL, and returns the answer and its sources", async () => {
-    const fetch = vi.fn(async () =>
-      answer(
-        { split: "s" },
-        {
-          groundingChunks: [
-            { web: { uri: "https://vertexaisearch.cloud.google.com/x", title: "bog.gov.gh" } },
-            { web: { uri: "javascript:alert(1)", title: "bad" } },
-          ],
-          searchEntryPoint: { renderedContent: "<div>chips</div>" },
-        },
-      ),
-    );
-    const out = await requestBrief({ config, fetch, body: { contents: [] } });
-    const [url, init] = fetch.mock.calls[0];
-    expect(url).toBe(`${GEMINI_BASE}models/gemini-3.8-flash:generateContent`);
-    expect(url).not.toContain("secret-key");
-    expect(init.headers["x-goog-api-key"]).toBe("secret-key");
-    expect(out.json).toEqual({ split: "s" });
-    expect(out.grounding).toEqual({
-      chunks: [{ title: "bog.gov.gh", uri: "https://vertexaisearch.cloud.google.com/x" }],
-      suggestionsHtml: "<div>chips</div>",
+  it("sends the key as a bearer token and returns the answer and its cited pages", async () => {
+    const cite = (url, title) => ({
+      type: "url_citation",
+      url,
+      title,
+      start_index: 0,
+      end_index: 1,
     });
-    expect(out.usage).toEqual({ promptTokenCount: 10, candidatesTokenCount: 20 });
+    const fetch = vi.fn(async () =>
+      answer([
+        { type: "web_search_call", status: "completed", action: { type: "search" } },
+        message(JSON.stringify({ split: "s" }), [
+          cite("https://www.bog.gov.gh/rates", "Bank of Ghana rates"),
+          cite("https://www.bog.gov.gh/rates", "Bank of Ghana rates"),
+          cite("javascript:alert(1)", "bad"),
+          cite("https://databankgroup.com/mfund", ""),
+        ]),
+      ]),
+    );
+    const out = await requestBrief({ config, fetch, body: { input: [] } });
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe(OPENAI_RESPONSES);
+    expect(url).not.toContain("secret-key");
+    expect(init.headers.Authorization).toBe("Bearer secret-key");
+    expect(JSON.parse(init.body)).toEqual({ input: [], model: "gpt-4.1-mini" });
+    expect(out.json).toEqual({ split: "s" });
+    expect(out.sources).toEqual([
+      { title: "Bank of Ghana rates", uri: "https://www.bog.gov.gh/rates" },
+      { title: "https://databankgroup.com/mfund", uri: "https://databankgroup.com/mfund" },
+    ]);
+    expect(out.usage).toEqual({ in: 10, out: 20 });
   });
 
   it("turns the service's refusals into errors she can act on", async () => {
     const status = (s) => async () => ({ ok: false, status: s, json: async () => ({}) });
     await expect(requestBrief({ config, fetch: status(429), body: {} })).rejects.toMatchObject({
       status: 503,
+      message: expect.stringContaining("credit"),
     });
     await expect(requestBrief({ config, fetch: status(401), body: {} })).rejects.toMatchObject({
       status: 502,
-      message: expect.stringContaining("CV_AI_API_KEY"),
+      message: expect.stringContaining("OPENAI_API_KEY"),
     });
     await expect(requestBrief({ config, fetch: status(500), body: {} })).rejects.toMatchObject({
       status: 502,
     });
-    // Gemini's own status and message are kept for the log, never the key.
+    // OpenAI's own status and message are kept for the log, never the key.
     const refused = async () => ({
       ok: false,
       status: 400,
-      text: async () => '{"error":{"message":"Unknown name responseFormat"}}',
+      text: async () => '{"error":{"message":"Invalid schema for response_format"}}',
     });
     const err = await requestBrief({ config, fetch: refused, body: {} }).catch((e) => e);
     expect(err.status).toBe(502);
     expect(err.detail).toContain("400");
-    expect(err.detail).toContain("Unknown name responseFormat");
+    expect(err.detail).toContain("Invalid schema");
     expect(err.detail).not.toContain("secret-key");
     const hanging = (_u, { signal }) =>
       new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("x"))));
     await expect(
       requestBrief({ config, fetch: hanging, body: {}, deadlineMs: 10 }),
     ).rejects.toMatchObject({ status: 503 });
-    const notJson = async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({ candidates: [{ content: { parts: [{ text: "Sorry, no." }] } }] }),
+  });
+
+  it("refuses an answer that isn't the brief's JSON", async () => {
+    const unusable = [
+      answer([message("Sorry, no.")]),
+      answer([{ type: "message", content: [{ type: "refusal", refusal: "I can't help." }] }]),
+      answer([message('{"split":"cut')], { status: "incomplete" }),
+      answer([]),
+    ];
+    for (const res of unusable)
+      await expect(
+        requestBrief({ config, fetch: async () => res, body: {} }),
+      ).rejects.toMatchObject({ status: 502 });
+    // Why it stopped goes to the log; the answer's own text never does.
+    const cut = answer([message('{"split":"cut')], {
+      status: "incomplete",
+      incomplete_details: { reason: "max_output_tokens" },
     });
-    await expect(requestBrief({ config, fetch: notJson, body: {} })).rejects.toMatchObject({
-      status: 502,
-    });
+    const err = await requestBrief({ config, fetch: async () => cut, body: {} }).catch((e) => e);
+    expect(err.detail).toBe("incomplete max_output_tokens");
+    const refused = answer([
+      { type: "message", content: [{ type: "refusal", refusal: "I can't help." }] },
+    ]);
+    const no = await requestBrief({ config, fetch: async () => refused, body: {} }).catch((e) => e);
+    expect(no.detail).toBe("refused");
   });
 });
 
