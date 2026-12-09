@@ -16,6 +16,8 @@ const OPENAI_RESPONSES = "https://api.openai.com/v1/responses";
 const DEFAULTS = { model: "gpt-4.1-mini", cap: 3 };
 // A brief is well under this; the cap bounds what one call can cost.
 const MAX_OUTPUT_TOKENS = 4000;
+// Each web search is billed on its own; this many is plenty for one brief.
+const MAX_SEARCHES = 6;
 const TIMEOUT_MS = 40_000;
 const KINDS = [
   "tbill",
@@ -177,6 +179,7 @@ function buildBriefRequest(facts, allowList, today) {
     tools: [{ type: "web_search", user_location: { type: "approximate", country: "GH" } }],
     text: { format: { type: "json_schema", name: "payday_brief", strict: true, schema: SCHEMA } },
     max_output_tokens: MAX_OUTPUT_TOKENS,
+    max_tool_calls: MAX_SEARCHES,
     store: false,
   };
 }
@@ -261,11 +264,17 @@ async function requestBrief({ config, fetch, body, deadlineMs = TIMEOUT_MS }) {
       if (controller.signal.aborted) throw late();
       throw new HttpError(502, UNUSABLE);
     }
+    // Why an answer couldn't be used goes to the log, never the answer's own text.
+    const unusable = (why) => Object.assign(new HttpError(502, UNUSABLE), { detail: why });
     // A cut-off answer (token cap, content filter) is half a JSON object.
-    if (answer?.status !== "completed") throw new HttpError(502, UNUSABLE);
+    if (answer?.status !== "completed")
+      throw unusable(
+        `${clip(answer?.status, 20) || "no status"} ${clip(answer?.incomplete_details?.reason, 40)}`.trim(),
+      );
     const content = (Array.isArray(answer.output) ? answer.output : [])
       .filter((item) => item?.type === "message")
       .flatMap((item) => (Array.isArray(item.content) ? item.content : []));
+    if (content.some((part) => part?.type === "refusal")) throw unusable("refused");
     const text = content
       .filter((part) => part?.type === "output_text" && typeof part.text === "string")
       .map((part) => part.text)

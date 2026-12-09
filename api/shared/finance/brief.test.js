@@ -200,6 +200,7 @@ describe("buildBriefRequest", () => {
     expect(schema.required).toEqual(["split", "pots", "learn", "cedi"]);
     expect(schema.additionalProperties).toBe(false);
     expect(body.store).toBe(false);
+    expect(body.max_tool_calls).toBe(6);
   });
 
   it("names only the allow-list's institutions, by id, and today's date", () => {
@@ -305,6 +306,18 @@ describe("requestBrief", () => {
       await expect(
         requestBrief({ config, fetch: async () => res, body: {} }),
       ).rejects.toMatchObject({ status: 502 });
+    // Why it stopped goes to the log; the answer's own text never does.
+    const cut = answer([message('{"split":"cut')], {
+      status: "incomplete",
+      incomplete_details: { reason: "max_output_tokens" },
+    });
+    const err = await requestBrief({ config, fetch: async () => cut, body: {} }).catch((e) => e);
+    expect(err.detail).toBe("incomplete max_output_tokens");
+    const refused = answer([
+      { type: "message", content: [{ type: "refusal", refusal: "I can't help." }] },
+    ]);
+    const no = await requestBrief({ config, fetch: async () => refused, body: {} }).catch((e) => e);
+    expect(no.detail).toBe("refused");
   });
 });
 
