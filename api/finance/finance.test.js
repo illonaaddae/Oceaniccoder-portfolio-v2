@@ -2021,3 +2021,117 @@ describe("the brief's licensed institutions", () => {
     expect(res.status).toBe(409);
   });
 });
+
+describe("bills and utilities", () => {
+  const internet = {
+    action: "saveBill",
+    name: "Internet",
+    type: "fixed",
+    amountMinor: 25000,
+    dueDay: 5,
+  };
+
+  it("adds a fixed bill and a prepaid one, and lists them", async () => {
+    const { call } = setup();
+    const fixed = await call(internet);
+    expect(fixed.status).toBe(200);
+    expect(fixed.body.bill).toMatchObject({
+      kind: "bill",
+      scope: "me",
+      name: "Internet",
+      type: "fixed",
+      amountMinor: 25000,
+      dueDay: 5,
+      // Expenses in the bill's own category pay it; it defaults to the name.
+      category: "Internet",
+      archived: false,
+    });
+    const prepaid = await call({
+      action: "saveBill",
+      name: "ECG prepaid",
+      type: "prepaid",
+      amountMinor: 30000,
+      dueDay: 9,
+      category: "Power",
+    });
+    // A prepaid limit has no due day.
+    expect(prepaid.body.bill).toMatchObject({ type: "prepaid", dueDay: 0, category: "Power" });
+    const listed = (await call({ action: "list" })).body.bills;
+    expect(listed.map((b) => b.name).sort()).toEqual(["ECG prepaid", "Internet"]);
+  });
+
+  it("refuses a bill without a name, an amount, a kind or a real due day", async () => {
+    const { call } = setup();
+    for (const bad of [
+      { name: " " },
+      { amountMinor: 0 },
+      { amountMinor: 12.5 },
+      { type: "weekly" },
+      { dueDay: 0 },
+      { dueDay: 32 },
+      { dueDay: 1.5 },
+      { category: "x".repeat(41) },
+    ]) {
+      const res = await call({ ...internet, ...bad });
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it("refuses two active bills paid from one category, or the transport category", async () => {
+    const { call, repo } = setup({
+      docs: [
+        {
+          id: "profile",
+          kind: "profile",
+          scope: "me",
+          transportCategory: "Transport",
+          createdAt: "x",
+          updatedAt: "x",
+        },
+      ],
+    });
+    await call(internet);
+    const twin = await call({ ...internet, name: "Fibre", category: " internet " });
+    expect(twin.status).toBe(409);
+    expect(twin.body.error).toContain("Internet");
+    const ride = await call({ ...internet, name: "Bolt", category: "transport" });
+    expect(ride.status).toBe(409);
+    // An archived bill's category is free again.
+    const old = (await repo.read()).docs.find((d) => d.kind === "bill");
+    await call({ ...internet, id: old.id, archived: true, expectedUpdatedAt: old.updatedAt });
+    expect((await call({ ...internet, name: "Fibre" })).status).toBe(200);
+  });
+
+  it("changes a bill, unless it changed since the form opened", async () => {
+    const { call } = setup({ ticking: true });
+    const { bill } = (await call(internet)).body;
+    const changed = await call({
+      ...internet,
+      id: bill.id,
+      amountMinor: 30000,
+      expectedUpdatedAt: bill.updatedAt,
+    });
+    expect(changed.status).toBe(200);
+    expect(changed.body.bill).toMatchObject({ id: bill.id, amountMinor: 30000 });
+    const stale = await call({ ...internet, id: bill.id, expectedUpdatedAt: bill.updatedAt });
+    expect(stale.status).toBe(409);
+  });
+
+  it("deletes a bill and keeps the payments made for it", async () => {
+    const { call } = setup();
+    const { bill } = (await call(internet)).body;
+    await call({
+      action: "addTxn",
+      type: "expense",
+      date: "2026-11-05",
+      amountMinor: 25000,
+      category: "Internet",
+    });
+    const res = await call({ action: "deleteBill", id: bill.id });
+    expect(res.status).toBe(200);
+    const listed = (await call({ action: "list" })).body;
+    expect(listed.bills).toEqual([]);
+    expect(listed.txns).toHaveLength(1);
+    expect((await call({ action: "deleteBill", id: bill.id })).status).toBe(404);
+  });
+});

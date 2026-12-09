@@ -157,7 +157,11 @@ describe("briefFacts", () => {
       balanceCedis: 200,
     });
     expect(facts.rent).toMatchObject({ stillNeededCedis: 3800, atRisk: expect.any(Boolean) });
-    expect(facts.emergency).toEqual({ balanceCedis: 0, goalCedis: expect.any(Number) });
+    expect(facts.emergency).toEqual({
+      balanceCedis: 0,
+      goalCedis: expect.any(Number),
+      monthsCovered: 0,
+    });
   });
 
   it("carries no names, notes, institutions, clients, quotes or categories", () => {

@@ -1,8 +1,9 @@
 // The payday plan: how each salary is split, in the order the owner chose
-// (rent top-up, transport, upkeep, savings, then the two investment pots),
-// and whether rent is on track for its renewal. Pure functions over the
+// (rent top-up, bills, transport, upkeep, emergency savings, money set aside
+// for goals, then the two investment pots), and whether rent is on track
+// for its renewal. Pure functions over the
 // ledger, worked out on every render like the rest of the Finance tab.
-import type { ExpectedIncome, FinanceData, Profile, Rate, Txn } from "@/types/finance";
+import type { Bill, ExpectedIncome, FinanceData, Fund, Profile, Rate, Txn } from "@/types/finance";
 import { addMonths, fundBalances, monthOf } from "./ledger";
 
 /** Months with spending that the averages use, and the fewest that replace the starting figures. */
@@ -11,7 +12,17 @@ const MIN_RECORDED_MONTHS = 2;
 /** How far back the averages look for months with spending. */
 const LOOKBACK_MONTHS = 12;
 
-export type PlanLineKey = "rent" | "transport" | "upkeep" | "savings" | "shortTerm" | "longTerm";
+export type PlanLineKey =
+  "rent" | "bills" | "transport" | "upkeep" | "savings" | "setAside" | "shortTerm" | "longTerm";
+
+/** One goal fund's part of the Set aside line. */
+export interface SetAsidePart {
+  fundId: string;
+  label: string;
+  amountMinor: number;
+  /** What the goal asks for this payday, before any cut to fit the salary. */
+  wantedMinor: number;
+}
 
 export interface PlanLine {
   key: PlanLineKey;
@@ -22,8 +33,10 @@ export interface PlanLine {
   overridden: boolean;
   /** Set when the line had to be cut to fit the salary: what it was before. */
   reducedFromMinor: number | null;
-  /** The fund this line is paid into, or "" for spending. */
+  /** The fund this line is paid into, or "" for spending or several funds. */
   fundId: string;
+  /** Set aside only: each goal fund's part, soonest date first. */
+  parts?: SetAsidePart[];
 }
 
 export interface RentStatus {
@@ -52,7 +65,14 @@ export interface PaydayPlan {
   /** How much rent, transport and upkeep fall short of what they need. */
   shortfallMinor: number;
   rent: RentStatus | null;
-  emergency: { targetMinor: number; balanceMinor: number };
+  emergency: {
+    targetMinor: number;
+    balanceMinor: number;
+    /** A month's rent, bills, transport and upkeep. */
+    monthlyCostsMinor: number;
+    /** The emergency funds' balance in months of those costs, to one decimal, rounded down. */
+    monthsCovered: number;
+  };
   /** How far this payday's rent line (changed, or cut) falls below the top-up rent needs. */
   rentLineShortMinor: number;
   /** Months of spending records behind transport and upkeep (under 2: starting figures). */
@@ -86,20 +106,27 @@ export function nextPaydayMonth(profile: Profile, today: string): string {
   return today <= paydayOn(profile, month) ? month : addMonths(month, 1);
 }
 
+const norm = (category: string) => category.trim().toLowerCase();
+
 const isTransport = (t: Txn, profile: Profile) =>
-  t.category.trim().toLowerCase() === profile.transportCategory.trim().toLowerCase();
+  norm(t.category) === norm(profile.transportCategory);
+
+const activeBills = (bills: Bill[] | undefined) => (bills ?? []).filter((b) => !b.archived);
 
 /**
  * Transport and upkeep a month, averaged over the last 3 months before `month`
  * that have any expense (months with none are skipped, not counted as 0).
- * With fewer than 2 such months, the starting figures from the profile.
+ * Spending in an active bill's category is the bill's, not upkeep. With fewer
+ * than 2 such months, the starting figures from the profile.
  */
 export function livingAverages(
   txns: Txn[],
   profile: Profile,
   month: string,
+  bills: Bill[] = [],
 ): { transportMinor: number; upkeepMinor: number; basedOnMonths: number } {
   const earliest = addMonths(month, -LOOKBACK_MONTHS);
+  const billCategories = new Set(activeBills(bills).map((b) => norm(b.category)));
   const byMonth = new Map<string, { transport: number; upkeep: number }>();
   for (const t of txns) {
     if (t.type !== "expense") continue;
@@ -107,7 +134,7 @@ export function livingAverages(
     if (m >= month || m < earliest) continue;
     const sums = byMonth.get(m) ?? { transport: 0, upkeep: 0 };
     if (isTransport(t, profile)) sums.transport += t.amountMinor;
-    else sums.upkeep += t.amountMinor;
+    else if (!billCategories.has(norm(t.category))) sums.upkeep += t.amountMinor;
     byMonth.set(m, sums);
   }
   const recent = [...byMonth.keys()]
@@ -162,6 +189,41 @@ export function cedisFor(
     amountMinor: Math.floor(entry.foreignMinor * latest.usd),
     convertedAt: { rate: latest.usd, day: latest.day },
   };
+}
+
+/** A month's active bills: fixed amounts and prepaid limits. */
+const billsTotal = (bills: Bill[] | undefined) => sumOf(activeBills(bills));
+
+/**
+ * What each goal fund asks of this payday: with a target and a date, what it
+ * still needs over the paydays left before the date (rounded up to a cedi);
+ * with only a monthly amount, that, but no more than the target still needs.
+ * Nothing once reached, or when its date has passed or comes before the next
+ * payday. Soonest date first, then undated goals in the Funds order.
+ */
+function setAsideParts(
+  funds: Fund[],
+  balances: Map<string, number>,
+  profile: Profile,
+  today: string,
+): SetAsidePart[] {
+  const wanted = (f: Fund): number => {
+    const need = Math.max(0, f.targetMinor - (balances.get(f.id) ?? 0));
+    if (f.targetMinor > 0 && f.targetDate) {
+      if (f.targetDate < today || need === 0) return 0;
+      const paydays = paydaysBetween(profile, today, f.targetDate);
+      return paydays > 0 ? ceilCedi(need / paydays) : 0;
+    }
+    return f.targetMinor > 0 ? Math.min(f.monthlyMinor, need) : f.monthlyMinor;
+  };
+  const dated = (f: Fund) => (f.targetMinor > 0 && f.targetDate ? f.targetDate : "9999-99-99");
+  return funds
+    .filter((f) => f.group === "goal" && !f.archived)
+    .sort(
+      (a, b) => dated(a).localeCompare(dated(b)) || a.sort - b.sort || a.name.localeCompare(b.name),
+    )
+    .map((f) => ({ fundId: f.id, label: f.name, amountMinor: wanted(f), wantedMinor: wanted(f) }))
+    .filter((p) => p.amountMinor > 0);
 }
 
 /** Whether rent will be covered by its renewal, and what each payday must add. Null without a rent fund. */
@@ -219,8 +281,9 @@ export function rentStatus(data: FinanceData, profile: Profile, today: string): 
 
   // Judged on the payday the plan is for, as the split beside it is.
   const month = nextPaydayMonth(profile, today);
-  const living = livingAverages(data.txns, profile, averagesBefore(month, today));
-  const room = salaryFor(profile, month) - living.transportMinor - living.upkeepMinor;
+  const living = livingAverages(data.txns, profile, averagesBefore(month, today), data.bills);
+  const room =
+    salaryFor(profile, month) - billsTotal(data.bills) - living.transportMinor - living.upkeepMinor;
   // Only money rent still needs can put it at risk: late money that rent no
   // longer depends on, or a full fund on a small salary, doesn't.
   const atRisk =
@@ -255,17 +318,25 @@ export function paydayPlan(
 ): PaydayPlan {
   const salaryMinor = salaryFor(profile, month);
   const rent = rentStatus(data, profile, today);
-  const living = livingAverages(data.txns, profile, averagesBefore(month, today));
+  const living = livingAverages(data.txns, profile, averagesBefore(month, today), data.bills);
   const overrides = data.plans.find((p) => p.month === month)?.overrides ?? {};
   const balances = fundBalances(data.txns);
+  const bills = billsTotal(data.bills);
 
   const emergencyFunds = data.funds.filter((f) => f.group === "emergency" && !f.archived);
   const rentFund = data.funds.find((f) => f.id === profile.rentFundId);
-  const monthlyLiving =
-    Math.round((rentFund?.targetMinor ?? 0) / 12) + living.transportMinor + living.upkeepMinor;
+  const monthlyCostsMinor =
+    Math.round((rentFund?.targetMinor ?? 0) / 12) +
+    bills +
+    living.transportMinor +
+    living.upkeepMinor;
+  const emergencyBalance = emergencyFunds.reduce((acc, f) => acc + (balances.get(f.id) ?? 0), 0);
   const emergency = {
-    targetMinor: profile.emergencyMonths * monthlyLiving,
-    balanceMinor: emergencyFunds.reduce((acc, f) => acc + (balances.get(f.id) ?? 0), 0),
+    targetMinor: profile.emergencyMonths * monthlyCostsMinor,
+    balanceMinor: emergencyBalance,
+    monthlyCostsMinor,
+    monthsCovered:
+      monthlyCostsMinor > 0 ? Math.floor((emergencyBalance * 10) / monthlyCostsMinor) / 10 : 0,
   };
 
   const line = (
@@ -289,6 +360,7 @@ export function paydayPlan(
   // the rent card says what is needed now instead.
   if (rent && !rent.needsSetup && rent.paydaysLeft > 0)
     fixed.push(line("rent", "Rent top-up", rent.perPaydayMinor, rent.fundId, overrides.rentMinor));
+  if (bills > 0) fixed.push(line("bills", "Bills and utilities", bills, ""));
   fixed.push(line("transport", "Transport", living.transportMinor, "", overrides.transportMinor));
   fixed.push(line("upkeep", "Upkeep", living.upkeepMinor, "", overrides.upkeepMinor));
   const savingsSuggested = Math.min(
@@ -304,22 +376,33 @@ export function paydayPlan(
       overrides.savingsMinor,
     ),
   );
+  const parts = setAsideParts(data.funds, balances, profile, today);
+  if (parts.length > 0) fixed.push({ ...line("setAside", "Set aside", sumOf(parts), ""), parts });
 
-  // Shrink from the end until the lines fit the salary; rent is never cut.
+  // Shrink from the end until the lines fit the salary; rent and bills are never cut.
   const wanted = new Map(fixed.map((l) => [l.key, l.amountMinor]));
   let deficit = sumOf(fixed) - salaryMinor;
-  for (const key of ["savings", "upkeep", "transport"] as const) {
+  for (const key of ["setAside", "savings", "upkeep", "transport"] as const) {
     if (deficit <= 0) break;
-    const l = fixed.find((x) => x.key === key)!;
+    const l = fixed.find((x) => x.key === key);
+    if (!l) continue;
     const cut = Math.min(l.amountMinor, deficit);
     if (cut > 0) l.reducedFromMinor = l.amountMinor;
     l.amountMinor -= cut;
     deficit -= cut;
+    // The latest goal gives way first.
+    let left = cut;
+    for (const part of [...(l.parts ?? [])].reverse()) {
+      const take = Math.min(part.amountMinor, left);
+      part.amountMinor -= take;
+      left -= take;
+    }
   }
+  // Savings and setting aside aren't needs, so cutting them is no shortfall.
   const shortfallMinor =
     Math.max(0, deficit) +
     fixed
-      .filter((l) => l.key !== "savings")
+      .filter((l) => l.key !== "savings" && l.key !== "setAside")
       .reduce((acc, l) => acc + (wanted.get(l.key)! - l.amountMinor), 0);
 
   const invest = Math.max(0, salaryMinor - sumOf(fixed));

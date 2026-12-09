@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ExpectedIncome, FinanceData, Fund, Profile } from "@/types/finance";
+import type { Bill, ExpectedIncome, FinanceData, Fund, Profile, Txn } from "@/types/finance";
 import { ConfirmProvider } from "../../ConfirmContext";
 
 const list = vi.fn();
@@ -882,6 +882,100 @@ describe("PlanView", () => {
       expect(within(form).getByRole("button", { name: /^Paid on/ })).toHaveAccessibleName(
         "Paid on(required) Jan 29, 2027",
       );
+    });
+  });
+
+  describe("bills, setting aside and the emergency fund", () => {
+    const bill = (name: string, amountMinor: number): Bill => ({
+      ...stamp,
+      id: name,
+      kind: "bill",
+      name,
+      type: "fixed",
+      amountMinor,
+      dueDay: 5,
+      category: name,
+      archived: false,
+    });
+    const saved = (fundId: string, amountMinor: number): Txn => ({
+      ...stamp,
+      id: `o-${fundId}`,
+      kind: "txn",
+      type: "opening",
+      date: "2026-11-01",
+      amountMinor,
+      fundId,
+      toFundId: "",
+      category: "",
+      note: "",
+    });
+
+    it("puts the bills on their own line, which changes under Bills, not here", async () => {
+      list.mockResolvedValue(ledger({ bills: [bill("Internet", 25000), bill("Water", 8000)] }));
+      renderTab();
+      expect(await amountOf("Bills and utilities")).toBe("GH₵ 330.00");
+      const row = screen.getByText("Bills and utilities", { selector: "p" }).closest("li")!;
+      expect(within(row).getByText("2 bills; change them under Bills")).toBeInTheDocument();
+      expect(within(row).queryByRole("button", { name: /Change/ })).toBeNull();
+    });
+
+    it("lists what is set aside for each goal, and keeps the pots under Invest", async () => {
+      const funds = [
+        ...ledger().funds,
+        fund("phone", "Phone", "goal", { targetMinor: 600000, targetDate: "2027-06-01" }),
+        fund("house", "House", "goal", { monthlyMinor: 50000 }),
+      ];
+      list.mockResolvedValue(ledger({ funds }));
+      renderTab();
+      const row = (await screen.findByText("Set aside", { selector: "p" })).closest("li")!;
+      // The line's total comes first, then each goal's part.
+      expect(within(row).getAllByText(/^GH₵/)[0]).toHaveTextContent("GH₵ 1,500.00");
+      const parts = within(row).getAllByRole("listitem");
+      expect(parts.map((p) => p.textContent)).toEqual(["PhoneGH₵ 1,000.00", "HouseGH₵ 500.00"]);
+      const invest = screen.getByRole("heading", { name: "Invest" }).nextElementSibling!;
+      expect(within(invest as HTMLElement).queryByText("Set aside")).toBeNull();
+    });
+
+    it("shows the emergency fund in months of costs, with the first month as a first step", async () => {
+      list.mockResolvedValue(
+        ledger({ bills: [bill("Internet", 50000)], txns: [saved("emergency", 150000)] }),
+      );
+      renderTab();
+      const card = await screen.findByRole("region", { name: "Emergency fund" });
+      // Rent 900 + bills 500 + transport 400 + upkeep 1,200 = GH₵ 3,000 a month.
+      expect(within(card).getByText("0.5 months of costs covered")).toBeInTheDocument();
+      expect(
+        within(card).getByText("First step: 1 month (GH₵ 3,000.00). GH₵ 1,500.00 to go."),
+      ).toBeInTheDocument();
+      expect(
+        within(card).getByText(
+          "Your goal is 3 months: GH₵ 9,000.00. A month of rent, bills, transport and upkeep costs GH₵ 3,000.00.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(card).getByRole("progressbar", { name: "Emergency fund goal" }),
+      ).toHaveAttribute("aria-valuenow", "17");
+    });
+
+    it("says when there is no emergency fund to count", async () => {
+      const funds = ledger().funds.filter((f) => f.group !== "emergency");
+      list.mockResolvedValue(ledger({ funds }));
+      renderTab();
+      const card = await screen.findByRole("region", { name: "Emergency fund" });
+      expect(
+        within(card).getByText("Add an Emergency fund under Funds, and the plan saves into it."),
+      ).toBeInTheDocument();
+    });
+
+    it("counts bills in the shortfall", async () => {
+      const small = { ...profile, salaries: [{ from: "2026-12", amountMinor: 150000 }] };
+      list.mockResolvedValue(ledger({ profile: small, bills: [bill("Internet", 30000)] }));
+      renderTab();
+      expect(
+        await screen.findByText(
+          "This salary is GH₵ 1,800.00 short of rent, bills, transport and upkeep.",
+        ),
+      ).toBeInTheDocument();
     });
   });
 });

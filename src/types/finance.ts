@@ -54,6 +54,22 @@ export interface Txn extends Stamped {
   };
 }
 
+/**
+ * A bill: fixed (an amount due on a day of the month) or prepaid (a monthly
+ * limit for top-ups such as ECG power, water, data or airtime). Expenses in
+ * its category pay it.
+ */
+export interface Bill extends Stamped {
+  kind: "bill";
+  name: string;
+  type: "fixed" | "prepaid";
+  amountMinor: number;
+  /** 1 to 31 for a fixed bill (a shorter month uses its last day); 0 for prepaid. */
+  dueDay: number;
+  category: string;
+  archived: boolean;
+}
+
 export interface BudgetLine {
   id: string;
   label: string;
@@ -244,6 +260,8 @@ export interface FinanceData {
   /** Null until the payday plan is set up. */
   profile: Profile | null;
   plans: PlanMonth[];
+  /** Missing from data loaded before bills existed. */
+  bills?: Bill[];
   /** Kept days of cedi rates, oldest first; missing from data loaded before rates existed. */
   rates?: Rate[];
   /** This month's and last month's briefs, newest first. */
@@ -270,6 +288,12 @@ interface OpenedOn {
   expectedUpdatedAt?: string;
 }
 
+export type BillInput = Pick<
+  Bill,
+  "name" | "type" | "amountMinor" | "dueDay" | "category" | "archived"
+> & {
+  id?: string;
+} & OpenedOn;
 export type FundInput = Omit<Fund, keyof Stamped | "kind"> & { id?: string } & OpenedOn;
 export type TxnInput = Pick<
   Txn,

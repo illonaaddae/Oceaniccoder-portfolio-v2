@@ -45,6 +45,7 @@ function byKind(docs) {
     profile: null,
     plans: [],
     rates: [],
+    bills: [],
   };
   for (const d of docs) {
     if (d.kind === "fund") out.funds.push(d);
@@ -54,6 +55,7 @@ function byKind(docs) {
     else if (d.kind === "profile") out.profile = d;
     else if (d.kind === "plan") out.plans.push(d);
     else if (d.kind === "rate") out.rates.push(d);
+    else if (d.kind === "bill") out.bills.push(d);
   }
   return out;
 }
@@ -176,6 +178,53 @@ async function saveFund(repo, input, now) {
   const fund = touch(existing, fields, now);
   await repo.write({ replace: [fund] }, version);
   return { fund };
+}
+
+const sameCategory = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Adds a bill or changes one. Two active bills can't share a category, and
+ * none can use the transport category: the plan would count that spending twice.
+ */
+async function saveBill(repo, input, now) {
+  const fields = M.parseBill(input);
+  const opened = M.openedAt(input.expectedUpdatedAt);
+  const { docs, version } = await readForWrite(repo, input);
+  const { bills, profile } = byKind(docs);
+  const existing = input.id ? findOrThrow(docs, "bill", M.id(input.id, "Bill")) : null;
+  if (existing) checkUnchanged(existing, opened);
+  if (!fields.archived) {
+    const twin = bills.find(
+      (b) => b.id !== existing?.id && !b.archived && sameCategory(b.category, fields.category),
+    );
+    if (twin)
+      throw new HttpError(
+        409,
+        `${twin.name} is already paid from the category "${twin.category}". Pick another category.`,
+      );
+    if (profile && sameCategory(profile.transportCategory ?? "", fields.category))
+      throw new HttpError(
+        409,
+        "That's your transport category, which the plan counts as transport. Pick another category.",
+      );
+  }
+  if (!existing) {
+    const bill = stamp({ kind: "bill", ...fields }, now);
+    await repo.write({ create: [bill] }, version);
+    return { bill };
+  }
+  const bill = touch(existing, fields, now);
+  await repo.write({ replace: [bill] }, version);
+  return { bill };
+}
+
+/** Deletes a bill. Its payments are ordinary expenses and stay. */
+async function deleteBill(repo, input) {
+  const billId = M.id(input.id, "Bill");
+  const { docs, version } = await readForWrite(repo, input);
+  findOrThrow(docs, "bill", billId);
+  await repo.write({ remove: [billId] }, version);
+  return { deleted: billId };
 }
 
 async function deleteFund(repo, input) {
@@ -714,6 +763,8 @@ module.exports = {
   savePlanMonth,
   saveFund,
   deleteFund,
+  saveBill,
+  deleteBill,
   addTxn,
   deleteTxn,
   saveBudget,

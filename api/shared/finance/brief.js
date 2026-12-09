@@ -72,6 +72,7 @@ function briefFacts({ data, profile, today }) {
     emergency: {
       balanceCedis: cedis(plan.emergency.balanceMinor),
       goalCedis: cedis(plan.emergency.targetMinor),
+      monthsCovered: plan.emergency.monthsCovered,
     },
     rent:
       plan.rent && !plan.rent.needsSetup

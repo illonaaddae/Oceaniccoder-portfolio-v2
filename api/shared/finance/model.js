@@ -228,6 +228,26 @@ function wholeNumber(value, label, lo, hi) {
   return value;
 }
 
+const BILL_TYPES = ["fixed", "prepaid"];
+
+/**
+ * A bill: fixed (an amount due on a day of the month) or prepaid (a monthly
+ * limit for top-ups such as ECG power, data or airtime, with no due day).
+ * Expenses in its category pay it; the category defaults to its name.
+ */
+function parseBill(input) {
+  const name = text(input.name, "Name", 60, { required: true });
+  const type = oneOf(input.type, BILL_TYPES, "Kind");
+  return {
+    name,
+    type,
+    amountMinor: minor(input.amountMinor, "Amount", { positive: true }),
+    dueDay: type === "fixed" ? wholeNumber(input.dueDay, "Due day", 1, 31) : 0,
+    category: text(input.category, "Category", 40) || name,
+    archived: input.archived === true,
+  };
+}
+
 /** A fund id from the plan settings: "" for none, otherwise one of `funds`. */
 function fundRef(value, funds, label) {
   if (value === undefined || value === null || value === "") return "";
@@ -450,6 +470,7 @@ module.exports = {
   openedAt,
   expectsNew,
   parseFund,
+  parseBill,
   parseTxn,
   parseBudget,
   parseExpected,

@@ -1,0 +1,188 @@
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { Bill, FinanceData, Txn } from "@/types/finance";
+import { ConfirmProvider } from "../../ConfirmContext";
+
+const list = vi.fn();
+const saveBill = vi.fn();
+const deleteBill = vi.fn();
+const addTxn = vi.fn();
+vi.mock("@/services/api/finance", () => ({
+  financeApi: {
+    list: () => list(),
+    syncClientPayments: async () => ({ created: 0, updated: 0 }),
+    saveBill: (b: unknown, v: unknown) => saveBill(b, v),
+    deleteBill: (id: unknown, v: unknown) => deleteBill(id, v),
+    addTxn: (t: unknown, v: unknown) => addTxn(t, v),
+  },
+}));
+
+const { default: FinanceTab } = await import("./FinanceTab");
+
+const stamp = { scope: "me" as const, createdAt: "2026-11-01", updatedAt: "2026-11-01" };
+const bill = (name: string, fields: Partial<Bill> = {}): Bill => ({
+  ...stamp,
+  id: name.toLowerCase(),
+  kind: "bill",
+  name,
+  type: "fixed",
+  amountMinor: 25000,
+  dueDay: 5,
+  category: name,
+  archived: false,
+  ...fields,
+});
+const paid = (category: string, date: string, amountMinor: number): Txn => ({
+  ...stamp,
+  id: `t-${category}-${date}`,
+  kind: "txn",
+  type: "expense",
+  date,
+  amountMinor,
+  fundId: "",
+  toFundId: "",
+  category,
+  note: "",
+});
+
+const ledger = (fields: Partial<FinanceData> = {}): FinanceData => ({
+  funds: [],
+  txns: [],
+  budgets: [],
+  expected: [],
+  profile: null,
+  plans: [],
+  version: '"v1"',
+  bills: [],
+  ...fields,
+});
+
+async function openBills() {
+  render(
+    <ConfirmProvider>
+      <FinanceTab theme="light" />
+    </ConfirmProvider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Bills" }));
+}
+
+describe("BillsView", () => {
+  beforeAll(() => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-09T10:00:00Z") });
+    list.mockReset().mockResolvedValue(ledger());
+    saveBill.mockReset().mockResolvedValue({ bill: {} });
+    deleteBill.mockReset().mockResolvedValue({ deleted: "x" });
+    addTxn.mockReset().mockResolvedValue({ txn: {} });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("says what bills are for when there are none", async () => {
+    await openBills();
+    expect(await screen.findByText(/No bills yet/)).toBeInTheDocument();
+  });
+
+  it("shows each bill's state this month and the month's totals", async () => {
+    list.mockResolvedValue(
+      ledger({
+        bills: [
+          bill("Internet"),
+          bill("Water", { dueDay: 20, amountMinor: 8000 }),
+          bill("ECG", { type: "prepaid", dueDay: 0, amountMinor: 30000, category: "Power" }),
+        ],
+        txns: [paid("Internet", "2026-12-04", 25000), paid("Power", "2026-12-02", 12000)],
+      }),
+    );
+    await openBills();
+    const items = await screen.findAllByRole("listitem");
+    expect(within(items[0]).getByText("Internet")).toBeInTheDocument();
+    expect(within(items[0]).getByText("Paid")).toBeInTheDocument();
+    expect(within(items[1]).getByText("Due 20 Dec")).toBeInTheDocument();
+    expect(within(items[2]).getByText("GH₵ 120.00 of GH₵ 300.00 used")).toBeInTheDocument();
+    expect(screen.getByText("GH₵ 630.00")).toBeInTheDocument();
+    expect(screen.getByText("GH₵ 370.00")).toBeInTheDocument();
+    expect(screen.getByText("GH₵ 260.00")).toBeInTheDocument();
+  });
+
+  it("adds a prepaid bill without a due day", async () => {
+    await openBills();
+    await userEvent.click(await screen.findByRole("button", { name: "Add a bill" }));
+    const form = screen.getByRole("form", { name: "New bill" });
+    await userEvent.type(within(form).getByLabelText(/^Name/), "ECG prepaid");
+    expect(within(form).getByLabelText(/^Due day/)).toBeInTheDocument();
+    await userEvent.click(within(form).getByRole("combobox", { name: /Kind/ }));
+    await userEvent.click(screen.getByRole("option", { name: /Prepaid top-ups/ }));
+    expect(within(form).queryByLabelText(/^Due day/)).toBeNull();
+    await userEvent.type(within(form).getByLabelText(/^Monthly limit/), "300");
+    await userEvent.type(within(form).getByLabelText(/^Spending category/), "Power");
+    await userEvent.click(within(form).getByRole("button", { name: "Save bill" }));
+    expect(saveBill).toHaveBeenCalledWith(
+      {
+        id: undefined,
+        name: "ECG prepaid",
+        type: "prepaid",
+        amountMinor: 30000,
+        dueDay: 0,
+        category: "Power",
+        archived: false,
+        expectedUpdatedAt: undefined,
+      },
+      '"v1"',
+    );
+  });
+
+  it("asks for a real due day on a fixed bill", async () => {
+    await openBills();
+    await userEvent.click(await screen.findByRole("button", { name: "Add a bill" }));
+    const form = screen.getByRole("form", { name: "New bill" });
+    await userEvent.type(within(form).getByLabelText(/^Name/), "Internet");
+    await userEvent.type(within(form).getByLabelText(/^Amount a month/), "250");
+    await userEvent.type(within(form).getByLabelText(/^Due day/), "40");
+    await userEvent.click(within(form).getByRole("button", { name: "Save bill" }));
+    expect(
+      within(form).getByText("The due day is a day of the month, 1 to 31."),
+    ).toBeInTheDocument();
+    expect(within(form).getByLabelText(/^Due day/)).toHaveFocus();
+    expect(saveBill).not.toHaveBeenCalled();
+  });
+
+  it("records a payment as spending in the bill's category, for what is still due", async () => {
+    list.mockResolvedValue(
+      ledger({
+        bills: [bill("Internet")],
+        txns: [paid("Internet", "2026-12-02", 10000)],
+      }),
+    );
+    await openBills();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Record a payment for Internet" }),
+    );
+    const form = screen.getByRole("form", { name: "Record a payment for Internet" });
+    expect(within(form).getByLabelText(/^Paid/)).toHaveValue("150");
+    await userEvent.click(within(form).getByRole("button", { name: "Record payment" }));
+    expect(addTxn).toHaveBeenCalledWith(
+      {
+        type: "expense",
+        date: "2026-12-09",
+        amountMinor: 15000,
+        fundId: "",
+        toFundId: "",
+        category: "Internet",
+        note: "Internet",
+      },
+      '"v1"',
+    );
+  });
+});
