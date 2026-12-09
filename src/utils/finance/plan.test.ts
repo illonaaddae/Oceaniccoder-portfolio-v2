@@ -14,11 +14,25 @@ import {
   livingAverages,
   nextPaydayMonth,
   paydayOn,
-  paydayPlan,
-  rentStatus,
+  paydayPlan as clientPaydayPlan,
+  rentStatus as clientRentStatus,
   salaryFor,
   suggestClientSplit,
 } from "./plan";
+import serverPlan from "../../../api/shared/finance/plan.js";
+
+// The payday brief works the plan out on the server with a copy of this
+// maths. Every plan in these tests is worked out both ways and must match.
+const paydayPlan: typeof clientPaydayPlan = (...args) => {
+  const plan = clientPaydayPlan(...args);
+  expect(serverPlan.paydayPlan(...args)).toEqual(plan);
+  return plan;
+};
+const rentStatus: typeof clientRentStatus = (...args) => {
+  const status = clientRentStatus(...args);
+  expect(serverPlan.rentStatus(...args)).toEqual(status);
+  return status;
+};
 
 const stamp = { scope: "me" as const, createdAt: "2026-11-01", updatedAt: "2026-11-01" };
 

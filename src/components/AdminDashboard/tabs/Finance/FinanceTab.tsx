@@ -8,6 +8,7 @@ import { ErrorBanner, RefreshControl } from "../shared/controls";
 import { useFinance } from "./useFinance";
 import { OverviewView } from "./OverviewView";
 import { PlanView } from "./PlanView";
+import { BriefView } from "./BriefView";
 import { FundsView } from "./FundsView";
 import { BudgetView } from "./BudgetView";
 import { SpendingView } from "./SpendingView";
@@ -17,6 +18,7 @@ import { FinanceThemeContext, muted } from "./ui";
 
 const VIEWS = [
   { key: "plan", label: "Plan" },
+  { key: "brief", label: "Brief" },
   { key: "overview", label: "Overview" },
   { key: "funds", label: "Funds" },
   { key: "budget", label: "Budget" },
@@ -84,6 +86,7 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
           // Focus lands here when a change takes away the last row of a list.
           <div data-finance-view tabIndex={-1} className="outline-none">
             {view === "plan" && <PlanView state={state} />}
+            {view === "brief" && <BriefView state={state} />}
             {view === "overview" && <OverviewView state={state} />}
             {view === "funds" && <FundsView state={state} />}
             {view === "budget" && <BudgetView state={state} />}
