@@ -1,6 +1,15 @@
 import { describe, it, expect } from "vitest";
 import type { Bill, Txn } from "@/types/finance";
-import { billsThisMonth } from "./bills";
+import { billsThisMonth as clientBillsThisMonth } from "./bills";
+import serverBills from "../../../api/shared/finance/bills.js";
+
+// The daily bill reminders work the month out on the server with a copy of
+// this. Every month in these tests is worked out both ways and must match.
+const billsThisMonth: typeof clientBillsThisMonth = (...args) => {
+  const month = clientBillsThisMonth(...args);
+  expect(serverBills.billsThisMonth(...args)).toEqual(month);
+  return month;
+};
 
 const stamp = { scope: "me" as const, createdAt: "2026-11-01", updatedAt: "2026-11-01" };
 const bill = (name: string, fields: Partial<Bill> = {}): Bill => ({
@@ -60,7 +69,23 @@ describe("billsThisMonth", () => {
       ["Data", "within", 4000, 6000, null],
       ["ECG", "over", 35000, 0, null],
     ]);
-    expect(billsThisMonth(bills, txns, "2026-12", "2026-12-20").rows[1].state).toBe("due");
+    expect(billsThisMonth(bills, txns, "2026-12", "2026-12-16").rows[1].state).toBe("due");
+  });
+
+  it("says a fixed bill is due soon from 3 days before its day until the day itself", () => {
+    const water = (today: string) =>
+      billsThisMonth(bills, txns, "2026-12", today).rows.find((r) => r.bill.name === "Water")!;
+    expect([water("2026-12-16").state, water("2026-12-16").daysLeft]).toEqual(["due", 4]);
+    expect([water("2026-12-17").state, water("2026-12-17").daysLeft]).toEqual(["soon", 3]);
+    expect([water("2026-12-20").state, water("2026-12-20").daysLeft]).toEqual(["soon", 0]);
+    expect([water("2026-12-22").state, water("2026-12-22").daysLeft]).toEqual(["overdue", -2]);
+    // Paid early, it's just paid; prepaid bills have no day to count to.
+    const internet = billsThisMonth(bills, txns, "2026-12", "2026-12-03").rows[0];
+    expect([internet.state, internet.daysLeft]).toEqual(["paid", 2]);
+    const ecg = billsThisMonth(bills, txns, "2026-12", "2026-12-03").rows.find(
+      (r) => r.bill.name === "ECG",
+    )!;
+    expect(ecg.daysLeft).toBeNull();
   });
 
   it("totals what the month's bills need, what is paid, and what is left", () => {

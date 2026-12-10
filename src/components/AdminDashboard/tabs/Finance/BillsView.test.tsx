@@ -116,6 +116,24 @@ describe("BillsView", () => {
     expect(screen.getByText("GH₵ 260.00")).toBeInTheDocument();
   });
 
+  it("says when a bill is due within the next few days", async () => {
+    // Today is 9 Dec.
+    list.mockResolvedValue(
+      ledger({
+        bills: [
+          bill("Internet", { dueDay: 9 }),
+          bill("Water", { dueDay: 10 }),
+          bill("Gym", { dueDay: 12 }),
+        ],
+      }),
+    );
+    await openBills();
+    const items = await screen.findAllByRole("listitem");
+    expect(within(items[0]).getByText("Due today")).toBeInTheDocument();
+    expect(within(items[1]).getByText("Due tomorrow")).toBeInTheDocument();
+    expect(within(items[2]).getByText("Due in 3 days")).toBeInTheDocument();
+  });
+
   it("adds a prepaid bill without a due day", async () => {
     await openBills();
     await userEvent.click(await screen.findByRole("button", { name: "Add a bill" }));

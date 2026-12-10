@@ -136,6 +136,12 @@ describe("email catalog", () => {
     }
   });
 
+  it("previews the owner's bill reminder", () => {
+    const entry = CATALOG.find((e) => e.id === "billReminder");
+    expect(entry?.group).toBe("admin");
+    expect(entry.render().text).toMatch(/overdue since/);
+  });
+
   it("finds an email by id", () => {
     expect(findEmail("quoteSent").name).toBeTruthy();
     expect(findEmail("nope")).toBeNull();

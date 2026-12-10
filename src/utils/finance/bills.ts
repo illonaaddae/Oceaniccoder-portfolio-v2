@@ -6,8 +6,10 @@ import { monthOf } from "./ledger";
 export type BillState =
   /** Fixed: paid in full this month. */
   | "paid"
-  /** Fixed: not yet paid, due today or later. */
+  /** Fixed: not yet paid, due later than the next 3 days. */
   | "due"
+  /** Fixed: not yet paid, due today or within the next 3 days. */
+  | "soon"
   /** Fixed: its due day has passed unpaid. */
   | "overdue"
   /** Prepaid: within its monthly limit. */
@@ -22,6 +24,8 @@ export interface BillRow {
   leftMinor: number;
   /** A fixed bill's due date this month; null for prepaid. */
   dueOn: string | null;
+  /** Days from today to the due date (negative once past); null for prepaid. */
+  daysLeft: number | null;
   state: BillState;
 }
 
@@ -33,7 +37,13 @@ export interface BillsMonth {
   leftMinor: number;
 }
 
+/** A fixed bill is "soon" from this many days before its due date. */
+export const SOON_DAYS = 3;
+
 const norm = (category: string) => category.trim().toLowerCase();
+
+const daysFrom = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
 /** "2027-02" and day 31 → "2027-02-28". */
 function dueOn(month: string, day: number): string {
@@ -65,15 +75,25 @@ export function billsThisMonth(
           paidMinor,
           leftMinor,
           dueOn: null,
+          daysLeft: null,
           state: paidMinor > bill.amountMinor ? "over" : "within",
         };
       const due = dueOn(month, bill.dueDay);
+      const daysLeft = daysFrom(today, due);
       return {
         bill,
         paidMinor,
         leftMinor,
         dueOn: due,
-        state: leftMinor === 0 ? "paid" : due < today ? "overdue" : "due",
+        daysLeft,
+        state:
+          leftMinor === 0
+            ? "paid"
+            : daysLeft < 0
+              ? "overdue"
+              : daysLeft <= SOON_DAYS
+                ? "soon"
+                : "due",
       };
     })
     .sort((a, b) =>
