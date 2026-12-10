@@ -64,6 +64,7 @@ describe("CustomSelect", () => {
       <CustomSelect value="all" onChange={() => {}} options={OPTIONS} theme="light" size="sm" />,
     );
     expect(screen.getByRole("combobox").className).toContain("py-2");
+    expect(screen.getByRole("combobox").className).toMatch(/\bmin-h-11\b/);
     rerender(<CustomSelect value="all" onChange={() => {}} options={OPTIONS} theme="light" />);
     expect(screen.getByRole("combobox").className).toContain("py-3");
   });

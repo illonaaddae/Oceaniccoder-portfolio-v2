@@ -43,7 +43,9 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
 
   return (
     <FinanceThemeContext.Provider value={theme}>
-      <div className="finance-dash">
+      {/* The bottom padding lets the last row scroll clear of the site's
+          floating chat button. */}
+      <div className="finance-dash pb-24">
         <TabHeader
           theme={theme}
           title="Finance"
@@ -62,6 +64,7 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
           active={view}
           onChange={(k) => setView(k as View)}
           theme={theme}
+          navLabel="Finance views"
           className="mb-6"
         />
         {/* One polite region for the results of changes that close a form or

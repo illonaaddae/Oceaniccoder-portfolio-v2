@@ -172,7 +172,8 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
     }
   };
 
-  const sizeClass = size === "sm" ? "px-3 py-2 rounded-lg text-sm" : "px-4 py-3 rounded-xl";
+  const sizeClass =
+    size === "sm" ? "min-h-11 px-3 py-2 rounded-lg text-sm" : "px-4 py-3 rounded-xl";
   const triggerClass = `w-full flex items-center justify-between gap-2 ${sizeClass} border transition-all duration-200 focus:outline-none focus:ring-2 ${
     dark
       ? "bg-gray-800/80 border-gray-700 text-white focus:border-oceanic-400 focus:ring-oceanic-400"

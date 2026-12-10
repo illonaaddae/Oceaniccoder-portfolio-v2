@@ -86,6 +86,7 @@ describe("DatePicker", () => {
       <DatePicker value="" onChange={vi.fn()} theme="light" ariaLabel="Preferred date" size="sm" />,
     );
     expect(screen.getByLabelText("Preferred date").className).toContain("py-2 ");
+    expect(screen.getByLabelText("Preferred date").className).toMatch(/\bmin-h-11\b/);
     rerender(<DatePicker value="" onChange={vi.fn()} theme="light" ariaLabel="Preferred date" />);
     expect(screen.getByLabelText("Preferred date").className).toContain("py-2.5");
   });

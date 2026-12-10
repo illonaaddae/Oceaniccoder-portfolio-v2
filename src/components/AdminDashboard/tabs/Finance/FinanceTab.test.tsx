@@ -478,13 +478,68 @@ describe("FinanceTab", () => {
     });
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
-    const amountOf = (type: string) =>
-      within(screen.getByRole("row", { name: new RegExp(type) })).getAllByRole("cell")[3];
+    const rowList = screen.getByRole("list", { name: /^Transactions in / });
+    const amountOf = (type: string) => {
+      const row = within(rowList)
+        .getAllByRole("listitem")
+        .find((li) => within(li).queryByText(type));
+      return row!.querySelector("[data-amount]");
+    };
     expect(amountOf("Money in")).toHaveTextContent(/^\+GH₵ 500\.00$/);
     expect(amountOf("Taken out of a fund")).toHaveTextContent(/^\+GH₵ 15\.00$/);
     expect(amountOf("Paid from a fund")).toHaveTextContent(/^GH₵ 20\.00Cash unchanged$/);
     expect(amountOf("Starting balance")).toHaveTextContent(/^GH₵ 25\.00Cash unchanged$/);
-    expect(within(screen.getByRole("table")).getAllByText(/^−GH₵/)).toHaveLength(2);
+    expect(within(rowList).getAllByText(/^−GH₵/)).toHaveLength(2);
+  });
+
+  it("lists transactions as rows a phone can read, with short dates and every button in reach", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    const list = screen.getByRole("list", { name: /^Transactions in / });
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows.length).toBeGreaterThan(0);
+    const day = new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    });
+    expect(within(rows[0]).getByText(day)).toBeInTheDocument();
+    expect(within(rows[0]).queryByText(`${month}-01`)).not.toBeInTheDocument();
+    expect(
+      within(rows[0]).getByRole("button", { name: new RegExp(`^Delete .* on ${month}-01$`) }),
+    ).toBeInTheDocument();
+  });
+
+  it("puts the views in one labelled navigation and keeps the chosen one in view", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    renderTab();
+    const nav = await screen.findByRole("navigation", { name: "Finance views" });
+    const buttons = within(nav).getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      "Plan",
+      "Bills",
+      "Brief",
+      "Overview",
+      "Funds",
+      "Budget",
+      "Spending",
+      "Transactions",
+      "Expected",
+    ]);
+    for (const b of buttons) expect(b.className).toMatch(/\bmin-h-11\b/);
+    expect(within(nav).getByRole("button", { name: "Plan" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    scrolled.mockClear();
+    await userEvent.click(within(nav).getByRole("button", { name: "Expected" }));
+    expect(within(nav).getByRole("button", { name: "Expected" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(scrolled).toHaveBeenCalledWith(expect.objectContaining({ inline: "nearest" }));
   });
 
   it("starts fund selects empty when the saved fund is archived", async () => {

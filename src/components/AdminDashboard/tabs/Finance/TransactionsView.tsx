@@ -21,6 +21,7 @@ import {
   strong,
   useFocusAfterRender,
   useFocusFirstField,
+  shortDayLabel,
 } from "./ui";
 
 export const TYPE_LABELS: Record<TxnType, string> = {
@@ -361,90 +362,67 @@ export function TransactionsView({ state }: { state: FinanceState }) {
             Nothing recorded in {monthLabel(month)}.
           </p>
         ) : (
-          <div className="relative overflow-x-auto">
-            <table data-row-list tabIndex={-1} className="w-full text-sm">
-              <caption className="sr-only">Transactions in {monthLabel(month)}</caption>
-              <thead>
-                <tr style={muted}>
-                  <th
-                    scope="col"
-                    className="px-2 py-2 first:pl-0 last:pr-0 text-left font-semibold"
+          // A list rather than a table, so a phone shows every row's amount and
+          // Delete button without scrolling sideways.
+          <ul
+            data-row-list
+            tabIndex={-1}
+            aria-label={`Transactions in ${monthLabel(month)}`}
+            className="divide-y divide-[var(--border-subtle)] text-sm outline-none"
+          >
+            {rows.map((t) => (
+              <li
+                key={t.id}
+                id={`txn-${t.id}`}
+                className="grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[5rem_1fr_auto_auto] sm:items-center"
+              >
+                <span
+                  data-row-name
+                  tabIndex={-1}
+                  className="order-3 self-center tabular-nums outline-none sm:order-none"
+                  style={muted}
+                >
+                  {shortDayLabel(t.date)}
+                </span>
+                <span className="order-1 min-w-0 sm:order-none">
+                  <span className="block font-semibold" style={strong}>
+                    {TYPE_LABELS[t.type]}
+                  </span>
+                  <span className="block" style={muted}>
+                    {describe(t, fundName)}
+                  </span>
+                  {t.note && (
+                    <span className="block text-xs" style={muted}>
+                      {t.note}
+                    </span>
+                  )}
+                </span>
+                <span
+                  data-amount
+                  className="order-2 text-right font-semibold tabular-nums whitespace-nowrap sm:order-none"
+                  style={strong}
+                >
+                  {CASH_IN.has(t.type) ? "+" : CASH_OUT.has(t.type) ? "−" : ""}
+                  {cedis(t.amountMinor)}
+                  {!CASH_IN.has(t.type) && !CASH_OUT.has(t.type) && (
+                    <span className="block text-xs font-normal" style={muted}>
+                      Cash unchanged
+                    </span>
+                  )}
+                </span>
+                <span className="order-4 justify-self-end sm:order-none">
+                  <Button
+                    variant="danger"
+                    label={`Delete ${TYPE_LABELS[t.type]} of ${cedis(t.amountMinor)} on ${t.date}`}
+                    onClick={() => void remove(t)}
+                    disabled={deletingId === t.id}
                   >
-                    Date
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-2 py-2 first:pl-0 last:pr-0 text-left font-semibold"
-                  >
-                    What
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-2 py-2 first:pl-0 last:pr-0 text-left font-semibold"
-                  >
-                    Details
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-2 py-2 first:pl-0 last:pr-0 text-right font-semibold"
-                  >
-                    Amount
-                  </th>
-                  <th scope="col" className="px-2 py-2 first:pl-0 last:pr-0">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((t) => (
-                  <tr
-                    key={t.id}
-                    id={`txn-${t.id}`}
-                    className="border-t"
-                    style={{ borderColor: "var(--border-subtle)" }}
-                  >
-                    <td
-                      data-row-name
-                      tabIndex={-1}
-                      className="px-2 py-2 first:pl-0 last:pr-0 tabular-nums whitespace-nowrap"
-                      style={muted}
-                    >
-                      {t.date}
-                    </td>
-                    <td className="px-2 py-2 first:pl-0 last:pr-0" style={strong}>
-                      {TYPE_LABELS[t.type]}
-                    </td>
-                    <td className="px-2 py-2 first:pl-0 last:pr-0" style={muted}>
-                      {describe(t, fundName)}
-                      {t.note && <span className="block text-xs">{t.note}</span>}
-                    </td>
-                    <td
-                      className="px-2 py-2 first:pl-0 last:pr-0 text-right tabular-nums font-semibold whitespace-nowrap"
-                      style={strong}
-                    >
-                      {CASH_IN.has(t.type) ? "+" : CASH_OUT.has(t.type) ? "−" : ""}
-                      {cedis(t.amountMinor)}
-                      {!CASH_IN.has(t.type) && !CASH_OUT.has(t.type) && (
-                        <span className="block text-xs font-normal" style={muted}>
-                          Cash unchanged
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2 first:pl-0 last:pr-0 text-right">
-                      <Button
-                        variant="danger"
-                        label={`Delete ${TYPE_LABELS[t.type]} of ${cedis(t.amountMinor)} on ${t.date}`}
-                        onClick={() => void remove(t)}
-                        disabled={deletingId === t.id}
-                      >
-                        Delete
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    Delete
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
     </div>
