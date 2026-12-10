@@ -325,7 +325,7 @@ export function ProfileForm({
           name="upkeep"
           value={upkeep}
           onChange={setUpkeep}
-          hint="Food, bills and everything else you spend on."
+          hint="Food and everything else you spend on, except transport and the bills you add under Bills."
           error={errorFor("upkeep")}
         />
       </div>

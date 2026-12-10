@@ -60,11 +60,13 @@ function nextPaydayMonth(profile, today) {
   return today <= paydayOn(profile, month) ? month : addMonths(month, 1);
 }
 
-const isTransport = (t, profile) =>
-  t.category.trim().toLowerCase() === profile.transportCategory.trim().toLowerCase();
+const norm = (category) => category.trim().toLowerCase();
+const isTransport = (t, profile) => norm(t.category) === norm(profile.transportCategory);
+const activeBills = (bills) => (bills ?? []).filter((b) => !b.archived);
 
-function livingAverages(txns, profile, month) {
+function livingAverages(txns, profile, month, bills = []) {
   const earliest = addMonths(month, -LOOKBACK_MONTHS);
+  const billCategories = new Set(activeBills(bills).map((b) => norm(b.category)));
   const byMonth = new Map();
   for (const t of txns) {
     if (t.type !== "expense") continue;
@@ -72,7 +74,7 @@ function livingAverages(txns, profile, month) {
     if (m >= month || m < earliest) continue;
     const sums = byMonth.get(m) ?? { transport: 0, upkeep: 0 };
     if (isTransport(t, profile)) sums.transport += t.amountMinor;
-    else sums.upkeep += t.amountMinor;
+    else if (!billCategories.has(norm(t.category))) sums.upkeep += t.amountMinor;
     byMonth.set(m, sums);
   }
   const recent = [...byMonth.keys()]
@@ -105,6 +107,36 @@ function paydaysBetween(profile, today, renewsOn) {
 
 const ceilCedi = (minor) => Math.ceil(minor / 100) * 100;
 const sumOf = (items) => items.reduce((a, e) => a + e.amountMinor, 0);
+const billsTotal = (bills) => sumOf(activeBills(bills));
+
+function setAsideParts(funds, balances, profile, today) {
+  const wanted = (f) => {
+    const need = Math.max(0, f.targetMinor - (balances.get(f.id) ?? 0));
+    if (f.targetMinor > 0 && f.targetDate) {
+      if (f.targetDate < today || need === 0) return 0;
+      const paydays = paydaysBetween(profile, today, f.targetDate);
+      return paydays > 0 ? ceilCedi(need / paydays) : 0;
+    }
+    return f.targetMinor > 0 ? Math.min(f.monthlyMinor, need) : f.monthlyMinor;
+  };
+  const dated = (f) => (f.targetMinor > 0 && f.targetDate ? f.targetDate : "9999-99-99");
+  return (
+    funds
+      // A fund the plan already pays as rent or a pot isn't paid twice.
+      .filter(
+        (f) =>
+          f.group === "goal" &&
+          !f.archived &&
+          ![profile.rentFundId, profile.shortTermFundId, profile.longTermFundId].includes(f.id),
+      )
+      .sort(
+        (a, b) =>
+          dated(a).localeCompare(dated(b)) || a.sort - b.sort || a.name.localeCompare(b.name),
+      )
+      .map((f) => ({ fundId: f.id, label: f.name, amountMinor: wanted(f), wantedMinor: wanted(f) }))
+      .filter((p) => p.amountMinor > 0)
+  );
+}
 
 function cedisFor(entry, rates = []) {
   if (entry.currency !== "USD" || entry.amountMinor > 0 || !entry.foreignMinor)
@@ -160,8 +192,9 @@ function rentStatus(data, profile, today) {
   const perPaydayMinor = perPayday(stillNeededMinor);
 
   const month = nextPaydayMonth(profile, today);
-  const living = livingAverages(data.txns, profile, averagesBefore(month, today));
-  const room = salaryFor(profile, month) - living.transportMinor - living.upkeepMinor;
+  const living = livingAverages(data.txns, profile, averagesBefore(month, today), data.bills);
+  const room =
+    salaryFor(profile, month) - billsTotal(data.bills) - living.transportMinor - living.upkeepMinor;
   const atRisk =
     (late.length > 0 && withoutLate > 0) ||
     (stillNeededMinor > 0 && (paydaysLeft === 0 || perPaydayMinor > room));
@@ -182,17 +215,25 @@ function rentStatus(data, profile, today) {
 function paydayPlan(data, profile, month, today) {
   const salaryMinor = salaryFor(profile, month);
   const rent = rentStatus(data, profile, today);
-  const living = livingAverages(data.txns, profile, averagesBefore(month, today));
+  const living = livingAverages(data.txns, profile, averagesBefore(month, today), data.bills);
   const overrides = data.plans.find((p) => p.month === month)?.overrides ?? {};
   const balances = fundBalances(data.txns);
+  const bills = billsTotal(data.bills);
 
   const emergencyFunds = data.funds.filter((f) => f.group === "emergency" && !f.archived);
   const rentFund = data.funds.find((f) => f.id === profile.rentFundId);
-  const monthlyLiving =
-    Math.round((rentFund?.targetMinor ?? 0) / 12) + living.transportMinor + living.upkeepMinor;
+  const monthlyCostsMinor =
+    Math.round((rentFund?.targetMinor ?? 0) / 12) +
+    bills +
+    living.transportMinor +
+    living.upkeepMinor;
+  const emergencyBalance = emergencyFunds.reduce((acc, f) => acc + (balances.get(f.id) ?? 0), 0);
   const emergency = {
-    targetMinor: profile.emergencyMonths * monthlyLiving,
-    balanceMinor: emergencyFunds.reduce((acc, f) => acc + (balances.get(f.id) ?? 0), 0),
+    targetMinor: profile.emergencyMonths * monthlyCostsMinor,
+    balanceMinor: emergencyBalance,
+    monthlyCostsMinor,
+    monthsCovered:
+      monthlyCostsMinor > 0 ? Math.floor((emergencyBalance * 10) / monthlyCostsMinor) / 10 : 0,
   };
 
   const line = (key, label, suggestedMinor, fundId, override) => ({
@@ -208,6 +249,7 @@ function paydayPlan(data, profile, month, today) {
   const fixed = [];
   if (rent && !rent.needsSetup && rent.paydaysLeft > 0)
     fixed.push(line("rent", "Rent top-up", rent.perPaydayMinor, rent.fundId, overrides.rentMinor));
+  if (bills > 0) fixed.push(line("bills", "Bills and utilities", bills, ""));
   fixed.push(line("transport", "Transport", living.transportMinor, "", overrides.transportMinor));
   fixed.push(line("upkeep", "Upkeep", living.upkeepMinor, "", overrides.upkeepMinor));
   const savingsSuggested = Math.min(
@@ -223,21 +265,30 @@ function paydayPlan(data, profile, month, today) {
       overrides.savingsMinor,
     ),
   );
+  const parts = setAsideParts(data.funds, balances, profile, today);
+  if (parts.length > 0) fixed.push({ ...line("setAside", "Set aside", sumOf(parts), ""), parts });
 
   const wanted = new Map(fixed.map((l) => [l.key, l.amountMinor]));
   let deficit = sumOf(fixed) - salaryMinor;
-  for (const key of ["savings", "upkeep", "transport"]) {
+  for (const key of ["setAside", "savings", "upkeep", "transport"]) {
     if (deficit <= 0) break;
     const l = fixed.find((x) => x.key === key);
+    if (!l) continue;
     const cut = Math.min(l.amountMinor, deficit);
     if (cut > 0) l.reducedFromMinor = l.amountMinor;
     l.amountMinor -= cut;
     deficit -= cut;
+    let left = cut;
+    for (const part of [...(l.parts ?? [])].reverse()) {
+      const take = Math.min(part.amountMinor, left);
+      part.amountMinor -= take;
+      left -= take;
+    }
   }
   const shortfallMinor =
     Math.max(0, deficit) +
     fixed
-      .filter((l) => l.key !== "savings")
+      .filter((l) => l.key !== "savings" && l.key !== "setAside")
       .reduce((acc, l) => acc + (wanted.get(l.key) - l.amountMinor), 0);
 
   const invest = Math.max(0, salaryMinor - sumOf(fixed));

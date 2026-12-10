@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type {
+  Bill,
   ExpectedIncome,
   FinanceData,
   Fund,
@@ -387,7 +388,12 @@ describe("paydayPlan", () => {
     });
     expect(plan.salaryMinor).toBe(600000);
     expect(plan.shortfallMinor).toBe(0);
-    expect(plan.emergency).toEqual({ targetMinor: 750000, balanceMinor: 0 });
+    expect(plan.emergency).toEqual({
+      targetMinor: 750000,
+      balanceMinor: 0,
+      monthlyCostsMinor: 250000,
+      monthsCovered: 0,
+    });
     expect(plan.lines.find((l) => l.key === "shortTerm")?.fundId).toBe("short");
   });
 
@@ -664,5 +670,187 @@ describe("suggestClientSplit", () => {
         expect(lines.every((l) => l.amountMinor > 0)).toBe(true);
       }
     }
+  });
+});
+
+const bill = (id: string, fields: Partial<Bill> = {}): Bill => ({
+  ...stamp,
+  id,
+  kind: "bill",
+  name: id,
+  type: "fixed",
+  amountMinor: 10000,
+  dueDay: 5,
+  category: id,
+  archived: false,
+  ...fields,
+});
+
+describe("bills, setting aside and months covered", () => {
+  const today = "2026-12-06";
+  const linesOf = (plan: ReturnType<typeof paydayPlan>) => plan.lines.map((l) => l.key);
+
+  it("puts the active bills on one line after rent", () => {
+    const d = data({
+      bills: [
+        bill("ECG", { type: "prepaid", amountMinor: 30000, dueDay: 0 }),
+        bill("Internet", { amountMinor: 25000 }),
+        bill("Old gym", { amountMinor: 99900, archived: true }),
+      ],
+    });
+    const plan = paydayPlan(d, profile(), "2026-12", today);
+    expect(linesOf(plan)).toEqual([
+      "rent",
+      "bills",
+      "transport",
+      "upkeep",
+      "savings",
+      "shortTerm",
+      "longTerm",
+    ]);
+    expect(plan.lines.find((l) => l.key === "bills")).toMatchObject({
+      label: "Bills and utilities",
+      amountMinor: 55000,
+      fundId: "",
+    });
+  });
+
+  it("leaves bill spending out of upkeep, whatever the category's case", () => {
+    const txns = ["2026-10", "2026-11"].flatMap((m) => [
+      txn("expense", `${m}-03`, 30000, { category: "ecg" }),
+      txn("expense", `${m}-04`, 50000, { category: "Food" }),
+      txn("expense", `${m}-05`, 20000, { category: "Transport" }),
+    ]);
+    const bills = [bill("ECG", { type: "prepaid", amountMinor: 30000, dueDay: 0 })];
+    expect(livingAverages(txns, profile(), "2026-12", bills)).toEqual({
+      transportMinor: 20000,
+      upkeepMinor: 50000,
+      basedOnMonths: 2,
+    });
+    // An archived bill's category is ordinary upkeep again.
+    expect(
+      livingAverages(txns, profile(), "2026-12", [{ ...bills[0], archived: true }]).upkeepMinor,
+    ).toBe(80000);
+  });
+
+  it("never cuts bills: what they lack is part of the shortfall", () => {
+    const p = profile({ salaries: [{ from: "2026-12", amountMinor: 150000 }] });
+    const plan = paydayPlan(
+      data({ bills: [bill("Internet", { amountMinor: 30000 })] }),
+      p,
+      "2026-12",
+      today,
+    );
+    expect(amounts(plan)).toMatchObject({ rent: 140000, bills: 30000, transport: 0, upkeep: 0 });
+    expect(plan.shortfallMinor).toBe(180000);
+  });
+
+  it("sets aside for each goal fund, soonest date first", () => {
+    const funds = [
+      ...data().funds,
+      // GH₵ 6,000 by 1 June: six paydays (Dec to May), GH₵ 1,000 each.
+      fund("phone", "goal", { name: "Phone", targetMinor: 600000, targetDate: "2027-06-01" }),
+      // GH₵ 1,000 by 1 Feb, GH₵ 400 saved: two paydays, GH₵ 300 each.
+      fund("insurance", "goal", {
+        name: "Car insurance",
+        targetMinor: 100000,
+        targetDate: "2027-02-01",
+      }),
+      // A monthly amount and no date.
+      fund("house", "goal", { name: "House", monthlyMinor: 50000 }),
+      // Reached, past, archived, or nothing to go on: nothing set aside.
+      fund("done", "goal", { targetMinor: 1000, targetDate: "2027-06-01" }),
+      fund("past", "goal", { targetMinor: 50000, targetDate: "2026-11-30" }),
+      fund("gone", "goal", { monthlyMinor: 50000, archived: true }),
+      fund("idle", "goal"),
+    ];
+    const txns = [
+      txn("opening", "2026-11-01", 40000, { fundId: "insurance" }),
+      txn("opening", "2026-11-01", 1000, { fundId: "done" }),
+    ];
+    const p = profile({ salaries: [{ from: "2026-12", amountMinor: 1000000 }] });
+    const plan = paydayPlan(data({ funds, txns }), p, "2026-12", today);
+    const aside = plan.lines.find((l) => l.key === "setAside")!;
+    expect(aside.label).toBe("Set aside");
+    expect(aside.parts).toEqual([
+      { fundId: "insurance", label: "Car insurance", amountMinor: 30000, wantedMinor: 30000 },
+      { fundId: "phone", label: "Phone", amountMinor: 100000, wantedMinor: 100000 },
+      { fundId: "house", label: "House", amountMinor: 50000, wantedMinor: 50000 },
+    ]);
+    expect(aside.amountMinor).toBe(180000);
+    expect(linesOf(plan).indexOf("setAside")).toBe(linesOf(plan).indexOf("savings") + 1);
+  });
+
+  it("sets nothing aside for a goal fund the plan already pays as rent or a pot", () => {
+    const funds = [
+      fund("rent", "goal", { targetMinor: 1080000, targetDate: "2027-02-01" }),
+      fund("emergency", "emergency"),
+      fund("short", "goal", { monthlyMinor: 50000 }),
+      fund("long", "goal", { monthlyMinor: 50000 }),
+      fund("car", "goal", { name: "Car", monthlyMinor: 50000 }),
+    ];
+    const plan = paydayPlan(data({ funds }), profile(), "2026-12", today);
+    expect(plan.lines.find((l) => l.key === "setAside")?.parts?.map((p) => p.fundId)).toEqual([
+      "car",
+    ]);
+  });
+
+  it("never sets aside more than a monthly goal still needs", () => {
+    const funds = [
+      ...data().funds,
+      fund("car", "goal", { name: "Car", targetMinor: 100000, monthlyMinor: 80000 }),
+    ];
+    const txns = [txn("opening", "2026-11-01", 50000, { fundId: "car" })];
+    const plan = paydayPlan(data({ funds, txns }), profile(), "2026-12", today);
+    expect(plan.lines.find((l) => l.key === "setAside")?.parts?.[0].amountMinor).toBe(50000);
+  });
+
+  it("cuts setting aside before emergency savings, latest goal first", () => {
+    const funds = [
+      ...data().funds,
+      fund("soon", "goal", { name: "Soon", targetMinor: 100000, targetDate: "2027-01-10" }),
+      fund("later", "goal", { name: "Later", monthlyMinor: 200000 }),
+    ];
+    // Salary 6,000: rent 1,400, transport 400, upkeep 1,200, savings 1,200 leave 1,800.
+    const plan = paydayPlan(data({ funds }), profile(), "2026-12", today);
+    const aside = plan.lines.find((l) => l.key === "setAside")!;
+    expect(aside.parts).toEqual([
+      { fundId: "soon", label: "Soon", amountMinor: 100000, wantedMinor: 100000 },
+      { fundId: "later", label: "Later", amountMinor: 80000, wantedMinor: 200000 },
+    ]);
+    expect(aside).toMatchObject({ amountMinor: 180000, reducedFromMinor: 300000 });
+    expect(amounts(plan)).toMatchObject({ savings: 120000, shortTerm: 0, longTerm: 0 });
+    expect(plan.shortfallMinor).toBe(0);
+  });
+
+  it("gives every cedi a job: the lines add up to the salary", () => {
+    const funds = [...data().funds, fund("car", "goal", { monthlyMinor: 30000 })];
+    const plan = paydayPlan(
+      data({ funds, bills: [bill("Water", { amountMinor: 12345 })] }),
+      profile(),
+      "2026-12",
+      today,
+    );
+    expect(plan.lines.reduce((a, l) => a + l.amountMinor, 0)).toBe(plan.salaryMinor);
+  });
+
+  it("counts bills in the monthly costs, and the emergency fund in months covered", () => {
+    const d = data({
+      bills: [bill("Internet", { amountMinor: 50000 })],
+      txns: [txn("opening", "2026-11-01", 450000, { fundId: "emergency" })],
+    });
+    const plan = paydayPlan(d, profile(), "2026-12", today);
+    // Rent 900 a month + bills 500 + transport 400 + upkeep 1,200 = GH₵ 3,000.
+    expect(plan.emergency).toEqual({
+      targetMinor: 900000,
+      balanceMinor: 450000,
+      monthlyCostsMinor: 300000,
+      monthsCovered: 1.5,
+    });
+  });
+
+  it("rounds months covered down, so it never claims a month not yet saved", () => {
+    const d = data({ txns: [txn("opening", "2026-11-01", 249999, { fundId: "emergency" })] });
+    expect(paydayPlan(d, profile(), "2026-12", today).emergency.monthsCovered).toBe(0.9);
   });
 });

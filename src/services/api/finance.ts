@@ -1,6 +1,8 @@
 import { apiUrl } from "@/utils/apiUrl";
 import { adminHeaders } from "./adminHeaders";
 import type {
+  Bill,
+  BillInput,
   Brief,
   Institution,
   InstitutionInput,
@@ -61,6 +63,10 @@ export const financeApi = {
     call<{ institution: Institution }>("saveInstitution", { ...institution, version }),
   deleteInstitution: (id: string, version: Version) =>
     call<{ deleted: string }>("deleteInstitution", { id, version }),
+  saveBill: (bill: BillInput, version: Version) =>
+    call<{ bill: Bill }>("saveBill", { ...bill, version }),
+  deleteBill: (id: string, version: Version) =>
+    call<{ deleted: string }>("deleteBill", { id, version }),
   saveFund: (fund: FundInput, version: Version) =>
     call<{ fund: Fund }>("saveFund", { ...fund, version }),
   deleteFund: (id: string, version: Version) =>

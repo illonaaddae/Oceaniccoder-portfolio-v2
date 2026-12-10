@@ -1,6 +1,7 @@
-// The payday plan: how the next salary is split (rent top-up, transport,
-// upkeep, savings, then the two investment pots), and whether rent is on
-// track for its renewal. Designed for a phone first; wider screens put the
+// The payday plan: how the next salary is split (rent top-up, bills,
+// transport, upkeep, emergency savings, money set aside for goals, then the
+// two investment pots), whether rent is on track for its renewal, and the
+// emergency fund in months of costs. Designed for a phone first; wider screens put the
 // rent card beside the split.
 import { useState } from "react";
 import type { PlanOverrides } from "@/types/finance";
@@ -10,6 +11,7 @@ import {
   nextPaydayMonth,
   paydayOn,
   paydayPlan,
+  type PaydayPlan,
   type PlanLine,
   type RentStatus,
 } from "@/utils/finance/plan";
@@ -199,6 +201,50 @@ function LineRow({
       </div>
       {children}
     </li>
+  );
+}
+
+/** One decimal, without a trailing ".0": 1, 1.5. */
+const months = (n: number) =>
+  `${Number.isInteger(n) ? n : n.toFixed(1)} month${n === 1 ? "" : "s"}`;
+
+/** The emergency fund in months of costs, with the first month as the first step. */
+function EmergencyCard({
+  plan,
+  hasFund,
+  goalMonths,
+}: {
+  plan: PaydayPlan;
+  hasFund: boolean;
+  goalMonths: number;
+}) {
+  const { balanceMinor, targetMinor, monthlyCostsMinor, monthsCovered } = plan.emergency;
+  return (
+    <Card title="Emergency fund">
+      {!hasFund ? (
+        <p className="text-sm" style={muted}>
+          Add an Emergency fund under Funds, and the plan saves into it.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-lg font-semibold tabular-nums" style={strong}>
+            {`${months(monthsCovered)} of costs covered`}
+          </p>
+          <ProgressBar
+            value={targetMinor > 0 ? balanceMinor / targetMinor : 0}
+            label="Emergency fund goal"
+          />
+          {monthsCovered < 1 && monthlyCostsMinor > 0 && (
+            <p className="text-sm font-medium" style={strong}>
+              {`First step: 1 month (${cedis(monthlyCostsMinor)}). ${cedis(monthlyCostsMinor - balanceMinor)} to go.`}
+            </p>
+          )}
+          <p className="text-xs" style={muted}>
+            {`Your goal is ${months(goalMonths)}: ${cedis(targetMinor)}. A month of rent, bills, transport and upkeep costs ${cedis(monthlyCostsMinor)}.`}
+          </p>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -472,8 +518,11 @@ export function PlanView({ state }: { state: FinanceState }) {
   const plan = paydayPlan(state.data, profile, month, today);
   const overrides = state.data.plans.find((p) => p.month === month)?.overrides ?? {};
   const starting = plan.basedOnMonths < 2 ? "starting figure" : undefined;
-  const fixed = plan.lines.filter((l) => l.key in OVERRIDE_KEY);
-  const pots = plan.lines.filter((l) => !(l.key in OVERRIDE_KEY));
+  const pots = plan.lines.filter((l) => l.key === "shortTerm" || l.key === "longTerm");
+  const fixed = plan.lines.filter((l) => !pots.includes(l));
+  const activeBills = (state.data.bills ?? []).filter((b) => !b.archived).length;
+  const needs = ["rent", ...(activeBills > 0 ? ["bills"] : []), "transport", "upkeep"];
+  const needsText = `${needs.slice(0, -1).join(", ")} and ${needs[needs.length - 1]}`;
 
   const closeSettings = () => {
     setSettingsOpen(false);
@@ -491,6 +540,17 @@ export function PlanView({ state }: { state: FinanceState }) {
         ? "emergency fund full; this goes to investing"
         : `emergency fund ${cedis(plan.emergency.balanceMinor)} of ${cedis(plan.emergency.targetMinor)}`
       : undefined;
+
+  const billsNote = [
+    `${activeBills} bill${activeBills === 1 ? "" : "s"}, set under Bills`,
+    starting && "keep them out of starting upkeep",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const noteFor = (l: PlanLine): string | undefined =>
+    ({ transport: starting, upkeep: starting, savings: savingsNote, bills: billsNote })[
+      l.key as "transport" | "upkeep" | "savings" | "bills"
+    ];
 
   const row = (line: PlanLine, note?: string) => (
     <LineRow
@@ -529,13 +589,20 @@ export function PlanView({ state }: { state: FinanceState }) {
         >
           <ul className="divide-y divide-[var(--border-subtle)]">
             {fixed.map((l) =>
-              row(
-                l,
-                l.key === "transport" || l.key === "upkeep"
-                  ? starting
-                  : l.key === "savings"
-                    ? savingsNote
-                    : undefined,
+              l.key === "setAside" ? (
+                <LineRow key={l.key} line={l} editable={false} open={false} onToggle={() => {}}>
+                  {/* Lined up with the amounts above, left of the Change column. */}
+                  <ul className="mt-1 space-y-0.5 pr-[5rem] text-xs" style={muted}>
+                    {(l.parts ?? []).map((p) => (
+                      <li key={p.fundId} className="flex justify-between gap-3">
+                        <span>{p.label}</span>
+                        <span className="tabular-nums">{cedis(p.amountMinor)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </LineRow>
+              ) : (
+                row(l, noteFor(l))
               ),
             )}
           </ul>
@@ -554,7 +621,7 @@ export function PlanView({ state }: { state: FinanceState }) {
           </ul>
           {plan.shortfallMinor > 0 && (
             <p className="mt-3 rounded-lg border p-3 text-sm font-semibold" style={failedTone}>
-              This salary is {cedis(plan.shortfallMinor)} short of rent, transport and upkeep.
+              {`This salary is ${cedis(plan.shortfallMinor)} short of ${needsText}.`}
             </p>
           )}
         </Card>
@@ -572,6 +639,11 @@ export function PlanView({ state }: { state: FinanceState }) {
           }}
         />
       </div>
+      <EmergencyCard
+        plan={plan}
+        hasFund={state.data.funds.some((f) => f.group === "emergency" && !f.archived)}
+        goalMonths={profile.emergencyMonths}
+      />
       {settingsOpen ? (
         <Card title="Plan settings">
           <ProfileForm state={state} onSaved={closeSettings} onCancel={closeSettings} />
