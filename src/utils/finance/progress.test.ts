@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Fund, Txn, TxnType } from "@/types/finance";
-import { progressSeries, progressTotals, savedAtMonthEnd } from "./progress";
+import { progressSeries, progressTotals, rateBarPath, savedAtMonthEnd } from "./progress";
 
 let seq = 0;
 const stamp = { scope: "me" as const, createdAt: "", updatedAt: "" };
@@ -177,5 +177,21 @@ describe("progressTotals", () => {
       ]).averageRate,
     ).toBeNull();
     expect(progressTotals([])).toEqual({ savedMinor: 0, changeMinor: 0, averageRate: null });
+  });
+});
+
+describe("rateBarPath", () => {
+  it("rounds the top of a bar above zero", () => {
+    expect(rateBarPath(0, 10, 20, 50, 1)).toBe("M0 60 V14 Q0 10 4 10 H16 Q20 10 20 14 V60 Z");
+  });
+
+  it("rounds the bottom of a bar below zero, whichever way the height comes", () => {
+    const down = "M0 10 V56 Q0 60 4 60 H16 Q20 60 20 56 V10 Z";
+    expect(rateBarPath(0, 10, 20, 50, -1)).toBe(down);
+    expect(rateBarPath(0, 60, 20, -50, -1)).toBe(down);
+  });
+
+  it("keeps the corner within a short bar", () => {
+    expect(rateBarPath(0, 10, 20, 2, 1)).toBe("M0 12 V12 Q0 10 2 10 H18 Q20 10 20 12 V12 Z");
   });
 });

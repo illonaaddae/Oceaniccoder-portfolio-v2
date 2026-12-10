@@ -12,7 +12,12 @@ import {
   YAxis,
 } from "recharts";
 import { currentMonth } from "@/utils/finance/ledger";
-import { progressSeries, progressTotals, type ProgressPoint } from "@/utils/finance/progress";
+import {
+  progressSeries,
+  progressTotals,
+  rateBarPath,
+  type ProgressPoint,
+} from "@/utils/finance/progress";
 import { CHART_COLORS, TableDisclosure, axisTick } from "../Analytics/ChartCard";
 import { compactNumber } from "../Analytics/metrics/format";
 import type { FinanceState } from "./useFinance";
@@ -48,11 +53,17 @@ function HoverCard({ row, kind }: { row: ChartRow | undefined; kind: "saved" | "
           {cedis(row.point.savedMinor)} saved
         </p>
       ) : (
-        <p className="tabular-nums" style={muted}>
-          {rateText(row.point.rate)}
-          {row.point.rate !== null &&
-            ` · ${cedis(row.point.savedToWealthMinor)} of ${cedis(row.point.incomeMinor)}`}
-        </p>
+        <>
+          <p className="tabular-nums" style={muted}>
+            {rateText(row.point.rate)}
+          </p>
+          {row.point.rate !== null && (
+            <p className="tabular-nums" style={muted}>
+              {signed(row.point.savedToWealthMinor)} to wealth from {cedis(row.point.incomeMinor)}{" "}
+              income
+            </p>
+          )}
+        </>
       )}
     </div>
   );
@@ -65,7 +76,23 @@ const tooltipProps = (kind: "saved" | "rate") => ({
     active ? <HoverCard row={payload?.[0]?.payload} kind={kind} /> : null,
 });
 
-const cell = "py-2 pr-3";
+// nowrap: on a phone the table scrolls inside its box rather than breaking amounts.
+/** A rate bar, rounded at its end away from zero (recharts rounds the top either way). */
+function RateBar(props: unknown) {
+  const { x, y, width, height, fill, payload } = (props ?? {}) as Record<string, unknown>;
+  if (
+    typeof x !== "number" ||
+    typeof y !== "number" ||
+    typeof width !== "number" ||
+    typeof height !== "number" ||
+    height === 0
+  )
+    return <g />;
+  const rate = (payload as ChartRow | undefined)?.rate ?? 0;
+  return <path d={rateBarPath(x, y, width, height, rate)} fill={String(fill)} />;
+}
+
+const cell = "whitespace-nowrap py-2 pr-3";
 const headCell = "py-2 pr-3 text-left text-xs font-semibold uppercase";
 
 export function ProgressView({ state }: { state: FinanceState }) {
@@ -211,7 +238,7 @@ export function ProgressView({ state }: { state: FinanceState }) {
               <Bar
                 dataKey="rate"
                 fill={LINE}
-                radius={[4, 4, 0, 0]}
+                shape={RateBar}
                 maxBarSize={36}
                 isAnimationActive={false}
               />
@@ -227,13 +254,13 @@ export function ProgressView({ state }: { state: FinanceState }) {
                   Month
                 </th>
                 <th scope="col" className={`${headCell} text-right`}>
+                  Rate
+                </th>
+                <th scope="col" className={`${headCell} text-right`}>
                   Income
                 </th>
                 <th scope="col" className={`${headCell} text-right`}>
                   To wealth
-                </th>
-                <th scope="col" className={`${headCell} text-right`}>
-                  Rate
                 </th>
               </tr>
             </thead>
@@ -243,11 +270,11 @@ export function ProgressView({ state }: { state: FinanceState }) {
                   <th scope="row" className={`${cell} text-left font-normal`}>
                     {monthLabel(p.month)}
                   </th>
+                  <td className={`${cell} text-right tabular-nums`}>{rateText(p.rate)}</td>
                   <td className={`${cell} text-right tabular-nums`}>{cedis(p.incomeMinor)}</td>
                   <td className={`${cell} text-right tabular-nums`}>
                     {cedis(p.savedToWealthMinor)}
                   </td>
-                  <td className={`${cell} text-right tabular-nums`}>{rateText(p.rate)}</td>
                 </tr>
               ))}
             </tbody>

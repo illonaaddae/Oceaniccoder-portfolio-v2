@@ -165,3 +165,32 @@ describe("ProgressView", () => {
     charts.forEach((c) => expect(c).toHaveAttribute("aria-hidden", "true"));
   });
 });
+
+describe("ProgressView rate table", () => {
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("puts the rate right after the month, so a phone shows it without scrolling", async () => {
+    list.mockResolvedValue(data([txn("opening", "2026-12-01", 100, "wealth")]));
+    await openProgress();
+    const rates = await screen.findByRole("table", { name: "Savings rate by month" });
+    const heads = within(rates)
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    expect(heads).toEqual(["Month", "Rate", "Income", "To wealth"]);
+  });
+});

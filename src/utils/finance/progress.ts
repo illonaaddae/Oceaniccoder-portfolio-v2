@@ -70,3 +70,17 @@ export function progressTotals(series: ProgressPoint[]): ProgressTotals {
     averageRate: income > 0 ? saved / income : null,
   };
 }
+
+/**
+ * A rate bar's outline, rounded at the end away from zero: the top of a bar
+ * above zero, the bottom of one below. `sign` is the value's sign; the height
+ * may come either way round.
+ */
+export function rateBarPath(x: number, y: number, w: number, h: number, sign: number): string {
+  const top = Math.min(y, y + h);
+  const bottom = Math.max(y, y + h);
+  const r = Math.min(4, bottom - top, w / 2);
+  if (sign >= 0)
+    return `M${x} ${bottom} V${top + r} Q${x} ${top} ${x + r} ${top} H${x + w - r} Q${x + w} ${top} ${x + w} ${top + r} V${bottom} Z`;
+  return `M${x} ${top} V${bottom - r} Q${x} ${bottom} ${x + r} ${bottom} H${x + w - r} Q${x + w} ${bottom} ${x + w} ${bottom - r} V${top} Z`;
+}
