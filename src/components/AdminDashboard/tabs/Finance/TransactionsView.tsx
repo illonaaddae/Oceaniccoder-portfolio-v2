@@ -21,6 +21,7 @@ import {
   strong,
   useFocusAfterRender,
   useFocusFirstField,
+  dayLabel,
   shortDayLabel,
 } from "./ui";
 
@@ -364,7 +365,13 @@ export function TransactionsView({ state }: { state: FinanceState }) {
         ) : (
           // A list rather than a table, so a phone shows every row's amount and
           // Delete button without scrolling sideways.
+          // A list rather than a table, so a phone shows every row's amount and
+          // Delete button without scrolling sideways. The DOM order (what,
+          // amount, date, Delete) is the phone's reading order; from sm up the
+          // grid places the date first, in its own column.
+          // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none
           <ul
+            role="list"
             data-row-list
             tabIndex={-1}
             aria-label={`Transactions in ${monthLabel(month)}`}
@@ -374,17 +381,13 @@ export function TransactionsView({ state }: { state: FinanceState }) {
               <li
                 key={t.id}
                 id={`txn-${t.id}`}
-                className="grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[5rem_1fr_auto_auto] sm:items-center"
+                className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[5rem_1fr_auto_auto]"
               >
                 <span
                   data-row-name
                   tabIndex={-1}
-                  className="order-3 self-center tabular-nums outline-none sm:order-none"
-                  style={muted}
+                  className="min-w-0 self-start outline-none sm:col-start-2 sm:row-start-1 sm:self-center"
                 >
-                  {shortDayLabel(t.date)}
-                </span>
-                <span className="order-1 min-w-0 sm:order-none">
                   <span className="block font-semibold" style={strong}>
                     {TYPE_LABELS[t.type]}
                   </span>
@@ -399,7 +402,7 @@ export function TransactionsView({ state }: { state: FinanceState }) {
                 </span>
                 <span
                   data-amount
-                  className="order-2 text-right font-semibold tabular-nums whitespace-nowrap sm:order-none"
+                  className="self-start text-right font-semibold tabular-nums whitespace-nowrap sm:col-start-3 sm:row-start-1 sm:self-center"
                   style={strong}
                 >
                   {CASH_IN.has(t.type) ? "+" : CASH_OUT.has(t.type) ? "−" : ""}
@@ -410,10 +413,13 @@ export function TransactionsView({ state }: { state: FinanceState }) {
                     </span>
                   )}
                 </span>
-                <span className="order-4 justify-self-end sm:order-none">
+                <span className="tabular-nums sm:col-start-1 sm:row-start-1" style={muted}>
+                  {shortDayLabel(t.date)}
+                </span>
+                <span className="justify-self-end sm:col-start-4 sm:row-start-1">
                   <Button
                     variant="danger"
-                    label={`Delete ${TYPE_LABELS[t.type]} of ${cedis(t.amountMinor)} on ${t.date}`}
+                    label={`Delete ${TYPE_LABELS[t.type]} of ${cedis(t.amountMinor)} on ${dayLabel(t.date)}`}
                     onClick={() => void remove(t)}
                     disabled={deletingId === t.id}
                   >

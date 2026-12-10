@@ -35,12 +35,12 @@ export const FilterPills: React.FC<FilterPillsProps> = ({
   navLabel,
 }) => {
   const activeRef = useRef<HTMLButtonElement | null>(null);
-  const first = useRef(true);
+  // The last active key scrolled for. Comparing keys, not a first-render flag,
+  // keeps StrictMode's double effect from scrolling when the tab opens.
+  const shown = useRef(active);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (shown.current === active) return;
+    shown.current = active;
     if (!navLabel) return;
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     activeRef.current?.scrollIntoView?.({
@@ -52,7 +52,9 @@ export const FilterPills: React.FC<FilterPillsProps> = ({
 
   const row = navLabel
     ? // Bleeds to the screen edge on phones so the row reads as scrollable.
-      "flex flex-nowrap overflow-x-auto -mx-4 px-4 py-1 sm:mx-0 sm:px-0 sm:flex-wrap gap-2 sm:gap-3"
+      // The padding holds the focus outline (4px) and most of the active pill's
+      // shadow inside the scroll box; from sm up the row wraps and clips nothing.
+      "flex flex-nowrap overflow-x-auto scroll-px-4 -mx-4 px-4 py-2 gap-2 sm:mx-0 sm:px-0 sm:py-0 sm:flex-wrap sm:overflow-visible sm:gap-3"
     : "flex flex-wrap gap-2 sm:gap-3";
   const pills = (
     <div className={navLabel ? row : `${row} ${className}`}>

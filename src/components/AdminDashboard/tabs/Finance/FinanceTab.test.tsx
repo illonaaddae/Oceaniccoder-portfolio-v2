@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, onTestFinished } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FinanceData, Fund, Txn } from "@/types/finance";
@@ -12,6 +12,7 @@ const setExpectedStatus = vi.fn();
 const saveFund = vi.fn();
 const saveExpected = vi.fn();
 const saveBudget = vi.fn();
+const deleteTxn = vi.fn();
 vi.mock("@/services/api/finance", () => ({
   financeApi: {
     list: () => list(),
@@ -21,6 +22,7 @@ vi.mock("@/services/api/finance", () => ({
     saveFund: (f: unknown, version: unknown) => saveFund(f, version),
     saveExpected: (e: unknown, version: unknown) => saveExpected(e, version),
     saveBudget: (b: unknown, version: unknown) => saveBudget(b, version),
+    deleteTxn: (id: string, version: unknown) => deleteTxn(id, version),
   },
 }));
 
@@ -495,27 +497,83 @@ describe("FinanceTab", () => {
   it("lists transactions as rows a phone can read, with short dates and every button in reach", async () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
-    const list = screen.getByRole("list", { name: /^Transactions in / });
+    const rowList = screen.getByRole("list", { name: /^Transactions in / });
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
-    const rows = within(list).getAllByRole("listitem");
-    expect(rows.length).toBeGreaterThan(0);
-    const day = new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      timeZone: "UTC",
+    const rows = within(rowList).getAllByRole("listitem");
+    expect(rows).toHaveLength(data.txns.length);
+    const at = new Date(`${month}-01T00:00:00Z`);
+    const opts = { day: "numeric", month: "short", timeZone: "UTC" } as const;
+    const day = at.toLocaleDateString("en-GB", opts);
+    const full = at.toLocaleDateString("en-GB", { ...opts, year: "numeric" });
+    for (const row of rows) {
+      expect(within(row).getByText(day)).toBeInTheDocument();
+      expect(within(row).queryByText(`${month}-01`)).not.toBeInTheDocument();
+      expect(
+        within(row).getByRole("button", { name: new RegExp(`^Delete .* on ${full}$`) }),
+      ).toBeInTheDocument();
+    }
+  });
+
+  it("gives the transaction form's text boxes a 44px tap target", async () => {
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    await userEvent.click(screen.getByRole("button", { name: "Record a transaction" }));
+    expect(screen.getByRole("textbox", { name: /^Amount/ }).className).toMatch(/\bmin-h-11\b/);
+  });
+
+  it("deletes a transaction from the list, says so, and moves focus to the next row", async () => {
+    const two = {
+      ...data,
+      txns: [
+        { ...txn("a", "expense", 1000), date: `${month}-03`, category: "Food" },
+        { ...txn("b", "expense", 2000), date: `${month}-02`, category: "Power" },
+      ],
+    };
+    list.mockReset().mockResolvedValue(two);
+    deleteTxn.mockReset().mockImplementation(async () => {
+      list.mockResolvedValue({ ...two, txns: [two.txns[1]] });
+      return { deleted: "a" };
     });
-    expect(within(rows[0]).getByText(day)).toBeInTheDocument();
-    expect(within(rows[0]).queryByText(`${month}-01`)).not.toBeInTheDocument();
-    expect(
-      within(rows[0]).getByRole("button", { name: new RegExp(`^Delete .* on ${month}-01$`) }),
-    ).toBeInTheDocument();
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    const rowList = screen.getByRole("list", { name: /^Transactions in / });
+    const [first, second] = within(rowList).getAllByRole("listitem");
+    await userEvent.click(within(first).getByRole("button", { name: /^Delete / }));
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+    expect(deleteTxn).toHaveBeenCalledWith("a", '"v1"');
+    await waitFor(() => expect(first).not.toBeInTheDocument());
+    expect(within(rowList).getAllByRole("listitem")).toHaveLength(1);
+    await waitFor(() => expect(second.querySelector("[data-row-name]")).toHaveFocus());
+    expect(second.querySelector("[data-row-name]")).toHaveTextContent(/Spending/);
+    expect(screen.getAllByRole("status").some((s) => /Deleted/.test(s.textContent ?? ""))).toBe(
+      true,
+    );
+  });
+
+  it("keeps the transaction when the delete is cancelled", async () => {
+    deleteTxn.mockReset();
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    const rowList = screen.getByRole("list", { name: /^Transactions in / });
+    const before = within(rowList).getAllByRole("listitem").length;
+    await userEvent.click(within(rowList).getAllByRole("button", { name: /^Delete / })[0]);
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }),
+    );
+    expect(deleteTxn).not.toHaveBeenCalled();
+    expect(within(rowList).getAllByRole("listitem")).toHaveLength(before);
   });
 
   it("puts the views in one labelled navigation and keeps the chosen one in view", async () => {
     const scrolled = vi.fn();
-    Element.prototype.scrollIntoView = scrolled;
+    Element.prototype.scrollIntoView ??= () => {};
+    const spy = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(scrolled);
+    onTestFinished(() => spy.mockRestore());
     renderTab();
     const nav = await screen.findByRole("navigation", { name: "Finance views" });
+    expect(scrolled).not.toHaveBeenCalled();
     const buttons = within(nav).getAllByRole("button");
     expect(buttons.map((b) => b.textContent)).toEqual([
       "Plan",
@@ -539,6 +597,8 @@ describe("FinanceTab", () => {
       "aria-pressed",
       "true",
     );
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(scrolled.mock.contexts[0]).toBe(within(nav).getByRole("button", { name: "Expected" }));
     expect(scrolled).toHaveBeenCalledWith(expect.objectContaining({ inline: "nearest" }));
   });
 

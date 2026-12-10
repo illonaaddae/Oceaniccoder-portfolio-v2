@@ -34,6 +34,12 @@ describe("MonthPicker", () => {
       expect(screen.getByRole("button", { name }).className).toMatch(/\bmin-w-11\b/);
   });
 
+  it("leaves the default size's arrows as they were", () => {
+    setup();
+    for (const name of ["Next month, Month", "Previous month, Month"])
+      expect(screen.getByRole("button", { name }).className).not.toMatch(/\bmin-(h|w)-11\b/);
+  });
+
   it("opens a year of months and picks one", async () => {
     const onChange = setup();
     await userEvent.click(screen.getByRole("button", { name: "Month" }));

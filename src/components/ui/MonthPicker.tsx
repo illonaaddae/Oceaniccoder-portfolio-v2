@@ -230,7 +230,7 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
   const ownRing = `focus:outline-none focus-visible:ring-2 focus-visible:ring-inset ${
     dark ? "focus-visible:ring-oceanic-400" : "focus-visible:ring-oceanic-600"
   }`;
-  const stepBtn = `flex min-h-11 min-w-11 items-center justify-center px-3 transition ${ownRing} ${
+  const stepBtn = `${size === "sm" ? "flex min-h-11 min-w-11 items-center justify-center " : ""}px-3 transition ${ownRing} ${
     dark ? "text-slate-300 hover:bg-white/10" : "text-slate-600 hover:bg-slate-100"
   }`;
   const navBtn = `p-2 rounded-lg transition focus:outline-none focus-visible:ring-2 ${
