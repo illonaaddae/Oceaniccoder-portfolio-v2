@@ -230,7 +230,7 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
   const ownRing = `focus:outline-none focus-visible:ring-2 focus-visible:ring-inset ${
     dark ? "focus-visible:ring-oceanic-400" : "focus-visible:ring-oceanic-600"
   }`;
-  const stepBtn = `px-3 transition ${ownRing} ${
+  const stepBtn = `${size === "sm" ? "flex min-h-11 min-w-11 items-center justify-center " : ""}px-3 transition ${ownRing} ${
     dark ? "text-slate-300 hover:bg-white/10" : "text-slate-600 hover:bg-slate-100"
   }`;
   const navBtn = `p-2 rounded-lg transition focus:outline-none focus-visible:ring-2 ${
@@ -268,7 +268,7 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
           type="button"
           onClick={() => setOpen((o) => !o)}
           className={`flex flex-1 items-center justify-center gap-2 px-3 font-semibold tabular-nums ${ownRing} ${
-            size === "sm" ? "py-2" : "py-2.5"
+            size === "sm" ? "min-h-11 py-2" : "py-2.5"
           }`}
           aria-haspopup="dialog"
           aria-expanded={open}

@@ -21,6 +21,8 @@ import {
   strong,
   useFocusAfterRender,
   useFocusFirstField,
+  dayLabel,
+  shortDayLabel,
 } from "./ui";
 
 export const TYPE_LABELS: Record<TxnType, string> = {
@@ -361,90 +363,70 @@ export function TransactionsView({ state }: { state: FinanceState }) {
             Nothing recorded in {monthLabel(month)}.
           </p>
         ) : (
-          <div className="relative overflow-x-auto">
-            <table data-row-list tabIndex={-1} className="w-full text-sm">
-              <caption className="sr-only">Transactions in {monthLabel(month)}</caption>
-              <thead>
-                <tr style={muted}>
-                  <th
-                    scope="col"
-                    className="px-2 py-2 first:pl-0 last:pr-0 text-left font-semibold"
+          // A list rather than a table, so a phone shows every row's amount and
+          // Delete button without scrolling sideways. The DOM order (what,
+          // amount, date, Delete) is the phone's reading order; from sm up the
+          // grid places the date first, in its own column.
+          // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none
+          <ul
+            role="list"
+            data-row-list
+            tabIndex={-1}
+            aria-label={`Transactions in ${monthLabel(month)}`}
+            className="divide-y divide-[var(--border-subtle)] text-sm outline-none"
+          >
+            {rows.map((t) => (
+              <li
+                key={t.id}
+                id={`txn-${t.id}`}
+                className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[5rem_1fr_auto_auto]"
+              >
+                <span
+                  data-row-name
+                  tabIndex={-1}
+                  className="min-w-0 self-start outline-none sm:col-start-2 sm:row-start-1 sm:self-center"
+                >
+                  <span className="block font-semibold" style={strong}>
+                    {TYPE_LABELS[t.type]}
+                  </span>
+                  <span className="block" style={muted}>
+                    {describe(t, fundName)}
+                  </span>
+                  {t.note && (
+                    <span className="block text-xs" style={muted}>
+                      {t.note}
+                    </span>
+                  )}
+                </span>
+                <span
+                  data-amount
+                  className="self-start text-right font-semibold tabular-nums whitespace-nowrap sm:col-start-3 sm:row-start-1 sm:self-center"
+                  style={strong}
+                >
+                  {CASH_IN.has(t.type) ? "+" : CASH_OUT.has(t.type) ? "−" : ""}
+                  {cedis(t.amountMinor)}
+                  {!CASH_IN.has(t.type) && !CASH_OUT.has(t.type) && (
+                    <span className="block text-xs font-normal" style={muted}>
+                      Cash unchanged
+                    </span>
+                  )}
+                </span>
+                <span className="tabular-nums sm:col-start-1 sm:row-start-1" style={muted}>
+                  {shortDayLabel(t.date)}
+                </span>
+                <span className="justify-self-end sm:col-start-4 sm:row-start-1">
+                  <Button
+                    variant="danger"
+                    label={`Delete ${TYPE_LABELS[t.type]} of ${cedis(t.amountMinor)} on ${dayLabel(t.date)}`}
+                    onClick={() => void remove(t)}
+                    disabled={deletingId === t.id}
                   >
-                    Date
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-2 py-2 first:pl-0 last:pr-0 text-left font-semibold"
-                  >
-                    What
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-2 py-2 first:pl-0 last:pr-0 text-left font-semibold"
-                  >
-                    Details
-                  </th>
-                  <th
-                    scope="col"
-                    className="px-2 py-2 first:pl-0 last:pr-0 text-right font-semibold"
-                  >
-                    Amount
-                  </th>
-                  <th scope="col" className="px-2 py-2 first:pl-0 last:pr-0">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((t) => (
-                  <tr
-                    key={t.id}
-                    id={`txn-${t.id}`}
-                    className="border-t"
-                    style={{ borderColor: "var(--border-subtle)" }}
-                  >
-                    <td
-                      data-row-name
-                      tabIndex={-1}
-                      className="px-2 py-2 first:pl-0 last:pr-0 tabular-nums whitespace-nowrap"
-                      style={muted}
-                    >
-                      {t.date}
-                    </td>
-                    <td className="px-2 py-2 first:pl-0 last:pr-0" style={strong}>
-                      {TYPE_LABELS[t.type]}
-                    </td>
-                    <td className="px-2 py-2 first:pl-0 last:pr-0" style={muted}>
-                      {describe(t, fundName)}
-                      {t.note && <span className="block text-xs">{t.note}</span>}
-                    </td>
-                    <td
-                      className="px-2 py-2 first:pl-0 last:pr-0 text-right tabular-nums font-semibold whitespace-nowrap"
-                      style={strong}
-                    >
-                      {CASH_IN.has(t.type) ? "+" : CASH_OUT.has(t.type) ? "−" : ""}
-                      {cedis(t.amountMinor)}
-                      {!CASH_IN.has(t.type) && !CASH_OUT.has(t.type) && (
-                        <span className="block text-xs font-normal" style={muted}>
-                          Cash unchanged
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2 first:pl-0 last:pr-0 text-right">
-                      <Button
-                        variant="danger"
-                        label={`Delete ${TYPE_LABELS[t.type]} of ${cedis(t.amountMinor)} on ${t.date}`}
-                        onClick={() => void remove(t)}
-                        disabled={deletingId === t.id}
-                      >
-                        Delete
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    Delete
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </Card>
     </div>

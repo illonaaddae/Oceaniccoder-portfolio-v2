@@ -24,6 +24,22 @@ describe("MonthPicker", () => {
     expect(onChange).toHaveBeenLastCalledWith("2026-11");
   });
 
+  it("gives the month and both arrows a 44px tap target at size sm", () => {
+    render(
+      <MonthPicker value="2026-11" onChange={vi.fn()} theme="light" ariaLabel="Month" size="sm" />,
+    );
+    for (const name of ["Month", "Next month, Month", "Previous month, Month"])
+      expect(screen.getByRole("button", { name }).className).toMatch(/\bmin-h-11\b/);
+    for (const name of ["Next month, Month", "Previous month, Month"])
+      expect(screen.getByRole("button", { name }).className).toMatch(/\bmin-w-11\b/);
+  });
+
+  it("leaves the default size's arrows as they were", () => {
+    setup();
+    for (const name of ["Next month, Month", "Previous month, Month"])
+      expect(screen.getByRole("button", { name }).className).not.toMatch(/\bmin-(h|w)-11\b/);
+  });
+
   it("opens a year of months and picks one", async () => {
     const onChange = setup();
     await userEvent.click(screen.getByRole("button", { name: "Month" }));

@@ -276,7 +276,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
 
   const display = parsed ? `${MONTHS_SHORT[parsed.m]} ${parsed.d}, ${parsed.y}` : "";
 
-  const sizeClass = size === "sm" ? "px-3 py-2 rounded-lg" : "px-3.5 py-2.5 rounded-xl";
+  const sizeClass = size === "sm" ? "min-h-11 px-3 py-2 rounded-lg" : "px-3.5 py-2.5 rounded-xl";
   const triggerClass = `w-full flex items-center justify-between gap-2 ${sizeClass} border transition-all duration-200 focus:outline-none focus:ring-2 text-sm ${
     dark
       ? "bg-gray-800/80 border-gray-700 text-white focus:border-oceanic-400 focus:ring-oceanic-400"

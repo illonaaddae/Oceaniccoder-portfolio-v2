@@ -41,6 +41,14 @@ export const dayLabel = (date: string) =>
     timeZone: "UTC",
   });
 
+/** "2026-12-03" → "3 Dec", for rows already grouped under their month. */
+export const shortDayLabel = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+
 /** Pesewas → the text a money input starts with ("1250.5" style, no grouping). */
 export const minorToInput = (minor: number) => (minor ? String(minor / 100) : "");
 
@@ -119,7 +127,7 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
  * on white 4.8:1).
  */
 export const inputClass = (theme: Theme) =>
-  `block w-full rounded-lg border px-3 py-2 text-sm font-normal transition-all duration-200 focus:outline-none focus:ring-2 ${
+  `block min-h-11 w-full rounded-lg border px-3 py-2 text-sm font-normal transition-all duration-200 focus:outline-none focus:ring-2 ${
     theme === "dark"
       ? "bg-gray-800/80 border-gray-500 text-white placeholder-gray-400 focus:border-oceanic-400 focus:ring-oceanic-400"
       : "bg-white/50 border-slate-500 text-slate-900 placeholder-slate-500 focus:ring-oceanic-600"
