@@ -12,6 +12,7 @@ import type {
 } from "@/types/finance";
 import {
   cedisFor,
+  inflatedTarget,
   livingAverages,
   nextPaydayMonth,
   paydayOn,
@@ -852,5 +853,183 @@ describe("bills, setting aside and months covered", () => {
   it("rounds months covered down, so it never claims a month not yet saved", () => {
     const d = data({ txns: [txn("opening", "2026-11-01", 249999, { fundId: "emergency" })] });
     expect(paydayPlan(d, profile(), "2026-12", today).emergency.monthsCovered).toBe(0.9);
+  });
+});
+
+describe("goal priority and inflation", () => {
+  const today = "2026-12-06";
+  const asideOf = (plan: ReturnType<typeof paydayPlan>) =>
+    plan.lines.find((l) => l.key === "setAside")!;
+
+  it("grows a dated target by its yearly inflation, rounded up to the cedi", () => {
+    const house = fund("house", "goal", {
+      targetMinor: 1000000,
+      targetDate: "2028-12-06",
+      inflationPct: 10,
+    });
+    expect(inflatedTarget(house, today)).toBe(1210200);
+    expect(inflatedTarget({ ...house, targetDate: "2027-12-06", inflationPct: 5.4 }, today)).toBe(
+      1054000,
+    );
+  });
+
+  it("leaves the target alone with no rate, no date, or a date already here", () => {
+    const base = fund("car", "goal", { targetMinor: 1000000, targetDate: "2028-12-06" });
+    expect(inflatedTarget(base, today)).toBe(1000000);
+    expect(inflatedTarget({ ...base, inflationPct: 0 }, today)).toBe(1000000);
+    expect(inflatedTarget({ ...base, targetDate: "", inflationPct: 10 }, today)).toBe(1000000);
+    expect(inflatedTarget({ ...base, targetDate: "2026-12-01", inflationPct: 10 }, today)).toBe(
+      1000000,
+    );
+  });
+
+  it("sets aside toward the inflated target", () => {
+    const funds = [
+      ...data().funds,
+      // GH₵ 6,000 by 1 June at 10% a year is GH₵ 6,284: six paydays of GH₵ 1,048.
+      fund("phone", "goal", {
+        name: "Phone",
+        targetMinor: 600000,
+        targetDate: "2027-06-01",
+        inflationPct: 10,
+      }),
+    ];
+    const p = profile({ salaries: [{ from: "2026-12", amountMinor: 1000000 }] });
+    expect(asideOf(paydayPlan(data({ funds }), p, "2026-12", today)).parts?.[0]).toMatchObject({
+      fundId: "phone",
+      wantedMinor: 104800,
+    });
+  });
+
+  it("funds a higher priority goal first, whatever its date", () => {
+    const funds = [
+      ...data().funds,
+      fund("soon", "goal", { name: "Soon", targetMinor: 100000, targetDate: "2027-01-10" }),
+      fund("later", "goal", { name: "Later", monthlyMinor: 200000, priority: 1 }),
+      fund("low", "goal", { name: "Low", monthlyMinor: 1000, priority: 3 }),
+    ];
+    const p = profile({ salaries: [{ from: "2026-12", amountMinor: 1000000 }] });
+    expect(
+      asideOf(paydayPlan(data({ funds }), p, "2026-12", today)).parts?.map((x) => x.fundId),
+    ).toEqual(["later", "soon", "low"]);
+  });
+
+  it("cuts the lowest priority goal first", () => {
+    const funds = [
+      ...data().funds,
+      fund("soon", "goal", { name: "Soon", targetMinor: 100000, targetDate: "2027-01-10" }),
+      fund("later", "goal", { name: "Later", monthlyMinor: 200000, priority: 1 }),
+    ];
+    // 1,800 is left for setting aside (see the cut test above).
+    expect(asideOf(paydayPlan(data({ funds }), profile(), "2026-12", today)).parts).toEqual([
+      { fundId: "later", label: "Later", amountMinor: 180000, wantedMinor: 200000 },
+      { fundId: "soon", label: "Soon", amountMinor: 0, wantedMinor: 100000 },
+    ]);
+  });
+});
+
+describe("client money into goals", () => {
+  const TODAY = "2026-12-06";
+  const byFund = (lines: ReturnType<typeof suggestClientSplit>) =>
+    Object.fromEntries(lines.map((l) => [l.fundId, l.amountMinor]));
+  // Rent still needs 280_000; the emergency fund lacks only 50_000.
+  const withGoals = (goals: Fund[]) =>
+    data({
+      funds: [...data().funds, ...goals],
+      txns: [txn("opening", "2026-10-01", 700000, { fundId: "emergency" })],
+    });
+
+  it("gives each goal a payday's worth after rent and emergency, before the pots", () => {
+    const d = withGoals([fund("car", "goal", { name: "Car", monthlyMinor: 50000 })]);
+    const lines = suggestClientSplit(d, profile(), 500000, TODAY);
+    expect(lines.map((l) => l.fundId)).toEqual(["rent", "emergency", "car", "short", "long"]);
+    expect(byFund(lines)).toEqual({
+      rent: 280000,
+      emergency: 50000,
+      car: 50000,
+      short: 60000,
+      long: 60000,
+    });
+  });
+
+  it("fills goals in priority order while the money lasts", () => {
+    const d = withGoals([
+      fund("car", "goal", { name: "Car", monthlyMinor: 100000, priority: 3 }),
+      fund("house", "goal", { name: "House", monthlyMinor: 150000, priority: 1 }),
+    ]);
+    // 170_000 is left after rent and emergency: House takes 150_000, Car the last 20_000.
+    expect(byFund(suggestClientSplit(d, profile(), 500000, TODAY))).toEqual({
+      rent: 280000,
+      emergency: 50000,
+      house: 150000,
+      car: 20000,
+    });
+  });
+
+  it("gives a goal no more than it still needs", () => {
+    const d = withGoals([fund("car", "goal", { targetMinor: 30000, monthlyMinor: 50000 })]);
+    expect(byFund(suggestClientSplit(d, profile(), 500000, TODAY)).car).toBe(30000);
+  });
+});
+
+describe("client money into goals: edges", () => {
+  const TODAY = "2026-12-06";
+  const byFund = (lines: ReturnType<typeof suggestClientSplit>) =>
+    Object.fromEntries(lines.map((l) => [l.fundId, l.amountMinor]));
+  const withGoals = (goals: Fund[], txns: Txn[] = []) =>
+    data({
+      funds: [...data().funds, ...goals],
+      txns: [txn("opening", "2026-10-01", 700000, { fundId: "emergency" }), ...txns],
+    });
+
+  it("still gives a goal its payday's worth when the salary had to cut it", () => {
+    const d = withGoals([fund("car", "goal", { monthlyMinor: 50000 })]);
+    // A salary of GH₵ 1,000 leaves nothing for setting aside.
+    const small = profile({ salaries: [{ from: "2026-12", amountMinor: 100000 }] });
+    expect(byFund(suggestClientSplit(d, small, 500000, TODAY)).car).toBe(50000);
+  });
+
+  it("gives nothing to goals that are reached, past their date, or archived", () => {
+    const d = withGoals(
+      [
+        fund("done", "goal", { targetMinor: 10000, monthlyMinor: 50000 }),
+        fund("past", "goal", { targetMinor: 50000, targetDate: "2026-11-30" }),
+        fund("gone", "goal", { monthlyMinor: 50000, archived: true }),
+      ],
+      [txn("opening", "2026-10-01", 10000, { fundId: "done" })],
+    );
+    const lines = suggestClientSplit(d, profile(), 500000, TODAY);
+    expect(lines.map((l) => l.fundId)).toEqual(["rent", "emergency", "short", "long"]);
+  });
+
+  it("asks of an inflating goal what its inflated target needs", () => {
+    const d = withGoals([
+      fund("phone", "goal", { targetMinor: 600000, targetDate: "2027-06-01", inflationPct: 10 }),
+    ]);
+    expect(byFund(suggestClientSplit(d, profile(), 500000, TODAY)).phone).toBe(104800);
+  });
+});
+
+describe("inflatedTarget on the server", () => {
+  it("matches the client for every rate and date", () => {
+    const today = "2026-12-06";
+    for (const inflationPct of [0, 0.1, 2.5, 5.4, 9.7, 14.4, 30])
+      for (const targetDate of ["", "2026-12-06", "2026-12-07", "2027-06-01", "2031-02-28"])
+        for (const targetMinor of [0, 1, 99999, 1000000, 123456789]) {
+          const f = fund("g", "goal", { targetMinor, targetDate, inflationPct });
+          expect(serverPlan.inflatedTarget(f, today), JSON.stringify(f)).toBe(
+            inflatedTarget(f, today),
+          );
+        }
+  });
+
+  it("doesn't round a cedi up for a float error", () => {
+    // 1,000.00 at 10% for one 365.25-day year is exactly 1,100.00.
+    const f = fund("g", "goal", {
+      targetMinor: 100000,
+      targetDate: "2027-12-06",
+      inflationPct: 10,
+    });
+    expect(inflatedTarget(f, "2026-12-06")).toBeLessThanOrEqual(110000);
   });
 });

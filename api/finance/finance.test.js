@@ -2173,3 +2173,79 @@ describe("bills and utilities", () => {
     expect((await call({ action: "deleteBill", id: bill.id })).status).toBe(404);
   });
 });
+
+describe("goal priority and inflation", () => {
+  it("saves a goal's priority and yearly inflation, defaulting to normal and none", async () => {
+    const { call } = setup();
+    const plain = await makeFund(call, { group: "goal" });
+    expect(plain).toMatchObject({ priority: 2, inflationPct: 0 });
+    const house = await makeFund(call, {
+      name: "House",
+      group: "goal",
+      priority: 1,
+      inflationPct: 5.4,
+    });
+    expect(house).toMatchObject({ priority: 1, inflationPct: 5.4 });
+  });
+
+  it("refuses a priority or inflation outside what the form offers", async () => {
+    const { call } = setup();
+    for (const fields of [
+      { priority: 0 },
+      { priority: 4 },
+      { priority: "1" },
+      { inflationPct: -1 },
+      { inflationPct: 30.1 },
+      { inflationPct: 5.45 },
+      { inflationPct: "5" },
+      { inflationPct: Number.NaN },
+    ]) {
+      const res = await call({ action: "saveFund", name: "Car", group: "goal", ...fields });
+      expect(res.status, JSON.stringify(fields)).toBe(400);
+    }
+  });
+});
+
+describe("goal fields: edges", () => {
+  it("accepts the edges of what the form offers", async () => {
+    const { call } = setup();
+    for (const [fields, want] of [
+      [{ inflationPct: 0 }, { inflationPct: 0 }],
+      [{ inflationPct: 30 }, { inflationPct: 30 }],
+      [{ inflationPct: 0.1 }, { inflationPct: 0.1 }],
+      [
+        { inflationPct: null, priority: 3 },
+        { inflationPct: 0, priority: 3 },
+      ],
+    ]) {
+      const res = await call({ action: "saveFund", name: "Car", group: "goal", ...fields });
+      expect(res.status, JSON.stringify(fields)).toBe(200);
+      expect(res.body.fund).toMatchObject(want);
+    }
+    for (const priority of [null, 2.5, Infinity]) {
+      const res = await call({ action: "saveFund", name: "Car", group: "goal", priority });
+      expect(res.status, String(priority)).toBe(400);
+    }
+  });
+
+  it("keeps priority and inflation to goals", async () => {
+    const { call } = setup();
+    const wealth = await makeFund(call, { group: "wealth", priority: 1, inflationPct: 5 });
+    expect(wealth).toMatchObject({ priority: 2, inflationPct: 0 });
+  });
+
+  it("keeps bill reminder records out of the ledger the app loads", async () => {
+    const reminder = {
+      id: "bill-reminder-internet-2026-11-soon",
+      scope: "me",
+      kind: "bill-reminder",
+      createdAt: NOW.toISOString(),
+      updatedAt: NOW.toISOString(),
+      sentAt: NOW.toISOString(),
+    };
+    const { call } = setup({ docs: [reminder] });
+    const res = await call({ action: "list" });
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).not.toContain("bill-reminder");
+  });
+});

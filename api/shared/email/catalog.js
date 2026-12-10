@@ -4,6 +4,7 @@
 
 const { SAMPLES, SAMPLE_VIEWS } = require("./samples");
 const quoteEmails = require("./quoteEmails");
+const financeEmails = require("./financeEmails");
 const booking = require("../../create-booking/index.js");
 const { welcomeEmailHtml } = require("../../newsletter-signup/index.js");
 const { inquiryAlertEmail } = require("../../submit/inquiryAlert.js");
@@ -586,6 +587,21 @@ const CATALOG = [
           "live",
         ),
       ),
+  },
+  {
+    id: "billReminder",
+    group: "admin",
+    name: "Bill reminder",
+    when: "A Finance bill is due within 3 days, or overdue (daily job)",
+    render: () =>
+      financeEmails.billReminder({
+        subject: "Bills: Water overdue, Internet due in 3 days",
+        link: "https://oceaniccoder.dev/admin/dashboard",
+        bills: [
+          { name: "Water", left: "GHS 80.00", overdue: true, when: "overdue since 5 Dec" },
+          { name: "Internet", left: "GHS 250.00", overdue: false, when: "due in 3 days (12 Dec)" },
+        ],
+      }),
   },
 ];
 

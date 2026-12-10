@@ -32,6 +32,15 @@ export function monthLabel(month: string): string {
   });
 }
 
+/** "2028-12-06" → "6 Dec 2028". */
+export const dayLabel = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
 /** Pesewas → the text a money input starts with ("1250.5" style, no grouping). */
 export const minorToInput = (minor: number) => (minor ? String(minor / 100) : "");
 

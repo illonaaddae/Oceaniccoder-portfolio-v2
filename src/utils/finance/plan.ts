@@ -194,12 +194,28 @@ export function cedisFor(
 /** A month's active bills: fixed amounts and prepaid limits. */
 const billsTotal = (bills: Bill[] | undefined) => sumOf(activeBills(bills));
 
+/** Days from one ISO date to another. */
+const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
+
+/**
+ * What a dated goal's target (in today's cedis) will cost by its date, grown
+ * by the goal's yearly inflation and rounded up to the cedi. The target as
+ * it is with no rate, no date, or a date already here.
+ */
+export function inflatedTarget(fund: Fund, today: string): number {
+  const pct = fund.inflationPct ?? 0;
+  if (pct <= 0 || !fund.targetDate || fund.targetDate <= today) return fund.targetMinor;
+  const years = daysBetween(today, fund.targetDate) / 365.25;
+  return ceilCedi(fund.targetMinor * Math.pow(1 + pct / 100, years));
+}
+
 /**
  * What each goal fund asks of this payday: with a target and a date, what it
- * still needs over the paydays left before the date (rounded up to a cedi);
- * with only a monthly amount, that, but no more than the target still needs.
- * Nothing once reached, or when its date has passed or comes before the next
- * payday. Soonest date first, then undated goals in the Funds order.
+ * still needs of its inflated target over the paydays left before the date
+ * (rounded up to a cedi); with only a monthly amount, that, but no more than
+ * the target still needs. Nothing once reached, or when its date has passed
+ * or comes before the next payday. Highest priority first, then soonest
+ * date, then undated goals in the Funds order.
  */
 function setAsideParts(
   funds: Fund[],
@@ -208,12 +224,14 @@ function setAsideParts(
   today: string,
 ): SetAsidePart[] {
   const wanted = (f: Fund): number => {
-    const need = Math.max(0, f.targetMinor - (balances.get(f.id) ?? 0));
+    const saved = balances.get(f.id) ?? 0;
     if (f.targetMinor > 0 && f.targetDate) {
+      const need = Math.max(0, inflatedTarget(f, today) - saved);
       if (f.targetDate < today || need === 0) return 0;
       const paydays = paydaysBetween(profile, today, f.targetDate);
       return paydays > 0 ? ceilCedi(need / paydays) : 0;
     }
+    const need = Math.max(0, f.targetMinor - saved);
     return f.targetMinor > 0 ? Math.min(f.monthlyMinor, need) : f.monthlyMinor;
   };
   const dated = (f: Fund) => (f.targetMinor > 0 && f.targetDate ? f.targetDate : "9999-99-99");
@@ -228,7 +246,10 @@ function setAsideParts(
       )
       .sort(
         (a, b) =>
-          dated(a).localeCompare(dated(b)) || a.sort - b.sort || a.name.localeCompare(b.name),
+          (a.priority ?? 2) - (b.priority ?? 2) ||
+          dated(a).localeCompare(dated(b)) ||
+          a.sort - b.sort ||
+          a.name.localeCompare(b.name),
       )
       .map((f) => ({ fundId: f.id, label: f.name, amountMinor: wanted(f), wantedMinor: wanted(f) }))
       .filter((p) => p.amountMinor > 0)
@@ -399,7 +420,7 @@ export function paydayPlan(
     if (cut > 0) l.reducedFromMinor = l.amountMinor;
     l.amountMinor -= cut;
     deficit -= cut;
-    // The latest goal gives way first.
+    // The last goal (lowest priority, then latest date) gives way first.
     let left = cut;
     for (const part of [...(l.parts ?? [])].reverse()) {
       const take = Math.min(part.amountMinor, left);
@@ -450,6 +471,7 @@ export const DEFAULT_CLIENT_EMERGENCY_SHARE_PCT = 50;
  * A suggested split for client money that wasn't pointed at a fund: rent
  * first, up to what it still needs by its renewal; then the profile's share
  * of the rest to the Emergency fund, no more than it lacks of its target;
+ * then each goal up to what it asks of a payday, highest priority first;
  * then the rest to investing by the short-term share (the odd pesewa to
  * long-term). A pot with no fund (or an archived one) is left out, so its
  * part stays as cash; two pots on one fund make one line; and
@@ -485,6 +507,13 @@ export function suggestClientSplit(
     const toEmergency = Math.min(Math.floor((rest * share) / 100), gap);
     add(emergencyFunds[0].id, toEmergency);
     rest -= toEmergency;
+  }
+
+  // Then each goal, in the plan's order, up to one payday's worth of it.
+  for (const part of plan.lines.find((l) => l.key === "setAside")?.parts ?? []) {
+    const toGoal = Math.min(rest, part.wantedMinor);
+    add(part.fundId, toGoal);
+    rest -= toGoal;
   }
 
   const shortTerm = Math.floor((rest * profile.shortTermSharePct) / 100);

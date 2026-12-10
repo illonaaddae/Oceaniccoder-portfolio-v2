@@ -34,7 +34,13 @@ export interface Fund extends Stamped {
   archived: boolean;
   sort: number;
   items: FundItem[];
+  /** Goals only: 1 high, 2 normal (the default), 3 low. Higher is funded first and cut last. */
+  priority?: GoalPriority;
+  /** Goals only: yearly price rise, 0 to 30, that a dated target grows by. 0 or unset is off. */
+  inflationPct?: number;
 }
+
+export type GoalPriority = 1 | 2 | 3;
 
 export interface Txn extends Stamped {
   kind: "txn";

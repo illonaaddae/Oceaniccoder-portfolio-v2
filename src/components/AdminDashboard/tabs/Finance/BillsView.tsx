@@ -58,6 +58,13 @@ function stateText(row: BillRow): { text: string; tone: keyof typeof TONES } {
   const labels: Record<BillState, () => { text: string; tone: keyof typeof TONES }> = {
     paid: () => ({ text: "Paid", tone: "good" }),
     due: () => ({ text: `Due ${dayLabel(row.dueOn!)}`, tone: "warn" }),
+    soon: () => ({
+      text:
+        row.daysLeft === 0
+          ? "Due today"
+          : `${row.daysLeft === 1 ? "Due tomorrow" : `Due in ${row.daysLeft} days`} (${dayLabel(row.dueOn!)})`,
+      tone: "warn",
+    }),
     overdue: () => ({ text: `Overdue since ${dayLabel(row.dueOn!)}`, tone: "bad" }),
     within: () => ({
       text: `${cedis(row.paidMinor)} of ${cedis(row.bill.amountMinor)} used`,
@@ -437,6 +444,7 @@ export function BillsView({ state }: { state: FinanceState }) {
       paidMinor: 0,
       leftMinor: 0,
       dueOn: null,
+      daysLeft: null,
       state: "within",
     };
 
