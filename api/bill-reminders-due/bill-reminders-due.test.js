@@ -57,7 +57,7 @@ function setup({ docs = [], config = ON, at = "2026-12-09T08:00:00.000Z", sendRe
       .filter((d) => d.kind === "bill-reminder")
       .map((d) => d.id)
       .sort();
-  return { call, send, markers, setNow: (iso) => (now = new Date(iso)) };
+  return { call, send, repo, markers, setNow: (iso) => (now = new Date(iso)) };
 }
 
 describe("/api/bill-reminders-due", () => {
@@ -147,16 +147,62 @@ describe("/api/bill-reminders-due", () => {
     expect(await off.markers()).toEqual([]);
   });
 
-  it("fails loudly when the email doesn't send, and doesn't send it twice", async () => {
-    const { call, send, markers } = setup({
-      docs: [bill("Internet")],
-      sendResult: { ok: false, error: "Resend 500" },
-    });
+  it("fails loudly when the email doesn't send, and tries again later", async () => {
+    const { call, send, setNow } = setup({ docs: [bill("Internet")] });
+    send.mockResolvedValueOnce({ ok: false, error: "Resend 500" });
     const res = await call();
     expect(res.status).toBe(502);
     expect(res.body.error).toMatch(/reminder email didn't send/);
-    expect(await markers()).toEqual(["bill-reminder-internet-2026-12-soon"]);
+    // A retry straight away could overlap the failed run: it waits.
+    setNow("2026-12-09T08:05:00.000Z");
     expect((await call()).body).toEqual({ skipped: "none" });
+    // Later the same bill is claimed again and sent, once.
+    setNow("2026-12-10T08:00:00.000Z");
+    expect((await call()).body).toEqual({ sent: 1 });
+    expect((await call()).body).toEqual({ skipped: "none" });
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("names bills due early next month in the last days of this one", async () => {
+    const { call, send, setNow } = setup({
+      // December's is paid; January's falls due on the 2nd.
+      docs: [bill("Rent", { dueDay: 2 }), paid("Rent", "2026-12-02", 25000)],
+      at: "2026-12-30T08:00:00.000Z",
+    });
+    expect((await call()).body).toEqual({ sent: 1 });
+    expect(send.mock.calls[0][0].text).toMatch(/Rent.*due in 3 days \(2 Jan\)/);
+    // Still due soon on the 1st: not named again.
+    setNow("2027-01-01T08:00:00.000Z");
+    expect((await call()).body).toEqual({ skipped: "none" });
+  });
+
+  it("sends one email when two runs overlap", async () => {
+    const { call, send } = setup({ docs: [bill("Internet"), bill("Water", { dueDay: 5 })] });
+    const results = await Promise.all([call(), call()]);
     expect(send).toHaveBeenCalledTimes(1);
+    expect(results.map((r) => r.body).sort((a, b) => (a.sent ? -1 : b.sent ? 1 : 0))).toEqual([
+      { sent: 2 },
+      { skipped: "none" },
+    ]);
+  });
+
+  it("sends nothing when a marker can't be written", async () => {
+    const { repo, call, send } = setup({ docs: [bill("Internet")] });
+    repo.swap = vi.fn(async () => {
+      throw new Error("Cosmos 429");
+    });
+    expect((await call()).status).toBe(500);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps the subject on one short line, whatever a bill is called", async () => {
+    const { call, send } = setup({
+      docs: [bill("Water\nand\tsewage"), bill("x".repeat(60), { id: "long", dueDay: 11 })],
+    });
+    await call();
+    const subject = send.mock.calls[0][0].subject;
+    expect(subject).not.toMatch(/[\n\t]/);
+    expect(subject.startsWith("Bills: x")).toBe(true);
+    expect(subject.length).toBeLessThanOrEqual(120);
   });
 });

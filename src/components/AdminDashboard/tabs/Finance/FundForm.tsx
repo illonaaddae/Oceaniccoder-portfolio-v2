@@ -30,9 +30,9 @@ const PRIORITY_OPTIONS: { value: `${GoalPriority}`; label: string }[] = [
 
 // From docs/superpowers/specs/2026-12-09-finance-research.md. Update both together.
 const INFLATION_HINT =
-  "How fast its price rises each year. Prices in Ghana rose 5.4% in the year to November 2026 " +
-  "(housing and utilities 9.7%), says the Ghana Statistical Service. Use 5.4 if you're not sure; " +
-  "leave empty for none.";
+  "How much its price rises each year. Use 5.4 if you're not sure: prices in Ghana rose 5.4% " +
+  "in the year to November 2026 (housing and utilities 9.7%), says the Ghana Statistical " +
+  "Service. Leave empty for none.";
 
 /** "5.4" → 5.4; "" → 0; null when it isn't 0 to 30 with at most one decimal. */
 function parseInflation(input: string): number | null {
@@ -89,6 +89,8 @@ export function FundForm({
   const [inflation, setInflation] = useState(fund?.inflationPct ? String(fund.inflationPct) : "");
   const [items, setItems] = useState<ItemDraft[]>((fund?.items ?? []).map(toDraft));
   const [error, setError] = useState<string | null>(null);
+  // A refusal about the inflation field, shown and read with it.
+  const [inflationError, setInflationError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const formRef = useFocusFirstField<HTMLFormElement>();
@@ -131,8 +133,12 @@ export function FundForm({
         targetMinor === null ? "target" : "monthly",
       );
     const inflationPct = group === "goal" ? parseInflation(inflation) : 0;
-    if (inflationPct === null)
-      return refuse("Yearly inflation must be 0 to 30, like 5.4.", "inflation");
+    if (inflationPct === null) {
+      setError(null);
+      setInflationError("Yearly inflation must be 0 to 30, like 5.4 (use a dot).");
+      focusField(formRef.current, "inflation");
+      return;
+    }
     const parsedItems: FundItem[] = [];
     for (const it of items) {
       const budgetMinor = inputToMinor(it.budget);
@@ -189,7 +195,16 @@ export function FundForm({
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextField label="Name" value={name} onChange={setName} required maxLength={60} />
-        <Select label="Kind" value={group} options={GROUP_OPTIONS} onChange={setGroup} required />
+        <Select
+          label="Kind"
+          value={group}
+          options={GROUP_OPTIONS}
+          onChange={(g) => {
+            setGroup(g);
+            setInflationError(null);
+          }}
+          required
+        />
         <MoneyField
           label="Target (GH₵)"
           name="target"
@@ -223,7 +238,11 @@ export function FundForm({
               label="Yearly inflation (%)"
               name="inflation"
               value={inflation}
-              onChange={setInflation}
+              onChange={(v) => {
+                setInflation(v);
+                setInflationError(null);
+              }}
+              error={inflationError}
               inputMode="decimal"
               maxLength={4}
               placeholder="0"

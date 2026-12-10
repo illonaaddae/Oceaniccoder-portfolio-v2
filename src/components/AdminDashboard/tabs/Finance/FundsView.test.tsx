@@ -79,9 +79,57 @@ describe("FundsView goals", () => {
     await openFunds();
     const house = await card("House");
     expect(
-      within(house).getByText(/About GH₵\s?12,102\.00 by 6 Dec 2028 at 10% a year/),
+      within(house).getByText(
+        /With prices rising 10% a year, it will cost about GH₵\s?12,102\.00 by 6 Dec 2028/,
+      ),
     ).toBeInTheDocument();
+    expect(within(house).getByText("Target (today's prices)")).toBeInTheDocument();
     expect(within(house).getByText(/GH₵\s?12,102\.00 still to save/)).toBeInTheDocument();
+  });
+
+  it("isn't reached until the inflated target is saved", async () => {
+    list.mockResolvedValue({
+      ...ledger([
+        goal("House", { targetMinor: 1000000, targetDate: "2028-12-06", inflationPct: 10 }),
+      ]),
+      txns: [
+        {
+          scope: "me",
+          createdAt: "2026-11-01",
+          updatedAt: "2026-11-01",
+          id: "t1",
+          kind: "txn",
+          type: "opening",
+          date: "2026-11-01",
+          amountMinor: 1100000,
+          fundId: "house",
+          toFundId: "",
+          category: "",
+          note: "",
+        },
+      ],
+    });
+    await openFunds();
+    const house = await card("House");
+    expect(within(house).queryByText(/Target reached/)).not.toBeInTheDocument();
+    expect(within(house).getByText(/GH₵\s?1,102\.00 still to save/)).toBeInTheDocument();
+  });
+
+  it("shows no price rise for a goal without a date, or for other funds", async () => {
+    list.mockResolvedValue(
+      ledger([
+        goal("Car", { targetMinor: 1000000, inflationPct: 10 }),
+        goal("Savings", {
+          group: "wealth",
+          targetMinor: 1000000,
+          targetDate: "2028-12-06",
+          inflationPct: 10,
+        }),
+      ]),
+    );
+    await openFunds();
+    expect(within(await card("Car")).queryByText(/prices rising/)).not.toBeInTheDocument();
+    expect(within(await card("Savings")).queryByText(/prices rising/)).not.toBeInTheDocument();
   });
 
   it("marks high and low priority goals, and not normal ones", async () => {

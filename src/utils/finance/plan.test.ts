@@ -971,3 +971,65 @@ describe("client money into goals", () => {
     expect(byFund(suggestClientSplit(d, profile(), 500000, TODAY)).car).toBe(30000);
   });
 });
+
+describe("client money into goals: edges", () => {
+  const TODAY = "2026-12-06";
+  const byFund = (lines: ReturnType<typeof suggestClientSplit>) =>
+    Object.fromEntries(lines.map((l) => [l.fundId, l.amountMinor]));
+  const withGoals = (goals: Fund[], txns: Txn[] = []) =>
+    data({
+      funds: [...data().funds, ...goals],
+      txns: [txn("opening", "2026-10-01", 700000, { fundId: "emergency" }), ...txns],
+    });
+
+  it("still gives a goal its payday's worth when the salary had to cut it", () => {
+    const d = withGoals([fund("car", "goal", { monthlyMinor: 50000 })]);
+    // A salary of GH₵ 1,000 leaves nothing for setting aside.
+    const small = profile({ salaries: [{ from: "2026-12", amountMinor: 100000 }] });
+    expect(byFund(suggestClientSplit(d, small, 500000, TODAY)).car).toBe(50000);
+  });
+
+  it("gives nothing to goals that are reached, past their date, or archived", () => {
+    const d = withGoals(
+      [
+        fund("done", "goal", { targetMinor: 10000, monthlyMinor: 50000 }),
+        fund("past", "goal", { targetMinor: 50000, targetDate: "2026-11-30" }),
+        fund("gone", "goal", { monthlyMinor: 50000, archived: true }),
+      ],
+      [txn("opening", "2026-10-01", 10000, { fundId: "done" })],
+    );
+    const lines = suggestClientSplit(d, profile(), 500000, TODAY);
+    expect(lines.map((l) => l.fundId)).toEqual(["rent", "emergency", "short", "long"]);
+  });
+
+  it("asks of an inflating goal what its inflated target needs", () => {
+    const d = withGoals([
+      fund("phone", "goal", { targetMinor: 600000, targetDate: "2027-06-01", inflationPct: 10 }),
+    ]);
+    expect(byFund(suggestClientSplit(d, profile(), 500000, TODAY)).phone).toBe(104800);
+  });
+});
+
+describe("inflatedTarget on the server", () => {
+  it("matches the client for every rate and date", () => {
+    const today = "2026-12-06";
+    for (const inflationPct of [0, 0.1, 2.5, 5.4, 9.7, 14.4, 30])
+      for (const targetDate of ["", "2026-12-06", "2026-12-07", "2027-06-01", "2031-02-28"])
+        for (const targetMinor of [0, 1, 99999, 1000000, 123456789]) {
+          const f = fund("g", "goal", { targetMinor, targetDate, inflationPct });
+          expect(serverPlan.inflatedTarget(f, today), JSON.stringify(f)).toBe(
+            inflatedTarget(f, today),
+          );
+        }
+  });
+
+  it("doesn't round a cedi up for a float error", () => {
+    // 1,000.00 at 10% for one 365.25-day year is exactly 1,100.00.
+    const f = fund("g", "goal", {
+      targetMinor: 100000,
+      targetDate: "2027-12-06",
+      inflationPct: 10,
+    });
+    expect(inflatedTarget(f, "2026-12-06")).toBeLessThanOrEqual(110000);
+  });
+});

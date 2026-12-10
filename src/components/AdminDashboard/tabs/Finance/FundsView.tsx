@@ -342,14 +342,20 @@ function FundRow({ fund, state }: { fund: Fund; state: FinanceState }) {
 
       <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
         <Figure label="Saved" value={cedis(balance)} />
-        {fund.targetMinor > 0 && <Figure label="Target" value={cedis(fund.targetMinor)} />}
+        {fund.targetMinor > 0 && (
+          <Figure
+            label={target !== fund.targetMinor ? "Target (today's prices)" : "Target"}
+            value={cedis(fund.targetMinor)}
+          />
+        )}
         <Figure label="Each month" value={cedis(fund.monthlyMinor)} />
       </div>
       {target > 0 && (
         <div className="mt-3 space-y-1">
           {target !== fund.targetMinor && (
             <p className="text-sm" style={muted}>
-              About {cedis(target)} by {dayLabel(fund.targetDate)} at {fund.inflationPct}% a year.
+              With prices rising {fund.inflationPct}% a year, it will cost about {cedis(target)} by{" "}
+              {dayLabel(fund.targetDate)}. The plan saves toward that.
             </p>
           )}
           <ProgressBar value={progress(balance, target)} label={`${fund.name} progress`} />

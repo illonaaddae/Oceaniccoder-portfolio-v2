@@ -128,10 +128,11 @@ describe("BillsView", () => {
       }),
     );
     await openBills();
-    const items = await screen.findAllByRole("listitem");
-    expect(within(items[0]).getByText("Due today")).toBeInTheDocument();
-    expect(within(items[1]).getByText("Due tomorrow")).toBeInTheDocument();
-    expect(within(items[2]).getByText("Due in 3 days")).toBeInTheDocument();
+    await screen.findAllByRole("listitem");
+    const row = (name: string) => screen.getByText(name).closest("li") as HTMLElement;
+    expect(within(row("Internet")).getByText("Due today")).toBeInTheDocument();
+    expect(within(row("Water")).getByText("Due tomorrow (10 Dec)")).toBeInTheDocument();
+    expect(within(row("Gym")).getByText("Due in 3 days (12 Dec)")).toBeInTheDocument();
   });
 
   it("adds a prepaid bill without a due day", async () => {

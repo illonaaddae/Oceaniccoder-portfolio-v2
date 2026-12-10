@@ -62,9 +62,7 @@ function stateText(row: BillRow): { text: string; tone: keyof typeof TONES } {
       text:
         row.daysLeft === 0
           ? "Due today"
-          : row.daysLeft === 1
-            ? "Due tomorrow"
-            : `Due in ${row.daysLeft} days`,
+          : `${row.daysLeft === 1 ? "Due tomorrow" : `Due in ${row.daysLeft} days`} (${dayLabel(row.dueOn!)})`,
       tone: "warn",
     }),
     overdue: () => ({ text: `Overdue since ${dayLabel(row.dueOn!)}`, tone: "bad" }),

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Fund } from "@/types/finance";
+import type { Fund, FundInput } from "@/types/finance";
 import { FundForm } from "./FundForm";
 
 const goal: Fund = {
@@ -23,7 +23,7 @@ const goal: Fund = {
 };
 
 function renderForm(fund?: Fund) {
-  const onSave = vi.fn(async () => {});
+  const onSave = vi.fn(async (_input: FundInput) => {});
   render(<FundForm fund={fund} onSave={onSave} onCancel={() => {}} />);
   return { onSave };
 }
@@ -60,7 +60,46 @@ describe("FundForm goal priority and inflation", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save fund" }));
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(/0 to 30/);
-    expect(screen.getByLabelText(/Yearly inflation/)).toHaveFocus();
+    const field = screen.getByLabelText(/Yearly inflation/);
+    expect(field).toHaveFocus();
+    // The reason is read with the field, which is marked invalid.
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(/0 to 30.*use a dot/);
+    // Fixing it clears the message.
+    await userEvent.clear(field);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["30", 30],
+    ["0.1", 0.1],
+    ["", 0],
+  ])("saves inflation typed as %j", async (typed, saved) => {
+    const { onSave } = renderForm(goal);
+    if (typed) await userEvent.type(screen.getByLabelText(/Yearly inflation/), typed);
+    await userEvent.click(screen.getByRole("button", { name: "Save fund" }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ inflationPct: saved }));
+  });
+
+  it.each(["30.1", "5.45", "5,4", "abc", "-1"])("refuses inflation typed as %j", async (typed) => {
+    const { onSave } = renderForm(goal);
+    await userEvent.type(screen.getByLabelText(/Yearly inflation/), typed);
+    await userEvent.click(screen.getByRole("button", { name: "Save fund" }));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("starts a new goal at normal priority", async () => {
+    const { onSave } = renderForm();
+    await userEvent.type(screen.getByLabelText(/^Name/), "Car");
+    await userEvent.click(screen.getByRole("button", { name: "Save fund" }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ priority: 2, inflationPct: 0 }));
+  });
+
+  it("sends no priority or inflation for other funds", async () => {
+    const { onSave } = renderForm({ ...goal, group: "wealth" });
+    await userEvent.click(screen.getByRole("button", { name: "Save fund" }));
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty("priority");
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty("inflationPct");
   });
 
   it("asks only goals for a priority and inflation", () => {

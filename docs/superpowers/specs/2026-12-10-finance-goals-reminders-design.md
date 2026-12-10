@@ -104,3 +104,24 @@ since the payday brief's facts use it. `parseFund` validates both fields.
   parity of bills and plan.
 - Type-check, lint, format, build, full suite green; review lanes; screenshots at
   390 and 1280 in light and dark.
+
+## Decided in review
+
+- **A failed email is tried again.** A marker is claimed (on its etag) before
+  the send and stamped `sentAt` after it. A claim with no `sentAt` older than
+  10 minutes may be claimed again, so a Resend failure means the next daily run
+  resends it. Overlapping runs still send once. (Markers can't be deleted
+  without bumping the ledger version, which would make open forms stale.)
+- **Bills early next month.** In the last 3 days of a month the job also looks
+  at next month, so a bill due on the 1st to 3rd gets its "due soon" email in
+  time. Payments for it made in the old month count toward the old month (as
+  everywhere in Bills), so an early payment doesn't stop that email. The Bills
+  tab still shows only this month.
+- **Overdue is one email a month.** No daily nagging; the Bills tab keeps
+  showing it overdue.
+- **Goal fields stay on goals.** The server keeps `priority` and `inflationPct`
+  only on goal funds; any other fund, or a goal saved without them, gets
+  normal priority and no inflation.
+- The email subject is one line, at most 120 characters; the body lists every bill.
+- The Funds card labels the target "Target (today's prices)" when inflation
+  applies, and says what it will cost by the date.

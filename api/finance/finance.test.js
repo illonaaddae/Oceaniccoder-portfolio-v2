@@ -2205,3 +2205,47 @@ describe("goal priority and inflation", () => {
     }
   });
 });
+
+describe("goal fields: edges", () => {
+  it("accepts the edges of what the form offers", async () => {
+    const { call } = setup();
+    for (const [fields, want] of [
+      [{ inflationPct: 0 }, { inflationPct: 0 }],
+      [{ inflationPct: 30 }, { inflationPct: 30 }],
+      [{ inflationPct: 0.1 }, { inflationPct: 0.1 }],
+      [
+        { inflationPct: null, priority: 3 },
+        { inflationPct: 0, priority: 3 },
+      ],
+    ]) {
+      const res = await call({ action: "saveFund", name: "Car", group: "goal", ...fields });
+      expect(res.status, JSON.stringify(fields)).toBe(200);
+      expect(res.body.fund).toMatchObject(want);
+    }
+    for (const priority of [null, 2.5, Infinity]) {
+      const res = await call({ action: "saveFund", name: "Car", group: "goal", priority });
+      expect(res.status, String(priority)).toBe(400);
+    }
+  });
+
+  it("keeps priority and inflation to goals", async () => {
+    const { call } = setup();
+    const wealth = await makeFund(call, { group: "wealth", priority: 1, inflationPct: 5 });
+    expect(wealth).toMatchObject({ priority: 2, inflationPct: 0 });
+  });
+
+  it("keeps bill reminder records out of the ledger the app loads", async () => {
+    const reminder = {
+      id: "bill-reminder-internet-2026-11-soon",
+      scope: "me",
+      kind: "bill-reminder",
+      createdAt: NOW.toISOString(),
+      updatedAt: NOW.toISOString(),
+      sentAt: NOW.toISOString(),
+    };
+    const { call } = setup({ docs: [reminder] });
+    const res = await call({ action: "list" });
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).not.toContain("bill-reminder");
+  });
+});
