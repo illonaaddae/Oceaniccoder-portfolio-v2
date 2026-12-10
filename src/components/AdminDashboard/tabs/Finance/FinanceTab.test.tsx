@@ -594,6 +594,7 @@ describe("FinanceTab", () => {
       "Bills",
       "Brief",
       "Overview",
+      "Progress",
       "Funds",
       "Budget",
       "Spending",

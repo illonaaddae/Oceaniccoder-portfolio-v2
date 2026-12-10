@@ -7,6 +7,7 @@ import { FilterPills } from "@/components/ui/FilterPills";
 import { ErrorBanner, RefreshControl } from "../shared/controls";
 import { useFinance } from "./useFinance";
 import { OverviewView } from "./OverviewView";
+import { ProgressView } from "./ProgressView";
 import { PlanView } from "./PlanView";
 import { BriefView } from "./BriefView";
 import { BillsView } from "./BillsView";
@@ -22,6 +23,7 @@ const VIEWS = [
   { key: "bills", label: "Bills" },
   { key: "brief", label: "Brief" },
   { key: "overview", label: "Overview" },
+  { key: "progress", label: "Progress" },
   { key: "funds", label: "Funds" },
   { key: "budget", label: "Budget" },
   { key: "spending", label: "Spending" },
@@ -94,6 +96,7 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
             {view === "bills" && <BillsView state={state} />}
             {view === "brief" && <BriefView state={state} />}
             {view === "overview" && <OverviewView state={state} />}
+            {view === "progress" && <ProgressView state={state} />}
             {view === "funds" && <FundsView state={state} />}
             {view === "budget" && <BudgetView state={state} />}
             {view === "spending" && <SpendingView state={state} />}
