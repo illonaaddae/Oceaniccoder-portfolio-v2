@@ -164,25 +164,6 @@ describe("ProgressView", () => {
     expect(charts).toHaveLength(2);
     charts.forEach((c) => expect(c).toHaveAttribute("aria-hidden", "true"));
   });
-});
-
-describe("ProgressView rate table", () => {
-  beforeAll(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-  });
-  afterAll(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
 
   it("puts the rate right after the month, so a phone shows it without scrolling", async () => {
     list.mockResolvedValue(data([txn("opening", "2026-12-01", 100, "wealth")]));
@@ -192,5 +173,47 @@ describe("ProgressView rate table", () => {
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
     expect(heads).toEqual(["Month", "Rate", "Income", "To wealth"]);
+  });
+
+  it("says when every record is dated after this month, rather than that none exist", async () => {
+    list.mockResolvedValue(data([txn("opening", "2027-02-01", 10_000, "wealth")]));
+    await openProgress();
+    expect(await screen.findByText(/Your records start in Feb 2027/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing to show yet/)).not.toBeInTheDocument();
+  });
+
+  it("shows a fall in savings with a minus sign and a negative rate", async () => {
+    list.mockResolvedValue(
+      data([
+        txn("opening", "2026-11-01", 100_000, "wealth"),
+        txn("income", "2026-12-01", 100_000),
+        txn("withdrawal", "2026-12-02", 10_000, "wealth"),
+      ]),
+    );
+    await openProgress();
+    const change = (await screen.findByText("Change since Nov 2026")).parentElement as HTMLElement;
+    expect(change).toHaveTextContent(/-\s?GH₵\s?100\.00|GH₵\s?-100\.00/);
+    expect(change).not.toHaveTextContent("+");
+    const rates = screen.getByRole("table", { name: "Savings rate by month" });
+    expect(within(rates).getAllByRole("row")[2]).toHaveTextContent("-10%");
+  });
+
+  it("notes when only one month is recorded", async () => {
+    list.mockResolvedValue(data([txn("opening", "2026-12-01", 100, "wealth")]));
+    await openProgress();
+    expect(await screen.findByText("Only one month recorded so far")).toBeInTheDocument();
+  });
+
+  it("names each table toggle and makes it a 44px target", async () => {
+    list.mockResolvedValue(data([txn("opening", "2026-12-01", 100, "wealth")]));
+    await openProgress();
+    const toggles = [
+      await screen.findByText("Show total saved as a table"),
+      screen.getByText("Show savings rate as a table"),
+    ];
+    for (const t of toggles) {
+      expect(t.tagName).toBe("SUMMARY");
+      expect(t.className).toMatch(/\bmin-h-11\b/);
+    }
   });
 });

@@ -76,7 +76,6 @@ const tooltipProps = (kind: "saved" | "rate") => ({
     active ? <HoverCard row={payload?.[0]?.payload} kind={kind} /> : null,
 });
 
-// nowrap: on a phone the table scrolls inside its box rather than breaking amounts.
 /** A rate bar, rounded at its end away from zero (recharts rounds the top either way). */
 function RateBar(props: unknown) {
   const { x, y, width, height, fill, payload } = (props ?? {}) as Record<string, unknown>;
@@ -92,6 +91,7 @@ function RateBar(props: unknown) {
   return <path d={rateBarPath(x, y, width, height, rate)} fill={String(fill)} />;
 }
 
+// nowrap: on a phone the table scrolls inside its box rather than breaking amounts.
 const cell = "whitespace-nowrap py-2 pr-3";
 const headCell = "py-2 pr-3 text-left text-xs font-semibold uppercase";
 
@@ -102,15 +102,22 @@ export function ProgressView({ state }: { state: FinanceState }) {
     [txns, funds],
   );
 
-  if (series.length === 0)
+  if (series.length === 0) {
+    // Records can be dated ahead (a planned opening balance); say so rather than "nothing".
+    const firstMonth = txns.reduce<string | null>(
+      (min, t) => (min === null || t.date < min ? t.date : min),
+      null,
+    );
     return (
       <Card title="Progress">
         <p className="text-sm" style={muted}>
-          Nothing to show yet. Record a fund's opening balance or a transaction and your progress
-          appears here month by month.
+          {firstMonth
+            ? `Your records start in ${monthLabel(firstMonth.slice(0, 7))}, so progress appears from then.`
+            : "Nothing to show yet. Record a fund's opening balance or a transaction and your progress appears here month by month."}
         </p>
       </Card>
     );
+  }
 
   const totals = progressTotals(series);
   const rows: ChartRow[] = series.map((p) => ({
@@ -183,7 +190,7 @@ export function ProgressView({ state }: { state: FinanceState }) {
             </LineChart>
           </ResponsiveContainer>
         </div>
-        <TableDisclosure>
+        <TableDisclosure summary="Show total saved as a table">
           <table className="w-full text-sm">
             <caption className="sr-only">Total saved by month</caption>
             <thead style={muted}>
@@ -245,7 +252,7 @@ export function ProgressView({ state }: { state: FinanceState }) {
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <TableDisclosure>
+        <TableDisclosure summary="Show savings rate as a table">
           <table className="w-full text-sm">
             <caption className="sr-only">Savings rate by month</caption>
             <thead style={muted}>

@@ -51,9 +51,10 @@ export function TableDisclosure({
   children: React.ReactNode;
 }) {
   return (
-    <details className="mt-3">
+    <details className="mt-1">
+      {/* Padding, not flex, so the marker stays: 16px of text + 28px = a 44px target. */}
       <summary
-        className="cursor-pointer text-xs font-semibold"
+        className="min-h-11 cursor-pointer py-3.5 text-xs font-semibold"
         style={{ color: "var(--accent-teal)" }}
       >
         {summary}

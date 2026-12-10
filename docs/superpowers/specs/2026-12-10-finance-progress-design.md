@@ -29,9 +29,11 @@ Overview shows one month at a time, so the trend is invisible.
 - Chart 1, **Total saved**: one line, the total of all fund balances at the end
   of each month, for the last 12 months (fewer if records start later).
 - Chart 2, **Savings rate**: one bar per month.
-- Each chart has a hover/focus tooltip and a "Show the data as a table"
-  disclosure (the Analytics `TableDisclosure`).
-- An empty state when there are no transactions yet.
+- Each chart has a hover tooltip and its own "Show … as a table" disclosure
+  (the Analytics `TableDisclosure`); the tables serve keyboard and screen
+  reader users, since the drawn charts are hidden from them.
+- An empty state when there are no transactions yet, and a different line
+  when every record is dated after this month.
 
 ## Non-goals
 

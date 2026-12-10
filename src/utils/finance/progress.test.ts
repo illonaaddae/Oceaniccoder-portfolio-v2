@@ -195,3 +195,39 @@ describe("rateBarPath", () => {
     expect(rateBarPath(0, 10, 20, 2, 1)).toBe("M0 12 V12 Q0 10 2 10 H18 Q20 10 20 12 V12 Z");
   });
 });
+
+describe("progress edge cases", () => {
+  it("returns nothing when every record is dated after the end month", () => {
+    const txns = [txn("opening", "2027-02-01", 10_000, { fundId: "w" })];
+    expect(progressSeries(txns, funds, "2026-12", 12)).toEqual([]);
+  });
+
+  it("leaves a month without income out of the average, even if it saved", () => {
+    const series = [
+      { month: "2026-11", savedMinor: 0, incomeMinor: 0, savedToWealthMinor: 50_000, rate: null },
+      {
+        month: "2026-12",
+        savedMinor: 0,
+        incomeMinor: 100_000,
+        savedToWealthMinor: 10_000,
+        rate: 0.1,
+      },
+    ];
+    expect(progressTotals(series).averageRate).toBe(0.1);
+  });
+
+  it("counts a withdrawal from wealth as a negative rate", () => {
+    const txns = [
+      txn("opening", "2026-11-01", 100_000, { fundId: "w" }),
+      txn("income", "2026-12-01", 100_000),
+      txn("withdrawal", "2026-12-02", 10_000, { fundId: "w" }),
+    ];
+    const [, dec] = progressSeries(txns, funds, "2026-12", 12);
+    expect(dec.rate).toBe(-0.1);
+    expect(progressTotals([dec]).averageRate).toBe(-0.1);
+  });
+
+  it("treats a zero rate as a bar above zero", () => {
+    expect(rateBarPath(0, 10, 20, 0, 0)).toBe(rateBarPath(0, 10, 20, 0, 1));
+  });
+});
