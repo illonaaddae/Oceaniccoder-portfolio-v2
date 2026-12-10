@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { Fund, FundGroup, FundInput, FundItem, GoalPriority } from "@/types/finance";
+import { templateItems, type GoalTemplate } from "@/utils/finance/goalTemplates";
 import {
   Button,
   FormError,
@@ -68,26 +69,34 @@ function toDraft(item: FundItem): ItemDraft {
 /** Create or edit a fund. Amounts are typed in cedis and sent as pesewas. */
 export function FundForm({
   fund,
+  template,
   onSave,
   onCancel,
 }: {
   fund?: Fund;
+  /** A new goal's starting values; ignored when editing. Remount to switch. */
+  template?: GoalTemplate;
   onSave: (input: FundInput) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(fund?.name ?? "");
+  const start = fund ? undefined : template;
+  const [name, setName] = useState(fund?.name ?? start?.name ?? "");
   const [group, setGroup] = useState<FundGroup>(fund?.group ?? "goal");
   const [target, setTarget] = useState(minorToInput(fund?.targetMinor ?? 0));
   const [targetDate, setTargetDate] = useState(fund?.targetDate ?? "");
   const [monthly, setMonthly] = useState(minorToInput(fund?.monthlyMinor ?? 0));
   const [institution, setInstitution] = useState(fund?.institution ?? "");
-  const [notes, setNotes] = useState(fund?.notes ?? "");
+  const [notes, setNotes] = useState(fund?.notes ?? start?.notes ?? "");
   const [sort, setSort] = useState(String(fund?.sort ?? 0));
   const [priority, setPriority] = useState<`${GoalPriority}`>(
     String(fund?.priority ?? 2) as `${GoalPriority}`,
   );
-  const [inflation, setInflation] = useState(fund?.inflationPct ? String(fund.inflationPct) : "");
-  const [items, setItems] = useState<ItemDraft[]>((fund?.items ?? []).map(toDraft));
+  const [inflation, setInflation] = useState(
+    fund?.inflationPct ? String(fund.inflationPct) : start ? String(start.inflationPct) : "",
+  );
+  const [items, setItems] = useState<ItemDraft[]>(() =>
+    (fund?.items ?? (start ? templateItems(start.items) : [])).map(toDraft),
+  );
   const [error, setError] = useState<string | null>(null);
   // A refusal about the inflation field, shown and read with it.
   const [inflationError, setInflationError] = useState<string | null>(null);

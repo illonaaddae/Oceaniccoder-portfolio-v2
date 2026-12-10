@@ -21,6 +21,7 @@ import { inflatedTarget } from "@/utils/finance/plan";
 import { useConfirm } from "../../ConfirmContext";
 import type { FinanceState } from "./useFinance";
 import { FundForm, GROUP_OPTIONS } from "./FundForm";
+import { GOAL_TEMPLATES } from "@/utils/finance/goalTemplates";
 import {
   Button,
   Card,
@@ -594,11 +595,13 @@ function WealthProjection({ state }: { state: FinanceState }) {
 
 export function FundsView({ state }: { state: FinanceState }) {
   const [adding, setAdding] = useState(false);
+  const [templateKey, setTemplateKey] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const newFundRef = useRef<HTMLButtonElement>(null);
   const focusLater = useFocusAfterRender();
   const closeNewFund = () => {
     setAdding(false);
+    setTemplateKey("");
     focusLater(() => newFundRef.current);
   };
   const archived = state.data.funds.filter((f) => f.archived);
@@ -620,7 +623,29 @@ export function FundsView({ state }: { state: FinanceState }) {
       </div>
       {adding && (
         <Card title="New fund">
+          <div
+            role="group"
+            aria-label="Start from"
+            className="mb-4 flex flex-wrap items-center gap-2"
+          >
+            <span className="text-sm" style={muted} aria-hidden="true">
+              Start from
+            </span>
+            {[{ key: "", label: "Blank" }, ...GOAL_TEMPLATES].map((t) => (
+              <Button
+                key={t.key || "blank"}
+                pressed={templateKey === t.key}
+                variant={templateKey === t.key ? "primary" : "secondary"}
+                onClick={() => setTemplateKey(t.key)}
+              >
+                {t.label}
+              </Button>
+            ))}
+          </div>
           <FundForm
+            // A new key remounts the form with the chosen starting values.
+            key={templateKey || "blank"}
+            template={GOAL_TEMPLATES.find((t) => t.key === templateKey)}
             onCancel={closeNewFund}
             onSave={async (input) => {
               await state.mutate((version) => financeApi.saveFund(input, version));
