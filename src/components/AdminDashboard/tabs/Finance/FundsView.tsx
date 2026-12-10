@@ -17,12 +17,14 @@ import {
   progress,
   projectedMonth,
 } from "@/utils/finance/projection";
+import { inflatedTarget } from "@/utils/finance/plan";
 import { useConfirm } from "../../ConfirmContext";
 import type { FinanceState } from "./useFinance";
 import { FundForm, GROUP_OPTIONS } from "./FundForm";
 import {
   Button,
   Card,
+  dayLabel,
   FormError,
   MoneyField,
   ProgressBar,
@@ -177,6 +179,12 @@ function firstPlannedMonth(budgets: Budget[], fundId: string): string {
   );
 }
 
+const PRIORITY_BADGE: Record<number, string | null> = {
+  1: "High priority",
+  2: null,
+  3: "Low priority",
+};
+
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div>
@@ -219,9 +227,12 @@ function FundRow({ fund, state }: { fund: Fund; state: FinanceState }) {
   const confirm = useConfirm();
   const month = currentMonth();
   const balance = state.balances.get(fund.id) ?? 0;
+  // A goal with inflation saves toward what its target will cost by its date.
+  const target = fund.group === "goal" ? inflatedTarget(fund, today()) : fund.targetMinor;
   const saved = contributedInto(state.data.txns, new Set([fund.id]), month);
-  const reach = projectedMonth(balance, fund.monthlyMinor, fund.targetMinor, month, saved);
-  const needed = neededPerMonth(balance, fund.targetMinor, fund.targetDate, month, saved);
+  const reach = projectedMonth(balance, fund.monthlyMinor, target, month, saved);
+  const needed = neededPerMonth(balance, target, fund.targetDate, month, saved);
+  const priority = fund.group === "goal" ? PRIORITY_BADGE[fund.priority ?? 2] : null;
   const history = state.data.txns
     .filter((t) => t.fundId === fund.id || t.toFundId === fund.id)
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
@@ -309,6 +320,14 @@ function FundRow({ fund, state }: { fund: Fund; state: FinanceState }) {
             Starts {monthLabel(starts)}
           </span>
         )}
+        {priority && (
+          <span
+            className="rounded-full px-2 py-0.5 text-xs font-semibold"
+            style={{ background: "var(--accent-teal-subtle)", color: "var(--text-primary)" }}
+          >
+            {priority}
+          </span>
+        )}
         {fund.archived && (
           <span className="text-xs" style={muted}>
             Archived
@@ -326,21 +345,23 @@ function FundRow({ fund, state }: { fund: Fund; state: FinanceState }) {
         {fund.targetMinor > 0 && <Figure label="Target" value={cedis(fund.targetMinor)} />}
         <Figure label="Each month" value={cedis(fund.monthlyMinor)} />
       </div>
-      {fund.targetMinor > 0 && (
+      {target > 0 && (
         <div className="mt-3 space-y-1">
-          <ProgressBar
-            value={progress(balance, fund.targetMinor)}
-            label={`${fund.name} progress`}
-          />
+          {target !== fund.targetMinor && (
+            <p className="text-sm" style={muted}>
+              About {cedis(target)} by {dayLabel(fund.targetDate)} at {fund.inflationPct}% a year.
+            </p>
+          )}
+          <ProgressBar value={progress(balance, target)} label={`${fund.name} progress`} />
           <p className="text-sm" style={muted}>
-            {balance >= fund.targetMinor
+            {balance >= target
               ? "Target reached"
-              : `${cedis(fund.targetMinor - balance)} still to save. ${
+              : `${cedis(target - balance)} still to save. ${
                   reach
                     ? `At this pace: ${monthLabel(reach)}.`
                     : "Set a monthly amount to see when."
                 }`}
-            {fund.targetDate && needed !== null && balance < fund.targetMinor && (
+            {fund.targetDate && needed !== null && balance < target && (
               <>
                 {" "}
                 To make {fund.targetDate}: {cedis(needed)} a month.

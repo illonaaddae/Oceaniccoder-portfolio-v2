@@ -128,6 +128,23 @@ function parseItem(raw, index) {
 }
 
 /** The editable fields of a fund. */
+const GOAL_PRIORITIES = [1, 2, 3];
+const MAX_INFLATION_PCT = 30;
+
+/** A goal's yearly inflation: 0 to 30 with at most one decimal; absent is 0 (off). */
+function inflationPct(value) {
+  if (value === undefined || value === null) return 0;
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value < 0 ||
+    value > MAX_INFLATION_PCT ||
+    Math.round(value * 10) / 10 !== value
+  )
+    throw invalid(`Inflation must be 0 to ${MAX_INFLATION_PCT}%, with at most one decimal.`);
+  return value;
+}
+
 function parseFund(input) {
   const items = list(input.items, "Items", 30).map(parseItem);
   return {
@@ -141,6 +158,8 @@ function parseFund(input) {
     archived: input.archived === true,
     sort: Number.isInteger(input.sort) && Math.abs(input.sort) <= 10_000 ? input.sort : 0,
     items,
+    priority: input.priority === undefined ? 2 : oneOf(input.priority, GOAL_PRIORITIES, "Priority"),
+    inflationPct: inflationPct(input.inflationPct),
   };
 }
 

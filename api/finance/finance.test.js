@@ -2173,3 +2173,35 @@ describe("bills and utilities", () => {
     expect((await call({ action: "deleteBill", id: bill.id })).status).toBe(404);
   });
 });
+
+describe("goal priority and inflation", () => {
+  it("saves a goal's priority and yearly inflation, defaulting to normal and none", async () => {
+    const { call } = setup();
+    const plain = await makeFund(call, { group: "goal" });
+    expect(plain).toMatchObject({ priority: 2, inflationPct: 0 });
+    const house = await makeFund(call, {
+      name: "House",
+      group: "goal",
+      priority: 1,
+      inflationPct: 5.4,
+    });
+    expect(house).toMatchObject({ priority: 1, inflationPct: 5.4 });
+  });
+
+  it("refuses a priority or inflation outside what the form offers", async () => {
+    const { call } = setup();
+    for (const fields of [
+      { priority: 0 },
+      { priority: 4 },
+      { priority: "1" },
+      { inflationPct: -1 },
+      { inflationPct: 30.1 },
+      { inflationPct: 5.45 },
+      { inflationPct: "5" },
+      { inflationPct: Number.NaN },
+    ]) {
+      const res = await call({ action: "saveFund", name: "Car", group: "goal", ...fields });
+      expect(res.status, JSON.stringify(fields)).toBe(400);
+    }
+  });
+});

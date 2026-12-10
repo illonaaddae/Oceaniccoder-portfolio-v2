@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { Fund, FundGroup, FundInput, FundItem } from "@/types/finance";
+import type { Fund, FundGroup, FundInput, FundItem, GoalPriority } from "@/types/finance";
 import {
   Button,
   FormError,
@@ -21,6 +21,27 @@ export const GROUP_OPTIONS: { value: FundGroup; label: string }[] = [
   { value: "rent", label: "Rent" },
   { value: "goal", label: "Purchase goal" },
 ];
+
+const PRIORITY_OPTIONS: { value: `${GoalPriority}`; label: string }[] = [
+  { value: "1", label: "High: fund first, cut last" },
+  { value: "2", label: "Normal" },
+  { value: "3", label: "Low: fund last, cut first" },
+];
+
+// From docs/superpowers/specs/2026-12-09-finance-research.md. Update both together.
+const INFLATION_HINT =
+  "How fast its price rises each year. Prices in Ghana rose 5.4% in the year to November 2026 " +
+  "(housing and utilities 9.7%), says the Ghana Statistical Service. Use 5.4 if you're not sure; " +
+  "leave empty for none.";
+
+/** "5.4" → 5.4; "" → 0; null when it isn't 0 to 30 with at most one decimal. */
+function parseInflation(input: string): number | null {
+  const raw = input.trim();
+  if (!raw) return 0;
+  if (!/^\d{1,2}(\.\d)?$/.test(raw)) return null;
+  const value = Number(raw);
+  return value <= 30 ? value : null;
+}
 
 interface ItemDraft {
   id: string;
@@ -62,6 +83,10 @@ export function FundForm({
   const [institution, setInstitution] = useState(fund?.institution ?? "");
   const [notes, setNotes] = useState(fund?.notes ?? "");
   const [sort, setSort] = useState(String(fund?.sort ?? 0));
+  const [priority, setPriority] = useState<`${GoalPriority}`>(
+    String(fund?.priority ?? 2) as `${GoalPriority}`,
+  );
+  const [inflation, setInflation] = useState(fund?.inflationPct ? String(fund.inflationPct) : "");
   const [items, setItems] = useState<ItemDraft[]>((fund?.items ?? []).map(toDraft));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -105,6 +130,9 @@ export function FundForm({
         "Amounts must be numbers like 2500 or 2,500.50.",
         targetMinor === null ? "target" : "monthly",
       );
+    const inflationPct = group === "goal" ? parseInflation(inflation) : 0;
+    if (inflationPct === null)
+      return refuse("Yearly inflation must be 0 to 30, like 5.4.", "inflation");
     const parsedItems: FundItem[] = [];
     for (const it of items) {
       const budgetMinor = inputToMinor(it.budget);
@@ -144,6 +172,7 @@ export function FundForm({
         archived: fund?.archived ?? false,
         sort: Number.parseInt(sort, 10) || 0,
         items: parsedItems,
+        ...(group === "goal" && { priority: Number(priority) as GoalPriority, inflationPct }),
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save the fund.");
@@ -182,6 +211,26 @@ export function FundForm({
           maxLength={60}
           placeholder="Bank, app or account"
         />
+        {group === "goal" && (
+          <>
+            <Select
+              label="Priority"
+              value={priority}
+              options={PRIORITY_OPTIONS}
+              onChange={setPriority}
+            />
+            <TextField
+              label="Yearly inflation (%)"
+              name="inflation"
+              value={inflation}
+              onChange={setInflation}
+              inputMode="decimal"
+              maxLength={4}
+              placeholder="0"
+              hint={INFLATION_HINT}
+            />
+          </>
+        )}
         <TextField label="Order on the page" value={sort} onChange={setSort} maxLength={4} />
         <TextField label="Notes" value={notes} onChange={setNotes} maxLength={500} />
       </div>

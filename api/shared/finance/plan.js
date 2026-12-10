@@ -109,14 +109,25 @@ const ceilCedi = (minor) => Math.ceil(minor / 100) * 100;
 const sumOf = (items) => items.reduce((a, e) => a + e.amountMinor, 0);
 const billsTotal = (bills) => sumOf(activeBills(bills));
 
+const daysBetween = (from, to) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
+
+function inflatedTarget(fund, today) {
+  const pct = fund.inflationPct ?? 0;
+  if (pct <= 0 || !fund.targetDate || fund.targetDate <= today) return fund.targetMinor;
+  const years = daysBetween(today, fund.targetDate) / 365.25;
+  return ceilCedi(fund.targetMinor * Math.pow(1 + pct / 100, years));
+}
+
 function setAsideParts(funds, balances, profile, today) {
   const wanted = (f) => {
-    const need = Math.max(0, f.targetMinor - (balances.get(f.id) ?? 0));
+    const saved = balances.get(f.id) ?? 0;
     if (f.targetMinor > 0 && f.targetDate) {
+      const need = Math.max(0, inflatedTarget(f, today) - saved);
       if (f.targetDate < today || need === 0) return 0;
       const paydays = paydaysBetween(profile, today, f.targetDate);
       return paydays > 0 ? ceilCedi(need / paydays) : 0;
     }
+    const need = Math.max(0, f.targetMinor - saved);
     return f.targetMinor > 0 ? Math.min(f.monthlyMinor, need) : f.monthlyMinor;
   };
   const dated = (f) => (f.targetMinor > 0 && f.targetDate ? f.targetDate : "9999-99-99");
@@ -131,7 +142,10 @@ function setAsideParts(funds, balances, profile, today) {
       )
       .sort(
         (a, b) =>
-          dated(a).localeCompare(dated(b)) || a.sort - b.sort || a.name.localeCompare(b.name),
+          (a.priority ?? 2) - (b.priority ?? 2) ||
+          dated(a).localeCompare(dated(b)) ||
+          a.sort - b.sort ||
+          a.name.localeCompare(b.name),
       )
       .map((f) => ({ fundId: f.id, label: f.name, amountMinor: wanted(f), wantedMinor: wanted(f) }))
       .filter((p) => p.amountMinor > 0)
@@ -314,4 +328,12 @@ function paydayPlan(data, profile, month, today) {
   };
 }
 
-module.exports = { paydayPlan, rentStatus, paydayOn, nextPaydayMonth, fundBalances, monthOf };
+module.exports = {
+  paydayPlan,
+  rentStatus,
+  inflatedTarget,
+  paydayOn,
+  nextPaydayMonth,
+  fundBalances,
+  monthOf,
+};
