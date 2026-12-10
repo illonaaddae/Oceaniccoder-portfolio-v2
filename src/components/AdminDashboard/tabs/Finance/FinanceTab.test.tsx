@@ -499,8 +499,22 @@ describe("FinanceTab", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
     const rowList = screen.getByRole("list", { name: /^Transactions in / });
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    // Safari drops the implicit role once list-style is none.
+    expect(rowList).toHaveAttribute("role", "list");
     const rows = within(rowList).getAllByRole("listitem");
     expect(rows).toHaveLength(data.txns.length);
+    // DOM order is the phone's reading order: what, amount, date, Delete.
+    const cells = [...rows[0].children];
+    expect(cells[0]).toHaveAttribute("data-row-name");
+    expect(cells[1]).toHaveAttribute("data-amount");
+    expect(cells[3]).toContainElement(within(rows[0]).getByRole("button", { name: /^Delete / }));
+    // From sm up the grid puts the date first, on one line.
+    expect(cells.map((c) => c.className.match(/sm:col-start-\d/)?.[0])).toEqual([
+      "sm:col-start-2",
+      "sm:col-start-3",
+      "sm:col-start-1",
+      "sm:col-start-4",
+    ]);
     const at = new Date(`${month}-01T00:00:00Z`);
     const opts = { day: "numeric", month: "short", timeZone: "UTC" } as const;
     const day = at.toLocaleDateString("en-GB", opts);

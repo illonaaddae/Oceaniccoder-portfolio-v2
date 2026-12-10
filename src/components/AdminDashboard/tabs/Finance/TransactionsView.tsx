@@ -364,8 +364,6 @@ export function TransactionsView({ state }: { state: FinanceState }) {
           </p>
         ) : (
           // A list rather than a table, so a phone shows every row's amount and
-          // Delete button without scrolling sideways.
-          // A list rather than a table, so a phone shows every row's amount and
           // Delete button without scrolling sideways. The DOM order (what,
           // amount, date, Delete) is the phone's reading order; from sm up the
           // grid places the date first, in its own column.
