@@ -434,10 +434,10 @@ describe("PaymentPage inside the site layout", () => {
     expect(screen.queryByText("Site footer")).toBeNull();
     expect(screen.queryByRole("button", { name: "Support" })).toBeNull();
     expect(screen.getAllByRole("main")).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: /^Switch to (dark|light) mode$/ })).toHaveLength(
+    expect(screen.getAllByRole("button", { name: /^Switch to (dark|light) theme$/ })).toHaveLength(
       1,
     );
-    expect(screen.getByRole("link", { name: "Go to homepage" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /go to homepage/i })).toBeInTheDocument();
   };
 
   it("shows no site chrome on the opened invoice, and one h1", async () => {

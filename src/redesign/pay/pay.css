@@ -127,11 +127,12 @@
   padding: 12px 0;
   border-bottom: 1px dashed var(--line);
 }
-.rd.code.pay dt {
+/* Only the new design's lists; old client pages inside QuoteShell keep theirs. */
+.rd.code.pay :where(.pay-bill, .pay-panel, .qt-doc) dt {
   color: var(--text-2);
   font-size: 15px;
 }
-.rd.code.pay dd {
+.rd.code.pay :where(.pay-bill, .pay-panel, .qt-doc) dd {
   margin: 0;
   color: var(--text);
   font-size: 15px;

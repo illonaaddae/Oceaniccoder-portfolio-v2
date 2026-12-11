@@ -1,0 +1,68 @@
+/* Live client pages (/q/*, /pay/*, /receipt/*, /plan/*) inside QuoteShell.
+   Pages still written with the old colour variables read the new tokens
+   through this map until each one is rebuilt. The new look has no green,
+   amber or red: paid and success use the accent, waiting uses the surface,
+   and errors use the text colour next to an alert role, as on the public
+   forms. */
+.rd.code.pay.qt-shell {
+  --bg-primary: var(--bg);
+  --bg-secondary: var(--surface);
+  --bg-tertiary: var(--sunken);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-2);
+  --border-subtle: var(--line);
+  --accent-teal: var(--accent);
+  --accent-teal-subtle: var(--accent-tint);
+  --quote-cta: var(--btn);
+  --status-success-bg: var(--accent-tint);
+  --status-success-text: var(--accent);
+  --status-pending-bg: var(--surface);
+  --status-pending-text: var(--text);
+  --status-failed-text: var(--text);
+  --pill-bg: var(--surface);
+  --pill-border: var(--line);
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+/* Old buttons put white text on --quote-cta; in dark --btn is pale, so
+   they get the dark teal surface instead until rebuilt. */
+.rd.code.pay.qt-shell[data-mode="dark"] {
+  --quote-cta: var(--accent-tint);
+}
+
+.rd.code.pay.qt-shell .qt-shell-main > * + * {
+  margin-top: 24px;
+}
+.rd.code.pay.qt-shell .qt-shell-main[data-width="narrow"] {
+  max-width: calc(640px + 2 * var(--gutter));
+}
+.rd.code.pay.qt-shell .qt-shell-main[data-width="wide"] {
+  max-width: calc(1080px + 2 * var(--gutter));
+}
+
+@media print {
+  .rd.code.pay.qt-shell {
+    min-height: 0;
+    background: none;
+  }
+  .rd.code.pay.qt-shell .skip,
+  .rd.code.pay.qt-shell .c-theme {
+    display: none;
+  }
+  .rd.code.pay.qt-shell .c-head {
+    position: static;
+    border-bottom: 1px solid var(--line);
+    background: none;
+  }
+}
+
+/* The old dark hero panels (quote header, receipt header) keep light text
+   in both themes. */
+.rd.code.pay.qt-shell .quote-on-dark {
+  --text-primary: var(--code-text);
+  --text-secondary: var(--code-dim);
+  --accent-teal: var(--code-dim);
+  color: var(--code-text);
+}

@@ -1,27 +1,34 @@
 import React from "react";
+import { flushSync } from "react-dom";
 import { Helmet } from "react-helmet-async";
-import { FaMoon, FaSun } from "react-icons/fa";
-import NavLogo from "@/components/Navbar/Logo";
-import { LOGO_PATHS } from "@/components/Navbar/navData";
-import useTheme from "@/hooks/useTheme";
+import { Link } from "react-router-dom";
+import { RdModeContext, useRdTheme } from "@/redesign/shared";
+import { PERSON } from "@/redesign/data";
+import { ThemeButton } from "@/redesign/code/Header";
+import "@/redesign/redesign.css";
+import "@/redesign/code/code.css";
+import "@/redesign/hello.css";
+import "@/redesign/brief.css";
+import "@/redesign/pay/pay.css";
+import "@/redesign/pay/quote.css";
+import "@/redesign/pay/client.css";
 
-// Logo.jsx is untyped JS, so its props infer as {}.
-const Logo = NavLogo as React.ComponentType<{ theme: string }>;
-
-const WIDTHS = { narrow: "max-w-2xl", quote: "max-w-4xl", wide: "max-w-5xl" } as const;
-
-/** Frame for every client-facing quote page: slim brand bar, noindex, print-friendly. */
+/**
+ * Frame for every client-facing quote page in the new look: name, email and
+ * theme switch, noindex, print-friendly. Pages not yet rebuilt keep working:
+ * client.css maps their old colour variables onto the new tokens.
+ */
 export default function QuoteShell({
   title,
   width = "quote",
   children,
 }: {
   title: string;
-  width?: keyof typeof WIDTHS;
+  width?: "narrow" | "quote" | "wide";
   children: React.ReactNode;
 }) {
-  const max = WIDTHS[width];
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const { resolved, choose } = useRdTheme();
   // Tailwind sizes are rem-based, so scale the root while a quote page is open
   // (about +6%). Restored on unmount; print resets it in index.css.
   React.useEffect(() => {
@@ -32,10 +39,13 @@ export default function QuoteShell({
       el.style.fontSize = previous;
     };
   }, []);
-  // Collapsed <details> are left out of print and PDF, so open them for it.
+  // Paper is always light, and collapsed <details> (left out of print and
+  // PDF) print open. beforeprint can fire more than once per print.
+  const [printing, setPrinting] = React.useState(false);
   React.useEffect(() => {
     const closed: Array<{ open: boolean }> = [];
     const before = () => {
+      flushSync(() => setPrinting(true));
       rootRef.current?.querySelectorAll("details").forEach((d) => {
         if (!d.open) {
           closed.push(d);
@@ -47,6 +57,7 @@ export default function QuoteShell({
       closed.splice(0).forEach((d) => {
         d.open = false;
       });
+      setPrinting(false);
     };
     window.addEventListener("beforeprint", before);
     window.addEventListener("afterprint", after);
@@ -55,59 +66,36 @@ export default function QuoteShell({
       window.removeEventListener("afterprint", after);
     };
   }, []);
-  const { theme, toggleTheme } = useTheme();
-  const next = theme === "dark" ? "light" : "dark";
+  const mode = printing ? "light" : resolved;
   return (
-    <div
-      ref={rootRef}
-      className="quote-ui min-h-dvh print:bg-white"
-      style={{ background: "var(--bg-primary)" }}
-    >
-      <Helmet>
-        <title>{`${title} · OceanicCoder`}</title>
-        <meta name="robots" content="noindex, nofollow" />
-      </Helmet>
-      <header
-        className="print:hidden border-b"
-        style={{ background: "var(--bg-secondary)", borderColor: "var(--border-subtle)" }}
-      >
-        <div className={`${max} mx-auto px-4 h-16 flex items-center justify-between`}>
-          {/* The wordmark already spells the name, so no text label beside it. */}
-          <Logo theme={theme} />
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <a
-              href="mailto:hello@oceaniccoder.dev"
-              className="text-xs sm:text-sm truncate min-w-0"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              hello@oceaniccoder.dev
-            </a>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={`Switch to ${next} mode`}
-              title={`Switch to ${next} mode`}
-              className="shrink-0 h-10 w-10 rounded-full border flex items-center justify-center transition-colors hover:bg-[var(--bg-tertiary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-teal)]"
-              style={{ borderColor: "var(--border-subtle)", color: "var(--accent-teal)" }}
-            >
-              {theme === "dark" ? <FaSun aria-hidden /> : <FaMoon aria-hidden />}
-            </button>
+    <RdModeContext.Provider value={mode}>
+      <div ref={rootRef} className="rd code pay qt qt-shell" data-niche="code" data-mode={mode}>
+        <Helmet>
+          <title>{`${title} · OceanicCoder`}</title>
+          <meta name="robots" content="noindex, nofollow" />
+        </Helmet>
+        <a className="skip" href="#rd-main">
+          Skip to content
+        </a>
+        <header className="c-head">
+          <div className="c-head-row">
+            <Link className="c-head-name" to="/" aria-label="Illona Addae, go to homepage">
+              Illona Addae
+            </Link>
+            <div className="c-head-end">
+              <a className="pay-head-mail" href={`mailto:${PERSON.email}`}>
+                {PERSON.email}
+              </a>
+              <ThemeButton resolved={resolved} choose={choose} />
+            </div>
           </div>
+        </header>
+        {/* The site layout already provides <main>; this is its content start. */}
+        <div id="rd-main" tabIndex={-1} className="wrap pay-page qt-shell-main" data-width={width}>
+          {children}
         </div>
-      </header>
-      <div className={`${max} mx-auto px-4 py-8 sm:py-12 space-y-6 print:py-0`}>
-        {/* The brand bar is hidden in print, so printed and saved-PDF
-            documents carry the wordmark here instead. */}
-        <img
-          src={LOGO_PATHS.light}
-          alt="Oceaniccoder"
-          className="hidden print:block h-8 w-auto"
-          width="112"
-          height="32"
-        />
-        {children}
       </div>
-    </div>
+    </RdModeContext.Provider>
   );
 }
 
@@ -157,7 +145,8 @@ export function QuoteLoading({ label = "Loading your quote…" }: { label?: stri
       </div>
       <div
         aria-hidden
-        className="h-48 rounded-2xl opacity-60 bg-[linear-gradient(135deg,#04333B_0%,#085866_100%)]"
+        className="h-48 rounded-2xl opacity-60"
+        style={{ background: "var(--code-bg)" }}
       />
       {[0, 1].map((i) => (
         <QuoteCard key={i}>
@@ -217,12 +206,7 @@ export function QuoteError({
         {message}
       </p>
       {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="px-5 py-2.5 rounded-xl font-semibold text-white"
-          style={{ background: "var(--quote-cta)" }}
-        >
+        <button type="button" onClick={onRetry} className="rd-btn rd-btn-primary">
           Try again
         </button>
       )}
