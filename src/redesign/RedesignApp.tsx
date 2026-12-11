@@ -18,6 +18,8 @@ import CodeBlogPost from "./code/CodeBlogPost";
 import BookPage from "./BookPage";
 import HelloPage from "./HelloPage";
 import BriefPage from "./BriefPage";
+import CheckoutPreview from "./pay/CheckoutPreview";
+import QuotePreview from "./pay/QuotePreview";
 import CodeNotFound from "./code/CodeNotFound";
 import { CodeMaintenanceTerms, CodePrivacy } from "./code/legal/CodeLegal";
 
@@ -52,6 +54,10 @@ export default function RedesignApp() {
       </Helmet>
       <Routes>
         <Route path="/new" element={<Navigate to="/new/code" replace />} />
+        {/* Design preview of the client checkout; sample data, nothing is charged. */}
+        <Route path="/new/pay-preview" element={<CheckoutPreview />} />
+        {/* Design preview of the client quote page; sample data, nothing is saved. */}
+        <Route path="/new/quote-preview" element={<QuotePreview />} />
         <Route path="/new/code" element={<CodeLayout />}>
           <Route index element={<CodeHome />} />
           <Route path="projects" element={<CodeWork />} />

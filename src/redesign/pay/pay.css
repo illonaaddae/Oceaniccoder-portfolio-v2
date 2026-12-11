@@ -1,0 +1,1099 @@
+/* Client payment pages in the new look. Same flow as the live checkout;
+   only the styling changes. Scoped under .rd.code.pay. */
+
+/* Pay pages have no site nav, so the header stays a two-ended row. */
+.rd.code.pay .c-head-row {
+  display: flex;
+}
+
+.rd.code.pay .pay-head-mail {
+  display: none;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--text-2);
+  font-size: 15px;
+  text-decoration: none;
+}
+.rd.code.pay .pay-head-mail:hover {
+  color: var(--text);
+}
+@media (min-width: 560px) {
+  .rd.code.pay .pay-head-mail {
+    display: inline-flex;
+  }
+}
+
+.rd.code.pay .pay-page {
+  padding-block: 32px 96px;
+}
+@media (min-width: 960px) {
+  .rd.code.pay .pay-page {
+    padding-block: 56px 120px;
+  }
+}
+
+/* ---------- intro ---------- */
+.rd.code.pay .pay-intro {
+  max-width: 760px;
+  margin-bottom: 32px;
+}
+.rd.code.pay .pay-kicker {
+  margin: 0 0 14px;
+}
+.rd.code.pay .pay-h1 {
+  margin: 0 0 12px;
+  color: var(--text);
+  font: 600 clamp(34px, 5vw, 56px) / 1.04 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.rd.code.pay .pay-lede {
+  max-width: 56ch;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.rd.code.pay .pay-grid {
+  display: grid;
+  gap: 28px;
+}
+@media (min-width: 960px) {
+  .rd.code.pay .pay-grid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 64px;
+    align-items: start;
+  }
+  .rd.code.pay .pay-bill {
+    position: sticky;
+    top: 88px;
+  }
+}
+
+/* ---------- the bill ---------- */
+/* The bill is a printed receipt: paper on the page, a torn bottom edge and
+   dashed rules, so it reads as the document it is rather than a grey box. */
+.rd.code.pay .pay-bill {
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 12%, transparent))
+    drop-shadow(0 16px 24px color-mix(in srgb, var(--text) 10%, transparent));
+}
+/* In dark mode the text colour is near-white, so a shadow made from it glows.
+   Use the darkest token for the shadow and a hairline to edge the sheet. */
+.rd.code.pay[data-mode="dark"] .pay-bill {
+  filter: drop-shadow(0 0 1px var(--line))
+    drop-shadow(0 16px 24px color-mix(in srgb, var(--code-bg) 85%, transparent));
+}
+.rd.code.pay .pay-paper {
+  --tooth: 9px;
+  position: relative;
+  padding: 28px 28px calc(28px + var(--tooth));
+  border-radius: 14px 14px 0 0;
+  background: var(--raised);
+  mask: conic-gradient(from -45deg at bottom, transparent, white 1deg 89deg, transparent 90deg)
+    50% / calc(2 * var(--tooth)) 100%;
+}
+.rd.code.pay .pay-bill-label {
+  margin: 0;
+  color: var(--text-2);
+  font: 500 15px / 1.4 var(--font-body);
+}
+.rd.code.pay .pay-bill-amount {
+  margin: 6px 0 6px;
+  color: var(--text);
+  font: 600 clamp(36px, 4vw, 48px) / 1 var(--font-display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.rd.code.pay .pay-bill-of {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.rd.code.pay .pay-facts,
+.rd.code.pay .pay-totals {
+  margin: 24px 0 0;
+}
+.rd.code.pay .pay-facts > div,
+.rd.code.pay .pay-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.rd.code.pay .pay-facts {
+  border-top: 1px dashed var(--control-line);
+}
+.rd.code.pay .pay-facts > div {
+  padding: 12px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.rd.code.pay dt {
+  color: var(--text-2);
+  font-size: 15px;
+}
+.rd.code.pay dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: right;
+}
+
+.rd.code.pay .pay-sub {
+  margin: 28px 0 14px;
+  padding: 0;
+  color: var(--text);
+  font: 600 15px / 1.3 var(--font-body);
+}
+
+.rd.code.pay .pay-stages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rd.code.pay .pay-stages li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 14px;
+  padding-bottom: 18px;
+}
+.rd.code.pay .pay-stages li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 30px;
+  bottom: 2px;
+  left: 13.5px;
+  width: 1px;
+  background: var(--line);
+}
+.rd.code.pay .pay-stage-dot {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid var(--control-line);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd.code.pay .pay-stages li[data-now] .pay-stage-dot {
+  border-color: var(--btn);
+  background: var(--btn);
+  color: var(--btn-text);
+}
+.rd.code.pay .pay-stage-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 3px;
+  color: var(--text);
+  font-weight: 500;
+}
+.rd.code.pay .pay-stage-note {
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 400;
+}
+.rd.code.pay .pay-stage-amt {
+  padding-top: 4px;
+  color: var(--text);
+}
+
+.rd.code.pay .pay-totals {
+  padding-top: 14px;
+  border-top: 1px dashed var(--control-line);
+}
+.rd.code.pay .pay-totals > div {
+  padding: 5px 0;
+}
+.rd.code.pay .pay-totals-end {
+  margin-top: 6px;
+}
+.rd.code.pay .pay-totals-end dt,
+.rd.code.pay .pay-totals-end dd {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ---------- ways to pay (the Brief page's tiles) ---------- */
+.rd.code.pay fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rd.code.pay legend.pay-sub {
+  margin-top: 0;
+}
+.rd.code.pay .pay-tiles {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rd.code.pay .pay-tile,
+.rd.code.pay .pay-net {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+.rd.code.pay .pay-tile {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  row-gap: 2px;
+  min-height: 64px;
+}
+.rd.code.pay .pay-tile .bf-tile-icon {
+  grid-row: span 2;
+}
+@media (min-width: 560px) {
+  .rd.code.pay .pay-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rd.code.pay .pay-tile {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-between;
+    min-height: 120px;
+    row-gap: 4px;
+  }
+  .rd.code.pay .pay-tile .bf-tile-icon {
+    grid-row: auto;
+    margin-bottom: 18px;
+  }
+}
+
+/* The radio sits over the whole tile so a tap anywhere picks it and arrow
+   keys move between choices. */
+.rd.code.pay .pay-tile input,
+.rd.code.pay .pay-net input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.rd.code.pay .pay-tile:has(input:focus-visible),
+.rd.code.pay .pay-net:has(input:focus-visible) {
+  outline: 2px solid var(--accent-deco);
+  outline-offset: 2px;
+}
+.rd.code.pay .pay-tile:has(input:checked),
+.rd.code.pay .pay-net:has(input:checked) {
+  border-color: var(--btn);
+  background: var(--btn);
+  color: var(--btn-text);
+}
+.rd.code.pay .pay-tile:has(input:checked) .bf-tile-sub {
+  color: inherit;
+  opacity: 0.8;
+}
+.rd.code.pay .pay-tile:has(input:checked) .bf-tile-icon {
+  color: inherit;
+}
+
+/* ---------- the card with the client's bill ---------- */
+.rd.code.pay .pay-card-stage {
+  max-width: 400px;
+  margin: 32px auto;
+  perspective: 1200px;
+}
+.rd.code.pay .pay-card {
+  --card-base: var(--code-bg);
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 78%;
+  --my: 12%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  aspect-ratio: 1.586;
+  padding: 7% 7.5%;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 20px;
+  color: var(--code-text);
+  background:
+    radial-gradient(
+      110% 90% at var(--mx) var(--my),
+      color-mix(in srgb, var(--accent-deco) 42%, transparent),
+      transparent 62%
+    ),
+    var(--card-base);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--code-text) 16%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--code-text) 8%, transparent),
+    0 34px 60px -34px color-mix(in srgb, var(--code-bg) 80%, transparent),
+    0 14px 28px -18px color-mix(in srgb, var(--code-bg) 60%, transparent);
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 500ms var(--ease-out);
+  container-type: inline-size;
+}
+.rd.code.pay[data-mode="dark"] .pay-card {
+  --card-base: var(--accent-tint);
+}
+/* A faint blueprint grid, strongest at the top right. */
+.rd.code.pay .pay-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--code-text) 7%, transparent) 0 1px,
+      transparent 1px 24px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--code-text) 7%, transparent) 0 1px,
+      transparent 1px 24px
+    );
+  mask-image: radial-gradient(90% 80% at 85% 10%, white, transparent 70%);
+}
+
+.rd.code.pay .pay-card-top,
+.rd.code.pay .pay-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rd.code.pay .pay-card-foot {
+  align-items: flex-end;
+}
+.rd.code.pay .pay-card-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--code-text);
+  font: 600 15px / 1 var(--font-display);
+  letter-spacing: -0.01em;
+}
+/* Her mark, in the card's ink. */
+.rd.code.pay .pay-card-mark {
+  width: 30px;
+  height: 30px;
+  background: currentColor;
+  mask: url("/images/pay/oc-mark.png") center / 142% no-repeat;
+}
+.rd.code.pay .pay-card-glyph {
+  width: 26px;
+  height: 26px;
+  color: var(--code-dim);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.rd.code.pay .pay-card-net {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--code-text) 30%, transparent);
+}
+.rd.code.pay .pay-card-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--code-dim);
+  font: 500 13px / 1.2 var(--font-mono);
+}
+.rd.code.pay .pay-card-amount {
+  display: block;
+  font: 600 clamp(26px, 10.5cqi, 44px) / 1 var(--font-display);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.rd.code.pay .pay-card-val {
+  display: block;
+  font: 600 15px / 1.2 var(--font-body);
+}
+.rd.code.pay .pay-card-end {
+  text-align: right;
+}
+
+/* ---------- Mobile Money networks ---------- */
+.rd.code.pay .pay-nets {
+  margin-bottom: 8px;
+}
+.rd.code.pay .pay-net-list {
+  display: grid;
+  gap: 10px;
+}
+.rd.code.pay .pay-net {
+  min-height: 64px;
+}
+.rd.code.pay .pay-net-mark {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.rd.code.pay .pay-net-tick {
+  display: inline-flex;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease-emph);
+}
+.rd.code.pay .pay-net:has(input:checked) .pay-net-tick {
+  opacity: 1;
+}
+
+/* ---------- pay ---------- */
+.rd.code.pay .pay-hint {
+  margin: 12px 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rd.code.pay .pay-hint strong {
+  color: var(--text);
+}
+.rd.code.pay .pay-go {
+  margin-top: 8px;
+}
+.rd.code.pay .pay-receipt {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 15px;
+}
+.rd.code.pay .pay-receipt strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.rd.code.pay .pay-change {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  vertical-align: middle;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.rd.code.pay .pay-btn {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 16px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.rd.code.pay .pay-safe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- bank transfer ---------- */
+.rd.code.pay .pay-bank dl {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.rd.code.pay .pay-bank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rd.code.pay .pay-bank-row dd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rd.code.pay .pay-copy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font: 500 14px / 1 var(--font-body);
+  cursor: pointer;
+}
+.rd.code.pay .pay-copy:hover {
+  border-color: var(--text);
+}
+.rd.code.pay .pay-bank .rd-btn {
+  margin-top: 16px;
+}
+
+.rd.code.pay .pay-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  margin-top: 32px;
+}
+
+/* ---------- after Pay: the flow and its motion ---------- */
+/* Each new state rises in; nothing moves for reduced motion (end of file). */
+@keyframes pay-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.rd.code.pay .pay-swap,
+.rd.code.pay .pay-intro[data-swap] > * {
+  animation: pay-rise 460ms var(--ease-out) both;
+}
+.rd.code.pay .pay-intro[data-swap] > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.rd.code.pay .pay-intro[data-swap] > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.rd.code.pay .pay-h1:focus,
+.rd.code.pay .pay-done-title:focus {
+  outline: none;
+}
+.rd.code.pay .pay-h1:focus-visible {
+  outline: 2px solid var(--accent-deco);
+  outline-offset: 4px;
+}
+
+/* Pay: a spinner in the button while Paystack's window opens. */
+@keyframes pay-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.rd.code.pay .pay-btn {
+  gap: 10px;
+}
+.rd.code.pay .pay-btn[aria-busy="true"] {
+  cursor: progress;
+}
+.rd.code.pay .pay-spin {
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: pay-spin 700ms linear infinite;
+}
+
+/* The card lifts while the window opens, a light sweeps it while the
+   payment is checked, and it settles with a ring once paid. */
+@keyframes pay-lift {
+  50% {
+    transform: translateY(-8px) rotateX(6deg);
+  }
+}
+@keyframes pay-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes pay-ring {
+  from {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--accent-deco) 55%, transparent),
+      0 34px 60px -34px color-mix(in srgb, var(--code-bg) 80%, transparent);
+  }
+  to {
+    box-shadow:
+      0 0 0 22px color-mix(in srgb, var(--accent-deco) 0%, transparent),
+      0 34px 60px -34px color-mix(in srgb, var(--code-bg) 80%, transparent);
+  }
+}
+@keyframes pay-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.15);
+  }
+}
+.rd.code.pay .pay-card[data-status="busy"] {
+  animation: pay-lift 1.4s var(--ease-emph) infinite;
+}
+.rd.code.pay .pay-card[data-status="checking"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--code-text) 18%, transparent) 50%,
+    transparent 70%
+  );
+  animation: pay-sweep 1.3s var(--ease-out) infinite;
+  pointer-events: none;
+}
+.rd.code.pay .pay-card[data-status="paid"] {
+  animation: pay-ring 900ms var(--ease-out) 120ms both;
+}
+.rd.code.pay .pay-card-ok {
+  width: 30px;
+  height: 30px;
+  color: var(--code-text);
+  animation: pay-pop 520ms var(--ease-emph) 200ms both;
+}
+
+/* The receipt gets stamped, the stage ticks over, the total counts up. */
+@keyframes pay-stamp {
+  0% {
+    opacity: 0;
+    transform: rotate(-12deg) scale(1.9);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-12deg) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-12deg) scale(1);
+  }
+}
+@keyframes pay-thud {
+  55% {
+    transform: translateY(0);
+  }
+  68% {
+    transform: translateY(3px);
+  }
+}
+.rd.code.pay .pay-bill[data-state] .pay-paper {
+  animation: pay-thud 640ms var(--ease-out) both;
+}
+.rd.code.pay .pay-stamp {
+  position: absolute;
+  top: 26px;
+  right: 24px;
+  padding: 6px 14px;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  color: var(--accent);
+  font: 700 16px / 1 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transform: rotate(-12deg);
+  animation: pay-stamp 560ms var(--ease-emph) 120ms both;
+}
+.rd.code.pay .pay-bill[data-state="sent"] .pay-stamp {
+  border-style: dashed;
+  border-color: var(--text-2);
+  color: var(--text-2);
+}
+.rd.code.pay .pay-stages li[data-paid] .pay-stage-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--btn-text);
+  animation: pay-pop 480ms var(--ease-emph) 380ms both;
+}
+.rd.code.pay[data-mode="dark"] .pay-stages li[data-paid] .pay-stage-dot {
+  color: var(--bg);
+}
+.rd.code.pay .pay-totals dd[data-counting] {
+  color: var(--accent);
+}
+
+/* ---------- the receipt prints ----------
+   Paid: a till printer drops in above the receipt and the receipt grows down
+   out of its slot, top line first, torn edge leading. Then a small tug as it
+   tears off, the printer lifts away, and the stamp lands.
+   Timeline: printer in 0–300ms, feed 300–2100ms, tear 2100ms, printer out
+   2200ms, stamp 2500ms (PRINT_MS in CheckoutPreview starts the count-up). */
+@keyframes pay-printer-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes pay-printer-out {
+  to {
+    height: 0;
+    margin-bottom: 0;
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+}
+/* --feed is how much of the receipt is out of the slot. It sizes the feed's
+   mask, which is the paper's own torn-edge mask, so the teeth lead the paper
+   down. Without @property support the receipt simply appears. */
+@property --feed {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+/* Soft pushes, the way a till feeds: quick, easing off, never a hard jump. */
+@keyframes pay-feed {
+  0% {
+    --feed: 0%;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
+  }
+  34% {
+    --feed: 38%;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
+  }
+  68% {
+    --feed: 74%;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  100% {
+    --feed: 100%;
+  }
+}
+/* Torn off: pulled down a touch against the cutter, then released. */
+@keyframes pay-tear {
+  40% {
+    transform: translateY(6px) rotate(0.5deg);
+  }
+  75% {
+    transform: translateY(-1px);
+  }
+}
+@keyframes pay-whirr {
+  50% {
+    transform: translateY(0.6px);
+  }
+}
+@keyframes pay-led {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.rd.code.pay .pay-feed {
+  --tooth: 9px;
+  position: relative;
+}
+/* The feed carries the motion when paid, not the paper. */
+.rd.code.pay .pay-bill[data-state="paid"] .pay-paper {
+  animation: none;
+}
+.rd.code.pay .pay-bill[data-state="paid"] .pay-feed {
+  transform-origin: 50% 0;
+  mask: conic-gradient(from -45deg at bottom, transparent, white 1deg 89deg, transparent 90deg) 50%
+    0 / calc(2 * var(--tooth)) var(--feed) repeat-x;
+  animation:
+    pay-feed 1800ms 300ms both,
+    pay-tear 480ms var(--ease-out) 2100ms;
+}
+
+.rd.code.pay .pay-printer {
+  --p-cover: color-mix(in srgb, var(--code-bg) 80%, var(--code-text));
+  --p-face: var(--code-bg);
+  --p-base: color-mix(in srgb, var(--code-bg) 82%, var(--text));
+  --p-slot: var(--text);
+  --p-shine: color-mix(in srgb, var(--code-text) 24%, transparent);
+  --p-shade: color-mix(in srgb, var(--text) 45%, transparent);
+  position: relative;
+  z-index: 1;
+  height: 84px;
+  margin: 0 -18px -10px;
+  animation:
+    pay-printer-in 300ms var(--ease-out) both,
+    pay-printer-out 420ms var(--ease-emph) 2200ms forwards;
+}
+.rd.code.pay[data-mode="dark"] .pay-printer {
+  --p-cover: color-mix(in srgb, var(--accent-tint) 78%, var(--code-text));
+  --p-face: var(--accent-tint);
+  --p-base: color-mix(in srgb, var(--accent-tint) 70%, var(--code-bg));
+  --p-slot: var(--code-bg);
+  --p-shine: color-mix(in srgb, var(--code-text) 16%, transparent);
+  --p-shade: color-mix(in srgb, var(--code-bg) 60%, transparent);
+}
+/* The printer's shade on the paper just under the slot. */
+.rd.code.pay .pay-printer::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 18px;
+  left: 18px;
+  height: 26px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--code-bg) 22%, transparent),
+    transparent
+  );
+  pointer-events: none;
+}
+/* A curved cover over the paper roll, a seam, then the darker base with the
+   light, the feed key and the slot. Shaded sides give it some depth. */
+.rd.code.pay .pay-printer-body {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 34px 34px 12px 12px / 26px 26px 12px 12px;
+  background:
+    radial-gradient(90% 60% at 50% 0%, var(--p-shine), transparent 70%) 0 0 / 100% 44px no-repeat,
+    linear-gradient(to bottom, var(--p-cover), var(--p-face) 44px, var(--p-base) 46px);
+  box-shadow:
+    inset 0 1px 0 var(--p-shine),
+    inset 14px 0 16px -12px var(--p-shade),
+    inset -14px 0 16px -12px var(--p-shade);
+  animation: pay-whirr 110ms linear 300ms 16;
+}
+.rd.code.pay[data-mode="dark"] .pay-printer-body {
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    inset 0 1px 0 var(--p-shine),
+    inset 14px 0 16px -12px var(--p-shade),
+    inset -14px 0 16px -12px var(--p-shade);
+}
+/* The slot the paper comes out of, and the cutter's teeth along its lip. */
+.rd.code.pay .pay-printer-body::before,
+.rd.code.pay .pay-printer-body::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  left: 14px;
+}
+.rd.code.pay .pay-printer-body::before {
+  bottom: 5px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--p-slot);
+  box-shadow: 0 1px 0 var(--p-shine);
+}
+.rd.code.pay .pay-printer-body::after {
+  bottom: 14px;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--p-shine) 0 3px, transparent 3px 7px);
+}
+/* The seam where the cover meets the base. */
+.rd.code.pay .pay-printer-seam {
+  position: absolute;
+  top: 44px;
+  right: 10px;
+  left: 10px;
+  height: 2px;
+  background: linear-gradient(to bottom, var(--p-shade), var(--p-shine));
+}
+/* The name plate on the cover. */
+.rd.code.pay .pay-printer-mark {
+  position: absolute;
+  top: 15px;
+  left: 50%;
+  translate: -50% 0;
+  color: var(--code-dim);
+  font: 600 13px / 1 var(--font-mono);
+  letter-spacing: 0.22em;
+  opacity: 0.6;
+}
+.rd.code.pay .pay-printer-led {
+  position: absolute;
+  top: 54px;
+  left: 26px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-deco);
+  box-shadow: 0 0 8px var(--accent-deco);
+  animation: pay-led 450ms ease-in-out 300ms 4;
+}
+.rd.code.pay .pay-printer-key {
+  position: absolute;
+  top: 52px;
+  right: 24px;
+  width: 26px;
+  height: 11px;
+  border-radius: 6px;
+  background: var(--p-cover);
+  box-shadow:
+    inset 0 1px 0 var(--p-shine),
+    0 1px 0 var(--p-shade);
+}
+
+.rd.code.pay .pay-bill[data-state="paid"] .pay-stamp {
+  animation-delay: 2500ms;
+}
+.rd.code.pay .pay-bill[data-state="paid"] .pay-stages li[data-paid] .pay-stage-dot {
+  animation-delay: 2700ms;
+}
+
+/* A choice scrolls the next step into view; keep it clear of the edge. */
+.rd.code.pay .pay-nets,
+.rd.code.pay .pay-go,
+.rd.code.pay .pay-bank {
+  scroll-margin-block: 24px;
+}
+
+/* Confirming and paid, in the right column. */
+.rd.code.pay .pay-done .pay-card-stage {
+  margin-top: 0;
+}
+.rd.code.pay .pay-done-title {
+  margin: 0;
+  color: var(--text);
+  font: 600 22px / 1.25 var(--font-display);
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+.rd.code.pay .pay-done .pay-hint {
+  max-width: 44ch;
+  margin-inline: auto;
+  text-align: center;
+}
+.rd.code.pay .pay-done-actions,
+.rd.code.pay .pay-bank-actions,
+.rd.code.pay .pay-ps-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.rd.code.pay .pay-done-actions {
+  justify-content: center;
+}
+.rd.code.pay .pay-done-actions .rd-btn,
+.rd.code.pay .pay-bank-actions .rd-btn {
+  gap: 8px;
+}
+.rd.code.pay .pay-bank-actions {
+  margin-top: 16px;
+}
+.rd.code.pay .pay-bank .pay-bank-actions .rd-btn {
+  margin-top: 0;
+}
+.rd.code.pay .pay-restart {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin: 12px auto 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.rd.code.pay .pay-sent {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 4px 12px;
+  margin-top: 18px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--accent-tint);
+  color: var(--text);
+}
+.rd.code.pay .pay-sent > svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+  animation: pay-pop 480ms var(--ease-emph) 100ms both;
+}
+.rd.code.pay .pay-sent p {
+  margin: 0;
+  line-height: 1.5;
+}
+.rd.code.pay .pay-sent .pay-restart {
+  grid-column: 2;
+  margin: 0;
+}
+.rd.code.pay .pay-note {
+  margin: 12px 0 0;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.rd.code.pay .pay-note[data-tone="error"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Stand-in for Paystack's window. */
+@keyframes pay-ps-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+@keyframes pay-fade {
+  from {
+    opacity: 0;
+  }
+}
+.rd.code.pay .pay-ps {
+  position: fixed;
+  inset: 0;
+  width: min(420px, calc(100vw - 32px));
+  height: fit-content;
+  margin: auto;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--raised-shadow);
+}
+.rd.code.pay .pay-ps[open] {
+  animation: pay-ps-in 380ms var(--ease-emph) both;
+}
+.rd.code.pay .pay-ps::backdrop {
+  background: color-mix(in srgb, var(--code-bg) 55%, transparent);
+  backdrop-filter: blur(3px);
+  animation: pay-fade 300ms var(--ease-out) both;
+}
+.rd.code.pay .pay-ps-kicker {
+  margin: 0 0 8px;
+}
+.rd.code.pay .pay-ps-title {
+  margin: 0 0 8px;
+  font: 600 22px / 1.25 var(--font-display);
+}
+.rd.code.pay .pay-ps-amount {
+  margin: 18px 0;
+  font: 600 32px / 1 var(--font-display);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.rd.code.pay .pay-ps-actions .rd-btn {
+  flex: 1 1 160px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd.code.pay .pay-swap,
+  .rd.code.pay .pay-intro[data-swap] > *,
+  .rd.code.pay .pay-card[data-status],
+  .rd.code.pay .pay-card[data-status]::after,
+  .rd.code.pay .pay-card-ok,
+  .rd.code.pay .pay-bill[data-state] .pay-paper,
+  .rd.code.pay .pay-stamp,
+  .rd.code.pay .pay-stages li[data-paid] .pay-stage-dot,
+  .rd.code.pay .pay-sent > svg,
+  .rd.code.pay .pay-ps[open],
+  .rd.code.pay .pay-ps::backdrop {
+    animation: none;
+  }
+  .rd.code.pay .pay-spin {
+    animation-duration: 2s;
+  }
+  /* No printing: the receipt is simply there, stamped. */
+  .rd.code.pay .pay-printer {
+    display: none;
+  }
+  .rd.code.pay .pay-bill[data-state="paid"] .pay-feed {
+    animation: none;
+  }
+  .rd.code.pay .pay-card {
+    transform: none;
+    transition: none;
+  }
+  .rd.code.pay .pay-net-tick {
+    transition: none;
+  }
+}
