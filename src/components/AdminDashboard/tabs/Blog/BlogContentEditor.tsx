@@ -5,6 +5,7 @@ import { ImageUpload } from "../../ImageUpload";
 import { MarkdownRenderer } from "@/components/BlogPost/MarkdownRenderer";
 import { MarkdownToolbar } from "./MarkdownToolbar";
 import { applyMarkdown, isOnListLine, ToolbarAction, TOOLBAR_SHORTCUTS } from "./markdownActions";
+import { looksLikeUrl } from "../../../../utils/linkHref";
 
 interface BlogContentEditorProps {
   formData: Partial<BlogPost>;
@@ -34,11 +35,24 @@ export const BlogContentEditor: React.FC<BlogContentEditorProps> = ({
       const textarea = contentTextareaRef.current;
       if (!textarea) return;
 
-      const next = applyMarkdown(action, {
-        value: textarea.value,
-        selectionStart: textarea.selectionStart,
-        selectionEnd: textarea.selectionEnd,
-      });
+      let linkUrl: string | undefined;
+      if (action === "link") {
+        const selected = textarea.value.slice(textarea.selectionStart, textarea.selectionEnd);
+        linkUrl = looksLikeUrl(selected)
+          ? selected
+          : (window.prompt("Enter the link URL", "https://") ?? undefined);
+        if (!linkUrl?.trim()) return;
+      }
+
+      const next = applyMarkdown(
+        action,
+        {
+          value: textarea.value,
+          selectionStart: textarea.selectionStart,
+          selectionEnd: textarea.selectionEnd,
+        },
+        linkUrl,
+      );
 
       setFormData({ ...formData, content: next.value });
       // React re-renders from state, so the caret has to be restored after

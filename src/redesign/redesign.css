@@ -1,0 +1,625 @@
+/* Redesign preview. Everything is scoped under .rd so the live site is untouched. */
+@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
+@import "@fontsource-variable/figtree/wght.css";
+
+/* ---------- tokens ---------- */
+.rd {
+  --font-display: "Geist Variable", system-ui, sans-serif;
+  --font-body: "Figtree Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --ease-emph: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --dur: 240ms;
+  --gutter: clamp(20px, 4vw, 56px);
+  --max: 1320px;
+  --tap: 44px;
+  --radius: 6px;
+  /* Device frames around screenshots: real hardware, the same in both themes. */
+  --device-bezel: #0b0d0f;
+  --device-edge: #3b4044;
+  --device-body-hi: #eceff1;
+  --device-body: #cfd4d7;
+  --device-body-lo: #a6adb1;
+  --device-shade: rgba(4, 20, 26, 0.35);
+  /* Platform logos (certificates) are drawn for white backgrounds. */
+  --logo-chip: #ffffff;
+  /* Text drawn on the logo chip (initials when a logo is missing). */
+  --logo-chip-ink: #04333b;
+}
+
+/* Code becomes page: a document on paper. */
+.rd[data-niche="code"][data-mode="light"] {
+  --bg: #ffffff;
+  --surface: #f5f7f8;
+  --sunken: #edf1f2;
+  --text: #04333b;
+  --text-2: #4b5f63;
+  --line: #dde4e6;
+  --accent: #0a6e7d;
+  --accent-deco: #0c8599;
+  --accent-tint: #e6f7fa;
+  --btn: #04333b;
+  --btn-text: #ffffff;
+  --code-bg: #04333b;
+  --code-text: #e6f7fa;
+  --code-dim: #8dd7e7;
+  --scrim: 255, 255, 255;
+  --raised: #ffffff;
+  --btn-shadow: 0 1px 1px rgba(4, 51, 59, 0.12), 0 8px 18px -8px rgba(4, 51, 59, 0.5);
+  --btn-shadow-hover: 0 1px 1px rgba(4, 51, 59, 0.12), 0 12px 24px -10px rgba(4, 51, 59, 0.55);
+  --raised-shadow: 0 1px 2px rgba(4, 51, 59, 0.06), 0 8px 20px -10px rgba(4, 51, 59, 0.22);
+  --raised-shadow-hover: 0 1px 2px rgba(4, 51, 59, 0.08), 0 12px 26px -10px rgba(4, 51, 59, 0.28);
+  /* borders that mark a control: 3:1 or more on bg and surface (WCAG 1.4.11) */
+  --control-line: #7a9094;
+}
+.rd[data-niche="code"][data-mode="dark"] {
+  --bg: #001321;
+  --surface: #031d2e;
+  --sunken: #000b21;
+  --text: #f2fafd;
+  --text-2: #a3bcc2;
+  --line: #143a4c;
+  --accent: #8dd7e7;
+  --accent-deco: #26a9c5;
+  --accent-tint: #04333b;
+  --btn: #f2fafd;
+  --btn-text: #001321;
+  --code-bg: #000b21;
+  --code-text: #e6f7fa;
+  --code-dim: #8dd7e7;
+  --scrim: 0, 19, 33;
+  --raised: var(--surface);
+  --btn-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.6);
+  --btn-shadow-hover: 0 12px 26px -10px rgba(0, 0, 0, 0.7);
+  --raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 20px -10px rgba(0, 0, 0, 0.6);
+  --raised-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 26px -10px rgba(0, 0, 0, 0.7);
+  /* borders that mark a control: 3:1 or more on bg and surface (WCAG 1.4.11) */
+  --control-line: #4f7383;
+}
+
+/* The Series: a streaming show about the work. */
+.rd[data-niche="series"][data-mode="dark"] {
+  --bg: #000b21;
+  --surface: #071733;
+  --sunken: #00071a;
+  --text: #f2fafd;
+  --text-2: #a9bcc6;
+  --line: #1a2c47;
+  --accent: #8dd7e7;
+  --accent-deco: #26a9c5;
+  --accent-tint: #04333b;
+  --btn: #f2fafd;
+  --btn-text: #000b21;
+  --scrim: 0, 11, 33;
+  --raised: var(--surface);
+  --btn-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.6);
+  --btn-shadow-hover: 0 12px 26px -10px rgba(0, 0, 0, 0.7);
+  --raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 20px -10px rgba(0, 0, 0, 0.6);
+  --raised-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 26px -10px rgba(0, 0, 0, 0.7);
+  /* borders that mark a control: 3:1 or more on bg and surface (WCAG 1.4.11) */
+  --control-line: #4f7383;
+}
+.rd[data-niche="series"][data-mode="light"] {
+  --bg: #ffffff;
+  --surface: #f5f7f8;
+  --sunken: #edf1f2;
+  --text: #04333b;
+  --text-2: #4b5f63;
+  --line: #d5dee1;
+  --accent: #0a6e7d;
+  --accent-deco: #0c8599;
+  --accent-tint: #e6f7fa;
+  --btn: #04333b;
+  --btn-text: #ffffff;
+  --scrim: 255, 255, 255;
+  --raised: #ffffff;
+  --btn-shadow: 0 1px 1px rgba(4, 51, 59, 0.12), 0 8px 18px -8px rgba(4, 51, 59, 0.5);
+  --btn-shadow-hover: 0 1px 1px rgba(4, 51, 59, 0.12), 0 12px 24px -10px rgba(4, 51, 59, 0.55);
+  --raised-shadow: 0 1px 2px rgba(4, 51, 59, 0.06), 0 8px 20px -10px rgba(4, 51, 59, 0.22);
+  --raised-shadow-hover: 0 1px 2px rgba(4, 51, 59, 0.08), 0 12px 26px -10px rgba(4, 51, 59, 0.28);
+  /* borders that mark a control: 3:1 or more on bg and surface (WCAG 1.4.11) */
+  --control-line: #7a9094;
+}
+
+/* ---------- base ---------- */
+.rd {
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+.rd *,
+.rd *::before,
+.rd *::after {
+  box-sizing: border-box;
+}
+.rd h1,
+.rd h2,
+.rd h3,
+.rd h4 {
+  font-family: var(--font-display);
+  color: var(--text);
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.rd p {
+  margin: 0;
+}
+.rd a {
+  color: inherit;
+}
+.rd img {
+  display: block;
+  max-width: 100%;
+}
+.rd ::selection {
+  background: var(--accent);
+  color: var(--bg);
+}
+.rd :focus-visible {
+  outline: 2px solid var(--accent-deco);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+.rd .mono {
+  font-family: var(--font-mono);
+  font-size: max(13px, 0.82em);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.rd .muted {
+  color: var(--text-2);
+}
+.rd .wrap {
+  width: 100%;
+  max-width: var(--max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+.rd .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.rd .skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 100;
+  background: var(--btn);
+  color: var(--btn-text);
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+.rd .skip:focus {
+  top: 12px;
+}
+.rd main {
+  outline: none;
+}
+
+/* ---------- buttons and links ---------- */
+/* Pill buttons from the Stage 1 picks: Wabi's dark pill and raised white
+   pill (her-picks 02, 05) and Grok's filled + outline pair (her-picks 14). */
+.rd .rd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font: 500 15px/1 var(--font-body);
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease-emph),
+    color var(--dur) var(--ease-emph),
+    border-color var(--dur) var(--ease-emph),
+    box-shadow var(--dur) var(--ease-emph),
+    transform 120ms var(--ease-emph);
+  white-space: nowrap;
+}
+.rd .rd-btn:focus-visible {
+  border-radius: 999px;
+}
+.rd .rd-btn:active {
+  transform: scale(0.98);
+}
+.rd .rd-btn-primary {
+  background: var(--btn);
+  color: var(--btn-text);
+  box-shadow: var(--btn-shadow);
+}
+.rd .rd-btn-primary:hover {
+  background: color-mix(in srgb, var(--btn) 86%, var(--bg));
+  box-shadow: var(--btn-shadow-hover);
+}
+.rd .rd-btn-secondary {
+  background: var(--raised);
+  color: var(--text);
+  border-color: var(--control-line);
+  box-shadow: var(--raised-shadow);
+}
+.rd .rd-btn-secondary:hover {
+  box-shadow: var(--raised-shadow-hover);
+  border-color: var(--text);
+}
+.rd .rd-btn[disabled],
+.rd .rd-btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.rd .link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.rd .link:hover {
+  text-decoration-thickness: 2px;
+}
+.rd .arrow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  text-decoration: none;
+  font-weight: 500;
+}
+.rd .arrow-link span[aria-hidden] {
+  transition: transform var(--dur) var(--ease-emph);
+}
+.rd .arrow-link:hover span[aria-hidden] {
+  transform: translateX(4px);
+}
+
+/* ---------- "to fill in" notes ---------- */
+.rd .todo {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  border: 1px dashed var(--accent-deco);
+  color: var(--text-2);
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.rd .todo b {
+  font: 500 13px/1 var(--font-mono);
+  color: var(--accent);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* ---------- theme switch (three way) ---------- */
+.rd .theme-switch {
+  display: inline-flex;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  padding: 2px;
+  gap: 2px;
+}
+.rd .theme-switch button {
+  min-width: var(--tap);
+  min-height: 40px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.rd .theme-switch button[aria-pressed="true"] {
+  background: var(--btn);
+  color: var(--btn-text);
+}
+.rd .theme-switch svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- preview dock (not part of the design) ---------- */
+.rd .dock {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 10px;
+  background: #04333b;
+  color: #e6f7fa;
+  border-radius: 8px;
+  font: 500 13px/1 var(--font-mono);
+  box-shadow: 0 8px 24px rgba(0, 11, 33, 0.25);
+}
+.rd .dock a {
+  color: #e6f7fa;
+  text-decoration: none;
+  min-height: 36px;
+  padding: 0 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+}
+.rd .dock a[aria-current="true"] {
+  background: #e6f7fa;
+  color: #04333b;
+}
+
+/* ---------- photo frame used for screenshots ---------- */
+.rd .browser {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.rd .browser-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--sunken);
+}
+.rd .browser-dots {
+  display: flex;
+  gap: 6px;
+}
+.rd .browser-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.rd .browser-url {
+  flex: 1;
+  min-width: 0;
+  font: 13px/1 var(--font-mono);
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd .browser img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+}
+/* A phone: black bezel, rounded like the real thing. */
+.rd .phone {
+  border-radius: 16% / 7.4%;
+  padding: 3.4%;
+  background: var(--device-bezel);
+  box-shadow:
+    0 0 0 1.5px var(--device-edge),
+    0 28px 50px -24px var(--device-shade);
+}
+.rd .phone img {
+  display: block;
+  border-radius: 12.5% / 5.8%;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9 / 19.5;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* A laptop: the lid with its black bezel and camera, the site in a slim
+   browser bar, and the aluminium base, wider than the lid, with the notch
+   you open it by. */
+.rd .laptop {
+  padding-inline: 5.5%;
+}
+.rd .laptop-lid {
+  position: relative;
+  padding: 2.6% 2.4% 2.4%;
+  border-radius: 14px 14px 4px 4px;
+  background: var(--device-bezel);
+  box-shadow: 0 0 0 1.5px var(--device-edge);
+}
+.rd .laptop-lid::before {
+  content: "";
+  position: absolute;
+  top: 1.1%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: var(--device-edge);
+}
+.rd .laptop-screen {
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--bg);
+}
+.rd .laptop-screen .browser-bar {
+  height: clamp(14px, 2.2vw, 30px);
+  gap: clamp(5px, 0.8vw, 10px);
+  padding: 0 clamp(6px, 0.9vw, 12px);
+}
+.rd .laptop-screen .browser-dots {
+  gap: clamp(3px, 0.4vw, 6px);
+}
+.rd .laptop-screen .browser-dots i {
+  width: clamp(4px, 0.6vw, 9px);
+  height: clamp(4px, 0.6vw, 9px);
+}
+.rd .laptop-screen .browser-url {
+  font-size: clamp(7px, 0.85vw, 12px);
+}
+.rd .laptop-screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+}
+.rd .laptop-base {
+  position: relative;
+  height: clamp(10px, 1.5vw, 20px);
+  margin-inline: -5.5%;
+  border-radius: 2px 2px 50% 50% / 2px 2px 100% 100%;
+  background: linear-gradient(
+    to bottom,
+    var(--device-body-hi),
+    var(--device-body) 50%,
+    var(--device-body-lo)
+  );
+  box-shadow: 0 22px 36px -20px var(--device-shade);
+}
+.rd .laptop-base::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 15%;
+  height: 42%;
+  translate: -50% 0;
+  border-radius: 0 0 10px 10px;
+  background: var(--device-body-lo);
+}
+
+/* ---------- status dot ---------- */
+.rd .status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 500 13px/1 var(--font-mono);
+  color: var(--text-2);
+}
+.rd .status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd *,
+  .rd *::before,
+  .rd *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- chooser (preview only) ---------- */
+.rd.chooser .ch-main {
+  padding-block: clamp(48px, 8vw, 104px);
+}
+.rd.chooser .ch-title {
+  font-size: clamp(40px, 6vw, 80px);
+  letter-spacing: -0.045em;
+  max-width: 16ch;
+}
+.rd.chooser .ch-sub {
+  margin-top: 20px;
+  font-size: 19px;
+  max-width: 52ch;
+}
+.rd.chooser .ch-grid {
+  list-style: none;
+  padding: 0;
+  margin: 48px 0 0;
+  display: grid;
+  gap: 20px;
+}
+@media (min-width: 900px) {
+  .rd.chooser .ch-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.rd.chooser .ch-card {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  text-decoration: none;
+  border: 1px solid var(--line);
+}
+.rd.chooser .ch-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 600ms var(--ease-out);
+}
+.rd.chooser .ch-series img {
+  object-position: center 20%;
+  filter: grayscale(1) brightness(0.8);
+}
+.rd.chooser .ch-code img {
+  object-position: top;
+}
+.rd.chooser .ch-card:hover img {
+  transform: scale(1.03);
+}
+.rd.chooser .ch-card-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  gap: 6px;
+  padding: 20px 22px;
+  background: #000b21;
+  color: #f2fafd;
+}
+.rd.chooser .ch-code .ch-card-text {
+  background: #f4f3f1;
+  color: #04333b;
+  border-top: 1px solid #d9d6d0;
+}
+.rd.chooser .ch-card-text strong {
+  font: 600 26px/1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.rd.chooser .ch-note {
+  margin-top: 28px;
+  font-size: 13px;
+}
+.rd .dock .dock-sep {
+  margin-left: 6px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(230, 247, 250, 0.25);
+}
+
+/* The live site sets overflow-x: hidden on html and body, which turns body into
+   a scroll box that never scrolls, so position: sticky stops working. clip keeps
+   the no-sideways-scroll guarantee without making a scroll box. Redesign only. */
+html[data-theme="redesign"],
+html[data-theme="redesign"] body {
+  overflow-x: clip;
+}

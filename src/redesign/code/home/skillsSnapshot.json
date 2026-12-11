@@ -1,0 +1,296 @@
+[
+  {
+    "name": "React",
+    "category": "Frontend Development",
+    "percentage": 92,
+    "icon": "FaReact"
+  },
+  {
+    "name": "JavaScript",
+    "category": "Frontend Development",
+    "percentage": 89,
+    "icon": "FaJs"
+  },
+  {
+    "name": "TypeScript",
+    "category": "Frontend Development",
+    "percentage": 70,
+    "icon": "SiTypescript"
+  },
+  {
+    "name": "HTML5",
+    "category": "Frontend Development",
+    "percentage": 95,
+    "icon": "FaHtml5"
+  },
+  {
+    "name": "CSS3",
+    "category": "Frontend Development",
+    "percentage": 82,
+    "icon": "FaCss3Alt"
+  },
+  {
+    "name": "Vue.js",
+    "category": "Frontend Development",
+    "percentage": 62,
+    "icon": "FaVuejs"
+  },
+  {
+    "name": "Angular",
+    "category": "Frontend Development",
+    "percentage": 19,
+    "icon": "FaAngular"
+  },
+  {
+    "name": "Next.js",
+    "category": "Frontend Development",
+    "percentage": 20,
+    "icon": "SiNextdotjs"
+  },
+  {
+    "name": "Tailwind CSS",
+    "category": "Frontend Development",
+    "percentage": 85,
+    "icon": "SiTailwindcss"
+  },
+  {
+    "name": "Node.js",
+    "category": "Backend Development",
+    "percentage": 80,
+    "icon": "FaNodeJs"
+  },
+  {
+    "name": "Python",
+    "category": "Backend Development",
+    "percentage": 86,
+    "icon": "FaPython"
+  },
+  {
+    "name": "Java",
+    "category": "Backend Development",
+    "percentage": 30,
+    "icon": "FaJava"
+  },
+  {
+    "name": "FastAPI",
+    "category": "Backend Development",
+    "percentage": 5,
+    "icon": "SiFastapi"
+  },
+  {
+    "name": "GraphQL",
+    "category": "Backend Development",
+    "percentage": 0,
+    "icon": "SiGraphql"
+  },
+  {
+    "name": "MongoDB",
+    "category": "Backend Development",
+    "percentage": 52,
+    "icon": "SiMongodb"
+  },
+  {
+    "name": "PostgreSQL",
+    "category": "Backend Development",
+    "percentage": 8,
+    "icon": "SiPostgresql"
+  },
+  {
+    "name": "WordPress",
+    "category": "Backend Development",
+    "percentage": 70,
+    "icon": "SiWordpress"
+  },
+  {
+    "name": "Docker",
+    "category": "Cloud & DevOps",
+    "percentage": 67,
+    "icon": "FaDocker"
+  },
+  {
+    "name": "Kubernetes",
+    "category": "Cloud & DevOps",
+    "percentage": 0,
+    "icon": "SiKubernetes"
+  },
+  {
+    "name": "Azure",
+    "category": "Cloud & DevOps",
+    "percentage": 36,
+    "icon": "FaMicrosoft"
+  },
+  {
+    "name": "Google Cloud",
+    "category": "Cloud & DevOps",
+    "percentage": 0,
+    "icon": "SiGooglecloud"
+  },
+  {
+    "name": "AWS",
+    "category": "Cloud & DevOps",
+    "percentage": 44,
+    "icon": "FaAws"
+  },
+  {
+    "name": "Vercel",
+    "category": "Cloud & DevOps",
+    "percentage": 85,
+    "icon": "SiVercel"
+  },
+  {
+    "name": "Git & GitHub",
+    "category": "Cloud & DevOps",
+    "percentage": 90,
+    "icon": "FaGithub"
+  },
+  {
+    "name": "Figma",
+    "category": "Design & Tools",
+    "percentage": 82,
+    "icon": "SiFigma"
+  },
+  {
+    "name": "Adobe XD",
+    "category": "Design & Tools",
+    "percentage": 20,
+    "icon": "SiAdobexd"
+  },
+  {
+    "name": "VS Code",
+    "category": "Design & Tools",
+    "percentage": 95,
+    "icon": "FaCode"
+  },
+  {
+    "name": "Canva",
+    "category": "Design & Tools",
+    "percentage": 85,
+    "icon": "SiCanva"
+  },
+  {
+    "name": "Adobe Photoshop",
+    "category": "Design & Tools",
+    "percentage": 70,
+    "icon": "SiAdobephotoshop"
+  },
+  {
+    "name": "UI/UX Design",
+    "category": "Design & Tools",
+    "percentage": 78,
+    "icon": "FaPalette"
+  },
+  {
+    "name": "OpenAI",
+    "category": "AI & Data Science",
+    "percentage": 20,
+    "icon": "SiOpenai"
+  },
+  {
+    "name": "Machine Learning",
+    "category": "AI & Data Science",
+    "percentage": 2,
+    "icon": "FaBrain"
+  },
+  {
+    "name": "OpenCV",
+    "category": "AI & Data Science",
+    "percentage": 0,
+    "icon": "SiOpencv"
+  },
+  {
+    "name": "Data Analysis",
+    "category": "AI & Data Science",
+    "percentage": 2,
+    "icon": "FaChartBar"
+  },
+  {
+    "name": "Computer Vision",
+    "category": "AI & Data Science",
+    "percentage": 2,
+    "icon": "FaEye"
+  },
+  {
+    "name": "D3.js",
+    "category": "AI & Data Science",
+    "percentage": 60,
+    "icon": "FaChartBar"
+  },
+  {
+    "name": "Team Leadership",
+    "category": "Leadership & Soft Skills",
+    "percentage": 88,
+    "icon": "FaUsers"
+  },
+  {
+    "name": "Project Management",
+    "category": "Leadership & Soft Skills",
+    "percentage": 82,
+    "icon": "FaTools"
+  },
+  {
+    "name": "Public Speaking",
+    "category": "Leadership & Soft Skills",
+    "percentage": 65,
+    "icon": "FaMicrophone"
+  },
+  {
+    "name": "Mentoring",
+    "category": "Leadership & Soft Skills",
+    "percentage": 90,
+    "icon": "FaStar"
+  },
+  {
+    "name": "Content Creation",
+    "category": "Leadership & Soft Skills",
+    "percentage": 90,
+    "icon": "FaPenFancy"
+  },
+  {
+    "name": "Technical Writing",
+    "category": "Leadership & Soft Skills",
+    "percentage": 87,
+    "icon": "FaEdit"
+  },
+  {
+    "name": "AI Engineering",
+    "category": "AI & Data Science",
+    "percentage": 35,
+    "icon": "FaRobot"
+  },
+  {
+    "name": "Prompt Engineering",
+    "category": "AI & Data Science",
+    "percentage": 82,
+    "icon": "FaMagic"
+  },
+  {
+    "name": "Express.js",
+    "category": "Backend Development",
+    "percentage": 62,
+    "icon": "SiExpress"
+  },
+  {
+    "name": "Jupyter",
+    "category": "AI & Data Science",
+    "percentage": 80,
+    "icon": "SiJupyter"
+  },
+  {
+    "name": "NumPy",
+    "category": "AI & Data Science",
+    "percentage": 70,
+    "icon": "SiNumpy"
+  },
+  {
+    "name": "Anaconda",
+    "category": "AI & Data Science",
+    "percentage": 50,
+    "icon": "SiAnaconda"
+  },
+  {
+    "name": "Linux",
+    "category": "Cloud & DevOps",
+    "percentage": 46,
+    "icon": "FaLinux"
+  }
+]

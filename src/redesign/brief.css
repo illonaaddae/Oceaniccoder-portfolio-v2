@@ -1,0 +1,607 @@
+/* Project brief (/new/code/brief): one question per screen. Scoped under
+   .rd.code. Text fields and banners come from hello.css (.hl-*). */
+
+.rd.code .bf-page {
+  padding-block: clamp(28px, 6vw, 72px) clamp(64px, 10vw, 120px);
+}
+
+.rd.code .bf-stage {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+/* ---------- header: back, counter, progress ---------- */
+.rd.code .bf-top {
+  margin-bottom: clamp(32px, 6vw, 64px);
+}
+
+.rd.code .bf-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--tap);
+}
+
+.rd.code .bf-top-label {
+  font: 500 15px / 1.3 var(--font-body);
+  color: var(--text-2);
+}
+
+.rd.code .bf-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  margin-left: -12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: 500 15px / 1 var(--font-body);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease-emph);
+}
+
+.rd.code .bf-back svg {
+  transition: transform var(--dur) var(--ease-emph);
+}
+
+.rd.code .bf-back:hover {
+  background: var(--surface);
+}
+
+.rd.code .bf-back:hover svg {
+  transform: translateX(-3px);
+}
+
+.rd.code .bf-back:focus-visible,
+.rd.code .bf-text-btn:focus-visible {
+  outline: 2px solid var(--accent-deco);
+  outline-offset: 2px;
+}
+
+.rd.code .bf-count {
+  font: 500 14px / 1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  letter-spacing: 0.02em;
+}
+
+.rd.code .bf-progress {
+  position: relative;
+  height: 2px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.rd.code .bf-progress > span {
+  position: absolute;
+  inset: 0;
+  background: var(--accent-deco);
+  transform-origin: left center;
+  transition: transform 480ms var(--ease-out);
+}
+
+.rd.code .bf-restored {
+  margin: -28px 0 28px;
+  font: 400 15px / 1.5 var(--font-body);
+  color: var(--text-2);
+}
+
+/* ---------- the question ---------- */
+.rd.code .bf-step {
+  animation: bf-step-in 420ms var(--ease-out) both;
+}
+
+@keyframes bf-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.rd.code .bf-q {
+  margin: 0;
+  font: 600 clamp(36px, 6.4vw, 64px) / 1.02 var(--font-display);
+  letter-spacing: -0.035em;
+  color: var(--text);
+  text-wrap: balance;
+  scroll-margin-top: 120px;
+}
+
+/* Focus lands here only so screen readers announce the new question; it is
+   not a control, so it draws no ring. */
+.rd.code .bf-q:focus {
+  outline: none;
+}
+
+.rd.code .bf-hint {
+  max-width: 52ch;
+  margin: 14px 0 0;
+  font: 400 clamp(17px, 1.8vw, 19px) / 1.5 var(--font-body);
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+.rd.code .bf-body {
+  margin-top: clamp(28px, 5vw, 44px);
+}
+
+/* ---------- tiles ---------- */
+.rd.code .bf-tiles {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.rd.code .bf-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 14px 16px;
+  border: 1px solid var(--control-line);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+  font: 500 16px / 1.3 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  transition-property: background-color, border-color, color, transform;
+  transition-duration: var(--dur);
+  transition-timing-function: var(--ease-emph);
+}
+
+.rd.code .bf-tile:hover {
+  border-color: var(--text);
+  background: var(--surface);
+}
+
+.rd.code .bf-tile:active {
+  transform: scale(0.97);
+}
+
+.rd.code .bf-tile:focus-visible {
+  outline: 2px solid var(--accent-deco);
+  outline-offset: 2px;
+}
+
+.rd.code .bf-tile[aria-pressed="true"] {
+  border-color: var(--btn);
+  background: var(--btn);
+  color: var(--btn-text);
+}
+
+.rd.code .bf-tile-sub {
+  font: 400 14px / 1.35 var(--font-body);
+  color: var(--text-2);
+}
+
+.rd.code .bf-tile[aria-pressed="true"] .bf-tile-sub {
+  color: inherit;
+  opacity: 0.8;
+}
+
+/* Project type: an icon over the label. */
+.rd.code .bf-tiles-type .bf-tile {
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 112px;
+  padding: 16px;
+}
+
+.rd.code .bf-tile-icon {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+  transition: transform 320ms var(--ease-out);
+}
+
+.rd.code .bf-tile:hover .bf-tile-icon {
+  transform: translateY(-2px);
+}
+
+.rd.code .bf-tile[aria-pressed="true"] .bf-tile-icon {
+  color: inherit;
+}
+
+/* Multi-select: a tick box, tinted when on, so it reads as "several". */
+.rd.code .bf-tile-multi {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.rd.code .bf-tile-multi[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--text);
+}
+
+.rd.code .bf-tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--control-line);
+  border-radius: 6px;
+  background: var(--bg);
+  transition-property: background-color, border-color;
+  transition-duration: var(--dur);
+}
+
+.rd.code .bf-tile-multi[aria-pressed="true"] .bf-tick {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.rd.code .bf-tick svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 3;
+}
+
+/* Timeline and budget read as a list of answers. */
+.rd.code .bf-tiles-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rd.code .bf-tiles-list .bf-tile {
+  min-height: 64px;
+  font-size: 17px;
+}
+
+.rd.code .bf-tiles-ext {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.rd.code .bf-tiles-ext .bf-tile {
+  min-height: 64px;
+}
+
+.rd.code .bf-tiles-ext .mono {
+  font-size: 17px;
+}
+
+/* ---------- typed answers ---------- */
+.rd.code .bf-input {
+  min-height: 56px;
+  font-size: 18px;
+}
+
+.rd.code .bf-idea {
+  min-height: 200px;
+  padding: 18px;
+  font-size: 19px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.rd.code .bf-meter {
+  margin: 10px 0 0;
+  font: 400 13px / 1.4 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.rd.code .bf-other {
+  margin-top: 20px;
+}
+
+.rd.code .bf-you {
+  display: grid;
+  gap: 22px;
+}
+
+.rd.code .bf-notes {
+  min-height: 96px;
+}
+
+/* ---------- yes/no pairs ---------- */
+.rd.code .bf-extras {
+  display: grid;
+  gap: 26px;
+}
+
+.rd.code .bf-pair-label {
+  margin: 0 0 10px;
+  font: 600 17px / 1.35 var(--font-body);
+  color: var(--text);
+}
+
+.rd.code .bf-muted {
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.rd.code .bf-seg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rd.code .bf-reach .bf-seg {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.rd.code .bf-seg .bf-tile {
+  min-height: 52px;
+  align-items: center;
+  text-align: center;
+}
+
+.rd.code .bf-ext {
+  margin-top: -8px;
+  padding-left: 16px;
+  border-left: 2px solid var(--line);
+}
+
+/* ---------- the letter ---------- */
+/* Read like a note someone wrote; the answers are the ink, and each one is
+   the button that changes it. Line height leaves room for 44px targets. */
+.rd.code .bf-letter {
+  padding: clamp(22px, 3vw, 32px) 0 clamp(18px, 3vw, 26px);
+  border-block: 1px solid var(--line);
+  color: var(--text);
+  font: 400 clamp(19px, 2.1vw, 23px) / 1.9 var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.rd.code .bf-letter p {
+  margin: 0 0 0.55em;
+  text-wrap: pretty;
+}
+
+/* Buttons can't flow as inline text, so each answer is a small inline box,
+   44px tall, sitting on the line's baseline. */
+.rd.code .bf-ans {
+  display: inline-block;
+  max-width: 100%;
+  min-height: var(--tap);
+  margin: 2px 0;
+  padding: 0.22em 0.45em;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent-tint);
+  box-shadow: inset 0 -2px 0 var(--accent-deco);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  vertical-align: baseline;
+  cursor: pointer;
+  transition-property: background-color, color, box-shadow;
+  transition-duration: var(--dur);
+  transition-timing-function: var(--ease-emph);
+}
+
+.rd.code .bf-ans:hover {
+  background: var(--btn);
+  box-shadow: none;
+  color: var(--btn-text);
+}
+
+.rd.code .bf-ans:focus-visible,
+.rd.code .bf-ans-quote:focus-visible {
+  outline: 2px solid var(--accent-deco);
+  outline-offset: 2px;
+}
+
+/* Skipped: a dashed slot inviting an answer. */
+.rd.code .bf-ans-empty {
+  border: 1.5px dashed var(--control-line);
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.rd.code .bf-ans-empty:hover {
+  border-color: var(--btn);
+}
+
+.rd.code .bf-ans-quote {
+  display: block;
+  width: 100%;
+  min-height: var(--tap);
+  margin: 0.2em 0 0.7em;
+  padding: 10px 14px 10px 18px;
+  border: 0;
+  border-left: 2px solid var(--accent-deco);
+  border-radius: 0 10px 10px 0;
+  background: none;
+  color: var(--text);
+  font: italic 400 1em / 1.55 var(--font-body);
+  text-align: left;
+  white-space: pre-line;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease-emph);
+}
+
+.rd.code .bf-ans-quote:hover {
+  background: var(--surface);
+}
+
+.rd.code .bf-keep {
+  white-space: nowrap;
+}
+
+/* The answer inside still wraps; only the mark after it stays attached. */
+.rd.code .bf-keep .bf-ans {
+  max-width: calc(100% - 0.4em);
+  white-space: normal;
+}
+
+.rd.code .bf-ps {
+  color: var(--text-2);
+}
+
+.rd.code .bf-sign {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 0.6em;
+  line-height: 1.4;
+}
+
+.rd.code .bf-sign-off {
+  color: var(--text-2);
+}
+
+.rd.code .bf-sign .bf-ans {
+  margin-top: 6px;
+  padding: 8px 12px;
+  font: 600 clamp(24px, 3vw, 32px) / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.rd.code .bf-text-btn {
+  min-height: var(--tap);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--accent);
+  font: 600 15px / 1 var(--font-body);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease-emph);
+}
+
+.rd.code .bf-text-btn:hover {
+  background: var(--surface);
+}
+
+.rd.code .bf-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 28px;
+  font: 400 16px / 1.5 var(--font-body);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.rd.code .bf-consent input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.rd.code .bf-consent input:focus-visible {
+  outline: 2px solid var(--accent-deco);
+  outline-offset: 3px;
+}
+
+.rd.code .bf-page .hl-banner {
+  margin-top: 20px;
+}
+
+/* ---------- actions ---------- */
+.rd.code .bf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: clamp(28px, 5vw, 44px);
+}
+
+.rd.code .bf-next {
+  min-height: 52px;
+  padding-inline: 26px;
+}
+
+.rd.code .bf-next svg {
+  transition: transform var(--dur) var(--ease-emph);
+}
+
+.rd.code .bf-next:hover svg {
+  transform: translateX(3px);
+}
+
+.rd.code .bf-alt {
+  flex-basis: 100%;
+  margin: 8px 0 0;
+  font: 400 16px / 1.5 var(--font-body);
+  color: var(--text-2);
+}
+
+.rd.code .bf-done-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  margin-top: 36px;
+}
+
+/* ---------- wider screens ---------- */
+@media (min-width: 720px) {
+  .rd.code .bf-tiles-type {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .rd.code .bf-tiles-multi,
+  .rd.code .bf-tiles-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rd.code .bf-tiles-ext {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .rd.code .bf-alt {
+    flex-basis: auto;
+    margin: 0 0 0 auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .rd.code .bf-reach .bf-seg {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rd.code .bf-seg .bf-tile {
+    padding-inline: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd.code .bf-step {
+    animation: none;
+  }
+
+  .rd.code .bf-progress > span,
+  .rd.code .bf-tile,
+  .rd.code .bf-tile-icon,
+  .rd.code .bf-back svg,
+  .rd.code .bf-next svg {
+    transition: none;
+  }
+
+  .rd.code .bf-tile:active {
+    transform: none;
+  }
+
+  .rd.code .bf-ans,
+  .rd.code .bf-ans-quote {
+    transition: none;
+  }
+}

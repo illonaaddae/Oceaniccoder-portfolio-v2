@@ -1,0 +1,90 @@
+import { useEffect, useState } from "react";
+import { COLLECTIONS } from "@/services/api/collections";
+import { getJson } from "@/services/api/dataApi";
+import type { About, Education, Journey } from "@/types";
+import snapshot from "./aboutSnapshot.json";
+
+/**
+ * The About page's data from the admin dashboard: the About tab (stats, CV
+ * link), Career Journey and Education. aboutSnapshot.json and the defaults
+ * below are copies taken on 2026-12-11, so the page renders straight away and
+ * in local dev, where /api isn't served. The two AmaliTech rows follow her
+ * published CV, which is newer than the Career Journey tab. On the live site
+ * the dashboard's current rows replace them, so that tab needs the same edit.
+ */
+export interface AboutLive {
+  studentsMentored: number;
+  techTalks: number;
+  yearsExperience: number;
+  resumeUrl: string;
+  career: Journey[];
+  education: Education[];
+}
+
+const byOrder = (a: Journey, b: Journey) => (a.order ?? 99) - (b.order ?? 99);
+/** Newest school first. */
+const byStart = (a: Education, b: Education) =>
+  (b.startDate ?? "").localeCompare(a.startDate ?? "");
+const visible = (list: Education[]) => list.filter((e) => e.isVisible !== false).sort(byStart);
+
+/** The CV the dashboard's CV tab publishes. "/cv" redirects here on the live
+ *  site (public/staticwebapp.config.json), but the dev server has no such
+ *  route, so the redesign links to the PDF itself. */
+const PUBLISHED_CV =
+  "https://oceaniccodermedia.blob.core.windows.net/cv-public/illona-addae-cv.pdf";
+const cvLink = (url?: string) => {
+  const u = url?.trim();
+  return !u || u === "/cv" ? PUBLISHED_CV : u;
+};
+
+const SNAPSHOT: AboutLive = {
+  studentsMentored: 20,
+  techTalks: 2,
+  yearsExperience: 3,
+  resumeUrl: PUBLISHED_CV,
+  career: [...(snapshot.journey as Journey[])].sort(byOrder),
+  education: visible(snapshot.education as Education[]),
+};
+
+const pick = (n: unknown, fallback: number) => (typeof n === "number" && n > 0 ? n : fallback);
+
+export function useAboutLive(): AboutLive {
+  const [live, setLive] = useState<AboutLive>(SNAPSHOT);
+
+  useEffect(() => {
+    let alive = true;
+    const read = <T>(c: string) =>
+      getJson<{ documents: T[] }>(`/api/data/${c}`).then((r) => r.documents);
+
+    Promise.allSettled([
+      read<About>(COLLECTIONS.ABOUT),
+      read<Journey>(COLLECTIONS.JOURNEY),
+      read<Education>(COLLECTIONS.EDUCATION),
+    ]).then(([about, journey, education]) => {
+      if (!alive) return;
+      setLive((prev) => {
+        const next = { ...prev };
+        const row = about.status === "fulfilled" ? about.value[0] : undefined;
+        if (row) {
+          next.studentsMentored = pick(row.studentsMentored, prev.studentsMentored);
+          next.techTalks = pick(row.techTalks, prev.techTalks);
+          next.yearsExperience = pick(row.yearsExperience, prev.yearsExperience);
+          next.resumeUrl = cvLink(row.resumeUrl);
+        }
+        if (journey.status === "fulfilled" && journey.value.length) {
+          next.career = [...journey.value].sort(byOrder);
+        }
+        if (education.status === "fulfilled" && education.value.length) {
+          next.education = visible(education.value);
+        }
+        return next;
+      });
+    });
+    // Local dev has no /api; a failed read leaves the snapshot in place.
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return live;
+}

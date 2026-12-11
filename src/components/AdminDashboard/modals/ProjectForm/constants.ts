@@ -9,6 +9,11 @@ export const CATEGORY_OPTIONS = [
   { value: "Other", label: "Other" },
 ];
 
+export const KIND_OPTIONS = [
+  { value: "personal", label: "Personal project" },
+  { value: "client", label: "Client project" },
+];
+
 export const STATUS_OPTIONS = [
   { value: "Completed", label: "Completed" },
   { value: "In Progress", label: "In Progress" },

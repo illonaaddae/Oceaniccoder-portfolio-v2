@@ -1,6 +1,7 @@
 import React from "react";
 import { createCodeHandler } from "./CodeHandler";
 import { isExternalHref, prettyUrlLabel, resolveHref } from "../../utils/linkHref";
+import { resolveHref as resolveLegacyHref } from "../../redesign/code/blog/links";
 
 /**
  * Build the component overrides object consumed by ReactMarkdown.
@@ -209,7 +210,7 @@ export const getMarkdownComponents = (isDark) => {
      */
     a: ({ href, children }) => {
       const text = childrenToText(children);
-      const resolved = resolveHref(href, text);
+      const resolved = resolveHref(href, text) || resolveLegacyHref(href, text);
 
       if (!resolved) return <>{children}</>;
 

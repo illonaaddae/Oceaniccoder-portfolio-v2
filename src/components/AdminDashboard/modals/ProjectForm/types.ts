@@ -1,6 +1,7 @@
-import type { Project } from "@/types";
+import type { Project, ProjectKind } from "@/types";
 
 export interface ProjectFormData {
+  kind: ProjectKind;
   title: string;
   description: string;
   longDescription: string;
@@ -42,6 +43,8 @@ export interface FormFieldProps {
 }
 
 export const DEFAULT_FORM_DATA: ProjectFormData = {
+  // A new project is personal unless she says it was for a client.
+  kind: "personal",
   title: "",
   description: "",
   longDescription: "",

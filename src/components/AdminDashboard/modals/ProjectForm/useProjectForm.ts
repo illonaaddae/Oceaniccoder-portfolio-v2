@@ -20,6 +20,7 @@ export function useProjectForm(
   useEffect(() => {
     if (editingProject) {
       setForm({
+        kind: editingProject.kind === "client" ? "client" : "personal",
         title: editingProject.title || "",
         description: editingProject.description || "",
         longDescription: editingProject.longDescription || "",

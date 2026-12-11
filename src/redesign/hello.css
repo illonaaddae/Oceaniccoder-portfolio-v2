@@ -1,0 +1,598 @@
+/* Scoped under .rd.code. Owned by one role; see the team brief. */
+
+.rd.code .hl-page {
+  padding-top: clamp(44px, 7vw, 100px);
+  padding-bottom: clamp(72px, 10vw, 144px);
+}
+
+/* ---------- header: metic. big "Say hello." + quiet reply promise ---------- */
+.rd.code .hl-top {
+  display: grid;
+  gap: 18px;
+  margin-bottom: clamp(36px, 5.5vw, 68px);
+}
+
+.rd.code .hl-title {
+  margin: 0 0 0 -0.03em;
+  font: 600 clamp(50px, 8.8vw, 120px) / 0.92 var(--font-display);
+  letter-spacing: -0.05em;
+  color: var(--text);
+}
+
+.rd.code .hl-lede {
+  margin: 0;
+  max-width: 38ch;
+  color: var(--text-2);
+  font: 400 clamp(17px, 1.6vw, 20px) / 1.5 var(--font-body);
+  text-wrap: pretty;
+}
+
+@media (min-width: 960px) {
+  .rd.code .hl-top {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
+    align-items: end;
+    gap: clamp(32px, 5vw, 72px);
+  }
+}
+
+/* ---------- main two-column layout ---------- */
+.rd.code .hl-grid {
+  display: grid;
+  gap: clamp(36px, 5vw, 72px);
+  align-items: start;
+}
+
+.rd.code .hl-grid > * {
+  min-width: 0;
+}
+
+@media (min-width: 960px) {
+  .rd.code .hl-grid {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
+  }
+}
+
+/* ---------- Wabi raised form panel (her-picks 02) ---------- */
+.rd.code .hl-panel {
+  padding: clamp(22px, 4vw, 44px);
+  border-radius: 22px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  box-shadow: var(--raised-shadow);
+}
+
+.rd.code .hl-panel-head {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+
+.rd.code .hl-panel-title {
+  font: 600 clamp(24px, 2.4vw, 30px) / 1.15 var(--font-display);
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+.rd.code .hl-panel-note {
+  color: var(--text-2);
+  font: 400 15px / 1.5 var(--font-body);
+}
+
+.rd.code .hl-form {
+  display: grid;
+  gap: 22px;
+}
+
+.rd.code .hl-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- topic selector pills ---------- */
+.rd.code .hl-topics {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.rd.code .hl-topics legend {
+  padding: 0;
+  margin-bottom: 12px;
+}
+
+.rd.code .hl-topic-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rd.code .hl-topic {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--control-line);
+  background: var(--bg);
+  color: var(--text);
+  font: 500 15px / 1 var(--font-body);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--dur) var(--ease-emph),
+    color var(--dur) var(--ease-emph),
+    border-color var(--dur) var(--ease-emph),
+    box-shadow var(--dur) var(--ease-emph),
+    transform 120ms var(--ease-emph);
+}
+
+.rd.code .hl-topic:hover {
+  border-color: var(--text);
+}
+
+.rd.code .hl-topic:active {
+  transform: scale(0.98);
+}
+
+.rd.code .hl-topic[data-selected] {
+  background: var(--btn);
+  color: var(--btn-text);
+  border-color: var(--btn);
+  box-shadow: var(--btn-shadow);
+}
+
+.rd.code .hl-topic:has(input:focus-visible) {
+  outline: 2px solid var(--accent-deco);
+  outline-offset: 3px;
+}
+
+.rd.code .hl-topic:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- form fields ---------- */
+.rd.code .hl-row {
+  display: grid;
+  gap: 20px;
+}
+
+@media (min-width: 600px) {
+  .rd.code .hl-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.rd.code .hl-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  scroll-margin-top: 104px;
+}
+
+.rd.code .hl-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.rd.code .hl-label {
+  color: var(--text);
+  font: 500 15px / 1.35 var(--font-body);
+}
+
+.rd.code .hl-req {
+  color: var(--accent);
+}
+
+.rd.code .hl-hint {
+  color: var(--text-2);
+  font: 400 14px / 1.35 var(--font-body);
+}
+
+.rd.code .hl-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 14px;
+  scroll-margin-top: 96px;
+  border-radius: 10px;
+  border: 1px solid var(--control-line);
+  background: var(--surface);
+  color: var(--text);
+  font: 400 16px / 1.45 var(--font-body);
+  transition:
+    border-color var(--dur) var(--ease-emph),
+    background-color var(--dur) var(--ease-emph),
+    box-shadow var(--dur) var(--ease-emph);
+}
+
+.rd.code .hl-input::placeholder {
+  color: var(--text-2);
+  opacity: 0.85;
+}
+
+.rd.code .hl-input:hover:not(:disabled) {
+  border-color: var(--text);
+}
+
+/* Focus deepens the field's own border to 2px (1px border plus a 1px inset
+   shadow, so nothing shifts). No second ring outside it. */
+.rd.code .hl-input:focus,
+.rd.code .hl-input:focus-visible {
+  outline: none;
+  background: var(--bg);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.rd.code .hl-input[aria-invalid="true"] {
+  border-color: var(--text);
+  border-width: 2px;
+  padding: 11px 13px;
+}
+
+.rd.code .hl-input[aria-invalid="true"]:focus {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+.rd.code .hl-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.rd.code .hl-textarea {
+  min-height: 152px;
+  resize: vertical;
+}
+
+.rd.code .hl-field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  font: 500 14px / 1.45 var(--font-body);
+}
+
+.rd.code .hl-field-error svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+/* ---------- Turnstile wrapper ---------- */
+.rd.code .hl-turnstile:empty {
+  display: none;
+}
+
+.rd.code .hl-turnstile > div {
+  margin: 0;
+}
+
+.rd.code .hl-turnstile [role="alert"] {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--control-line);
+  border-left: 3px solid var(--text);
+  background: var(--surface);
+  color: var(--text);
+  font: 500 14px / 1.45 var(--font-body);
+}
+
+/* ---------- status & alert banners ---------- */
+.rd.code .hl-live:empty {
+  display: none;
+}
+
+.rd.code .hl-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  font: 400 15px / 1.5 var(--font-body);
+  color: var(--text);
+}
+
+.rd.code .hl-banner svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.rd.code .hl-banner-sending {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+}
+
+.rd.code .hl-banner-success {
+  background: var(--accent-tint);
+  border: 1px solid var(--accent-deco);
+}
+
+.rd.code .hl-banner-success svg {
+  color: var(--accent);
+}
+
+.rd.code .hl-banner-title {
+  margin: 0 0 2px;
+  font: 600 16px / 1.3 var(--font-display);
+  color: var(--text);
+}
+
+.rd.code .hl-banner-error {
+  background: var(--sunken);
+  border: 1px solid var(--control-line);
+  border-left: 3px solid var(--text);
+}
+
+.rd.code .hl-banner-error svg {
+  color: var(--text);
+}
+
+.rd.code .hl-banner-fallback {
+  margin-top: 6px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+/* ---------- submit row ---------- */
+.rd.code .hl-submit-row {
+  display: grid;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.rd.code .hl-submit {
+  width: 100%;
+  min-height: 52px;
+  font-size: 16px;
+}
+
+.rd.code .hl-privacy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  color: var(--text-2);
+  font: 400 14px / 1.5 var(--font-body);
+}
+
+.rd.code .hl-privacy a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin-block: -10px;
+}
+
+.rd.code .hl-spin {
+  animation: hl-spin 900ms linear infinite;
+}
+
+@keyframes hl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- side column: book a call + hairline-ruled details (metic.) ---------- */
+.rd.code .hl-side {
+  display: grid;
+  gap: clamp(28px, 4vw, 40px);
+  align-content: start;
+}
+
+.rd.code .hl-call {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: clamp(22px, 3vw, 28px);
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.rd.code .hl-call-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rd.code .hl-call-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+  flex: none;
+}
+
+.rd.code .hl-call-title {
+  font: 600 22px / 1.2 var(--font-display);
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+
+.rd.code .hl-call-body {
+  color: var(--text-2);
+  font: 400 15px / 1.55 var(--font-body);
+  max-width: 38ch;
+  text-wrap: pretty;
+}
+
+.rd.code .hl-call-btn {
+  margin-top: 4px;
+}
+
+.rd.code .hl-details {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.rd.code .hl-details > div {
+  display: grid;
+  gap: 6px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.rd.code .hl-details dt {
+  color: var(--text-2);
+  font: 500 14px / 1.35 var(--font-body);
+}
+
+.rd.code .hl-details dd {
+  margin: 0;
+  color: var(--text);
+  font: 500 17px / 1.4 var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.rd.code .hl-email-dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.rd.code .hl-email-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--control-line);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
+  transition:
+    color var(--dur) var(--ease-emph),
+    text-decoration-color var(--dur) var(--ease-emph);
+}
+
+.rd.code .hl-email-link:hover {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+
+.rd.code .hl-copy-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.rd.code .hl-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--control-line);
+  background: var(--raised);
+  color: var(--text);
+  font: 500 14px / 1 var(--font-body);
+  cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease-emph),
+    background-color var(--dur) var(--ease-emph),
+    transform 120ms var(--ease-emph);
+}
+
+.rd.code .hl-copy-btn:hover {
+  border-color: var(--text);
+}
+
+.rd.code .hl-copy-btn:active {
+  transform: scale(0.97);
+}
+
+.rd.code .hl-copy-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.rd.code .hl-place-dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.rd.code .hl-place-sep {
+  color: var(--text-2);
+}
+
+.rd.code .hl-clock {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.rd.code .hl-profiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.rd.code .hl-profiles a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  color: var(--text);
+  font: 500 16px / 1.2 var(--font-body);
+  text-decoration: none;
+  transition: color var(--dur) var(--ease-emph);
+}
+
+.rd.code .hl-profiles a svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-2);
+  transition: color var(--dur) var(--ease-emph);
+}
+
+.rd.code .hl-profiles a:hover,
+.rd.code .hl-profiles a:hover svg {
+  color: var(--accent);
+}
+
+@media (max-width: 520px) {
+  .rd.code .hl-call-btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd.code .hl-spin {
+    animation: none;
+  }
+  .rd.code .hl-topic,
+  .rd.code .hl-input,
+  .rd.code .hl-copy-btn,
+  .rd.code .hl-email-link,
+  .rd.code .hl-profiles a,
+  .rd.code .hl-profiles a svg {
+    transition: none;
+  }
+  .rd.code .hl-topic:active,
+  .rd.code .hl-copy-btn:active {
+    transform: none;
+  }
+}

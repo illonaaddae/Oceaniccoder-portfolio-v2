@@ -1,0 +1,76 @@
+import { useEffect } from "react";
+import { Helmet } from "react-helmet-async";
+import { Navigate, Route, Routes } from "react-router-dom";
+import "./redesign.css";
+import "./code/code.css";
+import "./pages.css";
+import "./code/blog.css";
+import "./hello.css";
+import "./brief.css";
+import "./code/home/home.css";
+import CodeLayout from "./code/CodeLayout";
+import CodeHome from "./code/CodeHome";
+import CodeWork from "./code/CodeWork";
+import CodeAbout from "./code/CodeAbout";
+import CodeCase from "./code/CodeCase";
+import CodeBlog from "./code/CodeBlog";
+import CodeBlogPost from "./code/CodeBlogPost";
+import BookPage from "./BookPage";
+import HelloPage from "./HelloPage";
+import BriefPage from "./BriefPage";
+import CodeNotFound from "./code/CodeNotFound";
+import { CodeMaintenanceTerms, CodePrivacy } from "./code/legal/CodeLegal";
+
+/**
+ * The redesign, mounted at /new/code so it can be compared with the live site
+ * while it is built. One site, one look.
+ */
+/**
+ * The live site styles anything under html[data-theme] and html.dark. Step out
+ * of that while the preview is open, and put it back on the way out.
+ */
+function useLeaveLiveTheme() {
+  useEffect(() => {
+    const html = document.documentElement;
+    const theme = html.getAttribute("data-theme");
+    const dark = html.classList.contains("dark");
+    html.setAttribute("data-theme", "redesign");
+    html.classList.remove("dark");
+    return () => {
+      if (theme) html.setAttribute("data-theme", theme);
+      if (dark) html.classList.add("dark");
+    };
+  }, []);
+}
+
+export default function RedesignApp() {
+  useLeaveLiveTheme();
+  return (
+    <>
+      <Helmet>
+        <meta name="robots" content="noindex, nofollow" />
+      </Helmet>
+      <Routes>
+        <Route path="/new" element={<Navigate to="/new/code" replace />} />
+        <Route path="/new/code" element={<CodeLayout />}>
+          <Route index element={<CodeHome />} />
+          <Route path="projects" element={<CodeWork />} />
+          <Route path="work" element={<Navigate to="/new/code/projects" replace />} />
+          <Route path="projects/:slug" element={<CodeCase />} />
+          <Route path="about" element={<CodeAbout />} />
+          <Route path="blog" element={<CodeBlog />} />
+          <Route path="blog/:slug" element={<CodeBlogPost />} />
+          <Route path="book" element={<BookPage niche="code" />} />
+          <Route path="hello" element={<HelloPage niche="code" />} />
+          <Route path="brief" element={<BriefPage niche="code" />} />
+          {/* Services was dropped from the new site (2026-12-11); old links land on the brief. */}
+          <Route path="services" element={<Navigate to="/new/code/brief" replace />} />
+          <Route path="privacy" element={<CodePrivacy />} />
+          <Route path="maintenance-terms" element={<CodeMaintenanceTerms />} />
+          <Route path="*" element={<CodeNotFound />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/new/code" replace />} />
+      </Routes>
+    </>
+  );
+}

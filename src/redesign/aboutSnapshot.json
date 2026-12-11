@@ -1,0 +1,118 @@
+{
+  "journey": [
+    {
+      "$id": "cv-amalitech-junior-associate",
+      "role": "Software Engineer",
+      "company": "AmaliTech",
+      "period": "Nov 2026 – Present",
+      "location": "Accra, Ghana",
+      "description": "Retained after completing National Service. Develop, test and maintain software features, and contribute to technical documentation and code reviews.",
+      "achievements": [],
+      "order": 0
+    },
+    {
+      "$id": "69443db85e20bec97414",
+      "role": "Software Engineer, National Service",
+      "company": "AmaliTech",
+      "period": "Nov 2025 – Oct 2026",
+      "location": "Accra, Ghana",
+      "description": "Built React and TypeScript features for the Office Management System, including role-based workflows, REST API integrations and automated tests.\nFacilitated technical learning sessions and mentored junior developers.",
+      "achievements": ["AmaliTech AWS re/Start Programme", "Certified AWS Cloud Practitioner"],
+      "order": 1
+    },
+    {
+      "$id": "69443db85e23973e7ae9",
+      "role": "Executive Director",
+      "company": "Slint Tech",
+      "period": "2025 - Present",
+      "location": "Accra, Ghana",
+      "description": "Leading educational transformation through technology integration and community building.",
+      "achievements": [
+        "Increased community engagement by 30%",
+        "Built partnerships with 5+ international tech organizations",
+        "Launched scholarship program supporting 50+ students"
+      ],
+      "order": 2
+    },
+    {
+      "$id": "69443db85e24b2c4a3f4",
+      "role": "Frontend Developer",
+      "company": "Freelance & Contract Work",
+      "period": "2025 - Present",
+      "location": "Remote & Ghana",
+      "description": "Building scalable web applications and mentoring aspiring developers.",
+      "achievements": [
+        "Delivered 3+ successful client projects",
+        "Maintained 98% client satisfaction rate",
+        "Mentored 100+ junior developers"
+      ],
+      "order": 3
+    },
+    {
+      "$id": "69443db85e25b92ffafd",
+      "role": "Software Projects Coordination Intern",
+      "company": "Facio Tech",
+      "period": "2025 - 2026",
+      "location": "Remote",
+      "description": "Monitoring project timelines and ensured timely follow-ups on assigned tasks and deliverables to support the software development team.",
+      "achievements": ["Monitored project timelines", "Assisted in compiling progress reports"],
+      "order": 4
+    }
+  ],
+  "education": [
+    {
+      "$id": "69444499778e9b6cb346",
+      "institution": "Accra Technical University",
+      "degree": "Bachelor of Technology (BTech) ",
+      "field": "Computer Science",
+      "period": "Nov 2025 – Present",
+      "location": "Accra, Ghana",
+      "achievement": "N/A",
+      "classHonours": null,
+      "gpa": "N/A/5.0",
+      "description": "Specializing in Software Engineering, Cloud Computing, Artificial Intelligence and Machine Learning",
+      "universityLogo": "https://oceaniccodermedia.blob.core.windows.net/media/69444cdb00195a0cc8ab/atu-logo.png",
+      "initials": "ATU",
+      "isOngoing": true,
+      "isVisible": true,
+      "startDate": "2025-11-01",
+      "displayOrder": 1
+    },
+    {
+      "$id": "6944449977911669965d",
+      "institution": "Accra Technical University",
+      "degree": "Higher National Diploma (HND) ",
+      "field": "Computer Science",
+      "period": "Jan 2023 – Sep 2025",
+      "location": "Accra, Ghana",
+      "achievement": "First Class Honours",
+      "classHonours": "First Class",
+      "gpa": "4.3/5.0",
+      "description": "Specialized in Software Engineering, Data Structures & Algorithms, and Network Systems.",
+      "universityLogo": "https://oceaniccodermedia.blob.core.windows.net/media/69444cdb00195a0cc8ab/atu-logo.png",
+      "initials": "ATU",
+      "isOngoing": false,
+      "isVisible": true,
+      "startDate": "2023-01-01",
+      "displayOrder": 0
+    },
+    {
+      "$id": "6946bec500338133f9a8",
+      "institution": "International University of Applied Sciences ",
+      "degree": "Bachelor of Science ",
+      "field": "B.Sc. Applied Artificial Intelligence - 180 ECTS - en",
+      "period": "May 2026 – Present",
+      "location": "Erfurt, Germany (Online)",
+      "achievement": null,
+      "classHonours": "In Progress",
+      "gpa": "N/A",
+      "description": "Specializing in Applied Artificial Intelligence, focusing on Machine Learning, Deep Learning, NLP, and Computer Vision, with hands-on exposure to data-driven and intelligent system design.",
+      "universityLogo": "https://oceaniccodermedia.blob.core.windows.net/media/694ba2b9001d13a8d15b/55640.png",
+      "initials": "IU",
+      "isOngoing": true,
+      "isVisible": true,
+      "startDate": "2026-05-01",
+      "displayOrder": 3
+    }
+  ]
+}
