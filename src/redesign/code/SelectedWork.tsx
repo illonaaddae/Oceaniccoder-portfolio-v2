@@ -2,6 +2,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { PROJECTS } from "../data";
 import { LaptopShot, PhoneShot } from "../shared";
+import { useRailEdges } from "./useRailEdges";
 
 const BASE = "/new/code";
 /** "a, b and c" */
@@ -19,6 +20,8 @@ const joinList = (items: string[]) =>
 export default function SelectedWork() {
   const [index, setIndex] = useState(0);
   const tabs = useRef<Array<HTMLButtonElement | null>>([]);
+  const rail = useRef<HTMLDivElement>(null);
+  useRailEdges(rail);
   const project = PROJECTS[index];
 
   const onKey = (e: KeyboardEvent) => {
@@ -44,7 +47,7 @@ export default function SelectedWork() {
           </Link>
         </div>
 
-        <div role="tablist" aria-label="Projects" className="c-rail" onKeyDown={onKey}>
+        <div ref={rail} role="tablist" aria-label="Projects" className="c-rail" onKeyDown={onKey}>
           {PROJECTS.map((p, i) => (
             <button
               key={p.slug}

@@ -4,6 +4,7 @@ import { renderIconByComponent } from "@/utils/data/skillIconRegistry";
 import { PROJECTS } from "../../data";
 import { groupSkills, type ShownSkill, type SkillRow } from "./skillsData";
 import snapshot from "./skillsSnapshot.json";
+import { useRailEdges } from "../useRailEdges";
 
 /**
  * Skills, live from the dashboard's Skills tab (the snapshot, taken
@@ -30,6 +31,8 @@ export default function SkillsRail() {
   }, []);
 
   const groups = useMemo(() => groupSkills(rows, PROJECTS), [rows]);
+  const rail = useRef<HTMLDivElement>(null);
+  useRailEdges(rail, groups.length);
   const current = Math.min(index, groups.length - 1);
   const group = groups[current];
   if (!group) return null;
@@ -50,7 +53,13 @@ export default function SkillsRail() {
 
   return (
     <>
-      <div role="tablist" aria-label="Skill areas" className="c-rail hs-rail" onKeyDown={onKey}>
+      <div
+        ref={rail}
+        role="tablist"
+        aria-label="Skill areas"
+        className="c-rail hs-rail"
+        onKeyDown={onKey}
+      >
         {groups.map((g, i) => (
           <button
             key={g.category}

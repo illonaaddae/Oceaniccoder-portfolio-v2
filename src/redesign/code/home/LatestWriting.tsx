@@ -3,12 +3,13 @@ import { Link } from "react-router-dom";
 import { COLLECTIONS } from "@/services/api/collections";
 import { listRows } from "@/services/api/dataApi";
 import type { BlogPost } from "@/types";
+import { SAVED_POSTS, type SavedPost } from "../blog/savedPosts";
 import { useNear } from "./useNear";
 
 const BASE = "/new/code";
 const SHOW = 3;
 
-type Post = Pick<BlogPost, "title" | "slug" | "publishedAt" | "readTime" | "category" | "excerpt">;
+type Post = SavedPost;
 
 /* Excerpts are Markdown in the dashboard; show them as plain text. */
 const plainText = (value: string) =>
@@ -18,36 +19,6 @@ const plainText = (value: string) =>
     .replace(/[*_`#>]+/g, "")
     .replace(/\s+/g, " ")
     .trim();
-
-/** The three newest published posts on 2026-12-11; the live rows replace them. */
-const SNAPSHOT: Post[] = [
-  {
-    title: "Nvidia is buying Hugging Face. I'm thinking about the free tier.",
-    slug: "nvidia-is-buying-hugging-face-i-m-thinking-about-the-free-tier",
-    publishedAt: "2026-09-02",
-    readTime: "3 min read",
-    category: "AI & Data",
-    excerpt:
-      "Almost everything I know about machine learning, I learned on hardware that could not run machine learning.",
-  },
-  {
-    title: "I went looking for GADS 2026. Here's what I actually found.",
-    slug: "i-went-looking-for-gads-2026-here-s-what-i-actually-found",
-    publishedAt: "2026-09-01",
-    readTime: "4 min read",
-    category: "Tech News",
-    excerpt:
-      "Someone is going to send you a link to the Google Africa Developer Scholarship 2026 this week. It will have a deadline, an application form, and a page that looks close enough to official. I went looking for the source, because that's usually a five-minute job.",
-  },
-  {
-    title: "The Command That Saved Me From Myself: git reflog",
-    slug: "the-command-that-saved-me-from-myself-git-reflog",
-    publishedAt: "2026-05-10",
-    category: "Tutorial",
-    excerpt:
-      "There's a specific kind of silence that happens after you run git reset --hard on the wrong branch. Here's the command that almost always brings your work back.",
-  },
-];
 
 const day = (iso?: string) => {
   if (!iso) return "";
@@ -60,7 +31,7 @@ const day = (iso?: string) => {
 };
 
 function useNewestPosts(enabled: boolean) {
-  const [posts, setPosts] = useState<Post[]>(SNAPSHOT);
+  const [posts, setPosts] = useState<Post[]>(SAVED_POSTS);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     if (!enabled) return;
@@ -80,7 +51,7 @@ function useNewestPosts(enabled: boolean) {
         if (rows.length) setPosts(rows);
       })
       .catch(() => {
-        /* keep the snapshot */
+        /* keep the saved posts */
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -94,7 +65,7 @@ function useNewestPosts(enabled: boolean) {
 
 /**
  * Latest writing: the three newest posts, read live from the dashboard (the
- * snapshot above shows until the rows arrive). Heading on the left, posts as
+ * saved posts in blog/savedPosts.ts show until the rows arrive). Heading on the left, posts as
  * plain rows on the right, matching the Writing page. Nothing loads until the
  * section is near the screen.
  */

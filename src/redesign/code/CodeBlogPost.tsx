@@ -12,6 +12,7 @@ import {
 } from "react-icons/lu";
 import type { BlogPost } from "@/types";
 import {
+  BlogPostNotFoundError,
   addReaction,
   getBlogPostBySlug,
   getBlogPosts,
@@ -22,18 +23,26 @@ import {
 } from "@/services/api";
 import { bareLink, describeSource, resolveHref } from "./blog/links";
 import { neighbours, readTimeOf } from "./blog/indexModel";
+import { findSavedPost } from "./blog/savedPosts";
 import ArticleComments from "./blog/ArticleComments";
 import CodeNotFound from "./CodeNotFound";
 
 const BASE = "/new/code";
 type Counts = { likes: number; dislikes: number };
 
+/**
+ * The article for this slug. "Missing" means the API answered and there is no
+ * such published post. "Failed" means it couldn't be loaded at all: then a
+ * saved post (the ones home shows) stands in when the slug matches one.
+ */
 function useArticle(slug?: string) {
   const [post, setPost] = useState<BlogPost | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setFailed(false);
     if (!slug) {
       setPost(null);
       setLoading(false);
@@ -44,8 +53,14 @@ function useArticle(slug?: string) {
         if (active && item.published !== false) setPost(item);
         else if (active) setPost(null);
       })
-      .catch(() => {
-        if (active) setPost(null);
+      .catch((err: unknown) => {
+        if (!active) return;
+        if (err instanceof BlogPostNotFoundError) {
+          setPost(null);
+          return;
+        }
+        setPost(findSavedPost(slug));
+        setFailed(true);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -54,7 +69,7 @@ function useArticle(slug?: string) {
       active = false;
     };
   }, [slug]);
-  return { post, loading };
+  return { post, loading, failed };
 }
 
 /** The post to read after this one (the next older), and the one before it. */
@@ -291,9 +306,11 @@ export function ArticleBody({ content }: { content: string }) {
 
 export default function CodeBlogPost() {
   const { slug } = useParams();
-  const { post, loading } = useArticle(slug);
-  const readers = useReadership(post?.$id);
-  const { counts, mine, busy, react } = useArticleReactions(post?.$id);
+  const { post, loading, failed } = useArticle(slug);
+  // A saved stand-in has no real id: don't count views or reactions for it.
+  const liveId = failed ? undefined : post?.$id;
+  const readers = useReadership(liveId);
+  const { counts, mine, busy, react } = useArticleReactions(liveId);
   const { newer, older } = useNextReads(post?.slug);
 
   if (loading)
@@ -310,6 +327,25 @@ export default function CodeBlogPost() {
           <span />
           <span />
           <span />
+        </div>
+      </section>
+    );
+  if (failed && !post)
+    return (
+      <section className="wrap p-top bl-article">
+        <Helmet>
+          <title>Writing · Illona Addae</title>
+        </Helmet>
+        <Link className="bl-back" to={`${BASE}/blog`}>
+          <LuArrowLeft aria-hidden="true" /> All writing
+        </Link>
+        <header className="bl-article-head">
+          <h1>This article couldn’t be loaded.</h1>
+        </header>
+        <div className="bl-prose">
+          <p className="bl-state" role="status">
+            Please try again later.
+          </p>
         </div>
       </section>
     );
@@ -350,33 +386,44 @@ export default function CodeBlogPost() {
             <img src={post.image} alt={post.title} fetchPriority="high" decoding="async" />
           </figure>
         )}
-        <ArticleBody content={post.content || ""} />
+        {failed ? (
+          <div className="bl-prose">
+            {post.excerpt && <p>{post.excerpt}</p>}
+            <p className="bl-state" role="status">
+              The full article couldn’t be loaded. Please try again later.
+            </p>
+          </div>
+        ) : (
+          <ArticleBody content={post.content || ""} />
+        )}
       </article>
-      <section className="bl-reactions" aria-labelledby="bl-reaction-title">
-        <div>
-          <h2 id="bl-reaction-title">Was this useful?</h2>
-          <p>Your feedback helps shape future writing.</p>
-        </div>
-        <div className="bl-reaction-actions">
-          <button
-            type="button"
-            aria-pressed={mine === "like"}
-            disabled={busy}
-            onClick={() => void react("like")}
-          >
-            <LuThumbsUp aria-hidden="true" /> Helpful <span>{counts.likes}</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={mine === "dislike"}
-            disabled={busy}
-            onClick={() => void react("dislike")}
-          >
-            <LuThumbsDown aria-hidden="true" /> Not yet <span>{counts.dislikes}</span>
-          </button>
-        </div>
-      </section>
-      <ArticleComments postId={post.$id} />
+      {!failed && (
+        <section className="bl-reactions" aria-labelledby="bl-reaction-title">
+          <div>
+            <h2 id="bl-reaction-title">Was this useful?</h2>
+            <p>Your feedback helps shape future writing.</p>
+          </div>
+          <div className="bl-reaction-actions">
+            <button
+              type="button"
+              aria-pressed={mine === "like"}
+              disabled={busy}
+              onClick={() => void react("like")}
+            >
+              <LuThumbsUp aria-hidden="true" /> Helpful <span>{counts.likes}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={mine === "dislike"}
+              disabled={busy}
+              onClick={() => void react("dislike")}
+            >
+              <LuThumbsDown aria-hidden="true" /> Not yet <span>{counts.dislikes}</span>
+            </button>
+          </div>
+        </section>
+      )}
+      {!failed && <ArticleComments postId={post.$id} />}
       {(older || newer) && (
         <ReadNext next={(older ?? newer) as BlogPost} other={older ? newer : null} />
       )}

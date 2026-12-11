@@ -191,7 +191,9 @@
   margin-top: 36px;
 }
 
-/* the photo sits behind the copy, faded into the page by the scrim */
+/* the photo sits behind the copy, faded into the page by the scrim. Under
+   900px the photo ends at 62% of the hero, so the scrim is fully opaque just
+   before that line: the studio grey fades out instead of stopping hard. */
 .rd.code .c-portrait {
   position: absolute;
   inset: 0;
@@ -213,8 +215,8 @@
   background: linear-gradient(
     to bottom,
     rgba(var(--scrim), 0) 30%,
-    rgba(var(--scrim), 0.9) 58%,
-    rgb(var(--scrim)) 64%
+    rgba(var(--scrim), 0.9) 56%,
+    rgb(var(--scrim)) 61%
   );
 }
 /* dark: the cutout has no studio backdrop, so the page navy runs behind her.
@@ -510,6 +512,8 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  /* Short labels such as "X" still get a full tap target. */
+  min-width: var(--tap);
   min-height: var(--tap);
   color: var(--text);
   font: 600 clamp(22px, 2.2vw, 28px) / 1.15 var(--font-display);

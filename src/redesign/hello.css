@@ -551,6 +551,7 @@
 }
 
 .rd.code .hl-profiles a {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -559,6 +560,16 @@
   font: 500 16px / 1.2 var(--font-body);
   text-decoration: none;
   transition: color var(--dur) var(--ease-emph);
+}
+/* Short labels such as "X" are narrower than a tap target. An invisible layer,
+   centred on the link, widens the target to --tap without moving the row. */
+.rd.code .hl-profiles a::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto;
+  left: 50%;
+  width: max(100%, var(--tap));
+  transform: translateX(-50%);
 }
 
 .rd.code .hl-profiles a svg {

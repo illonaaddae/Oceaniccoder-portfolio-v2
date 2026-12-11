@@ -7,9 +7,18 @@ export async function getBlogPosts(): Promise<BlogPost[]> {
   return response.documents as unknown as BlogPost[];
 }
 
+/** The API answered, and no post has this slug. Any other error means the
+    post couldn't be loaded, which is not the same as not existing. */
+export class BlogPostNotFoundError extends Error {
+  constructor() {
+    super("Blog post not found");
+    this.name = "BlogPostNotFoundError";
+  }
+}
+
 export async function getBlogPostBySlug(slug: string): Promise<BlogPost> {
   const response = await listRows(COLLECTIONS.BLOG_POSTS, { where: { slug } });
-  if (response.documents.length === 0) throw new Error("Blog post not found");
+  if (response.documents.length === 0) throw new BlogPostNotFoundError();
   return response.documents[0] as unknown as BlogPost;
 }
 

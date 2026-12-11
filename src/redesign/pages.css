@@ -810,6 +810,16 @@
   align-items: center;
   gap: 8px 12px;
 }
+/* The site link is one line of text. An invisible layer makes the tap area a
+   full --tap tall without moving the text or the row. */
+.rd .cs-site a {
+  position: relative;
+}
+.rd .cs-site a::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - var(--tap) / 2) 0;
+}
 .rd .cs-body {
   display: grid;
   gap: 40px;
@@ -1272,8 +1282,11 @@
 }
 
 /* ---------- Code home: project tabs with laptop and phone ---------- */
-/* Wabi chip rail (her-picks 03): the chosen project lifts into a raised pill;
-   the rail fades at its edges when it scrolls on small screens. */
+/* Wabi chip rail (her-picks 03): the chosen project lifts into a raised pill.
+   On small screens the rail scrolls sideways. useRailEdges sets data-edges, and
+   only an edge with more to scroll fades, so the fade says "there's more" and
+   goes away at the end. Without the script the rail keeps a light fade on both
+   edges. The fade only switches, it never animates. */
 .rd.code .c-rail {
   display: flex;
   gap: 6px;
@@ -1289,6 +1302,26 @@
     #000 calc(100% - var(--gutter)),
     transparent
   );
+}
+@media (max-width: 899.98px) {
+  .rd.code .c-rail[data-edges="none"] {
+    mask-image: none;
+  }
+  .rd.code .c-rail[data-edges="end"] {
+    mask-image: linear-gradient(90deg, #000 calc(100% - var(--gutter) * 3), transparent);
+  }
+  .rd.code .c-rail[data-edges="start"] {
+    mask-image: linear-gradient(90deg, transparent, #000 calc(var(--gutter) * 3));
+  }
+  .rd.code .c-rail[data-edges="both"] {
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #000 calc(var(--gutter) * 3),
+      #000 calc(100% - var(--gutter) * 3),
+      transparent
+    );
+  }
 }
 @media (min-width: 900px) {
   .rd.code .c-rail {

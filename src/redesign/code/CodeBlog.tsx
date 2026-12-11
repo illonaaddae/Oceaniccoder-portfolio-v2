@@ -5,6 +5,7 @@ import { LuArrowRight, LuSearch, LuX } from "react-icons/lu";
 import type { BlogPost } from "@/types";
 import { getBlogPosts } from "@/services/api";
 import { PAGE_SIZE, filterPosts, groupByYear, readTimeOf, topicsOf } from "./blog/indexModel";
+import { savedPostRows } from "./blog/savedPosts";
 
 const BASE = "/new/code";
 
@@ -26,6 +27,8 @@ const plainText = (value: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/* When the posts can't be loaded, show the saved posts home shows, so the
+   two pages agree, and say the list is incomplete. */
 function usePosts() {
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,7 +40,9 @@ function usePosts() {
         if (active) setPosts(items.filter((post) => post.published !== false));
       })
       .catch(() => {
-        if (active) setError(true);
+        if (!active) return;
+        setPosts(savedPostRows());
+        setError(true);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -105,7 +110,9 @@ export default function CodeBlog() {
 
   const count = (n: number) => `${n} ${n === 1 ? "post" : "posts"}`;
   const summary = !filtering
-    ? count(posts.length)
+    ? error
+      ? `The full list couldn’t be loaded. Showing the ${posts.length} newest posts.`
+      : count(posts.length)
     : results.length === 0
       ? "No posts match."
       : `${count(results.length)}${topic ? ` in ${topic}` : ""}${q ? ` matching “${q}”` : ""}.`;
@@ -149,10 +156,6 @@ export default function CodeBlog() {
             </div>
           ))}
         </div>
-      ) : error ? (
-        <p className="bl-state" role="status">
-          Articles couldn’t be loaded. Please try again later.
-        </p>
       ) : posts.length === 0 ? (
         <p className="bl-state">There are no published articles yet.</p>
       ) : (

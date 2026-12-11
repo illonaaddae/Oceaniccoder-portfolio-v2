@@ -180,7 +180,7 @@ export function OpeningOverlay({ phase, onSkip }: { phase: Phase; onSkip: () => 
         </pre>
       </div>
       <button type="button" className="op-skip mono" onClick={onSkip} tabIndex={-1}>
-        Press any key to skip
+        Press any key or tap to skip
       </button>
     </div>
   );
