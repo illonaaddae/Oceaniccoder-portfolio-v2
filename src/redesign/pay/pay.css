@@ -1097,3 +1097,8 @@
     transition: none;
   }
 }
+
+/* View receipt jumps to the receipt, clear of the header. */
+.rd.code.pay #receipt {
+  scroll-margin-top: 88px;
+}

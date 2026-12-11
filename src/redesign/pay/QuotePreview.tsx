@@ -190,12 +190,21 @@ export default function QuotePreview() {
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const statusRef = useRef<ComponentRef<"div">>(null);
+  const goRef = useRef<ComponentRef<"div">>(null);
+  const nextRef = useRef<ComponentRef<"a">>(null);
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  // The news is in the status line; move focus there when the quote is answered.
+  // Once answered, bring the summary and its next step into view (the stamp
+  // lands as it arrives), then put focus on that step: Pay the deposit, or
+  // Email us after a decline. The live region below says what happened.
   useEffect(() => {
-    if (status !== "sent") statusRef.current?.focus();
+    if (status === "sent") return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    goRef.current?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    timer.current = window.setTimeout(
+      () => nextRef.current?.focus({ preventScroll: true }),
+      reduce ? 0 : 700,
+    );
   }, [status]);
 
   const firstName = SAMPLE.clientName.split(" ")[0];
@@ -284,36 +293,14 @@ export default function QuotePreview() {
             </nav>
           )}
 
-          {status !== "sent" && (
-            <div
-              ref={statusRef}
-              tabIndex={-1}
-              role="status"
-              className="qt-status pay-swap"
-              data-tone={accepted ? "ok" : "off"}
-            >
-              {accepted ? (
-                <p>
-                  <LuCheck aria-hidden="true" /> Accepted by {SAMPLE.clientName} on {acceptedOn}.
-                  Thank you, {firstName}.
-                </p>
-              ) : (
-                <p>
-                  You declined this quote. If that was a mistake, get in touch and we&rsquo;ll
-                  reopen it.{" "}
-                  <a
-                    className="link"
-                    href={`mailto:${PERSON.email}?subject=${encodeURIComponent(`Quote ${SAMPLE.quoteNumber}`)}`}
-                  >
-                    Email us at {PERSON.email}
-                  </a>
-                </p>
-              )}
-              <button type="button" className="link pay-restart" onClick={restart}>
-                Preview only: start again
-              </button>
-            </div>
-          )}
+          {/* Always present, so the answer is announced when it changes. */}
+          <p role="status" className="sr-only">
+            {accepted
+              ? `Quote accepted. Thank you, ${firstName}. Your deposit of ${ghs(deposit.amount)} is ready to pay.`
+              : declined
+                ? "You declined this quote."
+                : ""}
+          </p>
 
           <div className="qt-grid">
             {/* The summary on receipt paper: the total, the dates, the payment
@@ -322,11 +309,6 @@ export default function QuotePreview() {
               <div className="pay-bill" data-state={status === "sent" ? undefined : status}>
                 <div className="pay-feed">
                   <div className="pay-paper">
-                    {status !== "sent" && (
-                      <span className="pay-stamp" aria-hidden="true">
-                        {accepted ? "Accepted" : "Declined"}
-                      </span>
-                    )}
                     <h2 id={`${id}-sum`} className="pay-bill-label">
                       Quote total
                     </h2>
@@ -335,12 +317,6 @@ export default function QuotePreview() {
                       {SAMPLE.items.length} items · paid in {SAMPLE.stages.length} stages
                     </p>
                     <dl className="pay-facts">
-                      <div>
-                        <dt>Prepared for</dt>
-                        <dd>
-                          {SAMPLE.clientName}, {SAMPLE.clientCompany}
-                        </dd>
-                      </div>
                       <div>
                         <dt>Issued</dt>
                         <dd>{SAMPLE.issued}</dd>
@@ -360,24 +336,51 @@ export default function QuotePreview() {
                         </div>
                       ))}
                     </dl>
+                    {/* Answered: signed off at the foot of the receipt, stamped over the signature. */}
+                    {status !== "sent" && (
+                      <div className="qt-signed" data-state={status}>
+                        <span className="qt-signed-label">
+                          {accepted ? "Accepted by" : "Declined by"}
+                        </span>
+                        <span className="qt-signed-name">{SAMPLE.clientName}</span>
+                        <span className="qt-signed-date mono">{acceptedOn || today()}</span>
+                        <span className="pay-stamp" aria-hidden="true">
+                          {accepted ? "Accepted" : "Declined"}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
 
-              <div className="qt-rail-go">
+              <div className="qt-rail-go" ref={goRef}>
                 {accepted ? (
                   <>
-                    <p className="qt-rail-next">
-                      Your deposit is ready to pay: <strong>{ghs(deposit.amount)}</strong>
+                    <p className="qt-rail-next pay-swap">
+                      Thank you, {firstName}. Your deposit is ready to pay:{" "}
+                      <strong className="mono">{ghs(deposit.amount)}</strong>
                     </p>
-                    <Link className="rd-btn rd-btn-primary" to="/new/pay-preview">
-                      Pay the deposit
+                    <Link
+                      ref={nextRef}
+                      className="rd-btn rd-btn-primary qt-nudge"
+                      to="/new/pay-preview"
+                    >
+                      Pay the deposit <span aria-hidden="true">→</span>
                     </Link>
                   </>
                 ) : declined ? (
-                  <a className="rd-btn rd-btn-secondary" href={`mailto:${PERSON.email}`}>
-                    <LuMail aria-hidden="true" /> Email us
-                  </a>
+                  <>
+                    <p className="qt-rail-next pay-swap">
+                      If that was a mistake, email us and we&rsquo;ll reopen it.
+                    </p>
+                    <a
+                      ref={nextRef}
+                      className="rd-btn rd-btn-secondary"
+                      href={`mailto:${PERSON.email}?subject=${encodeURIComponent(`Quote ${SAMPLE.quoteNumber}`)}`}
+                    >
+                      <LuMail aria-hidden="true" /> Email us
+                    </a>
+                  </>
                 ) : (
                   <a className="rd-btn rd-btn-primary" href="#decision">
                     Review and accept
@@ -390,6 +393,11 @@ export default function QuotePreview() {
                 >
                   <LuPrinter aria-hidden="true" /> Print or save PDF
                 </button>
+                {status !== "sent" && (
+                  <button type="button" className="link pay-restart" onClick={restart}>
+                    Preview only: start again
+                  </button>
+                )}
               </div>
             </aside>
 

@@ -88,34 +88,6 @@
   }
 }
 
-/* ---------- status after an answer ---------- */
-.rd.code.pay.qt .qt-status {
-  margin: 0 0 28px;
-  padding: 14px 18px;
-  border-radius: 14px;
-  background: var(--accent-tint);
-  color: var(--text);
-}
-.rd.code.pay.qt .qt-status[data-tone="off"] {
-  background: var(--surface);
-}
-.rd.code.pay.qt .qt-status:focus-visible {
-  outline: 2px solid var(--accent-deco);
-  outline-offset: 3px;
-}
-.rd.code.pay.qt .qt-status p {
-  margin: 0;
-  line-height: 1.55;
-}
-.rd.code.pay.qt .qt-status svg {
-  margin-right: 4px;
-  color: var(--accent);
-  vertical-align: -2px;
-}
-.rd.code.pay.qt .qt-status .pay-restart {
-  margin: 2px 0 0;
-}
-
 /* ---------- layout ---------- */
 .rd.code.pay.qt .qt-grid {
   display: grid;
@@ -152,18 +124,32 @@
 .rd.code.pay.qt .qt-rail .pay-totals {
   margin-top: 18px;
 }
-/* The stamp sits at the foot of the summary, clear of every figure. */
-.rd.code.pay.qt .qt-rail .pay-paper {
-  display: flex;
-  flex-direction: column;
-}
-.rd.code.pay.qt .qt-rail .pay-stamp {
+/* Answered: a signature at the foot of the receipt with the stamp over it,
+   the way a signed and stamped document looks. */
+.rd.code.pay.qt .qt-signed {
   position: relative;
-  top: auto;
-  right: auto;
-  order: 1;
-  align-self: flex-end;
-  margin: 18px 8px 4px 0;
+  display: grid;
+  gap: 2px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--control-line);
+}
+.rd.code.pay.qt .qt-signed-label {
+  color: var(--text-2);
+  font-size: 14px;
+}
+.rd.code.pay.qt .qt-signed-name {
+  color: var(--text);
+  font: 500 24px / 1.2 var(--font-display);
+  letter-spacing: -0.01em;
+}
+.rd.code.pay.qt .qt-signed-date {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd.code.pay.qt .qt-signed .pay-stamp {
+  top: 22px;
+  right: 4px;
 }
 .rd.code.pay.qt .pay-bill[data-state="declined"] .pay-stamp {
   border-style: dashed;
@@ -183,10 +169,27 @@
   margin: 0 0 4px;
   color: var(--text-2);
   font-size: 15px;
+  line-height: 1.5;
+}
+.rd.code.pay.qt .qt-rail-go .pay-restart {
+  margin: 0 auto;
+}
+/* After accepting, the next step gives one soft pulse once the stamp lands. */
+@keyframes qt-nudge {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-deco) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent-deco) 0%, transparent);
+  }
+}
+.rd.code.pay.qt .qt-nudge {
+  animation: qt-nudge 900ms var(--ease-out) 900ms 2;
 }
 .rd.code.pay.qt .qt-rail-next strong {
   color: var(--text);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 /* ---------- the document ---------- */
@@ -650,6 +653,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .rd.code.pay.qt .qt-nudge {
+    animation: none;
+  }
   .rd.code.pay.qt .qt-fold svg,
   .rd.code.pay.qt .qt-extras summary svg {
     transition: none;

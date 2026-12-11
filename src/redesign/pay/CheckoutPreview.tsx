@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ComponentRef, type PointerEvent } from "react";
+import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import {
   LuArrowLeft,
@@ -408,6 +409,7 @@ export default function CheckoutPreview() {
 
           <div className="pay-grid">
             <aside
+              id="receipt"
               className="pay-bill"
               aria-labelledby={`${id}-bill`}
               data-state={paid ? "paid" : bankSent ? "sent" : undefined}
@@ -517,9 +519,9 @@ export default function CheckoutPreview() {
                       <a className="rd-btn rd-btn-primary" href="#receipt">
                         View receipt
                       </a>
-                      <a className="rd-btn rd-btn-secondary" href="#quote">
+                      <Link className="rd-btn rd-btn-secondary" to="/new/quote-preview">
                         <LuArrowLeft aria-hidden="true" /> Back to the quote
-                      </a>
+                      </Link>
                     </div>
                     <button type="button" className="link pay-restart" onClick={restart}>
                       Preview only: start again
@@ -706,9 +708,9 @@ export default function CheckoutPreview() {
                   </div>
                 )}
 
-                <a className="arrow-link pay-back" href="#top">
+                <Link className="arrow-link pay-back" to="/new/quote-preview">
                   <LuArrowLeft aria-hidden="true" /> Back to the quote
-                </a>
+                </Link>
               </section>
             )}
           </div>
