@@ -152,7 +152,8 @@ describe("QuotePage", () => {
     expect(screen.getByText("Store build")).toBeInTheDocument();
     expect(screen.getAllByText("GHS 10,000.00").length).toBeGreaterThan(0);
     expect(screen.getByText("Catalogue")).toBeInTheDocument();
-    expect(screen.getByText(/GHS 6,000.00/)).toBeInTheDocument();
+    // The stage amount shows in How you pay and again in the summary rail.
+    expect(screen.getAllByText(/GHS 6,000.00/).length).toBeGreaterThan(1);
     expect(screen.queryByText("Standard value")).toBeNull();
   });
 

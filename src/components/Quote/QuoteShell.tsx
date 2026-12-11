@@ -116,6 +116,39 @@ export function QuoteCard({
   );
 }
 
+/** One numbered part of the quote document (the number comes from CSS). */
+/** A numbered section of the quote document (the number comes from quote.css). */
+export function DocSection({
+  children,
+  className = "",
+  id,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  id?: string;
+}) {
+  return (
+    <section id={id} className={`qt-sec ${className}`.trim()}>
+      {children}
+    </section>
+  );
+}
+
+export function DocHeading({
+  children,
+  aside,
+}: {
+  children: React.ReactNode;
+  aside?: React.ReactNode;
+}) {
+  return (
+    <h2 className="qt-h2 qt-h2-num">
+      <span>{children}</span>
+      {aside}
+    </h2>
+  );
+}
+
 export function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <h2 className="font-mono text-xs font-semibold uppercase tracking-[0.12em] mb-3">

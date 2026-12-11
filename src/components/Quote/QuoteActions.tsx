@@ -1,11 +1,17 @@
-import { useState } from "react";
-import { FaCheck } from "react-icons/fa";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { LuCircleAlert } from "react-icons/lu";
 import { isLockedError, respondToQuote } from "@/services/api/quotes";
-import { QuoteCard, SectionLabel } from "./QuoteShell";
+import { formatDate } from "@/utils/quoteMath";
 import type { ClientQuote } from "@/types/quote";
 
-const SECONDARY =
-  "inline-flex min-h-11 items-center rounded-lg px-3 font-medium text-[var(--accent-teal)] underline-offset-4 hover:underline hover:bg-[var(--bg-tertiary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-teal)]";
+function ErrorLine({ message }: { message: string }) {
+  return (
+    <p role="alert" className="hl-field-error">
+      <LuCircleAlert aria-hidden="true" />
+      {message}
+    </p>
+  );
+}
 
 export default function QuoteActions({
   token,
@@ -25,6 +31,19 @@ export default function QuoteActions({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The two forms swap in place, so move focus with them.
+  const reasonRef = useRef<ComponentRef<"textarea">>(null);
+  const declineRef = useRef<ComponentRef<"button">>(null);
+  const swapped = useRef(false);
+  useEffect(() => {
+    if (!swapped.current) return;
+    (declining ? reasonRef : declineRef).current?.focus();
+  }, [declining]);
+  const swap = (next: boolean) => {
+    swapped.current = true;
+    setError(null);
+    setDeclining(next);
+  };
 
   const submit = async (body: Parameters<typeof respondToQuote>[1]) => {
     setBusy(true);
@@ -48,105 +67,76 @@ export default function QuoteActions({
     : null;
 
   return (
-    <QuoteCard className="print:hidden">
-      <SectionLabel>Your decision</SectionLabel>
+    <section className="qt-decide" id="decision" aria-labelledby="decision-title">
+      <h2 id="decision-title" className="qt-decide-title">
+        Your decision
+      </h2>
       {!declining ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void submit({ action: "accept", name: name.trim(), agree });
           }}
-          className="space-y-4"
         >
-          <div>
-            <label
-              htmlFor="accept-name"
-              className="block text-sm font-medium mb-1"
-              style={{ color: "var(--text-primary)" }}
-            >
+          <div className="hl-field">
+            <label htmlFor="accept-name" className="hl-label">
               Type your full name to accept
             </label>
             <input
               id="accept-name"
+              className="hl-input bf-input"
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="name"
-              className="glass-input w-full rounded-xl px-4 py-3"
               placeholder={quote.clientName}
             />
           </div>
-          <label
-            className="flex items-start gap-3 rounded-xl border p-4 cursor-pointer transition-colors"
-            style={{
-              borderColor: agree ? "var(--quote-cta)" : "var(--border-subtle)",
-              background: agree ? "var(--accent-teal-subtle)" : "transparent",
-            }}
-          >
-            {/* Native input kept for keyboard and screen readers; only its look is replaced. */}
-            <span className="relative mt-0.5 h-6 w-6 shrink-0">
-              <input
-                type="checkbox"
-                checked={agree}
-                onChange={(e) => setAgree(e.target.checked)}
-                className="peer absolute inset-0 m-0 h-6 w-6 appearance-none rounded-md border-2 cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-teal)]"
-                style={{
-                  borderColor: agree ? "var(--quote-cta)" : "var(--text-secondary)",
-                  background: agree ? "var(--quote-cta)" : "var(--bg-secondary)",
-                }}
-              />
-              <FaCheck
-                aria-hidden
-                className="pointer-events-none absolute inset-0 m-auto h-3 w-3 opacity-0 transition-opacity peer-checked:opacity-100"
-                style={{ color: "#ffffff" }}
-              />
-            </span>
-            <span className="text-[15px] leading-snug" style={{ color: "var(--text-primary)" }}>
-              I agree to the scope, payment plan and terms in this quote.
-            </span>
+          <label className="bf-consent qt-agree" htmlFor="accept-agree">
+            <input
+              id="accept-agree"
+              type="checkbox"
+              checked={agree}
+              onChange={(e) => setAgree(e.target.checked)}
+            />
+            <span>I agree to the scope, payment plan and terms in this quote.</span>
           </label>
-          {error && (
-            <p role="alert" className="text-sm" style={{ color: "var(--status-failed-text)" }}>
-              {error}
-            </p>
-          )}
+          {/* The signature line fills in as they type. */}
+          <p className="qt-sign" aria-hidden="true">
+            <span className="qt-sign-name">{name.trim() || " "}</span>
+            <span className="qt-sign-line mono">
+              Signed · {formatDate(new Date().toISOString())}
+            </span>
+          </p>
+          {error && <ErrorLine message={error} />}
           <button
             type="submit"
+            className="rd-btn rd-btn-primary qt-accept"
             disabled={busy || name.trim().length < 3 || !agree}
-            className="w-full sm:w-auto min-h-12 px-8 rounded-xl font-semibold text-white transition-opacity disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-teal)]"
-            style={{ background: "var(--quote-cta)" }}
+            aria-busy={busy || undefined}
           >
             {busy ? "Accepting…" : "Accept quote"}
           </button>
-          <div
-            className="flex flex-col gap-1 border-t pt-4 text-sm sm:flex-row sm:items-center sm:gap-2"
-            style={{ borderColor: "var(--border-subtle)" }}
-          >
-            <span style={{ color: "var(--text-secondary)" }}>Not ready yet?</span>
-            {/* -ml-3 lines the link text up with the label despite the hit-area padding. */}
-            <div className="-ml-3 flex flex-1 flex-wrap items-center gap-x-1">
-              <button type="button" onClick={() => window.print()} className={SECONDARY}>
-                Print or save PDF
-              </button>
-              <a
-                href={`mailto:${quote.contact.email}?subject=${encodeURIComponent(`Question about ${quote.quoteNumber}`)}`}
-                className={SECONDARY}
-              >
-                Ask a question
+          <div className="qt-not-yet">
+            <span className="muted">Not ready yet?</span>
+            <a
+              className="link"
+              href={`mailto:${quote.contact.email}?subject=${encodeURIComponent(`Question about ${quote.quoteNumber}`)}`}
+            >
+              Ask a question
+            </a>
+            {whatsapp && (
+              <a className="link" href={whatsapp} target="_blank" rel="noopener noreferrer">
+                WhatsApp
               </a>
-              {whatsapp && (
-                <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={SECONDARY}>
-                  WhatsApp
-                </a>
-              )}
-              <button
-                type="button"
-                onClick={() => setDeclining(true)}
-                className={`${SECONDARY} sm:ml-auto`}
-                style={{ color: "var(--status-failed-text)" }}
-              >
-                Decline
-              </button>
-            </div>
+            )}
+            <button
+              ref={declineRef}
+              type="button"
+              className="link qt-decline"
+              onClick={() => swap(true)}
+            >
+              Decline
+            </button>
           </div>
         </form>
       ) : (
@@ -155,48 +145,37 @@ export default function QuoteActions({
             e.preventDefault();
             void submit({ action: "decline", reason: reason.trim() });
           }}
-          className="space-y-4"
         >
-          <label
-            htmlFor="decline-reason"
-            className="block text-sm font-medium"
-            style={{ color: "var(--text-primary)" }}
-          >
-            Anything we should know? (optional)
-          </label>
-          <textarea
-            id="decline-reason"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            maxLength={500}
-            rows={3}
-            className="glass-input w-full rounded-xl px-4 py-3"
-          />
-          {error && (
-            <p role="alert" className="text-sm" style={{ color: "var(--status-failed-text)" }}>
-              {error}
-            </p>
-          )}
-          <div className="flex gap-3">
+          <div className="hl-field">
+            <label htmlFor="decline-reason" className="hl-label">
+              Anything we should know? (optional)
+            </label>
+            <textarea
+              id="decline-reason"
+              ref={reasonRef}
+              className="hl-input bf-input"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={500}
+              rows={3}
+            />
+          </div>
+          {error && <ErrorLine message={error} />}
+          <div className="pay-done-actions qt-decline-go">
             <button
               type="submit"
+              className="rd-btn rd-btn-secondary"
               disabled={busy}
-              className="min-h-12 px-6 rounded-xl font-semibold border"
-              style={{ borderColor: "var(--border-subtle)", color: "var(--text-primary)" }}
+              aria-busy={busy || undefined}
             >
               {busy ? "Sending…" : "Decline quote"}
             </button>
-            <button
-              type="button"
-              onClick={() => setDeclining(false)}
-              className="min-h-12 px-5 text-sm underline"
-              style={{ color: "var(--text-secondary)" }}
-            >
+            <button type="button" className="link pay-restart" onClick={() => swap(false)}>
               Back
             </button>
           </div>
         </form>
       )}
-    </QuoteCard>
+    </section>
   );
 }

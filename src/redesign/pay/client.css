@@ -66,3 +66,59 @@
   --accent-teal: var(--code-dim);
   color: var(--code-text);
 }
+
+/* ---------- the real quote page (QuoteView) ---------- */
+/* Section numbers count themselves, so a quote with fewer sections never
+   skips one. The empty alt text keeps the number out of the heading's name;
+   browsers without that syntax fall back to the first declaration. */
+.rd.code.pay.qt .qt-doc {
+  counter-reset: qt-sec;
+}
+.rd.code.pay.qt .qt-h2-num::before {
+  counter-increment: qt-sec;
+  content: counter(qt-sec, decimal-leading-zero);
+  content: counter(qt-sec, decimal-leading-zero) / "";
+  color: var(--accent);
+  font: 500 13px / 1 var(--font-mono);
+  letter-spacing: 0.06em;
+}
+.rd.code.pay.qt .qt-stages li[data-state="paid"] .pay-stage-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--btn-text);
+}
+.rd.code.pay.qt[data-mode="dark"] .qt-stages li[data-state="paid"] .pay-stage-dot {
+  color: var(--bg);
+}
+.rd.code.pay.qt .qt-tag[data-state="paid"] {
+  border-color: transparent;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.rd.code.pay.qt .qt-overdue {
+  color: var(--text);
+  font-weight: 600;
+}
+.rd.code.pay.qt .qt-stage-note {
+  margin: 4px 0 0;
+  color: var(--text-2);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.rd.code.pay.qt .qt-rail-paid {
+  color: var(--accent);
+}
+/* Dashboard preview: buttons look real but do nothing. */
+.rd.code.pay.qt .qt-btn-off {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.rd.code.pay.qt .qt-fold-body {
+  padding-bottom: 4px;
+}
+.rd.code.pay.qt .qt-rows li > span:first-child .qt-fold {
+  margin-top: 2px;
+}
+.rd.code.pay.qt-shell.qt-preview {
+  min-height: 0;
+}
