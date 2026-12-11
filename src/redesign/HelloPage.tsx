@@ -16,6 +16,7 @@ import TurnstileSlot from "../components/TurnstileSlot";
 import { submitContactForm } from "../components/Contact/submitContactForm";
 import { validateForm } from "../components/Contact/validateForm";
 import { PERSON } from "./data";
+import { sendErrorDetail } from "./sendError";
 import {
   HELLO_TOPICS,
   MAX_SUBJECT_INPUT,
@@ -53,11 +54,13 @@ const PROFILES = [
 ];
 
 function formatErrorMessage(err: unknown): string {
-  if (err instanceof Error && err.message) return err.message;
   if (err instanceof TypeError) {
-    return `Unable to connect to the server. Check your connection or email ${PERSON.email} directly.`;
+    return `Your connection dropped. Check it and try again, or email ${PERSON.email} directly.`;
   }
-  return "Something went wrong while sending your message. Please try again.";
+  return (
+    sendErrorDetail(err) ||
+    `Your message wasn't sent. Please try again, or email ${PERSON.email} directly.`
+  );
 }
 
 function formatAccraTime(): string {

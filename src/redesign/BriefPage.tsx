@@ -22,6 +22,7 @@ import TurnstileSlot from "../components/TurnstileSlot";
 import { createInquiry } from "../services/api/inquiries";
 import { clearDraft, loadDraft, saveDraft } from "../utils/formDraft";
 import { PERSON } from "./data";
+import { sendErrorDetail } from "./sendError";
 import {
   INITIAL_BRIEF,
   MIN_DESCRIPTION,
@@ -45,6 +46,8 @@ import {
 // Bump when the saved shape changes, so an old draft is dropped, not restored.
 const DRAFT_KEY = "brief-draft";
 const DRAFT_VERSION = 2;
+// The spam check starts on the last screen, so a quick Send waits this long for it.
+const CHECK_WAIT_MS = 15_000;
 
 type StepId = "type" | "idea" | "features" | "extras" | "when" | "budget" | "you" | "send";
 
@@ -163,6 +166,11 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   const advanceTimer = useRef<number | undefined>(undefined);
+  // Set while Send waits for the spam check token.
+  const waitingForCheck = useRef(false);
+  const checkTimer = useRef<number | undefined>(undefined);
+  const errorsAfterMove = useRef(false);
+  const banner = useRef<HTMLDivElement>(null);
   // Set when an answer in the letter was tapped: Continue then returns there.
   const [reviewing, setReviewing] = useState(false);
   const SEND = STEPS.length - 1;
@@ -176,13 +184,47 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
   }, [form, step, status]);
 
   // A new question takes focus, so screen readers hear it and Tab starts there.
+  // Only a new step or the sent screen moves focus: sending or failing must not.
+  const done = status === "sent";
   useEffect(() => {
     if (!moved.current) return;
+    if (errorsAfterMove.current) {
+      // Send found a skipped answer on an earlier step: land on that field.
+      errorsAfterMove.current = false;
+      focusFirst(errors, step);
+      return;
+    }
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
-  }, [step, status]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, done]);
 
-  useEffect(() => () => window.clearTimeout(advanceTimer.current), []);
+  // A failed send moves focus to the message, so it's heard and seen.
+  useEffect(() => {
+    if (status === "error") banner.current?.focus();
+  }, [status]);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(advanceTimer.current);
+      window.clearTimeout(checkTimer.current);
+    },
+    [],
+  );
+
+  // Send was pressed before the spam check finished: send once it does.
+  useEffect(() => {
+    if (!waitingForCheck.current) return;
+    if (turnstile.token) {
+      stopWaiting();
+      void deliver(turnstile.token);
+    } else if (turnstile.error) {
+      stopWaiting();
+      failCheck();
+    }
+    // Runs only when the check's result changes; deliver reads this render's form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turnstile.token, turnstile.error]);
 
   const fid = (f: BriefField) => `${id}-${f}`;
   const eid = (f: BriefField) => `${id}-${f}-error`;
@@ -231,6 +273,7 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
 
   function next(e?: FormEvent) {
     e?.preventDefault();
+    if (sending) return;
     const found = stepErrors(step);
     if (Object.keys(found).length) {
       setErrors(found);
@@ -247,14 +290,49 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
     const all = validateBrief(form, consent);
     const firstBad = STEPS.findIndex((s) => s.fields.some((f) => all[f]));
     if (firstBad !== -1) {
-      if (firstBad !== step) go(firstBad);
-      setErrors(stepErrors(firstBad));
+      const found = stepErrors(firstBad);
+      if (firstBad !== step) {
+        errorsAfterMove.current = true;
+        go(firstBad);
+      } else {
+        focusFirst(found, firstBad);
+      }
+      setErrors(found);
       return;
     }
+    if (!turnstile.token) {
+      if (turnstile.error) return failCheck();
+      waitingForCheck.current = true;
+      setStatus("sending");
+      setFailure("");
+      window.clearTimeout(checkTimer.current);
+      checkTimer.current = window.setTimeout(() => {
+        if (!waitingForCheck.current) return;
+        stopWaiting();
+        setFailure("The spam check didn't finish in time.");
+        setStatus("error");
+      }, CHECK_WAIT_MS);
+      return;
+    }
+    await deliver(turnstile.token);
+  }
+
+  function stopWaiting() {
+    waitingForCheck.current = false;
+    window.clearTimeout(checkTimer.current);
+  }
+
+  // The banner carries the spam check's error, so the widget's own copy is hidden.
+  function failCheck() {
+    setFailure(turnstile.error ?? "");
+    setStatus("error");
+  }
+
+  async function deliver(token: string) {
     setStatus("sending");
     setFailure("");
     try {
-      await createInquiry(buildInquiry(form), turnstile.token);
+      await createInquiry(buildInquiry(form), token);
       clearDraft(DRAFT_KEY);
       setSentName(form.name.trim().split(/\s+/)[0]);
       moved.current = true;
@@ -262,7 +340,7 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
     } catch (err) {
       // Keep the cause visible: a silent catch once hid weeks of lost briefs.
       console.error("Brief submission failed:", err);
-      setFailure(err instanceof Error ? err.message : "");
+      setFailure(sendErrorDetail(err));
       setStatus("error");
       if (turnstile.token) turnstile.reset(); // tokens are single-use
     }
@@ -340,11 +418,12 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
               <span className="bf-top-label">Start a project</span>
             )}
             <span className="bf-count mono">
-              <span className="sr-only">Step </span>
-              {pad(step + 1)}
-              <span aria-hidden="true"> / </span>
-              <span className="sr-only"> of </span>
-              {pad(STEPS.length)}
+              <span className="sr-only" id={`${id}-count`}>
+                {`Step ${step + 1} of ${STEPS.length}`}
+              </span>
+              <span aria-hidden="true">
+                {pad(step + 1)} / {pad(STEPS.length)}
+              </span>
             </span>
           </div>
           <div className="bf-progress" aria-hidden="true">
@@ -361,12 +440,26 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
           </p>
         )}
 
+        {/* Outside the form, which remounts per step, so the region is always there. */}
+        <p className="sr-only" role="status" aria-live="polite">
+          {sending ? "Sending your brief…" : ""}
+        </p>
+
         <form key={current.id} className="bf-step" onSubmit={next} noValidate>
-          <h1 id={`${id}-q`} ref={heading} tabIndex={-1} className="bf-q">
+          <h1
+            id={`${id}-q`}
+            ref={heading}
+            tabIndex={-1}
+            className="bf-q"
+            aria-describedby={`${id}-count`}
+          >
             {current.question}
           </h1>
           <p className="bf-hint" id={`${id}-hint`}>
             {current.hint}
+            {autoStep && (
+              <span className="sr-only"> Choosing an answer moves you to the next question.</span>
+            )}
           </p>
 
           <div className="bf-body">
@@ -376,7 +469,7 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
                   className="bf-tiles bf-tiles-type"
                   role="group"
                   aria-labelledby={`${id}-q`}
-                  aria-describedby={errors.projectType ? eid("projectType") : undefined}
+                  aria-describedby={`${id}-hint${errors.projectType ? ` ${eid("projectType")}` : ""}`}
                 >
                   {PROJECT_TYPES.map((t, i) => {
                     const Icon = TYPE_ICONS[t];
@@ -422,11 +515,10 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
 
             {current.id === "idea" && (
               <div className="hl-field">
-                <label htmlFor={fid("description")} className="sr-only">
-                  Describe the project
-                </label>
+                {/* The question above is the visible label, so voice control can name it. */}
                 <textarea
                   id={fid("description")}
+                  aria-labelledby={`${id}-q`}
                   className="hl-input hl-textarea bf-idea"
                   rows={7}
                   maxLength={4000}
@@ -519,7 +611,12 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
             )}
 
             {current.id === "when" && (
-              <div className="bf-tiles bf-tiles-list" role="group" aria-labelledby={`${id}-q`}>
+              <div
+                className="bf-tiles bf-tiles-list"
+                role="group"
+                aria-labelledby={`${id}-q`}
+                aria-describedby={`${id}-hint`}
+              >
                 {TIMELINES.map((t) => (
                   <Tile
                     key={t}
@@ -533,7 +630,12 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
             )}
 
             {current.id === "budget" && (
-              <div className="bf-tiles bf-tiles-list" role="group" aria-labelledby={`${id}-q`}>
+              <div
+                className="bf-tiles bf-tiles-list"
+                role="group"
+                aria-labelledby={`${id}-q`}
+                aria-describedby={`${id}-hint`}
+              >
                 {BUDGET_RANGES.map((b) => {
                   const { main, hint } = splitBudget(b);
                   return (
@@ -639,7 +741,6 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
                       setConsent(e.target.checked);
                       if (e.target.checked) setErrors((x) => ({ ...x, consent: undefined }));
                     }}
-                    disabled={sending}
                     aria-invalid={errors.consent ? true : undefined}
                     aria-describedby={errors.consent ? eid("consent") : undefined}
                   />
@@ -649,20 +750,19 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
                   </span>
                 </label>
                 <FieldError id={eid("consent")} text={errors.consent} />
-                <div className="hl-turnstile">
+                <div
+                  className={
+                    status === "error" ? "hl-turnstile bf-turnstile-quiet" : "hl-turnstile"
+                  }
+                >
                   <TurnstileSlot turnstile={turnstile} />
                 </div>
               </>
             )}
           </div>
 
-          {/* Screen readers hear the send; the button already shows it. */}
-          <p className="sr-only" role="status" aria-live="polite">
-            {sending ? "Sending your brief…" : ""}
-          </p>
-
           {status === "error" && (
-            <div className="hl-banner hl-banner-error" role="alert">
+            <div className="hl-banner hl-banner-error" role="alert" ref={banner} tabIndex={-1}>
               <LuCircleAlert aria-hidden="true" />
               <div>
                 <p>
@@ -682,7 +782,8 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
               <button
                 type="submit"
                 className="rd-btn rd-btn-primary bf-next"
-                disabled={sending}
+                // aria-disabled, not disabled, so focus stays on the button while it sends.
+                aria-disabled={sending || undefined}
                 aria-busy={sending || undefined}
               >
                 {sending ? (
@@ -890,7 +991,7 @@ function Letter({ form, onEdit }: { form: BriefForm; onEdit: (step: number) => v
   const budget = form.budgetRange ? splitBudget(form.budgetRange) : null;
 
   return (
-    <div className="bf-letter" aria-label="Your brief">
+    <div className="bf-letter" role="group" aria-label="Your brief">
       <p>
         Hi Illona, I&rsquo;d like you to build {article(type)}{" "}
         {ans("type", "project type", type.toLowerCase(), false, ".")}

@@ -515,6 +515,11 @@
   margin-top: 20px;
 }
 
+/* The error banner already says why; one announcement is enough. */
+.rd.code .bf-turnstile-quiet [role="alert"] {
+  display: none;
+}
+
 /* ---------- actions ---------- */
 .rd.code .bf-actions {
   display: flex;
