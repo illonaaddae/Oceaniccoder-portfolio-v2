@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ComponentRef, type PointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type ComponentRef } from "react";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import {
@@ -6,7 +6,6 @@ import {
   LuCheck,
   LuCircleAlert,
   LuCircleCheck,
-  LuCopy,
   LuCreditCard,
   LuLandmark,
   LuLock,
@@ -18,6 +17,7 @@ import { PAYMENT_CONFIG } from "@/config/payment";
 import { PERSON } from "../data";
 import { RdModeContext, useRdTheme } from "../shared";
 import { ThemeButton } from "../code/Header";
+import { BillCard, CopyRow, NET_BRAND, type CardStatus } from "./payParts";
 import "./pay.css";
 
 /*
@@ -49,166 +49,19 @@ const SAMPLE = {
 const STAGE = SAMPLE.stages[0];
 const ghs = (n: number) =>
   `GHS ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const CARD_DATA = {
+  amount: ghs(STAGE.amount),
+  holder: SAMPLE.clientName,
+  quoteNumber: SAMPLE.quoteNumber,
+  invoiceNumber: SAMPLE.invoiceNumber,
+  stageLabel: STAGE.label,
+};
 
 const METHODS: Array<{ id: Method; label: string; sub: string; Icon: typeof LuCreditCard }> = [
   { id: "card", label: "Card", sub: "Visa, Mastercard, Verve", Icon: LuCreditCard },
   { id: "momo", label: "Mobile Money", sub: "MTN, Telecel, AT", Icon: LuSmartphone },
   { id: "bank", label: "Bank transfer", sub: "We send the details", Icon: LuLandmark },
 ];
-
-/*
- * The networks' own logos, from their official sources: MTN's from mtn.com.gh,
- * Telecel's and AT's from their App Store icons (Telecel Play, AT Mobile App).
- * AirtelTigo has traded as AT since June 2023, so its wallet is AT Money.
- */
-const NET_BRAND: Record<MomoNetwork, { logo: string; name: string }> = {
-  mtn: { logo: "/images/pay/mtn.svg", name: "MTN MoMo" },
-  telecel: { logo: "/images/pay/telecel.webp", name: "Telecel Cash" },
-  airteltigo: { logo: "/images/pay/at.webp", name: "AT Money" },
-};
-
-/** The card tilts a little towards the pointer; off for touch and reduced motion. */
-function useTilt() {
-  const ref = useRef<HTMLDivElement>(null);
-  const onMove = (e: PointerEvent<HTMLDivElement>) => {
-    const el = ref.current;
-    if (!el || e.pointerType !== "mouse") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const r = el.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width;
-    const y = (e.clientY - r.top) / r.height;
-    el.style.setProperty("--rx", `${(0.5 - y) * 8}deg`);
-    el.style.setProperty("--ry", `${(x - 0.5) * 10}deg`);
-    el.style.setProperty("--mx", `${x * 100}%`);
-    el.style.setProperty("--my", `${y * 100}%`);
-  };
-  const onLeave = () => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.setProperty("--rx", "0deg");
-    el.style.setProperty("--ry", "0deg");
-  };
-  return { ref, onPointerMove: onMove, onPointerLeave: onLeave };
-}
-
-type CardStatus = "busy" | "checking" | "paid";
-
-function BillCard({
-  method,
-  network,
-  status,
-}: {
-  method: Method;
-  network: MomoNetwork | null;
-  status?: CardStatus;
-}) {
-  const tilt = useTilt();
-  const net = MOMO_NETWORKS.find((n) => n.id === network);
-  const face =
-    status === "paid"
-      ? {
-          label: `Paid · ${STAGE.label}`,
-          left: ["Paid by", SAMPLE.clientName],
-          right: ["Reference", SAMPLE.invoiceNumber],
-        }
-      : method === "card"
-        ? {
-            label: "Amount due",
-            left: ["Card holder", SAMPLE.clientName],
-            right: ["Quote", SAMPLE.quoteNumber],
-          }
-        : method === "momo"
-          ? {
-              label: net ? `Mobile Money · ${NET_BRAND[net.id].name}` : "Mobile Money",
-              left: ["Paying", SAMPLE.clientName],
-              right: ["Next", net ? "Approve on your phone" : "Choose your network"],
-            }
-          : {
-              label: "Bank transfer",
-              left: ["From", SAMPLE.clientName],
-              right: ["Reference", SAMPLE.invoiceNumber],
-            };
-
-  return (
-    <div className="pay-card-stage">
-      <div
-        ref={tilt.ref}
-        className="pay-card"
-        data-method={method}
-        data-status={status}
-        onPointerMove={tilt.onPointerMove}
-        onPointerLeave={tilt.onPointerLeave}
-        role="img"
-        aria-label={`${face.label}: ${ghs(STAGE.amount)}, ${face.left[1]}, ${face.right[0]} ${face.right[1]}`}
-      >
-        <div className="pay-card-top">
-          <span className="pay-card-brand" aria-hidden="true">
-            <span className="pay-card-mark" />
-            oceaniccoder
-          </span>
-          {status === "paid" ? (
-            <LuCircleCheck className="pay-card-glyph pay-card-ok" aria-hidden="true" />
-          ) : method === "momo" && net ? (
-            <img
-              className="pay-card-net"
-              src={NET_BRAND[net.id].logo}
-              alt=""
-              width={40}
-              height={40}
-              aria-hidden="true"
-            />
-          ) : method === "bank" ? (
-            <LuLandmark className="pay-card-glyph" aria-hidden="true" />
-          ) : (
-            <svg className="pay-card-glyph" viewBox="0 0 24 24" aria-hidden="true">
-              {/* Contactless waves, drawn here so no card network's logo is implied. */}
-              <path d="M8.5 8.5a5 5 0 0 1 0 7M12 6a8.5 8.5 0 0 1 0 12M15.5 3.5a12 12 0 0 1 0 17" />
-            </svg>
-          )}
-        </div>
-        <div className="pay-card-mid" aria-hidden="true">
-          <span className="pay-card-label">{face.label}</span>
-          <span className="pay-card-amount">{ghs(STAGE.amount)}</span>
-        </div>
-        <div className="pay-card-foot" aria-hidden="true">
-          <span>
-            <span className="pay-card-label">{face.left[0]}</span>
-            <span className="pay-card-val">{face.left[1]}</span>
-          </span>
-          <span className="pay-card-end">
-            <span className="pay-card-label">{face.right[0]}</span>
-            <span className="pay-card-val">{face.right[1]}</span>
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CopyRow({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="pay-bank-row">
-      <dt>{label}</dt>
-      <dd>
-        <span className="mono">{value}</span>
-        <button
-          type="button"
-          className="pay-copy"
-          onClick={() => {
-            void navigator.clipboard?.writeText(value).catch(() => {});
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 1600);
-          }}
-          aria-label={copied ? `${label} copied` : `Copy ${label.toLowerCase()}`}
-        >
-          {copied ? <LuCheck aria-hidden="true" /> : <LuCopy aria-hidden="true" />}
-          <span aria-hidden="true">{copied ? "Copied" : "Copy"}</span>
-        </button>
-      </dd>
-    </div>
-  );
-}
 
 /** Counts up to a number once `run` turns on; jumps straight there with reduced motion. */
 function useCountUp(target: number, run: boolean, from = 0) {
@@ -529,7 +382,7 @@ export default function CheckoutPreview() {
 
             {phase === "confirming" || paid ? (
               <section className="pay-panel pay-done" aria-labelledby={`${id}-done`}>
-                <BillCard method={method} network={network} status={cardStatus} />
+                <BillCard method={method} network={network} status={cardStatus} {...CARD_DATA} />
                 {paid ? (
                   <div className="pay-swap">
                     <h2 id={`${id}-done`} className="sr-only">
@@ -588,7 +441,7 @@ export default function CheckoutPreview() {
                   </div>
                 </fieldset>
 
-                <BillCard method={method} network={network} status={cardStatus} />
+                <BillCard method={method} network={network} status={cardStatus} {...CARD_DATA} />
 
                 {method === "momo" && (
                   <fieldset className="pay-nets" ref={netsRef}>
