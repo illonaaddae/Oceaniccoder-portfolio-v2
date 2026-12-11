@@ -4,6 +4,7 @@ import { Helmet } from "react-helmet-async";
 import {
   LuArrowLeft,
   LuCheck,
+  LuCircleAlert,
   LuCircleCheck,
   LuCopy,
   LuCreditCard,
@@ -264,6 +265,9 @@ function usePrinted(paid: boolean) {
  */
 type Phase = "idle" | "opening" | "window" | "confirming" | "paid" | "closed";
 
+/** Same check as /api/quote-pay. */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export default function CheckoutPreview() {
   const { resolved, choose } = useRdTheme();
   const id = useId();
@@ -272,6 +276,16 @@ export default function CheckoutPreview() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [note, setNote] = useState<{ tone: "info" | "error"; text: string } | null>(null);
   const [bankSent, setBankSent] = useState(false);
+  // The receipt email starts as the quote's. Changing it only affects this
+  // payment's receipt (as on the live page: it goes to Paystack and the
+  // payment record, never back onto the quote).
+  const [email, setEmail] = useState(SAMPLE.clientEmail);
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [emailBad, setEmailBad] = useState(false);
+  const emailRef = useRef<ComponentRef<"input">>(null);
+  useEffect(() => {
+    if (editingEmail) emailRef.current?.focus();
+  }, [editingEmail]);
   const dialogRef = useRef<ComponentRef<"dialog">>(null);
   const headRef = useRef<ComponentRef<"h1">>(null);
   const payRef = useRef<ComponentRef<"button">>(null);
@@ -317,6 +331,12 @@ export default function CheckoutPreview() {
     if (phase === "opening" || phase === "confirming") return;
     if (method === "momo" && !network) {
       setNote({ tone: "error", text: "Choose your Mobile Money network first." });
+      return;
+    }
+    if (!EMAIL_RE.test(email.trim())) {
+      setEditingEmail(true);
+      setEmailBad(true);
+      emailRef.current?.focus();
       return;
     }
     setNote(null);
@@ -658,12 +678,50 @@ export default function CheckoutPreview() {
                   </div>
                 ) : (
                   <div className="pay-go" ref={nextRef}>
-                    <p className="pay-receipt">
-                      Receipt goes to <strong>{SAMPLE.clientEmail}</strong> ·{" "}
-                      <button type="button" className="link pay-change">
-                        Change
-                      </button>
-                    </p>
+                    {editingEmail ? (
+                      <div className="hl-field pay-email">
+                        <label htmlFor={`${id}-email`} className="hl-label">
+                          Email for your receipt
+                        </label>
+                        <input
+                          id={`${id}-email`}
+                          ref={emailRef}
+                          className="hl-input"
+                          type="email"
+                          required
+                          autoComplete="email"
+                          value={email}
+                          aria-invalid={emailBad || undefined}
+                          aria-describedby={`${id}-email-hint`}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            setEmailBad(false);
+                          }}
+                        />
+                        {emailBad ? (
+                          <p id={`${id}-email-hint`} className="hl-field-error">
+                            <LuCircleAlert aria-hidden="true" />
+                            <span>Enter a valid email for your receipt.</span>
+                          </p>
+                        ) : (
+                          <p id={`${id}-email-hint`} className="hl-hint">
+                            Only this payment&rsquo;s receipt goes here. Your quote stays as it is.
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="pay-receipt">
+                        Receipt goes to <strong>{email}</strong> ·{" "}
+                        <button
+                          type="button"
+                          className="link pay-change"
+                          aria-label={`Change receipt email, ${email}`}
+                          onClick={() => setEditingEmail(true)}
+                        >
+                          Change
+                        </button>
+                      </p>
+                    )}
                     {note && (
                       <p
                         className="pay-note pay-swap"

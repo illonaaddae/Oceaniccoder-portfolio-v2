@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { LuCheck, LuChevronDown, LuMail, LuPrinter } from "react-icons/lu";
@@ -190,6 +191,33 @@ export default function QuotePreview() {
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  // Paper is always light, and folded sections print open. beforeprint fires
+  // for the Print button and for Ctrl/Cmd+P alike; afterprint puts it back.
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    let opened: ComponentRef<"details">[] = [];
+    const before = () => {
+      flushSync(() => setPrinting(true));
+      // Browsers can fire beforeprint more than once per print; keep adding.
+      const closed = [
+        ...document.querySelectorAll<ComponentRef<"details">>(".qt details:not([open])"),
+      ];
+      closed.forEach((d) => (d.open = true));
+      opened = opened.concat(closed);
+    };
+    const after = () => {
+      opened.forEach((d) => (d.open = false));
+      opened = [];
+      setPrinting(false);
+    };
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
+  const mode = printing ? "light" : resolved;
   const goRef = useRef<ComponentRef<"div">>(null);
   const nextRef = useRef<ComponentRef<"a">>(null);
   const timer = useRef(0);
@@ -241,8 +269,8 @@ export default function QuotePreview() {
   const num = () => ++n;
 
   return (
-    <RdModeContext.Provider value={resolved}>
-      <div className="rd code pay qt" data-niche="code" data-mode={resolved}>
+    <RdModeContext.Provider value={mode}>
+      <div className="rd code pay qt" data-niche="code" data-mode={mode}>
         <Helmet>
           <title>{`${SAMPLE.title} · ${SAMPLE.quoteNumber}`}</title>
           <meta name="robots" content="noindex, nofollow" />

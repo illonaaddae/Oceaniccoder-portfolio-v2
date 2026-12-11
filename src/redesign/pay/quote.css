@@ -661,3 +661,57 @@
     transition: none;
   }
 }
+
+/* Print or save as PDF: the quote itself on white paper. Controls, progress
+   and the decision form stay on screen; the summary prints above the
+   document, and folded sections print open (QuotePreview opens them). */
+@media print {
+  @page {
+    margin: 14mm 12mm;
+  }
+  .rd.code.pay.qt {
+    min-height: 0;
+    background: none;
+  }
+  .rd.code.pay.qt *,
+  .rd.code.pay.qt *::before,
+  .rd.code.pay.qt *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .rd.code.pay.qt .c-head {
+    position: static;
+    border-bottom: 1px solid var(--line);
+    background: none;
+    backdrop-filter: none;
+  }
+  .rd.code.pay.qt .c-theme,
+  .rd.code.pay.qt .qt-steps,
+  .rd.code.pay.qt .qt-rail-go,
+  .rd.code.pay.qt .qt-decide,
+  .rd.code.pay.qt .qt-fold summary svg,
+  .rd.code.pay.qt .qt-extras summary svg {
+    display: none;
+  }
+  .rd.code.pay.qt .qt-grid {
+    display: block;
+  }
+  .rd.code.pay.qt .qt-rail {
+    position: static;
+    margin-bottom: 32px;
+    break-inside: avoid;
+  }
+  .rd.code.pay.qt .pay-bill {
+    filter: none;
+  }
+  .rd.code.pay.qt .qt-h2 {
+    break-after: avoid;
+  }
+  .rd.code.pay.qt table,
+  .rd.code.pay.qt .qt-plans > li,
+  .rd.code.pay.qt .qt-rows li,
+  .rd.code.pay.qt .qt-stages li,
+  .rd.code.pay.qt .qt-signed {
+    break-inside: avoid;
+  }
+}

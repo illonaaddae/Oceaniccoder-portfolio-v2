@@ -458,6 +458,10 @@
 .rd.code.pay .pay-go {
   margin-top: 8px;
 }
+/* Change opens the receipt email as a field, same as the live page. */
+.rd.code.pay .pay-email {
+  margin-bottom: 4px;
+}
 .rd.code.pay .pay-receipt {
   margin: 0;
   color: var(--text-2);
