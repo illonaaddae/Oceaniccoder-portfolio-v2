@@ -2,7 +2,8 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { applyPlatformLogoOverrides, getPlatformLogo } from "@/utils/platformLogos";
 import { getPlatformLogoOverrides } from "@/services/api/settings";
-import { CERTS, type Cert } from "../data";
+import type { Cert } from "../data";
+import { useCertsLive } from "../certsLive";
 import { useInView } from "../shared";
 
 /** Up to three capital initials, e.g. "Frontend Masters" -> "FM". */
@@ -94,6 +95,7 @@ function PaperCard({ c }: { c: Cert }) {
  */
 export default function Certificates() {
   useLogoOverrides();
+  const certs = useCertsLive();
   const { ref, inView } = useInView<HTMLElement>(0.25);
   const [hover, setHover] = useState<Cert | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -105,14 +107,14 @@ export default function Certificates() {
   // The pile, bottom to top. When the shown certificate changes it moves to
   // the top and everything above its old place drops one step. With nothing
   // hovered or open, the last one you looked at stays on top.
-  const [stack, setStack] = useState<Cert[]>(() => CERTS.slice(0, PILE).reverse());
-  const shown = hover ?? CERTS.find((c) => c.title === open) ?? stack[stack.length - 1];
+  const [stack, setStack] = useState<Cert[]>(() => certs.slice(0, PILE).reverse());
+  const shown = hover ?? certs.find((c) => c.title === open) ?? stack[stack.length - 1];
   if (stack[stack.length - 1] !== shown) {
     setStack([...stack.filter((c) => c !== shown), shown].slice(-PILE));
   }
 
-  const rows = all ? CERTS : CERTS.slice(0, FIRST_ROWS);
-  const hidden = CERTS.length - FIRST_ROWS;
+  const rows = all ? certs : certs.slice(0, FIRST_ROWS);
+  const hidden = certs.length - FIRST_ROWS;
 
   function see(c: Cert) {
     setViewing(c);
@@ -132,7 +134,7 @@ export default function Certificates() {
             Certified.
           </h2>
           <p className="ct-intro muted">
-            {CERTS.length} courses and certifications, newest first. Open one to see what it is and
+            {certs.length} courses and certifications, newest first. Open one to see what it is and
             check it where it was issued.
           </p>
         </header>
@@ -170,7 +172,7 @@ export default function Certificates() {
             </div>
             <figcaption className="ct-caption">
               <span className="ct-count mono">
-                {pad(CERTS.indexOf(shown) + 1)} / {pad(CERTS.length)}
+                {pad(certs.indexOf(shown) + 1)} / {pad(certs.length)}
               </span>
               <span className="ct-caption-title">{shown.title}</span>
               <span className="ct-caption-meta">
@@ -260,11 +262,11 @@ export default function Certificates() {
                 className="ct-all"
                 aria-expanded={all}
                 onClick={() => {
-                  if (all && CERTS.findIndex((c) => c.title === open) >= FIRST_ROWS) setOpen(null);
+                  if (all && certs.findIndex((c) => c.title === open) >= FIRST_ROWS) setOpen(null);
                   setAll(!all);
                 }}
               >
-                {all ? "Show the newest six" : `Show all ${CERTS.length}`}
+                {all ? "Show the newest six" : `Show all ${certs.length}`}
                 <span className="ct-all-n mono" aria-hidden="true">
                   {all ? "−" : `+${hidden}`}
                 </span>

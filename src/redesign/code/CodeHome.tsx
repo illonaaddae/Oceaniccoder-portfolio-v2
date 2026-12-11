@@ -1,8 +1,9 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
-import { CERTS, PERSON } from "../data";
+import { PERSON } from "../data";
 import { useAboutLive } from "../aboutLive";
+import { useCertsLive } from "../certsLive";
 import { RdModeContext, useInView } from "../shared";
 import SelectedWork from "./SelectedWork";
 import HomeSections from "./home/HomeSections";
@@ -65,6 +66,7 @@ function Stat({ to, suffix = "", label }: { to: number; suffix?: string; label: 
 export default function CodeHome() {
   const domReady = useDomReady();
   const live = useAboutLive();
+  const certs = useCertsLive();
   const { phase, skip } = useOpening();
   // Whether the opening plays on this visit (decided once, on first render).
   const [opening] = useState(phase !== "done");
@@ -147,14 +149,14 @@ export default function CodeHome() {
         <dl className="c-stats">
           <Stat to={live.yearsExperience} suffix="+" label="Years building for the web" />
           <Stat to={live.studentsMentored} suffix="+" label="Students mentored" />
-          <Stat to={CERTS.length} label="Courses and certifications" />
+          <Stat to={certs.length} label="Courses and certifications" />
           <Stat to={live.techTalks} label="Tech talks given" />
         </dl>
       </section>
 
       <SelectedWork />
 
-      <HomeSections career={live.career} />
+      <HomeSections />
 
       {/* ---------- closing ---------- */}
       <section className="wrap c-hello" aria-labelledby="c-hello-title">

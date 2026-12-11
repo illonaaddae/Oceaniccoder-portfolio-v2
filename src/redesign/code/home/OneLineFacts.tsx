@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { getPlatformLogo } from "@/utils/platformLogos";
-import type { Journey } from "@/types";
-import { CERTS } from "../../data";
-import snapshot from "../../aboutSnapshot.json";
+import { useCertsLive } from "../../certsLive";
 
 /** Issuer names as a reader knows them ("Google, on Coursera" is Google). */
 const issuerName = (issuer: string) => issuer.split(",")[0].trim();
@@ -11,14 +9,7 @@ const PLATFORM: Record<string, string> = { "Amazon Web Services": "AWS" };
 /** The two names a recruiter knows best go first; the rest keep the certificates' order. */
 const FIRST = ["Amazon Web Services", "Google"];
 
-const ISSUERS = [...new Set(CERTS.map((c) => issuerName(c.issuer)))].sort(
-  (a, b) => (FIRST.indexOf(a) + 1 || FIRST.length + 1) - (FIRST.indexOf(b) + 1 || FIRST.length + 1),
-);
-
-const LATEST = CERTS[0];
-const SNAPSHOT_CAREER = [...(snapshot.journey as Journey[])].sort(
-  (a, b) => (a.order ?? 99) - (b.order ?? 99),
-);
+const rank = (issuer: string) => FIRST.indexOf(issuer) + 1 || FIRST.length + 1;
 
 /** The issuer's logo on a white chip, from the live site's logo map; initials if it fails. */
 function Logo({ issuer, inline }: { issuer: string; inline?: boolean }) {
@@ -50,36 +41,39 @@ function Logo({ issuer, inline }: { issuer: string; inline?: boolean }) {
 }
 
 /**
- * One-line facts (her-picks 9, Mobbin's two-tone sentence): who she works
- * for and the credential she holds, then the newest course in grey, then the
- * logos of everyone she has a certificate from. Every word comes from the
- * Career Journey tab and the certificates list.
+ * One-line facts (her-picks 9, Mobbin's two-tone sentence): the credential she
+ * holds and how many more she has, then the newest course in grey, then the
+ * logos of everyone she has a certificate from. Where she works is already in
+ * the opening, so it isn't repeated here. Everything comes from the
+ * certificates list in the dashboard, so a new certificate shows up here.
  */
-export default function OneLineFacts({ career }: { career?: Journey[] }) {
-  const now = (career?.length ? career : SNAPSHOT_CAREER)[0];
-  const aws = CERTS.find((c) => c.issuer === "Amazon Web Services");
+export default function OneLineFacts() {
+  const certs = useCertsLive();
+  const aws = certs.find((c) => c.issuer === "Amazon Web Services");
+  const latest = certs[0];
+  const others = certs.length - (aws ? 1 : 0);
+  const issuers = [...new Set(certs.map((c) => issuerName(c.issuer)))].sort(
+    (a, b) => rank(a) - rank(b),
+  );
 
   return (
     <section className="wrap hs-facts" aria-labelledby="hs-facts-title">
       <h2 id="hs-facts-title" className="sr-only">
-        Where I work and what I&rsquo;ve trained in
+        What I&rsquo;ve trained in
       </h2>
       <p className="hs-two-tone">
-        {now && (
-          <>
-            {now.role} at {now.company}
-            {aws ? ", and an " : ". "}
-          </>
-        )}
-        {aws && (
+        {aws ? (
           <>
             <Logo issuer="Amazon Web Services" inline />
-            AWS&nbsp;Certified Cloud&nbsp;Practitioner.{" "}
+            AWS&nbsp;Certified Cloud&nbsp;Practitioner
+            {others > 0 ? `, and ${others} more courses and certificates. ` : ". "}
           </>
+        ) : (
+          `${certs.length} courses and certificates. `
         )}
-        {LATEST && (
+        {latest && latest !== aws && (
           <span className="muted">
-            Newest course: {LATEST.title}, from {issuerName(LATEST.issuer)}, {LATEST.date}.
+            Newest: {latest.title}, from {issuerName(latest.issuer)}, {latest.date}.
           </span>
         )}
       </p>
@@ -89,7 +83,7 @@ export default function OneLineFacts({ career }: { career?: Journey[] }) {
           Certificates from
         </p>
         <ul aria-labelledby="hs-issuers-label">
-          {ISSUERS.map((issuer) => (
+          {issuers.map((issuer) => (
             <li key={issuer}>
               <Logo issuer={issuer} />
               <span>{issuer}</span>

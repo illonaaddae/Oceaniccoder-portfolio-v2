@@ -1,5 +1,4 @@
 import { lazy, Suspense } from "react";
-import type { Journey } from "@/types";
 import LatestWriting from "./LatestWriting";
 import OneLineFacts from "./OneLineFacts";
 import { useNear } from "./useNear";
@@ -49,15 +48,12 @@ function Skills() {
 /**
  * The home page between Projects and "Say hello.": one line of facts, the
  * skills rail and the latest post. All three read the dashboard (the facts
- * also read the certificates list), with snapshot copies as fallbacks.
- *
- * `career` is the live Career Journey list CodeHome already loads; without
- * it, the snapshot copy is used.
+ * read the certificates list), with snapshot copies as fallbacks.
  */
-export default function HomeSections({ career }: { career?: Journey[] }) {
+export default function HomeSections() {
   return (
     <>
-      <OneLineFacts career={career} />
+      <OneLineFacts />
       <Skills />
       <LatestWriting />
     </>
