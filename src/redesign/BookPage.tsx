@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
   type FormEvent,
+  type KeyboardEvent,
 } from "react";
 import { Helmet } from "react-helmet-async";
 import { FaVideo } from "react-icons/fa";
@@ -240,6 +241,7 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
   const [bookingRef, setBookingRef] = useState("");
   const turnstile = useTurnstile();
   const heading = useRef<HTMLHeadingElement>(null);
+  const [focusedDay, setFocusedDay] = useState<string | null>(null);
   const selectedType = MEETING_TYPES.find((type) => type.id === form.meetingType);
   const [zoneCity, zoneOffset] = timezoneLabel(form.timezone).split(" · ");
   const zoneGroups = useMemo(() => withLocalTimes(TIMEZONE_GROUPS), []);
@@ -358,6 +360,41 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
   const monthStart = new Date(month.getFullYear(), month.getMonth(), 1);
   const calendarStart = shiftDate(monthStart, -monthStart.getDay());
   const calendarDays = Array.from({ length: 42 }, (_, index) => shiftDate(calendarStart, index));
+  // One Tab stop for the days: the chosen day, else the last one focused, else
+  // the first open day this month. Arrow keys move between open days.
+  const dayKeys = calendarDays.map(dateKey);
+  const openKeys = dayKeys.filter((key) => key >= minDate && key <= maxDate);
+  const tabDay =
+    [form.preferredDate, focusedDay].find((key) => key && openKeys.includes(key)) ??
+    openKeys.find((key) => Number(key.slice(5, 7)) === month.getMonth() + 1) ??
+    openKeys[0];
+
+  function moveDay(event: KeyboardEvent<HTMLDivElement>) {
+    const from = (event.target as HTMLElement).dataset.day;
+    if (!from) return;
+    const steps: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -7,
+      ArrowDown: 7,
+    };
+    let to: string | undefined;
+    if (event.key === "Home") to = openKeys[0];
+    else if (event.key === "End") to = openKeys[openKeys.length - 1];
+    else if (steps[event.key]) {
+      const step = steps[event.key];
+      for (let i = dayKeys.indexOf(from) + step; i >= 0 && i < dayKeys.length; i += step) {
+        if (openKeys.includes(dayKeys[i])) {
+          to = dayKeys[i];
+          break;
+        }
+      }
+    } else return;
+    event.preventDefault();
+    if (!to) return;
+    setFocusedDay(to);
+    event.currentTarget.querySelector<HTMLButtonElement>(`[data-day="${to}"]`)?.focus();
+  }
   const monthLabel = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(
     month,
   );
@@ -426,7 +463,7 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
   const dayPicker = (
     <>
       <fieldset className="bk-calendar">
-        <legend className="sr-only">Choose a day</legend>
+        <legend className="sr-only">Choose a day. The arrow keys move between days.</legend>
         <div className="bk-month">
           <button
             type="button"
@@ -453,7 +490,8 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
             <span key={day}>{day}</span>
           ))}
         </div>
-        <div className="bk-calendar-grid">
+        {/* Arrow keys move focus between the day buttons inside. */}
+        <div className="bk-calendar-grid" onKeyDown={moveDay}>
           {calendarDays.map((date) => {
             const key = dateKey(date);
             const outside = date.getMonth() !== month.getMonth();
@@ -464,6 +502,9 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
                 key={key}
                 className={`rd-btn ${form.preferredDate === key ? "rd-btn-primary" : "rd-btn-secondary"} bk-day`}
                 disabled={disabled}
+                tabIndex={key === tabDay ? 0 : -1}
+                data-day={key}
+                onFocus={() => setFocusedDay(key)}
                 aria-label={new Intl.DateTimeFormat("en", {
                   weekday: "long",
                   month: "long",
