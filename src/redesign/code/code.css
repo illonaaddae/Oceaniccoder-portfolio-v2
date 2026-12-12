@@ -1042,8 +1042,7 @@
   align-items: center;
   gap: 12px 28px;
 }
-.rd.code .ct-see,
-.rd.code .ct-all {
+.rd.code .ct-see {
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -1057,16 +1056,8 @@
   cursor: pointer;
   transition: background-color var(--dur) var(--ease-emph);
 }
-.rd.code .ct-see:hover,
-.rd.code .ct-all:hover {
+.rd.code .ct-see:hover {
   background: var(--surface);
-}
-.rd.code .ct-all {
-  margin-top: 24px;
-}
-.rd.code .ct-all-n {
-  font-size: 13px;
-  color: var(--text-2);
 }
 
 /* The full certificate, over the page: centred, sized to the screen, with

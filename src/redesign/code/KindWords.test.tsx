@@ -62,19 +62,37 @@ describe("KindWordsSection", () => {
 });
 
 describe("KindWordsSection, many notes", () => {
-  it("shows three, then three more with each press", () => {
-    const many = Array.from({ length: 7 }, (_, i) =>
-      note({ $id: `n${i}`, name: `Person ${i + 1}`, content: `Note number ${i + 1}.` }),
-    );
+  const many = Array.from({ length: 7 }, (_, i) =>
+    note({ $id: `n${i}`, name: `Person ${i + 1}`, content: `Note number ${i + 1}.` }),
+  );
+
+  it("shows three a page and moves between pages", () => {
     wrap(<KindWordsSection items={many} />);
+    const pager = screen.getByRole("navigation", { name: "Kind words pages" });
     expect(screen.getAllByRole("figure")).toHaveLength(3);
-    expect(screen.getByText("Showing 3 of 7")).toBeInTheDocument();
-    userEvent.click(screen.getByRole("button", { name: "Show more kind words" }));
-    expect(screen.getAllByRole("figure")).toHaveLength(6);
+    expect(screen.getByText("Page 1 of 3")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /previous/i })).toBeDisabled();
+    expect(pager).toBeInTheDocument();
+
+    userEvent.click(screen.getByRole("button", { name: /next/i }));
+    expect(screen.getAllByRole("figure")).toHaveLength(3);
+    expect(screen.queryByText("Note number 1.")).toBeNull();
     expect(screen.getByText("Note number 4.").closest("figure")).toHaveFocus();
-    userEvent.click(screen.getByRole("button", { name: "Show more kind words" }));
-    expect(screen.getAllByRole("figure")).toHaveLength(7);
-    expect(screen.queryByRole("button", { name: /show more/i })).toBeNull();
+    expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
+
+    userEvent.click(screen.getByRole("button", { name: /next/i }));
+    expect(screen.getAllByRole("figure")).toHaveLength(1);
+    expect(screen.getByText("Note number 7.").closest("figure")).toHaveFocus();
+    expect(screen.getByRole("button", { name: /next/i })).toBeDisabled();
+
+    userEvent.click(screen.getByRole("button", { name: /previous/i }));
+    expect(screen.getByText("Note number 4.")).toBeInTheDocument();
+    expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
+  });
+
+  it("has no pager when one page holds them all", () => {
+    wrap(<KindWordsSection items={many.slice(0, 3)} />);
+    expect(screen.queryByRole("navigation", { name: "Kind words pages" })).toBeNull();
   });
 });
 

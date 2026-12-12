@@ -7,6 +7,8 @@ import { logoPlatform } from "../issuers";
 import type { Cert } from "../data";
 import { useCertsLive } from "../certsLive";
 import { useInView } from "../shared";
+import { Pager, usePager } from "./Pager";
+import "./pager.css";
 
 /** Up to three capital initials, e.g. "Frontend Masters" -> "FM". */
 function mark(issuer: string) {
@@ -62,9 +64,9 @@ function IssuerLogo({ issuer }: { issuer: string }) {
 const host = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** How many cards sit in the pile, and how many rows show before "Show all". */
+/** How many cards sit in the pile, and how many rows each page of the list shows. */
 const PILE = 5;
-const FIRST_ROWS = 6;
+const PER_PAGE = 6;
 
 /** A certificate with no picture yet still gets its own card in the pile. */
 function PaperCard({ c }: { c: Cert }) {
@@ -87,7 +89,7 @@ function PaperCard({ c }: { c: Cert }) {
  * certificates in a pile on one side, a list on the other. Hovering a row
  * pulls its certificate to the top of the pile; opening a row keeps it
  * there. The card it replaces slides back one place, so the pile always
- * shows the last few you looked at. The list starts with the newest six.
+ * shows the last few you looked at. The list shows six a page, newest first.
  */
 export default function Certificates() {
   useLogoOverrides();
@@ -95,7 +97,6 @@ export default function Certificates() {
   const { ref, inView } = useInView<HTMLElement>(0.25);
   const [hover, setHover] = useState<Cert | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
   const [viewing, setViewing] = useState<Cert | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const base = useId();
@@ -109,8 +110,12 @@ export default function Certificates() {
     setStack([...stack.filter((c) => c !== shown), shown].slice(-PILE));
   }
 
-  const rows = all ? certs : certs.slice(0, FIRST_ROWS);
-  const hidden = certs.length - FIRST_ROWS;
+  const pager = usePager(certs, PER_PAGE, ".ct-row-btn");
+  // A row left open on another page closes when you move pages.
+  function go(to: number) {
+    setOpen(null);
+    pager.go(to);
+  }
 
   function see(c: Cert) {
     setViewing(c);
@@ -178,10 +183,16 @@ export default function Certificates() {
             </figcaption>
           </figure>
 
-          <div>
-            <ol className="ct-list" onPointerLeave={() => setHover(null)}>
-              {rows.map((c, i) => {
-                const id = `${base}-${i}`;
+          <div ref={pager.box}>
+            <ol
+              key={pager.current}
+              {...pager.listProps}
+              className="ct-list"
+              start={pager.start + 1}
+              onPointerLeave={() => setHover(null)}
+            >
+              {pager.visible.map((c, i) => {
+                const id = `${base}-${pager.start + i}`;
                 const isOpen = open === c.title;
                 return (
                   <li
@@ -189,6 +200,7 @@ export default function Certificates() {
                     className="ct-row"
                     data-open={isOpen || undefined}
                     data-on={shown === c || undefined}
+                    style={{ "--n": i } as CSSProperties}
                     onPointerEnter={() => setHover(c)}
                   >
                     <h3 className="ct-row-h">
@@ -253,22 +265,7 @@ export default function Certificates() {
               })}
             </ol>
 
-            {hidden > 0 && (
-              <button
-                type="button"
-                className="ct-all"
-                aria-expanded={all}
-                onClick={() => {
-                  if (all && certs.findIndex((c) => c.title === open) >= FIRST_ROWS) setOpen(null);
-                  setAll(!all);
-                }}
-              >
-                {all ? "Show the newest six" : `Show all ${certs.length}`}
-                <span className="ct-all-n mono" aria-hidden="true">
-                  {all ? "−" : `+${hidden}`}
-                </span>
-              </button>
-            )}
+            <Pager label="Certificate pages" current={pager.current} pages={pager.pages} go={go} />
           </div>
         </div>
       </div>
