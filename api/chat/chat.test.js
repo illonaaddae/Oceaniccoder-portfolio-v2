@@ -253,3 +253,60 @@ describe("trimConversation", () => {
     ]);
   });
 });
+
+describe("chat grounding", () => {
+  const json = (obj) => ({
+    status: 200,
+    body: JSON.stringify({ choices: [{ message: { content: JSON.stringify(obj) } }] }),
+  });
+
+  it("200 returns reply and filtered sources", async () => {
+    const { chat, callOpenAI } = setup();
+    callOpenAI.mockResolvedValueOnce(
+      json({ answer: "Yes.", sources: ["about", "bogus", "about"] }),
+    );
+    const res = await chat();
+    expect(res.status).toBe(200);
+    expect(res.body.reply).toBe("Yes.");
+    expect(res.body.sources).toHaveLength(1);
+    expect(res.body.sources[0].id).toBe("about");
+    expect(res.body.sources[0]).toHaveProperty("path");
+  });
+
+  it("sends json_schema with the page ids as enum and CHAT_MODEL when set", async () => {
+    const { chat, callOpenAI } = setup({ env: { CHAT_MODEL: "gpt-test" } });
+    await chat();
+    const [, , opts] = callOpenAI.mock.calls[0];
+    expect(opts.model).toBe("gpt-test");
+    const knowledge = require("./knowledge.json");
+    expect(opts.schemaIds).toEqual(knowledge.pages.map((p) => p.id));
+  });
+
+  it("uses gpt-4o-mini by default", async () => {
+    const { chat, callOpenAI } = setup();
+    await chat();
+    expect(callOpenAI.mock.calls[0][2].model).toBe("gpt-4o-mini");
+  });
+
+  it("OpenAI timeout answers 504 with code timeout", async () => {
+    const { chat, callOpenAI } = setup();
+    callOpenAI.mockRejectedValueOnce(Object.assign(new Error("t"), { code: "ETIMEDOUT" }));
+    const res = await chat();
+    expect(res.status).toBe(504);
+    expect(res.body.code).toBe("timeout");
+    expect(res.body.error).toBe("The assistant took too long. Please try again.");
+  });
+
+  it("per-minute 429 has code busy and daily 429 has code daily", async () => {
+    const a = setup();
+    let last;
+    for (let i = 0; i < 11; i += 1) last = await a.chat();
+    expect(last.status).toBe(429);
+    expect(last.body.code).toBe("busy");
+
+    const b = setup({ env: { CHAT_DAILY_LIMIT: "0" } });
+    const res = await b.chat();
+    expect(res.status).toBe(429);
+    expect(res.body.code).toBe("daily");
+  });
+});

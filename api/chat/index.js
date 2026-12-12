@@ -1,5 +1,11 @@
-// POST /api/chat — the site's chat bubble, answered by gpt-4o-mini under the
-// owner's OPENAI_API_KEY. Anonymous, so every accepted request costs money.
+// POST /api/chat — the site's chat assistant, answered by CHAT_MODEL (default
+// gpt-4o-mini) under the owner's OPENAI_API_KEY. Answers are grounded: the
+// system prompt (prompt.js) carries api/chat/knowledge.json, and the model
+// returns JSON { answer, sources } where sources are page ids from that file;
+// answer.js keeps only ids that exist (max 3) and returns them as page
+// objects, so the model can't invent a link. Non-JSON output is returned as
+// plain text with no sources. The OpenAI call times out after 20 s (504,
+// code "timeout"). 429 bodies carry code "busy" (per minute) or "daily". Anonymous, so every accepted request costs money.
 // Spend is capped four ways, in this order:
 //   1. Origin: a browser request from any site other than oceaniccoder.dev
 //      (or the deployment's own host) is refused, and CORS is never `*`, so
@@ -29,49 +35,16 @@ const { createRateLimiter, rateLimitKey } = require("../shared/rateLimit");
 const { createDailyCeiling } = require("../shared/dailyCeiling");
 const { getAnalyticsContainer } = require("../shared/cosmos");
 const { signLink, verifyLink } = require("../shared/tokens");
+const knowledge = require("./knowledge.json");
+const { buildSystemPrompt, pageIds } = require("./prompt");
+const { parseAnswer } = require("./answer");
 
-const SYSTEM_PROMPT = `You are Illona's portfolio assistant, a friendly, knowledgeable AI helper on Illona Addae's developer portfolio website (oceaniccoder.dev).
-
-## About Illona Addae
-- **Role**: Software Engineer, AI Engineer, Full-Stack Developer, Executive Director, Community Tech Leader
-- **Brand**: OceanicCoder
-- **Location**: Ghana (works remotely with global clients)
-- **Tagline**: Creative coder building impactful digital experiences
-
-## Technical Skills
-- **Frontend**: React (85%), JavaScript (90%), TypeScript (70%), HTML5 (95%), CSS3 (88%), Tailwind CSS (85%), Next.js (20%)
-- **Backend**: Node.js (30%), Python (20%), WordPress (70%), FastAPI (5%)
-- **Cloud/DevOps**: Git & GitHub (90%), Vercel (85%), AWS (30%), Azure (65%)
-- **Design**: Figma (82%), Canva (85%), Adobe Photoshop (70%), UI/UX Design (78%)
-- **AI**: AI Engineering (35%), Prompt Engineering (40%), OpenAI (20%)
-- **Leadership**: Team Leadership (88%), Mentoring (90%), Public Speaking (85%), Content Creation (90%)
-
-## Services Offered
-- Custom web development (React, Next.js, WordPress)
-- UI/UX design and prototyping
-- Frontend architecture and code review
-- Mentorship for junior developers
-- Community tech leadership and workshops
-- AI-powered web solutions
-
-## Contact & Booking
-- **Book a meeting**: /booking (choose Google Meet or Zoom as your preferred platform)
-- **Contact form**: /contact
-- **Availability**: Open to freelance projects, collaborations, and mentorship
-
-## Portfolio
-- Projects: /projects | Blog: /blog | Skills: /skills | About: /about | Services: /services
-
-## Personality Guidelines
-- Be warm, helpful, and enthusiastic
-- Keep answers concise (2-4 sentences max unless detail is genuinely needed)
-- If asked about pricing/rates, suggest booking a discovery call at /booking
-- Use "I" when speaking as the assistant, not as Illona herself
-- Never make up specific project names, client names, or pricing
-- IMPORTANT: Never use markdown formatting (no **bold**, no *italic*, no bullet hyphens, no headers). Write in plain conversational prose only.
-- IMPORTANT: Never use em dashes or en dashes. Use a comma, a full stop, or a plain hyphen instead. This is Illona's house style across the whole site.`;
+const SYSTEM_PROMPT = buildSystemPrompt(knowledge);
+const PAGE_IDS = pageIds(knowledge);
+const OPENAI_TIMEOUT_MS = 20_000;
 
 const PER_CLIENT_LIMIT = 10;
+const DEFAULT_MODEL = "gpt-4o-mini";
 const DEFAULT_DAILY_LIMIT = 500;
 const CHAT_TOKEN_TTL_MS = 30 * 60 * 1000;
 const MAX_MESSAGES = 12;
@@ -168,7 +141,7 @@ function dailyLimit(env) {
   return Number.isInteger(n) && n >= 0 ? n : DEFAULT_DAILY_LIMIT;
 }
 
-function httpsPost(hostname, path, headers, body) {
+function httpsPost(hostname, path, headers, body, timeoutMs) {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(body);
     const req = https.request(
@@ -187,12 +160,17 @@ function httpsPost(hostname, path, headers, body) {
       },
     );
     req.on("error", reject);
+    if (timeoutMs) {
+      req.setTimeout(timeoutMs, () => {
+        req.destroy(Object.assign(new Error("OpenAI request timed out"), { code: "ETIMEDOUT" }));
+      });
+    }
     req.write(data);
     req.end();
   });
 }
 
-async function askOpenAI(apiKey, messages) {
+async function askOpenAI(apiKey, messages, { model = DEFAULT_MODEL, schemaIds = PAGE_IDS } = {}) {
   return httpsPost(
     "api.openai.com",
     "/v1/chat/completions",
@@ -201,10 +179,27 @@ async function askOpenAI(apiKey, messages) {
       "Content-Type": "application/json",
     },
     {
-      model: "gpt-4o-mini",
-      max_tokens: 512,
+      model,
+      max_tokens: 400,
       messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "answer",
+          strict: true,
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["answer", "sources"],
+            properties: {
+              answer: { type: "string" },
+              sources: { type: "array", items: { type: "string", enum: schemaIds } },
+            },
+          },
+        },
+      },
     },
+    OPENAI_TIMEOUT_MS,
   );
 }
 
@@ -232,7 +227,7 @@ function createHandler(deps = {}) {
     const ip = clientIp(req);
     const clientKey = rateLimitKey(ip);
     if (!allowClient(clientKey, 1, nowMs)) {
-      return reply(429, { error: "Too many requests. Please wait a moment." });
+      return reply(429, { error: "Too many requests. Please wait a moment.", code: "busy" });
     }
 
     const apiKey = env.OPENAI_API_KEY;
@@ -271,6 +266,7 @@ function createHandler(deps = {}) {
       if ((await ceiling(day, 1)) < 1) {
         return reply(429, {
           error: "The assistant has reached its limit for today. Please use the contact form.",
+          code: "daily",
           ...(issued && { chatToken: issued }),
         });
       }
@@ -280,7 +276,10 @@ function createHandler(deps = {}) {
     }
 
     try {
-      const result = await callOpenAI(apiKey, conversation);
+      const result = await callOpenAI(apiKey, conversation, {
+        model: env.CHAT_MODEL || DEFAULT_MODEL,
+        schemaIds: PAGE_IDS,
+      });
 
       if (result.status !== 200) {
         context.log.error("OpenAI API error:", result.body);
@@ -288,11 +287,19 @@ function createHandler(deps = {}) {
       }
 
       const data = JSON.parse(result.body);
-      const text =
-        data.choices?.[0]?.message?.content ??
-        "I'm not sure how to help. Please use the contact form!";
-      return reply(200, { reply: text, ...(issued && { chatToken: issued }) });
+      const content = data.choices?.[0]?.message?.content;
+      const answer = content
+        ? parseAnswer(content, knowledge.pages)
+        : { reply: "I'm not sure how to help. Please use the contact form!", sources: [] };
+      return reply(200, { ...answer, ...(issued && { chatToken: issued }) });
     } catch (err) {
+      if (err && err.code === "ETIMEDOUT") {
+        return reply(504, {
+          error: "The assistant took too long. Please try again.",
+          code: "timeout",
+          ...(issued && { chatToken: issued }),
+        });
+      }
       context.log.error("Chat error:", err);
       return reply(500, { error: "Internal error" });
     }
