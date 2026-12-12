@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { applyPlatformLogoOverrides, getPlatformLogo } from "@/utils/platformLogos";
 import { getPlatformLogoOverrides } from "@/services/api/settings";
+import { logoPlatform } from "../issuers";
 import type { Cert } from "../data";
 import { useCertsLive } from "../certsLive";
 import { useInView } from "../shared";
@@ -15,16 +16,6 @@ function mark(issuer: string) {
     .map((w) => w[0]);
   return caps.slice(0, 3).join("") || issuer[0];
 }
-
-/** The platform name the live site's logo map knows each issuer by. */
-const PLATFORM: Record<string, string> = {
-  "Amazon Web Services": "AWS",
-  "Google, on Coursera": "Coursera",
-  // Saved under these names in the dashboard; the certificates are on frontendmasters.com.
-  "Master.dev": "Frontend Masters",
-  "Masters.dev": "Frontend Masters",
-};
-const platformOf = (issuer: string) => PLATFORM[issuer.trim()] ?? issuer.trim();
 
 /** Logos changed in the dashboard (Settings: platform logos), loaded once. */
 let overrides: Promise<void> | null = null;
@@ -45,7 +36,7 @@ function useLogoOverrides() {
  * copy first, then the public icon, then the initials if both fail.
  */
 function IssuerLogo({ issuer }: { issuer: string }) {
-  const info = getPlatformLogo(platformOf(issuer));
+  const info = getPlatformLogo(logoPlatform(issuer));
   const sources = [info.local, info.cdn].filter(Boolean) as string[];
   const [failed, setFailed] = useState(0);
   const src = sources[failed];

@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { getPlatformLogo } from "@/utils/platformLogos";
 import { useCertsLive } from "../../certsLive";
+import { issuerLabel, logoPlatform } from "../../issuers";
 
 /** Issuer names as a reader knows them ("Google, on Coursera" is Google). */
-const issuerName = (issuer: string) => issuer.split(",")[0].trim();
-/** The name the live site's logo map uses for an issuer. */
-const PLATFORM: Record<string, string> = { "Amazon Web Services": "AWS" };
+const issuerName = (issuer: string) => issuerLabel(issuer.split(",")[0]);
 /** The two names a recruiter knows best go first; the rest keep the certificates' order. */
 const FIRST = ["Amazon Web Services", "Google"];
 
@@ -13,7 +12,7 @@ const rank = (issuer: string) => FIRST.indexOf(issuer) + 1 || FIRST.length + 1;
 
 /** The issuer's logo on a white chip, from the live site's logo map; initials if it fails. */
 function Logo({ issuer, inline }: { issuer: string; inline?: boolean }) {
-  const info = getPlatformLogo(PLATFORM[issuer] ?? issuer);
+  const info = getPlatformLogo(logoPlatform(issuer));
   const sources = [info.local, info.cdn].filter(Boolean) as string[];
   const [failed, setFailed] = useState(0);
   const src = sources[failed];
