@@ -235,11 +235,13 @@ export function PrivacyBody({ ui }: { ui: LegalUi }) {
       </Section>
 
       <Section {...S.chat}>
+        {/* Draft wording: Illona to review (not legal advice). */}
         <p>
           The chat assistant sends what you type, through our server, to OpenAI to write a reply.
-          Only the latest 20 messages of the conversation are sent, each cut to 2,000 characters. We
-          don&apos;t save chat conversations: the chat lives in your open page and is gone when you
-          reload or leave. Please don&apos;t share anything sensitive in the chat.
+          Only the latest 12 messages of the conversation are sent, each cut to 1,000 characters. We
+          don&apos;t store chat conversations: they stay in this browser tab until you close the tab
+          or clear it. The only thing we count on our side is the daily total of questions asked.
+          Please don&apos;t share anything sensitive in the chat.
         </p>
       </Section>
 

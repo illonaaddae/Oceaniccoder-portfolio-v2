@@ -253,6 +253,18 @@ describe("PrivacyPage", () => {
     expect(email.textContent).toMatch(/receipts, one-time access codes, the newsletter/);
   });
 
+  it("chat section matches the assistant", () => {
+    renderPage();
+    const chat = screen.getByRole("region", { name: "Chat assistant" });
+    const text = chat.textContent?.replace(/\s+/g, " ") ?? "";
+    expect(text).toContain("latest 12 messages");
+    expect(text).toContain("1,000 characters");
+    expect(text).toContain("until you close the tab or clear it");
+    expect(text).toContain("daily total");
+    expect(text).not.toContain("20 messages");
+    expect(text).not.toContain("2,000");
+  });
+
   it("sets the document title", async () => {
     renderPage();
     await waitFor(() => expect(document.title).toBe("Privacy · OceanicCoder"));
