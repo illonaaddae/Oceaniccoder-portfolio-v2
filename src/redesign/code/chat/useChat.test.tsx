@@ -223,13 +223,58 @@ describe("useChat", () => {
     },
   );
 
-  it("clear empties turns and storage", async () => {
-    fetchMock.mockResolvedValueOnce(ok());
+  it("clear empties turns and keeps the chat token in storage", async () => {
+    fetchMock.mockResolvedValueOnce(ok("A", { chatToken: "ct-1" }));
     const { result } = renderHook(() => useChat(makeTurnstile()));
     await act(() => result.current.ask("one"));
     act(() => result.current.clear());
     expect(result.current.turns).toEqual([]);
-    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+    const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) as string);
+    expect(stored.turns).toEqual([]);
+    expect(stored.chatToken).toBe("ct-1");
+  });
+
+  it("clear while a request is pending drops the late reply", async () => {
+    let resolve!: (r: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((r) => (resolve = r)));
+    const { result } = renderHook(() => useChat(makeTurnstile()));
+    let p!: Promise<void>;
+    act(() => {
+      p = result.current.ask("one");
+    });
+    act(() => result.current.clear());
+    expect(result.current.thinking).toBe(false);
+    expect(result.current.pending).toBeNull();
+    await act(async () => {
+      resolve(ok("late", { chatToken: "ct-late" }));
+      await p;
+    });
+    expect(result.current.turns).toEqual([]);
+    expect(result.current.thinking).toBe(false);
+    const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{"turns":[]}');
+    expect(stored.turns).toEqual([]);
+  });
+
+  it("pending holds the question while thinking, null after success and after an error", async () => {
+    let resolve!: (r: Response) => void;
+    fetchMock
+      .mockReturnValueOnce(new Promise<Response>((r) => (resolve = r)))
+      .mockResolvedValueOnce(reply(503, {}));
+    const { result } = renderHook(() => useChat(makeTurnstile()));
+    expect(result.current.pending).toBeNull();
+    let p!: Promise<void>;
+    act(() => {
+      p = result.current.ask("  one  ");
+    });
+    expect(result.current.pending).toBe("one");
+    await act(async () => {
+      resolve(ok("A", { chatToken: "ct" }));
+      await p;
+    });
+    expect(result.current.pending).toBeNull();
+    await act(() => result.current.ask("two"));
+    expect(result.current.turns[1].error?.kind).toBe("down");
+    expect(result.current.pending).toBeNull();
   });
 
   it("empty or whitespace question does nothing", async () => {

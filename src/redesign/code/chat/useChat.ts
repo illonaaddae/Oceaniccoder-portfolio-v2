@@ -90,12 +90,16 @@ export function useChat(turnstile: Turnstile) {
   const [turns, setTurns] = useState<ChatTurn[]>(initial.turns);
   const [chatToken, setChatToken] = useState<string | null>(initial.chatToken);
   const [thinking, setThinking] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
 
   // Latest values for async code, which would otherwise read stale closures.
   const turnsRef = useRef(turns);
   const chatTokenRef = useRef(chatToken);
   const turnstileRef = useRef(turnstile);
   const busyRef = useRef(false);
+  // clear() bumps the generation and aborts the request, so a late reply is dropped.
+  const generationRef = useRef(0);
+  const controllerRef = useRef<AbortController | null>(null);
   turnsRef.current = turns;
   chatTokenRef.current = chatToken;
   turnstileRef.current = turnstile;
@@ -109,8 +113,12 @@ export function useChat(turnstile: Turnstile) {
     if (!question || busyRef.current) return;
     busyRef.current = true;
     setThinking(true);
+    setPending(question);
+    const generation = generationRef.current;
+    const stale = () => generation !== generationRef.current;
 
     const finish = (turn: Omit<ChatTurn, "id" | "question">) => {
+      if (stale()) return;
       setTurns((prev) => [...prev, { id: newId(), question, ...turn }]);
     };
     const fail = (kind: ChatErrorKind, message = MESSAGES[kind as keyof typeof MESSAGES]) =>
@@ -137,7 +145,9 @@ export function useChat(turnstile: Turnstile) {
         while (!turnstileRef.current.token && waited < TOKEN_WAIT_MS) {
           await sleep(TOKEN_POLL_MS);
           waited += TOKEN_POLL_MS;
+          if (stale()) return;
         }
+        if (stale()) return;
         const token = turnstileRef.current.token;
         if (!token) {
           fail("verify");
@@ -147,6 +157,7 @@ export function useChat(turnstile: Turnstile) {
       }
 
       const controller = new AbortController();
+      controllerRef.current = controller;
       const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
       let res: Response;
       let data: Record<string, unknown> = {};
@@ -163,7 +174,9 @@ export function useChat(turnstile: Turnstile) {
         return;
       } finally {
         clearTimeout(timer);
+        if (controllerRef.current === controller) controllerRef.current = null;
       }
+      if (stale()) return;
 
       if (typeof data.chatToken === "string" && data.chatToken) setChatToken(data.chatToken);
 
@@ -190,15 +203,25 @@ export function useChat(turnstile: Turnstile) {
         fail("down");
       }
     } finally {
-      busyRef.current = false;
-      setThinking(false);
+      // After clear() the state is already reset and a newer ask may own it.
+      if (!stale()) {
+        busyRef.current = false;
+        setThinking(false);
+        setPending(null);
+      }
     }
   }, []);
 
   const clear = useCallback(() => {
+    generationRef.current += 1;
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    busyRef.current = false;
+    setThinking(false);
+    setPending(null);
+    // Empty turns are saved by the effect; the chat token stays (it only proves the spam check).
     setTurns([]);
-    sessionStorage.removeItem(STORAGE_KEY);
   }, []);
 
-  return { turns, thinking, needsCheck: chatToken === null, ask, clear };
+  return { turns, thinking, pending, needsCheck: chatToken === null, ask, clear };
 }
