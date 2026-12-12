@@ -482,6 +482,31 @@ describe("ChatDrawer log scrolling", () => {
     expect(scrollTo).toHaveBeenLastCalledWith({ top: 800, behavior: "auto" });
   });
 
+  it("the line after the newest question reserves the log's height, so the question can reach the top", () => {
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains("c-chat-log") ? 600 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains("c-chat-line-in") ? 50 : 0;
+    });
+    setChat({ turns: [first] });
+    const { rerender } = openDrawer();
+    setChat({ turns: [first], thinking: true, pending: "second question" });
+    rerender(ui());
+    const thinkingLine = screen.getByText(/thinking/).closest("li") as HTMLElement;
+    expect(thinkingLine.style.minHeight).toBe("550px");
+    setChat({ turns: [first, second], thinking: false, pending: null });
+    rerender(ui());
+    const lines = dialog().querySelectorAll<HTMLElement>(".c-chat-line-out");
+    expect(lines[lines.length - 1].style.minHeight).toBe("550px");
+    // Only the newest answer keeps the room.
+    expect(lines[0].style.minHeight).toBe("");
+  });
+
   it("re-renders while the answer types never scroll again (the reader's own scrolling stands)", () => {
     setChat({ turns: [first] });
     const { rerender } = openDrawer();

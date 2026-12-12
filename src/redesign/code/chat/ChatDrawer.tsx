@@ -299,6 +299,18 @@ export default function ChatDrawer() {
     const questions = log?.querySelectorAll<HTMLElement>(".c-chat-line-in");
     const latest = questions?.[questions.length - 1];
     if (!log || !latest) return;
+    // The line under the newest question (thinking, then the answer) keeps
+    // the log's height free, so the question can reach the top even before
+    // the answer has typed out; the answer then fills that room.
+    log.querySelectorAll<HTMLElement>("[data-room]").forEach((el) => {
+      el.style.minHeight = "";
+      delete el.dataset.room;
+    });
+    const below = latest.nextElementSibling;
+    if (below instanceof HTMLElement) {
+      below.dataset.room = "";
+      below.style.minHeight = `${Math.max(0, log.clientHeight - latest.offsetHeight)}px`;
+    }
     const top =
       log.scrollTop + latest.getBoundingClientRect().top - log.getBoundingClientRect().top;
     if (typeof log.scrollTo === "function") {
