@@ -147,7 +147,11 @@ export default function PaidPreview() {
       title: "Payment received. Thank you!",
       lede: "We've emailed your receipt. You'll hear from us shortly about next steps.",
     },
-    missing: { title: "We couldn't find that payment.", actions: true },
+    missing: {
+      title: "We couldn't find that payment.",
+      lede: "This link has no payment reference, so there's nothing to look up. If you've paid, your receipt will be in your email. If not, you can pay from your quote page.",
+      actions: true,
+    },
   };
   const c = copy[kind] ?? copy.waiting;
 

@@ -83,6 +83,107 @@
   text-transform: uppercase;
 }
 
+/* ---------- no reference ----------
+   The printer is dark, the slip under it is blank, and a glass lens with a
+   rounded handle drifts over the slip looking for a payment that isn't
+   there. Shading comes from the theme's own colours, so it suits both. */
+.rd.code.pay .pm-blank {
+  min-height: 200px;
+}
+.rd.code.pay .pm-line {
+  display: block;
+  height: 10px;
+  margin: 0 0 16px;
+  border-radius: 5px;
+  background: var(--sunken);
+}
+.rd.code.pay .pm-line:nth-of-type(1) {
+  width: 62%;
+  height: 16px;
+  margin-bottom: 22px;
+}
+.rd.code.pay .pm-line:nth-of-type(2) {
+  width: 88%;
+}
+.rd.code.pay .pm-line:nth-of-type(3) {
+  width: 74%;
+}
+.rd.code.pay .pm-line:nth-of-type(4) {
+  width: 46%;
+}
+@keyframes pm-search {
+  0%,
+  100% {
+    transform: translate(-46px, 0) rotate(-8deg);
+  }
+  50% {
+    transform: translate(38px, 18px) rotate(6deg);
+  }
+}
+.rd.code.pay .pm-lens {
+  position: absolute;
+  top: 118px;
+  left: calc(50% - 64px);
+  z-index: 2;
+  width: 112px;
+  height: 112px;
+  filter: drop-shadow(0 22px 16px color-mix(in srgb, var(--text) 24%, transparent));
+  animation: pm-search 6s var(--ease-emph) infinite;
+  pointer-events: none;
+}
+.rd.code.pay[data-mode="dark"] .pm-lens {
+  filter: drop-shadow(0 22px 18px color-mix(in srgb, var(--sunken) 90%, transparent));
+}
+.rd.code.pay .pm-lens-glass {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 12px solid transparent;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+        circle at 34% 28%,
+        color-mix(in srgb, var(--bg) 92%, transparent) 0 14%,
+        color-mix(in srgb, var(--accent-tint) 70%, transparent) 46%,
+        color-mix(in srgb, var(--accent-deco) 26%, transparent) 100%
+      )
+      padding-box,
+    linear-gradient(
+        150deg,
+        color-mix(in srgb, var(--accent-deco) 55%, var(--bg)),
+        var(--accent-deco) 30%,
+        var(--accent) 60%,
+        color-mix(in srgb, var(--accent) 55%, var(--text))
+      )
+      border-box;
+  box-shadow:
+    inset 0 -8px 14px color-mix(in srgb, var(--accent) 22%, transparent),
+    inset 0 6px 10px color-mix(in srgb, var(--bg) 70%, transparent);
+}
+.rd.code.pay .pm-lens-q {
+  color: var(--accent);
+  font: 600 44px / 1 var(--font-display);
+  text-shadow: 0 2px 0 color-mix(in srgb, var(--bg) 60%, transparent);
+}
+.rd.code.pay .pm-lens-handle {
+  position: absolute;
+  top: 90px;
+  left: 84px;
+  width: 22px;
+  height: 66px;
+  border-radius: 11px;
+  background: linear-gradient(
+    90deg,
+    var(--btn) 0%,
+    color-mix(in srgb, var(--btn) 55%, var(--bg)) 32%,
+    var(--btn) 64%,
+    color-mix(in srgb, var(--btn) 80%, var(--text)) 100%
+  );
+  transform: rotate(-45deg);
+  transform-origin: 50% 0;
+}
+
 /* ---------- waiting ---------- */
 /* The printer stays put (no lift-away), its light breathes, and the slip
    nudges at the slot as if about to print. */
@@ -238,6 +339,7 @@
   }
   .rd.code.pay .pm .pay-feed,
   .rd.code.pay .pm .pay-printer-led,
+  .rd.code.pay .pm-lens,
   .rd.code.pay .pm-dots i {
     animation: none;
   }

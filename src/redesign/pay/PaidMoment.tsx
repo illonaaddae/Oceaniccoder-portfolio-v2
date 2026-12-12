@@ -7,8 +7,8 @@ import "./paid.css";
  * The paid page's other moments (waiting for Paystack, failed, paid on a
  * browser that can't show the quote, no reference). The same till printer
  * that prints the paid bill stays on the page for each of them: it waits with
- * its light pulsing, prints a void or refund slip, or prints a short paid
- * slip. The message is on the left; the printer and slip are decoration.
+ * its light pulsing, prints a void or refund slip, prints a short paid slip,
+ * or, with no reference, sits dark over a blank slip a lens is searching. The message is on the left; the printer and slip are decoration.
  */
 
 export type MomentKind = "waiting" | "slow" | "failed" | "duplicate" | "paid" | "missing";
@@ -68,9 +68,31 @@ function Till({ kind, reference }: { kind: MomentKind; reference?: string }) {
           </div>
         )}
         {kind === "paid" && <Burst />}
+        {kind === "missing" && <Searching />}
       </div>
-      {kind === "missing" && <p className="pm-empty mono">Nothing to print</p>}
+      {kind === "missing" && <p className="pm-empty mono">No reference to look up</p>}
     </div>
+  );
+}
+
+/** No reference: a blank slip under the printer, and a lens searching it. */
+function Searching() {
+  return (
+    <>
+      <div className="pay-paper pm-slip pm-blank">
+        <p className="pm-slip-head mono">oceaniccoder</p>
+        <span className="pm-line" />
+        <span className="pm-line" />
+        <span className="pm-line" />
+        <span className="pm-line" />
+      </div>
+      <span className="pm-lens">
+        <span className="pm-lens-handle" />
+        <span className="pm-lens-glass">
+          <span className="pm-lens-q">?</span>
+        </span>
+      </span>
+    </>
   );
 }
 
