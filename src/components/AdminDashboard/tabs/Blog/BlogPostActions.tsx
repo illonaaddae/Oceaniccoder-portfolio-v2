@@ -18,19 +18,22 @@ export const BlogPostActions: React.FC<BlogPostActionsProps> = ({
   onDelete,
 }) => (
   <div className="flex items-center gap-0.5 md:gap-1 flex-shrink-0">
-    <a
-      href={`/blog/${post.slug || post.$id}`}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`p-1.5 md:p-2 rounded-lg transition-all duration-200 ${
-        theme === "dark"
-          ? "text-slate-400 hover:text-oceanic-500 hover:bg-oceanic-500/15"
-          : "text-slate-500 hover:text-oceanic-600 hover:bg-oceanic-100"
-      }`}
-      title="View"
-    >
-      <FaEye className="text-xs md:text-sm" />
-    </a>
+    {/* The site's post page reads the slug only, so a post without one has no page to open. */}
+    {post.slug && (
+      <a
+        href={`/blog/${post.slug}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`p-1.5 md:p-2 rounded-lg transition-all duration-200 ${
+          theme === "dark"
+            ? "text-slate-400 hover:text-oceanic-500 hover:bg-oceanic-500/15"
+            : "text-slate-500 hover:text-oceanic-600 hover:bg-oceanic-100"
+        }`}
+        title="View"
+      >
+        <FaEye className="text-xs md:text-sm" />
+      </a>
+    )}
     {!isReadOnly && (
       <>
         <button

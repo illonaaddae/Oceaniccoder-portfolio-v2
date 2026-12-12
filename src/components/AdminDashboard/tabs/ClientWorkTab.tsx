@@ -310,7 +310,7 @@ export default function ClientWorkTab({ theme, onCreateQuote }: ClientWorkTabPro
         </div>
         <div className="flex gap-2">
           <a
-            href="/inquiry"
+            href="/brief"
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition hover:text-[var(--text-primary)]"
@@ -349,7 +349,7 @@ export default function ClientWorkTab({ theme, onCreateQuote }: ClientWorkTabPro
           className="text-sm px-3 py-1.5 rounded-lg select-all font-mono"
           style={{ background: "var(--bg-secondary)", color: "var(--text-primary)" }}
         >
-          oceaniccoder.dev/inquiry
+          oceaniccoder.dev/brief
         </code>
       </div>
 

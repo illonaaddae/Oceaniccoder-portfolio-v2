@@ -35,6 +35,15 @@ beforeEach(() => {
 });
 
 describe("ClientWorkTab", () => {
+  it("links the form and the share line to the site's project brief", async () => {
+    render(<ClientWorkTab theme="dark" onCreateQuote={vi.fn()} />);
+    expect(await screen.findByRole("link", { name: /view form/i })).toHaveAttribute(
+      "href",
+      "/brief",
+    );
+    expect(screen.getByText("oceaniccoder.dev/brief")).toBeInTheDocument();
+  });
+
   it("offers Create quote as the action, with no Generate Invoice", async () => {
     const onCreateQuote = vi.fn();
     render(<ClientWorkTab theme="dark" onCreateQuote={onCreateQuote} />);

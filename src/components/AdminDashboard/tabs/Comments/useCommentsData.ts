@@ -45,8 +45,9 @@ export function useCommentsData(isReadOnly: boolean) {
     [blogPostsById],
   );
 
+  // The site's post page reads the slug only: no slug, no link (null).
   const getPostSlug = useCallback(
-    (postId: string) => blogPostsById.get(postId)?.slug || postId,
+    (postId: string): string | null => blogPostsById.get(postId)?.slug || null,
     [blogPostsById],
   );
 
