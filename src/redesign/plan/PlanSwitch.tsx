@@ -7,7 +7,7 @@ const CONSENT_NEEDED = "Tick the box to agree to automatic charges.";
 
 /**
  * Switches an open plan between invoices and automatic card payments, after
- * a confirm. Same rules as the live PlanMethodSwitch: switching to card needs
+ * a confirm. Switching to card needs
  * the box ticked again (the server records it); switching to invoices removes
  * the saved card.
  */

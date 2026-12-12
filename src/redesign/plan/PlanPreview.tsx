@@ -149,7 +149,6 @@ const STATES = [
 export default function PlanPreview() {
   const [params] = useSearchParams();
   const state = params.get("state");
-  const farewell = params.get("cancel") === "buddy" ? "buddy" : "slip";
   const [page, setPage] = useState<PlanPage>(() => sample(state));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -183,26 +182,10 @@ export default function PlanPreview() {
         {STATES.map((st) => (
           <Link
             key={st}
-            to={`?${new URLSearchParams({ ...(st === "choose" ? {} : { state: st }), cancel: farewell })}`}
+            to={`?${new URLSearchParams({ ...(st === "choose" ? {} : { state: st }) })}`}
             aria-current={(state || "choose") === st ? "page" : undefined}
           >
             {st}
-          </Link>
-        ))}
-      </nav>
-      <nav className="pl-states" aria-label="Cancel style">
-        {(
-          [
-            ["slip", "A · the slip"],
-            ["buddy", "B · the bot"],
-          ] as const
-        ).map(([f, label]) => (
-          <Link
-            key={f}
-            to={`?${new URLSearchParams({ ...(state ? { state } : {}), cancel: f })}`}
-            aria-current={farewell === f ? "page" : undefined}
-          >
-            {label}
           </Link>
         ))}
       </nav>
@@ -289,7 +272,6 @@ export default function PlanPreview() {
             }),
           )
         }
-        farewell={farewell}
       />
     </QuoteShell>
   );

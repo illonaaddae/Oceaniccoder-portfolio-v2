@@ -1,8 +1,9 @@
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
 import { LuScissors } from "react-icons/lu";
-import type { Mood } from "./PlanBuddy";
 
 export type SlipStatus = "active" | "due" | "overdue" | "quiet";
+/** The cancel moment: open, kept or just cancelled. */
+export type Mood = "idle" | "worried" | "relieved" | "bye";
 
 /**
  * The plan as the receipt's paper slip: the amount, what it is for, a few
@@ -16,8 +17,6 @@ export default function PlanSlip({
   stamp,
   printed = false,
   mood = "idle",
-  scissors = false,
-  children,
 }: {
   label: string;
   amount: string;
@@ -28,10 +27,6 @@ export default function PlanSlip({
   printed?: boolean;
   /** The cancel moment: the slip flinches, is relieved or says goodbye. */
   mood?: Mood;
-  /** Style A: scissors come to the dashed line while Cancel is open. */
-  scissors?: boolean;
-  /** Under the slip, travelling with it (style B's bot). */
-  children?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -40,7 +35,7 @@ export default function PlanSlip({
       aria-labelledby={`${id}-label`}
       data-status={stamp?.status}
       data-state={printed ? "paid" : undefined}
-      data-mood={scissors ? mood : undefined}
+      data-mood={mood}
     >
       {/* Paid: the pay page's till printer feeds the slip out, then the stamp
           lands (pay.css). Decoration only. */}
@@ -70,7 +65,7 @@ export default function PlanSlip({
           </h2>
           <p className="pay-bill-amount">{amount}</p>
           <p className="pay-bill-of">{of}</p>
-          {scissors && mood !== "idle" && (
+          {mood !== "idle" && (
             <div className="pl-snip" aria-hidden="true">
               <LuScissors />
             </div>
@@ -91,7 +86,6 @@ export default function PlanSlip({
           </dl>
         </div>
       </div>
-      {children}
     </aside>
   );
 }

@@ -8,12 +8,10 @@ import {
   LuSmartphone,
 } from "react-icons/lu";
 import { MOMO_NETWORKS, type MomoNetwork } from "@/components/Payment/MomoNetworkPicker";
-import type { PayRequest } from "@/components/MaintenancePlan/PlanStatus";
 import type { ClientPlan, PlanMethod, PlanPage } from "@/services/api/maintenancePlan";
 import { day, money } from "@/components/MaintenancePlan/planUi";
 import { NET_BRAND } from "../pay/payParts";
-import PlanSlip, { type SlipStatus } from "./PlanSlip";
-import PlanBuddy, { type Mood } from "./PlanBuddy";
+import PlanSlip, { type Mood, type SlipStatus } from "./PlanSlip";
 import PlanSwitch from "./PlanSwitch";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -53,11 +51,17 @@ function stampOf(
   return { text: "Active", status: "active" };
 }
 
+/** What the Pay button sends: the receipt email, and card or Mobile Money. */
+export interface PayRequest {
+  email: string;
+  channel?: "card" | "momo";
+  network?: string;
+}
+
 /**
  * A plan the client already chose: the slip with where it stands, then on
  * the right paying a period when one is due, how they pay (switch card or
- * invoice) and cancelling, each with its confirm step. Same flow as the live
- * PlanStatus.
+ * invoice) and cancelling, each with its confirm step.
  */
 export default function PlanManage({
   page,
@@ -73,8 +77,6 @@ export default function PlanManage({
   printed,
   notice,
   paymentNote,
-  farewell = "slip",
-  onMood,
 }: {
   page: PlanPage;
   plan: ClientPlan;
@@ -96,10 +98,6 @@ export default function PlanManage({
   notice?: string | null;
   /** The payment check while it isn't settled ("Checking…", failed, slow). */
   paymentNote?: string | null;
-  /** Preview: which cancel moment to show (A the slip, B the bot). */
-  farewell?: "slip" | "buddy";
-  /** Tells the page the cancel mood, for the bot beside the heading. */
-  onMood?: (mood: Mood) => void;
 }) {
   const id = useId();
   const [email, setEmail] = useState(page.clientEmail);
@@ -126,9 +124,6 @@ export default function PlanManage({
     return () => window.clearTimeout(t);
   }, [kept]);
   const mood: Mood = justCancelled ? "bye" : confirming ? "worried" : kept ? "relieved" : "idle";
-  useEffect(() => {
-    onMood?.(mood);
-  }, [mood, onMood]);
 
   const amount = money(plan.amountMinor, plan.currency);
   const cancelled = Boolean(plan.cancelAt);
@@ -164,7 +159,6 @@ export default function PlanManage({
         stamp={stampOf(page, plan)}
         printed={printed}
         mood={mood}
-        scissors={farewell === "slip"}
       ></PlanSlip>
 
       <div className="pay-panel pl-panel">
@@ -331,7 +325,6 @@ export default function PlanManage({
             <h2 id={`${id}-end`} className="pay-sub">
               Cancel
             </h2>
-            {farewell === "buddy" && mood !== "idle" && <PlanBuddy mood={mood} where="inline" />}
             {confirming ? (
               <div role="group" aria-labelledby={`${id}-cq`} className="pl-confirm">
                 <p id={`${id}-cq`} className="pl-confirm-q">
@@ -385,7 +378,6 @@ export default function PlanManage({
 
         {justCancelled && (
           <section className="pl-section pl-bye pay-swap" aria-labelledby={`${id}-bye`}>
-            {farewell === "buddy" && <PlanBuddy mood="bye" where="inline" />}
             <h2 id={`${id}-bye`} className="pl-bye-title" tabIndex={-1}>
               We&rsquo;re sorry to see you go
             </h2>

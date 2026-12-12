@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import QuoteShell, { QuoteCard, QuoteError, QuoteLoading } from "@/components/Quote/QuoteShell";
+import QuoteShell, { QuoteError, QuoteLoading } from "@/components/Quote/QuoteShell";
 import { LockedDocument } from "@/components/Access/DocumentAccessGate";
 import { openPaystack, type CheckoutAttempt } from "@/components/Quote/paystackCheckout";
 import { planAccessTarget } from "@/services/api/access";
@@ -18,8 +18,8 @@ import {
   type PlanPaymentState,
   type PlanRef,
 } from "@/services/api/maintenancePlan";
-import PlanChooser from "./PlanChooser";
-import PlanStatus, { type PayRequest } from "./PlanStatus";
+import PlanView from "@/redesign/plan/PlanView";
+import type { PayRequest } from "@/redesign/plan/PlanManage";
 
 const POLL_MS = 4000;
 const POLL_TRIES = 75; // 5 minutes
@@ -119,7 +119,10 @@ export default function MaintenancePlanPage() {
       const state = result ? result.state : "pending";
       if (state !== "pending") {
         setPayment(state);
-        if (state === "paid") void reload();
+        if (state === "paid")
+          void reload().then(() => {
+            if (!stopped) setFocusTitle((n) => n + 1);
+          });
         return;
       }
       if (tries >= POLL_TRIES) {
@@ -135,6 +138,15 @@ export default function MaintenancePlanPage() {
     };
   }, [checkRef, ref, reload, ready]);
 
+  // A new action starts fresh: drop a settled payment word (paid, failed,
+  // slow…) but keep one that's still being checked.
+  const startAction = () => {
+    setBusy(true);
+    setProblem(null);
+    setNotice(null);
+    setPayment((p) => (p === "checking" || p === "pending" ? p : null));
+  };
+
   const fail = (err: unknown, fallback: string) => {
     setBusy(false);
     if (isLockedError(err)) {
@@ -145,9 +157,7 @@ export default function MaintenancePlanPage() {
   };
 
   const choose = async (choice: PlanChoice) => {
-    setBusy(true);
-    setProblem(null);
-    setNotice(null);
+    startAction();
     try {
       await choosePlan(ref, choice);
       await reload();
@@ -159,9 +169,7 @@ export default function MaintenancePlanPage() {
   };
 
   const pay = async (req: PayRequest) => {
-    setBusy(true);
-    setProblem(null);
-    setNotice(null);
+    startAction();
     if (attemptRef.current) attemptRef.current.stopped = true;
     const attempt: CheckoutAttempt = { stopped: false };
     attemptRef.current = attempt;
@@ -196,9 +204,7 @@ export default function MaintenancePlanPage() {
   };
 
   const cancel = async () => {
-    setBusy(true);
-    setProblem(null);
-    setNotice(null);
+    startAction();
     try {
       await cancelPlan(ref);
       await reload();
@@ -210,9 +216,7 @@ export default function MaintenancePlanPage() {
   };
 
   const switchMethod = async (method: PlanMethod, consent?: boolean) => {
-    setBusy(true);
-    setProblem(null);
-    setNotice(null);
+    startAction();
     try {
       await switchPlanMethod(ref, consent ? { method, consent } : { method });
       await reload();
@@ -251,94 +255,27 @@ export default function MaintenancePlanPage() {
 
   const { page } = load;
   const plan = page.plan && OPEN.includes(page.plan.status) ? page.plan : null;
-  const paused = page.billing === "off";
   // A payment is still being confirmed: paying again would charge twice.
   const checking = payment === "checking" || payment === "pending";
 
   return (
-    <QuoteShell title="Maintenance plan" width="narrow">
-      <QuoteCard>
-        <div className="space-y-6">
-          <header className="space-y-1">
-            <h1
-              ref={titleRef}
-              tabIndex={-1}
-              className="text-2xl font-bold text-[var(--text-primary)] focus:outline-none"
-            >
-              {plan ? "Your maintenance plan" : "Choose a maintenance plan"}
-            </h1>
-            <p className="text-sm text-[var(--text-secondary)]">
-              {page.title} · {page.quoteNumber}
-            </p>
-          </header>
-
-          {admin && (
-            <p className="rounded-xl p-3 text-sm bg-[var(--bg-tertiary)] text-[var(--text-secondary)]">
-              Preview only: the client chooses, pays and cancels here.
-            </p>
-          )}
-          {paused && (
-            <p
-              role="status"
-              className="rounded-xl p-3 text-sm bg-[var(--bg-tertiary)] text-[var(--text-primary)]"
-            >
-              Plan sign-ups and payments are paused right now. Please check back later.
-            </p>
-          )}
-          <div aria-live="polite">
-            {notice && (
-              <p className="rounded-xl p-3 font-semibold bg-[var(--bg-tertiary)] text-[var(--text-primary)]">
-                {notice}
-              </p>
-            )}
-            {payment && (
-              <p className="rounded-xl p-3 font-semibold bg-[var(--bg-tertiary)] text-[var(--text-primary)]">
-                {PAYMENT_WORDS[payment]}
-              </p>
-            )}
-          </div>
-          {page.plan && page.plan.status === "stopped" && !plan && (
-            <p className="text-[var(--text-secondary)]">
-              Your previous plan stopped because a payment wasn&apos;t made. You can choose a plan
-              again.
-            </p>
-          )}
-          {page.plan && page.plan.status === "cancelled" && !plan && (
-            <p className="text-[var(--text-secondary)]">
-              Your previous plan is cancelled. You can choose a plan again.
-            </p>
-          )}
-
-          {plan ? (
-            <PlanStatus
-              page={page}
-              plan={plan}
-              busy={busy}
-              payDisabled={admin || paused || checking}
-              preview={admin}
-              paused={paused}
-              onPay={pay}
-              onCancel={cancel}
-              onSwitch={switchMethod}
-            />
-          ) : paused ? null : (
-            <PlanChooser page={page} busy={busy} disabled={admin} onChoose={choose} />
-          )}
-
-          <div>
-            {problem && (
-              <p
-                ref={problemRef}
-                tabIndex={-1}
-                role="alert"
-                className="font-semibold text-[var(--status-failed-text)] focus:outline-none"
-              >
-                {problem}
-              </p>
-            )}
-          </div>
-        </div>
-      </QuoteCard>
+    <QuoteShell title="Maintenance plan" width="wide">
+      <PlanView
+        page={page}
+        plan={plan}
+        admin={admin}
+        busy={busy}
+        checking={checking}
+        notice={notice}
+        payment={payment ? { text: PAYMENT_WORDS[payment], ok: payment === "paid" } : null}
+        problem={problem}
+        titleRef={titleRef}
+        problemRef={problemRef}
+        onChoose={choose}
+        onPay={pay}
+        onCancel={cancel}
+        onSwitch={switchMethod}
+      />
     </QuoteShell>
   );
 }

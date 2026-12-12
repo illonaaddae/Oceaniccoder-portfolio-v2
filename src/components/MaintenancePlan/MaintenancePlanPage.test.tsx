@@ -99,6 +99,17 @@ beforeEach(() => {
   checkout.openPaystack.mockReset();
 });
 
+/**
+ * Each update is said twice: on screen beside what it's about, and in the
+ * polite live line screen readers hear.
+ */
+async function expectSaid(text: string) {
+  await waitFor(() =>
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent(text),
+  );
+  expect(screen.getAllByText(text)).toHaveLength(2);
+}
+
 describe("MaintenancePlanPage", () => {
   it("offers each plan, and yearly only where the plan has it", async () => {
     svc.fetchPlanPage.mockResolvedValue(page());
@@ -179,7 +190,14 @@ describe("MaintenancePlanPage", () => {
     svc.fetchPlanPage.mockResolvedValue(page({ plan: plan(), payable: true }));
     svc.checkPlanPayment.mockResolvedValue({ state: "paid" });
     open("?s=sig&reference=R1");
-    expect(await screen.findByText("Payment received. Your plan is active.")).toBeInTheDocument();
+    await expectSaid("Payment received. Your plan is active.");
+    // The slip prints, as on the pay page, and focus goes to the heading.
+    expect(document.querySelector(".pay-bill")).toHaveAttribute("data-state", "paid");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Your maintenance plan" }),
+      ).toHaveFocus(),
+    );
     expect(svc.checkPlanPayment).toHaveBeenCalledWith({ id: "q1", s: "sig" }, "R1");
   });
 
@@ -240,7 +258,7 @@ describe("MaintenancePlanPage", () => {
     );
     svc.checkPlanPayment.mockReturnValue(new Promise(() => undefined));
     open("?s=sig&reference=R1");
-    expect(await screen.findByText("Checking your payment…")).toBeInTheDocument();
+    await expectSaid("Checking your payment…");
     expect(screen.getByRole("button", { name: "Pay GHS 400.00 now" })).toBeDisabled();
   });
 
@@ -250,13 +268,11 @@ describe("MaintenancePlanPage", () => {
       svc.fetchPlanPage.mockResolvedValue(page({ plan: plan(), payable: true }));
       svc.checkPlanPayment.mockResolvedValue({ state: "pending" });
       open("?s=sig&reference=R1");
-      await screen.findByText("Checking your payment…");
+      await expectSaid("Checking your payment…");
       await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
-      expect(
-        await screen.findByText(
-          "We haven't seen the payment yet. If you were charged, it will show here within a few minutes.",
-        ),
-      ).toBeInTheDocument();
+      await expectSaid(
+        "We haven't seen the payment yet. If you were charged, it will show here within a few minutes.",
+      );
       const calls = svc.checkPlanPayment.mock.calls.length;
       expect(calls).toBe(75);
       await vi.advanceTimersByTimeAsync(60 * 1000);
@@ -312,8 +328,8 @@ describe("MaintenancePlanPage", () => {
     );
     svc.payPlan.mockResolvedValue({ accessCode: "AC", authorizationUrl: "u", reference: "R" });
     open();
-    expect(await screen.findByText(/overdue/)).toHaveTextContent("27 Feb 2027");
-    await userEvent.click(screen.getByRole("radio", { name: "Mobile Money" }));
+    expect(await screen.findByText(/is overdue/)).toHaveTextContent("27 Feb 2027");
+    await userEvent.click(screen.getByRole("radio", { name: /^Mobile Money/ }));
     expect(screen.getByRole("button", { name: "Pay GHS 400.00" })).toBeDisabled();
   });
 
@@ -401,11 +417,7 @@ describe("MaintenancePlanPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Pay by card automatically" }));
     await userEvent.click(screen.getByRole("checkbox", { name: words }));
     await userEvent.click(screen.getByRole("button", { name: "Switch to card" }));
-    expect(
-      await screen.findByText(
-        "Done. Your next payment is made by card on this page, which saves the card.",
-      ),
-    ).toBeInTheDocument();
+    await expectSaid("Done. Your next payment is made by card on this page, which saves the card.");
     expect(screen.queryByRole("button", { name: "Yes, switch to invoices" })).toBeNull();
     expect(screen.getByRole("button", { name: "Pay by invoice instead" })).toBeInTheDocument();
   });
@@ -441,7 +453,8 @@ describe("MaintenancePlanPage", () => {
     open();
     await userEvent.click(await screen.findByRole("button", { name: "Pay by invoice instead" }));
     await userEvent.click(screen.getByRole("button", { name: "Yes, switch to invoices" }));
-    const alert = await screen.findByText("Something went wrong.");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Something went wrong.");
     await waitFor(() => expect(alert).toHaveFocus());
   });
 
