@@ -8,6 +8,8 @@ import { IMAGES } from "@/utils/imageUrls";
 export const PERSON = {
   name: "Illona Addae",
   role: "Software engineer",
+  /** Her brand: the domain, the logo, and the big word in the footer. */
+  brand: "Oceaniccoder",
   city: "Accra",
   email: "hello@oceaniccoder.dev",
   github: "https://github.com/illonaaddae",

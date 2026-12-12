@@ -666,7 +666,7 @@
   /* a faint solid fill: outlining the variable font shows its overlapping
      letter contours as stray lines inside n, a and e */
   color: var(--line);
-  font: 600 clamp(60px, 15.4vw, 280px) / 1 var(--font-display);
+  font: 600 clamp(56px, 14.2vw, 258px) / 1 var(--font-display);
   letter-spacing: -0.02em;
 }
 .rd.code .f-mark::before {

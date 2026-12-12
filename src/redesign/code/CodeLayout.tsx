@@ -164,7 +164,7 @@ export default function CodeLayout() {
 
             <div className="f-base">
               <p>
-                © {new Date().getFullYear()} {PERSON.name} (Oceaniccoder)
+                © {new Date().getFullYear()} {PERSON.name} ({PERSON.brand})
               </p>
               <ul className="f-legal">
                 <li>
@@ -176,10 +176,10 @@ export default function CodeLayout() {
               </ul>
             </div>
           </div>
-          {/* The name is drawn by CSS (::before), not written as text: it is
+          {/* The brand is drawn by CSS (::before), not written as text: it is
               decoration, and contrast checkers would otherwise grade it as
-              body text. The © line above carries the name for everyone. */}
-          <p className="f-mark" aria-hidden="true" data-mark={PERSON.name} />
+              body text. The © line above carries it for everyone. */}
+          <p className="f-mark" aria-hidden="true" data-mark={PERSON.brand} />
         </footer>
       </div>
     </RdModeContext.Provider>

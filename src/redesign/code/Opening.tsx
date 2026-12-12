@@ -88,7 +88,7 @@ const SOURCE: Array<{ text: string; indent?: number; h1?: boolean }> = [
   { text: '<section class="hero">', indent: 2 },
   { text: '<p class="readout">GET / 200</p>', indent: 3 },
   { text: "<h1>Illona Addae</h1>", indent: 3, h1: true },
-  { text: '<p class="lede">Software engineer in Accra.</p>', indent: 3 },
+  { text: '<p class="lede">Software engineer at AmaliTech.</p>', indent: 3 },
   { text: '<a href="/book">Book a call</a>', indent: 3 },
   { text: '<img class="portrait" src="headshot.webp">', indent: 3 },
   { text: "</section>", indent: 2 },

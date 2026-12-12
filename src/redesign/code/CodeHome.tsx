@@ -116,10 +116,10 @@ export default function CodeHome() {
               Addae
             </h1>
             <p className="c-lede" data-box="p.lede">
-              Software engineer in Accra.{" "}
+              Software engineer at AmaliTech and Applied AI student.{" "}
               <span className="muted">
-                I build both halves: the page people see, and the bookings, payments and dashboards
-                behind it. Nothing gets lost in the hand-off when one person builds both.
+                I care about the whole product: how it feels, how it holds up, and what it changes
+                for the person using it. Founder of SLINT Tech.
               </span>
             </p>
             <div className="c-actions" data-box="div.actions">
