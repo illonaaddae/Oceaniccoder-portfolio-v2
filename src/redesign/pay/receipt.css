@@ -1,4 +1,5 @@
-/* The receipt (ReceiptDoc): the paid page's paper slip as a document. */
+/* The receipt (ReceiptDoc) and stage invoice (InvoiceDoc): the paid page's
+   paper slip as a document. */
 .rd.code.pay .rc {
   max-width: 600px;
   margin: 0 auto;
@@ -33,15 +34,21 @@
 /* the stamp sits under the header rule, beside "Amount paid"; on phones it
    is smaller so it never touches the amount */
 .rd.code.pay .rc .pay-stamp {
-  top: 80px;
+  top: 70px;
   padding: 5px 10px;
   font-size: 14px;
 }
+.rd.code.pay .rc-bill[data-status="overdue"] .pay-stamp {
+  font-size: 13px;
+  letter-spacing: 0.1em;
+}
 @media (min-width: 640px) {
-  .rd.code.pay .rc .pay-stamp {
+  .rd.code.pay .rc .pay-stamp,
+  .rd.code.pay .rc-bill[data-status="overdue"] .pay-stamp {
     top: 92px;
     padding: 6px 14px;
     font-size: 16px;
+    letter-spacing: 0.14em;
   }
 }
 /* one rule above the balance, not two */
@@ -72,13 +79,59 @@
   }
 }
 
+/* ---------- the stage invoice (InvoiceDoc) ----------
+   The stamp says where the invoice stands: Due is dashed and quiet (like a
+   sent quote), Overdue is solid in the text colour, Paid keeps the accent. */
+.rd.code.pay .rc-bill[data-status="due"] .pay-stamp {
+  border-style: dashed;
+  border-color: var(--text-2);
+  color: var(--text-2);
+}
+.rd.code.pay .rc-bill[data-status="overdue"] .pay-stamp {
+  border-color: var(--text);
+  color: var(--text);
+}
+.rd.code.pay .iv-line dt {
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.rd.code.pay .iv-line dd {
+  white-space: nowrap;
+}
+.rd.code.pay .iv-line-of {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd.code.pay .iv-actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.rd.code.pay .iv-back {
+  margin: 20px 0 0;
+}
+.rd.code.pay .iv-back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  color: var(--text-2);
+}
+.rd.code.pay .iv-back a:hover {
+  color: var(--text);
+}
+
 @media print {
   .rd.code.pay .rc {
     max-width: none;
     padding: 0;
   }
   .rd.code.pay .rc .pay-intro,
-  .rd.code.pay .rc-actions {
+  .rd.code.pay .rc-actions,
+  .rd.code.pay .iv-back {
     display: none;
   }
   .rd.code.pay .rc-bill {
