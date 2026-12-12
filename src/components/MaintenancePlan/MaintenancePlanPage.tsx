@@ -42,7 +42,7 @@ const PAYMENT_WORDS: Record<PlanPaymentState | "checking" | "slow", string> = {
 
 const OPEN = ["scheduled", "active", "overdue"];
 const SWITCHED_TO_CARD =
-  "Done. Your next payment is made by card on this page, which saves the card.";
+  "Done. Pay your next payment by card on this page. Paystack then charges that card automatically each time.";
 const SWITCHED_TO_INVOICE = "Done. You'll get an invoice by email before each payment.";
 
 /**

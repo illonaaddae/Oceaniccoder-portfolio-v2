@@ -78,8 +78,8 @@ export default function PlanSwitch({
     <div role="group" aria-labelledby={`${id}-q`} className="pl-confirm">
       <p id={`${id}-q`} className="pl-confirm-q">
         {toCard
-          ? "Switch to automatic card payments? Your next payment is made by card on this page, which saves the card."
-          : "Switch to invoices? Your saved card is removed, and you'll get an invoice by email before each payment."}
+          ? "Switch to automatic card payments? You pay the next one by card on this page, through Paystack. Paystack then keeps the card and charges it automatically each time."
+          : "Switch to invoices? Your card won't be charged again, and you'll get an invoice by email before each payment."}
       </p>
       {toCard && (
         <div className="pl-consent">

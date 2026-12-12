@@ -220,7 +220,7 @@ export default function PlanPreview() {
         }
         onPay={() =>
           later(() => {
-            // The period is paid; a card payment saves the card.
+            // The period is paid; after a card payment Paystack keeps the card.
             setPage((pg) => {
               const p = pg.plan || PLAN;
               const card = p.method === "card" ? CARD : null;
@@ -256,7 +256,7 @@ export default function PlanPreview() {
             });
             setNotice(
               m === "card"
-                ? "Done. Your next payment is made by card on this page, which saves the card."
+                ? "Done. Pay your next payment by card on this page. Paystack then charges that card automatically each time."
                 : "Done. You'll get an invoice by email before each payment.",
             );
           })

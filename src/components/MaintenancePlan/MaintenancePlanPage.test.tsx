@@ -417,7 +417,9 @@ describe("MaintenancePlanPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Pay by card automatically" }));
     await userEvent.click(screen.getByRole("checkbox", { name: words }));
     await userEvent.click(screen.getByRole("button", { name: "Switch to card" }));
-    await expectSaid("Done. Your next payment is made by card on this page, which saves the card.");
+    await expectSaid(
+      "Done. Pay your next payment by card on this page. Paystack then charges that card automatically each time.",
+    );
     expect(screen.queryByRole("button", { name: "Yes, switch to invoices" })).toBeNull();
     expect(screen.getByRole("button", { name: "Pay by invoice instead" })).toBeInTheDocument();
   });

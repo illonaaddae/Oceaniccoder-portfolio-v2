@@ -34,7 +34,7 @@ export function nextLine(page: PlanPage, plan: ClientPlan) {
     return `Your card ending ${plan.card.last4} will be charged ${amount} on ${day(plan.paidThrough)}.`;
   if (page.payable) return `Your next ${plan.period} is due on ${day(page.dueOn)}.`;
   return plan.method === "card"
-    ? `I'll email you a link to pay by card before ${day(plan.paidThrough)}. Paying saves the card.`
+    ? `I'll email you a link to pay by card before ${day(plan.paidThrough)}. After that payment, Paystack charges the card automatically.`
     : `I'll email you an invoice for ${amount} before ${day(plan.paidThrough)}.`;
 }
 
@@ -127,7 +127,7 @@ export default function PlanManage({
 
   const amount = money(plan.amountMinor, plan.currency);
   const cancelled = Boolean(plan.cancelAt);
-  // A card plan with no card saved yet pays by card, which saves it.
+  // A card plan with no card saved yet pays by card; Paystack then keeps it for the automatic charges.
   const cardOnly = plan.method === "card" && !page.savedCard;
   const overdue = plan.status === "overdue";
   const howYouPay = plan.card
