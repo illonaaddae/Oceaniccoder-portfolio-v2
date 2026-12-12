@@ -13,8 +13,6 @@ import type { LegalSection, LegalUi } from "../legal/legalUi";
 export const PRIVACY_LAST_UPDATED = "2 November 2026";
 export const PRIVACY_LAST_UPDATED_ISO = "2026-11-02";
 export const PRIVACY_TITLE = "Privacy notice";
-export const PRIVACY_DESCRIPTION =
-  "What oceaniccoder.dev collects, why, who processes it, how long it is kept and how to ask for a copy or deletion.";
 export const PRIVACY_LEAD =
   "This page explains what oceaniccoder.dev collects, why, who helps us handle it and what you can ask us to do with it. The short version: we set a sign-in cookie for each quote, invoice or receipt you open; Paystack sets its own cookies only when you open its checkout to pay; there are no tracking or advertising cookies, and we only keep what we need to answer you and run the business.";
 

@@ -10,8 +10,6 @@ import type { LegalSection, LegalUi } from "../legal/legalUi";
 export const MAINTENANCE_LAST_UPDATED = "5 December 2026";
 export const MAINTENANCE_LAST_UPDATED_ISO = "2026-12-05";
 export const MAINTENANCE_TITLE = "Maintenance plan terms";
-export const MAINTENANCE_DESCRIPTION =
-  "How OceanicCoder maintenance plans are billed: monthly or yearly, by card or invoice, what happens if a payment is missed, and how to cancel.";
 export const MAINTENANCE_LEAD =
   "These terms apply when you choose a maintenance plan for a project Illona Addae (OceanicCoder) built for you. They explain how you pay, what happens if a payment is missed, and how to cancel.";
 
