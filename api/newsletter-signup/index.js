@@ -61,7 +61,7 @@ function isValidEmail(email) {
 }
 
 const SUBSCRIBER_REASON =
-  "You're receiving this because you subscribed at oceaniccoder.dev. No spam. Unsubscribe anytime.";
+  "You're receiving this because you subscribed at oceaniccoder.dev. Every update has an unsubscribe link.";
 
 function welcomeEmailHtml() {
   return shell({

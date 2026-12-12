@@ -12,8 +12,8 @@ describe("paystack-webhook invoice emails", () => {
       invoiceNumber: "INV-1",
       amount: "GHS 100.00",
     });
-    expect(html).toContain("Ysabeau Office");
-    expect(html).toContain("images/email/logo-dark.png");
+    expect(html).toContain("Geist");
+    expect(html).toContain("images/email/mark@3x.png");
   });
 
   it("tells the client which invoice was paid and how much", () => {
@@ -24,7 +24,7 @@ describe("paystack-webhook invoice emails", () => {
     });
     expect(html).toContain("Hi Ama");
     expect(html).toContain("INV-123456");
-    expect(html).toContain("GHS</span>&nbsp;250.00");
+    expect(html).toContain("GHS 250.00");
     expect(html).toContain("Illona @ OceanicCoder");
   });
 

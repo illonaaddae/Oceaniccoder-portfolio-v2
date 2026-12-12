@@ -6,9 +6,9 @@ const { buildStatusEmail } = await import("./index.js");
 describe("send-inquiry-status email", () => {
   it("builds the reviewed email on the branded shell", () => {
     const e = buildStatusEmail({ status: "reviewed", clientName: "Ama", projectType: "Web App" });
-    expect(e.subject).toBe("Your Web App Inquiry – I've Reviewed Your Project");
-    expect(e.html).toContain("images/email/logo-dark.png");
-    expect(e.html).toContain("Ysabeau Office");
+    expect(e.subject).toBe("Your Web App inquiry: I've reviewed your project");
+    expect(e.html).toContain("images/email/mark@3x.png");
+    expect(e.html).toContain("Geist");
     expect(e.html).toContain("Under review");
     expect(e.html).toContain("Thanks, Ama!");
     expect(e.html).toContain("your Web App project brief");
@@ -18,7 +18,7 @@ describe("send-inquiry-status email", () => {
 
   it("keeps the status-specific copy for quoted and declined", () => {
     const q = buildStatusEmail({ status: "quoted", clientName: "Ama", projectType: "Store" });
-    expect(q.subject).toBe("Your Store Project – Proposal Ready");
+    expect(q.subject).toBe("Your Store project: proposal ready");
     expect(q.html).toContain("Proposal ready");
     expect(q.html).toContain("Great news, Ama!");
     expect(q.html).toContain("Check your inbox for the quote.");
@@ -31,8 +31,8 @@ describe("send-inquiry-status email", () => {
 
   it("confirms a won project on the branded shell", () => {
     const w = buildStatusEmail({ status: "won", clientName: "Ama", projectType: "Store" });
-    expect(w.subject).toBe("Your Store Project – We're Going Ahead");
-    expect(w.html).toContain("images/email/logo-dark.png");
+    expect(w.subject).toBe("Your Store project: we're going ahead");
+    expect(w.html).toContain("images/email/mark@3x.png");
     expect(w.html).toContain("Confirmed");
     expect(w.html).toContain("Hi Ama,");
     expect(w.html).toContain("choosing OceanicCoder for your Store project");
@@ -61,6 +61,6 @@ describe("send-inquiry-status email", () => {
     expect(e.html).not.toContain("<script>");
     expect(e.html).toContain("&lt;b&gt;Ama&lt;/b&gt;");
     expect(e.html).toContain("Tom &amp; Co &lt;script&gt;");
-    expect(e.subject).toBe("Your Tom & Co <script> Inquiry – I've Reviewed Your Project");
+    expect(e.subject).toBe("Your Tom & Co <script> inquiry: I've reviewed your project");
   });
 });

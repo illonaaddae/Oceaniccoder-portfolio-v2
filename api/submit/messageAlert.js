@@ -41,11 +41,11 @@ function messageAlertEmail({ name, email, subject, message }) {
       }) +
       (replyable ? "" : p(MALFORMED_NOTE)) +
       p(body) +
-      buttons(button({ href: DASHBOARD_URL, label: "View in Dashboard" })),
+      buttons(button({ href: DASHBOARD_URL, label: "View in dashboard" })),
   });
   const note = replyable ? "" : `${MALFORMED_NOTE}\n\n`;
   const text = `From: ${name} <${email}>\nSubject: ${oneLine}\n\n${note}${body}`;
-  return { subject: `New Contact: ${oneLine}`, html, text };
+  return { subject: `New message: ${oneLine}`, html, text };
 }
 
 module.exports = { messageAlertEmail, isSafeReplyTo };

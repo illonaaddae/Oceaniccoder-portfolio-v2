@@ -98,7 +98,7 @@ const CATALOG = [
     when: "Someone books a call",
     render: () =>
       htmlOnly(
-        `Your Google Meet is Confirmed for ${bookingSample.preferredDate} at ${bookingSample.preferredTime}`,
+        `Your Google Meet is confirmed for ${bookingSample.preferredDate} at ${bookingSample.preferredTime}`,
         booking.bookerConfirmationHtml(bookingSample),
       ),
   },
@@ -346,7 +346,7 @@ const CATALOG = [
     when: "You send a post to subscribers",
     render: () =>
       htmlOnly(
-        "New Post: Taking payments in Ghana with Paystack",
+        "New post: Taking payments in Ghana with Paystack",
         newsletterEmailHtml({
           title: "Taking payments in Ghana with Paystack",
           excerpt:
@@ -355,6 +355,7 @@ const CATALOG = [
           category: "Engineering",
           image: "https://oceaniccoder.dev/og-image.png",
           isTest: false,
+          preview: true,
         }),
       ),
   },
@@ -393,7 +394,7 @@ const CATALOG = [
     when: "Someone books a call",
     render: () =>
       htmlOnly(
-        `New Booking: ${bookingSample.label} with ${bookingSample.name} on ${bookingSample.preferredDate} at ${bookingSample.preferredTime}`,
+        `New booking: ${bookingSample.label} with ${bookingSample.name} on ${bookingSample.preferredDate} at ${bookingSample.preferredTime}`,
         booking.hostNotificationHtml(bookingSample),
       ),
   },

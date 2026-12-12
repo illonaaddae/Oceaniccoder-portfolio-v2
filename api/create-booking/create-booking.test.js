@@ -277,14 +277,14 @@ describe("create-booking Azure Function", () => {
 
     expect(host.from).toMatch(/^OceanicCoder Bookings </);
     expect(host.subject).toBe(
-      "New Booking: Discovery Call with Ada <b>Lovelace</b> on 2099-06-15 at 09:00 AM",
+      "New booking: Discovery Call with Ada <b>Lovelace</b> on 2099-06-15 at 09:00 AM",
     );
     expect(booker.from).toMatch(/^Illona Addae \(OceanicCoder\) </);
-    expect(booker.subject).toBe("Your Google Meet is Confirmed for 2099-06-15 at 09:00 AM");
+    expect(booker.subject).toBe("Your Google Meet is confirmed for 2099-06-15 at 09:00 AM");
 
     for (const html of [host.html, booker.html]) {
-      expect(html).toContain("Ysabeau Office");
-      expect(html).toContain("images/email/logo-dark.png");
+      expect(html).toContain("Geist");
+      expect(html).toContain("images/email/mark@3x.png");
       expect(html).toContain('href="https://meet.google.com/abc-defg-hij"');
       expect(html).toContain('href="https://calendar.google.com/event?eid=evt9"');
       expect(html).toContain("2099-06-15 at 09:00 AM");

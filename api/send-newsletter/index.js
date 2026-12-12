@@ -1,6 +1,7 @@
 const https = require("https");
 const { requireAdmin } = require("../shared/adminAuth");
 const {
+  C,
   esc,
   safeUrl,
   shell,
@@ -26,11 +27,23 @@ const CORS = {
 
 const SUBSCRIBER_REASON = "You're receiving this because you subscribed to OceanicCoder updates.";
 
+// Resend swaps {{{RESEND_UNSUBSCRIBE_URL}}} for each subscriber's own
+// unsubscribe link, but only in broadcasts. Tests and previews go through
+// /emails, where the placeholder would stay as text, so they say where the
+// link will be instead.
+const UNSUBSCRIBE_URL = "{{{RESEND_UNSUBSCRIBE_URL}}}";
+function unsubscribeLine(placeholderOnly) {
+  const style = `margin:16px 0 0;font-size:14px;line-height:1.6;color:${C.ink3}`;
+  return placeholderOnly
+    ? `<p style="${style}">Subscribers see an unsubscribe link here.</p>`
+    : `<p style="${style}">Don't want these emails? <a href="${UNSUBSCRIBE_URL}" style="color:${C.tealDark};text-decoration:underline">Unsubscribe</a>.</p>`;
+}
+
 /**
  * The post announcement. Every request field is attacker-controlled input:
  * the kit escapes text and only lets https URLs into the image and the link.
  */
-function newsletterEmailHtml({ title, excerpt, slug, category, image, isTest }) {
+function newsletterEmailHtml({ title, excerpt, slug, category, image, isTest, preview = false }) {
   const postUrl = `https://oceaniccoder.dev/blog/${encodeURIComponent(slug)}`;
   const imageUrl = image ? safeUrl(image) : "#";
   const banner =
@@ -57,7 +70,8 @@ function newsletterEmailHtml({ title, excerpt, slug, category, image, isTest }) 
       small("Read more posts at", {
         href: "https://oceaniccoder.dev/blog",
         label: "oceaniccoder.dev/blog",
-      }),
+      }) +
+      unsubscribeLine(isTest || preview),
   });
 }
 
@@ -157,7 +171,7 @@ const handler = async function (context, req) {
       const result = await httpsRequest("api.resend.com", "/emails", "POST", authHeaders, {
         from: `OceanicCoder <${fromEmail}>`,
         to: [testRecipient],
-        subject: `[Test] New Post: ${title}`,
+        subject: `[Test] New post: ${title}`,
         html,
       });
 
@@ -183,7 +197,7 @@ const handler = async function (context, req) {
     const createResult = await httpsRequest("api.resend.com", "/broadcasts", "POST", authHeaders, {
       audience_id: audienceId,
       from: `OceanicCoder <${fromEmail}>`,
-      subject: `New Post: ${title}`,
+      subject: `New post: ${title}`,
       html,
     });
 

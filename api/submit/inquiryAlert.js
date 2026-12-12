@@ -34,11 +34,11 @@ function inquiryAlertEmail({ name, email, projectType }) {
           ["Project type", projectType || "N/A"],
         ],
       }) +
-      buttons(button({ href: DASHBOARD_URL, label: "View in Dashboard" })),
+      buttons(button({ href: DASHBOARD_URL, label: "View in dashboard" })),
   });
   const text =
     `Name: ${name || "N/A"}\nEmail: ${email || "N/A"}\nProject type: ${projectType || "N/A"}\n\n` +
-    `View in Dashboard: ${DASHBOARD_URL}`;
+    `View in dashboard: ${DASHBOARD_URL}`;
   return { subject: `New project inquiry from ${who}`, html, text };
 }
 

@@ -19,8 +19,8 @@ const post = {
 describe("newsletter email", () => {
   it("uses the branded kit", () => {
     const html = newsletterEmailHtml(post);
-    expect(html).toContain("images/email/logo-dark.png");
-    expect(html).toContain("Ysabeau Office");
+    expect(html).toContain("images/email/mark@3x.png");
+    expect(html).toContain("Geist");
   });
 
   it("escapes the title, excerpt and category", () => {
@@ -35,6 +35,22 @@ describe("newsletter email", () => {
     const html = newsletterEmailHtml(post);
     expect(html).toContain('href="https://oceaniccoder.dev/blog/shipping%20fast"');
     expect(html).toContain('src="https://cdn.example.com/cover.jpg"');
+  });
+
+  it("gives subscribers Resend's own unsubscribe link in a broadcast", () => {
+    const html = newsletterEmailHtml(post);
+    expect(html).toContain('<a href="{{{RESEND_UNSUBSCRIBE_URL}}}"');
+    expect(html).toContain("Unsubscribe</a>");
+  });
+
+  it("shows no dead unsubscribe link in a test send or a preview", () => {
+    for (const html of [
+      newsletterEmailHtml({ ...post, isTest: true }),
+      newsletterEmailHtml({ ...post, preview: true }),
+    ]) {
+      expect(html).not.toContain("RESEND_UNSUBSCRIBE_URL");
+      expect(html).toContain("Subscribers see an unsubscribe link here.");
+    }
   });
 
   it("drops a non-https image", () => {

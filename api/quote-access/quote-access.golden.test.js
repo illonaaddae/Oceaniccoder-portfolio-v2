@@ -337,7 +337,7 @@ describe("golden: quote-access send and verify", () => {
         "lock take qa:send:q-golden:2:0:d:20746:1 -> true",
         {
           "mail": {
-            "html": "a656b00f2e49a6f88f38e1734592dbf6e5ab9a81c9a2b627efaa871347e0e3a2",
+            "html": "4002a0b812dd4279570a8429122206f96113015f340405f9a267bf64fe5e6287",
             "subject": "169255 is your code for quote Q-2026-0042",
             "text": "0d1560575bff7347e447c954c15fb2f7d4191c36f2940a7eb56bad71816dc156",
             "to": "kofi.mensah@hotmail.com",
@@ -504,7 +504,7 @@ describe("golden: quote-access send and verify", () => {
         "log warn: quote-access lock quote=Q-2026-0042",
         {
           "mail": {
-            "html": "b33b79a63c56fd574d246ee0b96497d3a77f4e673f78a12dbdb9d91f03179b68",
+            "html": "4caf4c44a8362784e345c72c16742b04438758a8e32788e081f8fb99a47b597b",
             "subject": "Code locked after 5 wrong tries on Q-2026-0042",
             "text": "8aef286c9057f3ecd81ce18d96bf727c4b3140b218520e834d5474044e72309e",
             "to": "owner@oceaniccoder.dev",
@@ -556,7 +556,7 @@ describe("golden: quote-access send and verify", () => {
         "lock take qa:send:q-golden:2:0:d:20746:2 -> true",
         {
           "mail": {
-            "html": "e7570476667dd95ec3596b17679dfce2c47104181382142cbd367de612637342",
+            "html": "4fabf0a7bf91f8f4ae8fd88377b5389339aa0039f136763a05d8c5ec9b1c3aa3",
             "subject": "678851 is your code for quote Q-2026-0042",
             "text": "c822950fa0cb06592cf7d27fff69eaa5bb1872d400d5b5b29b7aaddaa75c901b",
             "to": "kofi.mensah@hotmail.com",
@@ -653,7 +653,7 @@ describe("golden: quote-access send and verify", () => {
         [
           {
             "mail": {
-              "html": "a656b00f2e49a6f88f38e1734592dbf6e5ab9a81c9a2b627efaa871347e0e3a2",
+              "html": "4002a0b812dd4279570a8429122206f96113015f340405f9a267bf64fe5e6287",
               "subject": "169255 is your code for quote Q-2026-0042",
               "text": "0d1560575bff7347e447c954c15fb2f7d4191c36f2940a7eb56bad71816dc156",
               "to": "kofi.mensah@hotmail.com",
@@ -735,7 +735,7 @@ describe("golden: quote-access send and verify", () => {
           "log warn: quote-access lock quote=Q-2026-0042",
           {
             "mail": {
-              "html": "b33b79a63c56fd574d246ee0b96497d3a77f4e673f78a12dbdb9d91f03179b68",
+              "html": "4caf4c44a8362784e345c72c16742b04438758a8e32788e081f8fb99a47b597b",
               "subject": "Code locked after 5 wrong tries on Q-2026-0042",
               "text": "8aef286c9057f3ecd81ce18d96bf727c4b3140b218520e834d5474044e72309e",
               "to": "owner@oceaniccoder.dev",
@@ -757,7 +757,7 @@ describe("golden: quote-access send and verify", () => {
           },
           {
             "mail": {
-              "html": "e7570476667dd95ec3596b17679dfce2c47104181382142cbd367de612637342",
+              "html": "4fabf0a7bf91f8f4ae8fd88377b5389339aa0039f136763a05d8c5ec9b1c3aa3",
               "subject": "678851 is your code for quote Q-2026-0042",
               "text": "c822950fa0cb06592cf7d27fff69eaa5bb1872d400d5b5b29b7aaddaa75c901b",
               "to": "kofi.mensah@hotmail.com",
@@ -839,7 +839,7 @@ describe("golden: quote-access send and verify", () => {
           "log warn: quote-access lock quote=Q-2026-0042",
           {
             "mail": {
-              "html": "b33b79a63c56fd574d246ee0b96497d3a77f4e673f78a12dbdb9d91f03179b68",
+              "html": "4caf4c44a8362784e345c72c16742b04438758a8e32788e081f8fb99a47b597b",
               "subject": "Code locked after 5 wrong tries on Q-2026-0042",
               "text": "8aef286c9057f3ecd81ce18d96bf727c4b3140b218520e834d5474044e72309e",
               "to": "owner@oceaniccoder.dev",
@@ -861,7 +861,7 @@ describe("golden: quote-access send and verify", () => {
           },
           {
             "mail": {
-              "html": "d9caf8883b06e40525d88045c560e1bbd87364e698644e4a5bab2d0ce056db31",
+              "html": "7d225e77dc8535be43c17f005be8d1f01d568d2122723db2093f91001a7328ed",
               "subject": "680180 is your code for quote Q-2026-0042",
               "text": "b80e5cbd448ea343a8d9c3fc7f95c36f57b1c1627053c0a3c4c3a01749dc30be",
               "to": "kofi.mensah@hotmail.com",
@@ -943,7 +943,7 @@ describe("golden: quote-access send and verify", () => {
           "log warn: quote-access blocked quote=Q-2026-0042",
           {
             "mail": {
-              "html": "d5b26faba474761b42616a6dcadc80cc4b222f5c6cb0dc7f367c538a090b23c7",
+              "html": "06d161ff651ca648724165b9c7dbef68305fdc5907c65b5ec40350834ee736ee",
               "subject": "Codes blocked after 15 wrong tries on Q-2026-0042",
               "text": "01f7cdedebaf71bbaf46925752c52a3381d0d9fc0d83bb97e0306ffada951472",
               "to": "owner@oceaniccoder.dev",
@@ -1010,7 +1010,7 @@ describe("golden: quote-access send and verify", () => {
         "lock take qa:send:q-golden:2:0:d:20746:1 -> true",
         {
           "mail": {
-            "html": "a656b00f2e49a6f88f38e1734592dbf6e5ab9a81c9a2b627efaa871347e0e3a2",
+            "html": "4002a0b812dd4279570a8429122206f96113015f340405f9a267bf64fe5e6287",
             "subject": "169255 is your code for quote Q-2026-0042",
             "text": "0d1560575bff7347e447c954c15fb2f7d4191c36f2940a7eb56bad71816dc156",
             "to": "kofi.mensah@hotmail.com",

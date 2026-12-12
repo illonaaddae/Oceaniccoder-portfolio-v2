@@ -45,16 +45,17 @@ describe("blocks", () => {
 });
 
 describe("card", () => {
-  it("puts the title and figure on the ocean header, with a status stamp", () => {
+  it("puts the title, figure and stamp on the brand head, rows on white below", () => {
     const html = ui.card({
       title: "Receipt",
       status: { label: "Paid", tone: "ok" },
       highlight: "GHS 5,100.00",
       rows: [["Invoice", "INV-1"]],
     });
-    expect(html).toContain('bgcolor="#04333B"');
-    expect(html).toContain('stamp-paid@3x.png" width="65" height="26" alt="Paid"');
-    expect(html).toContain("font-size:36px");
+    expect(html).toContain('bgcolor="#04333b"');
+    expect(html).toContain('stamp-paid-dark@3x.png" width="61" height="34" alt="Paid"');
+    expect(html).toContain("font-size:32px");
+    expect(html).toContain("border-top:0;border-radius:0 0 14px 14px");
   });
 
   it("drops long figures such as dates to a smaller size", () => {
@@ -62,11 +63,23 @@ describe("card", () => {
     expect(html).toContain("font-size:24px");
   });
 
-  it("has no empty header when there is no title or figure", () => {
+  it("gives every titled card the same brand head, so boxes match", () => {
+    const html = ui.card({ title: "Notes", body: "<p>x</p>" });
+    expect(html).toContain('bgcolor="#04333b"');
+    expect(html).toContain("padding:14px 24px");
+    expect(html).toContain("border-top:0;border-radius:0 0 14px 14px");
+  });
+
+  it("is a plain bordered box when there is no title, figure or status", () => {
     const html = ui.card({ rows: [["Paid so far", "GHS 6,000.00"]] });
     expect(html).not.toContain("bgcolor");
-    expect(html).toContain("border-radius:8px");
+    expect(html).toContain("border-radius:14px;background:#ffffff");
     expect(html).toContain("Paid so far");
+  });
+
+  it("sets references in mono", () => {
+    const html = ui.card({ rows: [["Reference", "Q-2026-0007-1-K7Q2X9PL"]] });
+    expect(html).toMatch(/monospace;font-size:14px;">Q-2026-0007-1-K7Q2X9PL</);
   });
 });
 
@@ -110,40 +123,25 @@ describe("frame", () => {
     meta: { label: "Quote", number: "Q-2026-0007" },
   });
 
-  it("puts the dark logo and the tech pattern on an ocean band", () => {
-    expect(html).toMatch(/<td bgcolor="#04333B"[^>]*border-radius:14px 14px 0 0/);
-    expect(html).toContain(`src="${IMG}logo-dark.png" width="140" height="40" alt="OceanicCoder"`);
-    expect(html).toContain(`src="${IMG}header-tech.png" width="320" height="150" alt=""`);
-    expect(html).not.toContain("Oceaniccoder-logo@3x.png");
-    expect(html).not.toContain("oc-logo");
+  it("runs the brand band edge to edge, with no frame or rounded corners", () => {
+    expect(html).toMatch(/<td bgcolor="#04333b" style="background:#04333b;[^"]*;padding:0">/);
+    expect(html).not.toContain("border-radius:16px");
+    expect(html).toContain("max-width:600px;margin:0 auto");
   });
 
-  it("shows the reference under the logo, kept light in Gmail", () => {
-    expect(html).toMatch(/class="gmail-screen"[\s\S]*Quote[\s\S]*Q-2026-0007/);
-    expect(html).toContain('aria-hidden="true"');
+  it("puts the wave mark and the brand name on the band", () => {
+    expect(html).toContain(`src="${IMG}mark@3x.png" width="40" height="40" alt=""`);
+    expect(html).toMatch(/class="gmail-screen"[\s\S]*>OceanicCoder</);
+    expect(html).not.toContain("header-tech.png");
   });
 
-  it("colours the separator for the band and keeps the spaces readable", () => {
-    // The spaces sit outside the hidden span, so a screen reader hears "Quote Q-…", not "QuoteQ-…".
-    expect(html).toContain(
-      '</span> <span class="oc-ref" aria-hidden="true" style="color:#7dd3e0">&middot;</span> <span',
-    );
+  it("shows the reference on the right, kept light in Gmail", () => {
+    expect(html).toMatch(/<td align="right"[\s\S]*gmail-screen[\s\S]*Quote[\s\S]*Q-2026-0007/);
   });
 
-  it("shows the reference near-neutral in Gmail, whose dark mode flips teal to coral", () => {
-    expect(html.match(/<span class="oc-ref"/g)).toHaveLength(3);
-    expect(html).toContain("u + .body .oc-ref{color:#cbd5e1!important}");
-  });
-
-  it("keeps a long reference number on one line", () => {
+  it("lets a long reference wrap on a phone instead of overflowing", () => {
     const h = ui.shell({ body: "", meta: { label: "Receipt", number: "Q-2026-0007-1-K7Q2X9PL" } });
-    expect(h).toMatch(
-      /<span class="oc-ref" style="[^"]*white-space:nowrap[^"]*">Q-2026-0007-1-K7Q2X9PL<\/span>/,
-    );
-  });
-
-  it("keeps the logo's alt text readable on the band with images off", () => {
-    expect(html).toMatch(/alt="OceanicCoder" style="[^"]*color:#ffffff[^"]*font-weight:700/);
+    expect(h).toMatch(/overflow-wrap:anywhere">Q-2026-0007-1-K7Q2X9PL</);
   });
 
   it("escapes the reference", () => {
@@ -154,20 +152,43 @@ describe("frame", () => {
 
   it("leaves the reference out without both a label and a number", () => {
     for (const meta of [undefined, { label: "Quote" }, { number: "Q-1" }]) {
-      expect(ui.shell({ body: "", meta })).not.toContain('aria-hidden="true"');
+      expect(ui.shell({ body: "", meta })).not.toContain('<td align="right"');
     }
   });
 
-  it("ends with the prompt line", () => {
-    expect(html).toContain(`src="${IMG}footer-prompt.png" width="22" height="22" alt=""`);
-    expect(html).toContain("The prompt</strong>: ready for whatever you need next.");
+  it("ends with the site, the contact address and the reason", () => {
+    expect(html).toContain(
+      '>oceaniccoder.dev</a> &middot; <a href="mailto:hello@oceaniccoder.dev"',
+    );
+    expect(html).toMatch(/<br>r<\/td>/);
+  });
+});
+
+describe("heading", () => {
+  it("sits on white with a topic chip, light and dark, beside the eyebrow", () => {
+    const html = ui.heading({ eyebrow: "Payment received", title: "Thank you" });
+    expect(html).toContain(
+      'topic-receipt@3x.png" width="28" height="28" alt="" style="display:block',
+    );
+    expect(html).toContain(
+      'topic-receipt-dark@3x.png" width="28" height="28" alt="" style="display:none',
+    );
+    expect(html).toContain('<h1 class="oc-h1"');
+    expect(html).toMatch(/text-transform:uppercase;color:#0a6e7d">Payment received</);
+    expect(html).not.toContain("bgcolor");
+  });
+
+  it("uses a named topic, and the warning chip for warnings", () => {
+    expect(ui.heading({ title: "t", topic: "bills" })).toContain("topic-bills@3x.png");
+    expect(ui.heading({ title: "Paid", tone: "danger" })).toContain("topic-warning@3x.png");
+    expect(ui.heading({ title: "Something" })).toContain("topic-alert@3x.png");
   });
 });
 
 describe("Gmail dark mode and phone widths", () => {
-  it("keeps the card header dark and its text white in Gmail's inverted dark mode", () => {
+  it("keeps the brand band and card heads dark and their text white in Gmail", () => {
     const html = ui.card({ title: "Receipt", highlight: "GHS 5,100.00", rows: [["a", "b"]] });
-    expect(html).toContain("background-image:linear-gradient(#04333B,#04333B)");
+    expect(html).toContain("background-image:linear-gradient(#04333b,#04333b)");
     expect(html).toContain('class="gmail-screen"');
     expect(html).toContain('class="gmail-difference"');
     const shell = ui.shell({ preview: "", body: "", reason: "" });
@@ -177,13 +198,9 @@ describe("Gmail dark mode and phone widths", () => {
     );
   });
 
-  it("keeps an amount on one line with the currency as a small prefix", () => {
+  it("keeps an amount on one line", () => {
     const html = ui.card({ title: "T", highlight: "GHS 5,100.00" });
-    expect(html).toContain('<span style="white-space:nowrap"><span');
-    expect(html).toContain('letter-spacing:.03em">GHS</span>&nbsp;5,100.00');
-    expect(ui.card({ title: "T", highlight: "Thursday, 15 October" })).toContain(
-      ">Thursday, 15 October<",
-    );
+    expect(html).toContain('<span style="white-space:nowrap">GHS 5,100.00</span>');
   });
 
   it("pins the status stamp to the right of the title", () => {
@@ -193,15 +210,20 @@ describe("Gmail dark mode and phone widths", () => {
       highlight: "GHS 1.00",
     });
     expect(html).toMatch(
-      /<td align="right" style="vertical-align:middle;padding-left:12px;white-space:nowrap;text-align:right"><img src="https:\/\/oceaniccoder\.dev\/images\/email\/stamp-due@3x\.png"/,
+      /<td align="right" style="vertical-align:top;padding-left:12px;white-space:nowrap;text-align:right"><img src="https:\/\/oceaniccoder\.dev\/images\/email\/stamp-due-dark@3x\.png"/,
     );
+  });
+
+  it("tightens the padding on phones", () => {
+    const shell = ui.shell({ preview: "", body: "", reason: "" });
+    expect(shell).toContain("@media (max-width:480px){.oc-hero{padding:48px 20px!important}");
   });
 });
 
 describe("status stamp", () => {
   it("sends Paid and Due as images of the outlined stamp, so Gmail cannot recolour them", () => {
     const paid = ui.card({ title: "Receipt", status: { label: "Paid", tone: "ok" } });
-    expect(paid).toContain('src="https://oceaniccoder.dev/images/email/stamp-paid@3x.png"');
+    expect(paid).toContain('src="https://oceaniccoder.dev/images/email/stamp-paid-dark@3x.png"');
     expect(paid).toContain('alt="Paid"');
     const due = ui.card({ title: "Amount due", status: { label: "Due", tone: "warn" } });
     expect(due).toContain('alt="Due"');
@@ -209,19 +231,26 @@ describe("status stamp", () => {
 
   it("draws any other status as an outlined text stamp", () => {
     const html = ui.card({ title: "T", status: { label: "<Held>", tone: "nope" } });
-    expect(html).toContain("border:1.5px solid #a5f3fc");
+    expect(html).toContain("border:2px solid #8dd7e7");
     expect(html).toContain("&lt;Held&gt;");
     expect(html).not.toContain("<img");
+    expect(ui.card({ title: "T", status: { label: "Late", tone: "warn" } })).toContain(
+      "border:2px solid #fcd34d",
+    );
   });
 });
 
 describe("button", () => {
-  it("gives the dark button no border and puts its padding on the Gmail layers", () => {
-    const html = ui.button({ href: "https://oceaniccoder.dev", label: "Pay now" });
-    expect(html).not.toContain("border:1px");
-    expect(html).toContain(
-      'class="gmail-difference" style="display:inline-block;border-radius:10px;padding:13px 23px"',
-    );
+  it("is a dark pill for the main action and an outlined pill for the rest", () => {
+    const main = ui.button({ href: "https://oceaniccoder.dev", label: "Pay now" });
+    expect(main).toContain("border-radius:999px");
+    expect(main).toContain("background:#04333b;color:#ffffff");
+    const other = ui.button({
+      href: "https://oceaniccoder.dev",
+      label: "Later",
+      variant: "secondary",
+    });
+    expect(other).toContain("border:1px solid #7a9094");
   });
 });
 
@@ -232,6 +261,6 @@ describe("figure wrapping", () => {
       highlight: "Thursday, 15 October 2026 at 10:00 AM",
     });
     expect(html).toContain("font-size:24px");
-    expect(html).not.toContain("nowrap");
+    expect(html).not.toContain('<span style="white-space:nowrap">Thursday');
   });
 });

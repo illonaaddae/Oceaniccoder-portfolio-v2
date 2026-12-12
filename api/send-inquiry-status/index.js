@@ -40,7 +40,7 @@ const REASON = "OceanicCoder · Web and app development";
 // here are skipped by the handler.
 const TEMPLATES = {
   reviewed: {
-    subject: (pt) => `Your ${pt} Inquiry – I've Reviewed Your Project`,
+    subject: (pt) => `Your ${pt} inquiry: I've reviewed your project`,
     eyebrow: "Under review",
     tone: "info",
     title: (name) => `Thanks, ${name}!`,
@@ -49,7 +49,7 @@ const TEMPLATES = {
     note: "Expect to hear from me within 24 hours.",
   },
   quoted: {
-    subject: (pt) => `Your ${pt} Project – Proposal Ready`,
+    subject: (pt) => `Your ${pt} project: proposal ready`,
     eyebrow: "Proposal ready",
     tone: "ok",
     title: (name) => `Great news, ${name}!`,
@@ -58,7 +58,7 @@ const TEMPLATES = {
     note: "Questions about the proposal? Just reply to this email.",
   },
   won: {
-    subject: (pt) => `Your ${pt} Project – We're Going Ahead`,
+    subject: (pt) => `Your ${pt} project: we're going ahead`,
     eyebrow: "Confirmed",
     tone: "ok",
     title: (name) => `Hi ${name},`,
