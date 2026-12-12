@@ -24,6 +24,7 @@
     "remark-gfm": "^4.0.1"
   },
   "scripts": {
+    "chat:knowledge": "node scripts/chat/build-knowledge.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

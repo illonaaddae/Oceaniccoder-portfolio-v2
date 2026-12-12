@@ -29,6 +29,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Refresh chat knowledge
+        run: npm run chat:knowledge
+
       - name: Build
         run: npm run build
         env:

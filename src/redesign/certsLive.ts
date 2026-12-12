@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getCertifications } from "@/services/api/certifications";
+import type { Certification } from "@/types";
 import { CERTS, type Cert } from "./data";
 
 /**
@@ -14,30 +15,35 @@ let pending: Promise<Cert[]> | null = null;
 
 const byTitle = new Map(CERTS.map((c) => [c.title.trim().toLowerCase(), c]));
 
+/** Maps dashboard rows to site certificates, reusing the copy in CERTS where it matches. */
+export function mapCertRows(rows: Certification[]): Cert[] {
+  return rows.map((r): Cert => {
+    // The dashboard can save stray spaces (" Scrimba"), which miss the logo map.
+    const issuer = r.issuer.trim();
+    const copy = byTitle.get(r.title.trim().toLowerCase());
+    if (
+      copy &&
+      copy.issuer === issuer &&
+      copy.date === r.date &&
+      copy.verifyLink === (r.verifyLink ?? "")
+    )
+      return copy;
+    return {
+      title: r.title,
+      issuer,
+      date: r.date,
+      type: r.certificationType ?? copy?.type ?? "",
+      credential: r.credential ?? copy?.credential,
+      verifyLink: r.verifyLink ?? copy?.verifyLink ?? "",
+      image: copy?.image,
+    };
+  });
+}
+
 function load(): Promise<Cert[]> {
   pending ??= getCertifications()
     .then((rows) => {
-      const list = rows.map((r): Cert => {
-        // The dashboard can save stray spaces (" Scrimba"), which miss the logo map.
-        const issuer = r.issuer.trim();
-        const copy = byTitle.get(r.title.trim().toLowerCase());
-        if (
-          copy &&
-          copy.issuer === issuer &&
-          copy.date === r.date &&
-          copy.verifyLink === (r.verifyLink ?? "")
-        )
-          return copy;
-        return {
-          title: r.title,
-          issuer,
-          date: r.date,
-          type: r.certificationType ?? copy?.type ?? "",
-          credential: r.credential ?? copy?.credential,
-          verifyLink: r.verifyLink ?? copy?.verifyLink ?? "",
-          image: copy?.image,
-        };
-      });
+      const list = mapCertRows(rows);
       cache = list.length ? list : CERTS;
       return cache;
     })
