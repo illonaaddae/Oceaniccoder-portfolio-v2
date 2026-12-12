@@ -594,6 +594,38 @@ describe("ChatDrawer log scrolling", () => {
     expect(lines[0].style.minHeight).toBe("");
   });
 
+  it("an error under the newest question keeps its own size; the room is blank space below it", () => {
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains("c-chat-log") ? 600 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains("c-chat-line-in")) return 50;
+      return this.classList.contains("c-chat-line-info") ? 80 : 0;
+    });
+    setChat({ turns: [first] });
+    const { rerender } = openDrawer();
+    const failed: ChatTurn = {
+      id: "e",
+      question: "How do I reach you?",
+      error: { kind: "down", message: "The assistant isn't available right now." },
+    };
+    setChat({ turns: [first, failed] });
+    rerender(ui());
+    const errorLine = dialog().querySelector(".c-chat-error")?.closest("li") as HTMLElement;
+    // Not stretched (its tint and Try again stay together)...
+    expect(errorLine.style.minHeight).toBe("");
+    // ...the rest of the log's height sits under it as plain space.
+    expect(errorLine.style.marginBottom).toBe("470px");
+    // A later answer takes the room back from it.
+    setChat({ turns: [first, failed, second] });
+    rerender(ui());
+    expect(errorLine.style.marginBottom).toBe("");
+  });
+
   it("when the log resizes (a phone keyboard closing) the reserved room follows, without scrolling", () => {
     let logHeight = 600;
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (

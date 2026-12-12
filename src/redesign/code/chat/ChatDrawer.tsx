@@ -181,12 +181,21 @@ function IconButton({
 }
 
 /** The line kept as room under the newest question fills the log's height
- *  less that question's, so the question can sit at the top. */
+ *  less that question's, so the question can sit at the top. An error line
+ *  keeps its own size (stretched, its tint would fill the log and push Try
+ *  again to the bottom): the room goes under it as plain space instead. */
 function sizeRoom(log: HTMLElement) {
   const room = log.querySelector<HTMLElement>("[data-room]");
   const question = room?.previousElementSibling;
   if (!room || !(question instanceof HTMLElement)) return;
-  room.style.minHeight = `${Math.max(0, log.clientHeight - question.offsetHeight)}px`;
+  const free = Math.max(0, log.clientHeight - question.offsetHeight);
+  if (room.classList.contains("c-chat-line-info")) {
+    room.style.minHeight = "";
+    room.style.marginBottom = `${Math.max(0, free - room.offsetHeight)}px`;
+  } else {
+    room.style.marginBottom = "";
+    room.style.minHeight = `${free}px`;
+  }
 }
 
 /** closed: launcher only. open: the drawer. closing: the drawer slides out
@@ -341,6 +350,7 @@ export default function ChatDrawer() {
     // the answer has typed out; the answer then fills that room.
     log.querySelectorAll<HTMLElement>("[data-room]").forEach((el) => {
       el.style.minHeight = "";
+      el.style.marginBottom = "";
       delete el.dataset.room;
     });
     const below = latest.nextElementSibling;
