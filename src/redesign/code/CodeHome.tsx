@@ -1,12 +1,16 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Helmet } from "react-helmet-async";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { PERSON } from "../data";
 import { useAboutLive } from "../aboutLive";
 import { useCertsLive } from "../certsLive";
 import { RdModeContext, useInView } from "../shared";
 import SelectedWork from "./SelectedWork";
-import HomeSections from "./home/HomeSections";
+import CodeFooter from "./CodeFooter";
+import FlipBook from "./home/FlipBook";
+import HomeSections, { Skills } from "./home/HomeSections";
+import LatestWriting from "./home/LatestWriting";
+import OneLineFacts from "./home/OneLineFacts";
 import { OpeningOverlay, useBoxSizes, useOpening } from "./Opening";
 
 const BASE = "/new/code";
@@ -63,6 +67,24 @@ function Stat({ to, suffix = "", label }: { to: number; suffix?: string; label: 
   );
 }
 
+const PHONE = "(max-width: 639px)";
+const subscribePhone = (cb: () => void) => {
+  const mq = window.matchMedia(PHONE);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+};
+
+/** Preview only: ?flip=1 on a phone shows the home as a book of pages. */
+function useFlip() {
+  const [params] = useSearchParams();
+  const phone = useSyncExternalStore(
+    subscribePhone,
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
+  return params.get("flip") === "1" && phone;
+}
+
 export default function CodeHome() {
   const domReady = useDomReady();
   const live = useAboutLive();
@@ -74,6 +96,108 @@ export default function CodeHome() {
   useBoxSizes(heroRef, phase);
   const showReady = phase === "ready" || phase === "done";
   const dark = useContext(RdModeContext) === "dark";
+  const flip = useFlip();
+
+  const hero = (
+    <section className="c-hero" aria-labelledby="c-name" ref={heroRef} data-phase={phase}>
+      <div className="c-portrait" data-box="img.portrait" data-cutout={dark || undefined}>
+        <img
+          src={dark ? HEADSHOT_CUTOUT : PERSON.photos.headshot}
+          alt="Illona Addae, in a black turtleneck, black and white studio portrait"
+          width={895}
+          height={1067}
+          fetchPriority="high"
+        />
+        <div className="c-scrim" aria-hidden="true" />
+      </div>
+
+      <div className="wrap c-hero-copy">
+        <div className="c-hero-text">
+          <p className="c-readout mono" aria-label="Page load details" data-box="p.readout">
+            <span>GET /</span>
+            <span className="c-ok">200</span>
+            {domReady !== null && showReady && (
+              <span className="c-ready">DOM ready in {domReady} ms</span>
+            )}
+          </p>
+          <h1 id="c-name" className="c-name" data-box="h1">
+            Illona
+            <br />
+            Addae
+          </h1>
+          <p className="c-lede" data-box="p.lede">
+            Software engineer in Accra.{" "}
+            <span className="muted">
+              I build both halves: the page people see, and the bookings, payments and dashboards
+              behind it. Nothing gets lost in the hand-off when one person builds both.
+            </span>
+          </p>
+          <div className="c-actions" data-box="div.actions">
+            <Link
+              to={`${BASE}/book`}
+              className={`rd-btn rd-btn-primary${opening && phase === "done" ? " op-pulse" : ""}`}
+            >
+              Book a call
+            </Link>
+            <Link to={`${BASE}/projects`} className="rd-btn rd-btn-secondary">
+              See projects
+            </Link>
+            <a
+              className="rd-btn rd-btn-secondary"
+              href={live.resumeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Download CV
+              <span className="sr-only"> (PDF, opens in a new tab)</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+
+  // In numbers, live from the dashboard.
+  const numbers = (
+    <section className="wrap c-facts" aria-labelledby="c-facts-title">
+      <h2 id="c-facts-title" className="sr-only">
+        In numbers
+      </h2>
+      <dl className="c-stats">
+        <Stat to={live.yearsExperience} suffix="+" label="Years building for the web" />
+        <Stat to={live.studentsMentored} suffix="+" label="Students mentored" />
+        <Stat to={certs.length} label="Courses and certifications" />
+        <Stat to={live.techTalks} label="Tech talks given" />
+      </dl>
+    </section>
+  );
+
+  // Closing.
+  const hello = (
+    <section className="wrap c-hello" aria-labelledby="c-hello-title">
+      <h2 id="c-hello-title" className="c-hello-title">
+        Say hello.
+      </h2>
+      <p className="muted c-hello-sub">I reply {PERSON.replyTime}.</p>
+      <ul className="c-hello-pills">
+        <li>
+          <Link to={`${BASE}/book`} className="pill">
+            Book a call
+          </Link>
+        </li>
+        <li>
+          <Link to={`${BASE}/brief`} className="pill">
+            Send a project brief
+          </Link>
+        </li>
+        <li>
+          <Link to={`${BASE}/hello`} className="pill">
+            Send a message
+          </Link>
+        </li>
+      </ul>
+    </section>
+  );
 
   return (
     <>
@@ -84,104 +208,28 @@ export default function CodeHome() {
       {/* ---------- hero ---------- */}
       {opening && <OpeningOverlay phase={phase} onSkip={skip} />}
 
-      <section className="c-hero" aria-labelledby="c-name" ref={heroRef} data-phase={phase}>
-        <div className="c-portrait" data-box="img.portrait" data-cutout={dark || undefined}>
-          <img
-            src={dark ? HEADSHOT_CUTOUT : PERSON.photos.headshot}
-            alt="Illona Addae, in a black turtleneck, black and white studio portrait"
-            width={895}
-            height={1067}
-            fetchPriority="high"
-          />
-          <div className="c-scrim" aria-hidden="true" />
-        </div>
-
-        <div className="wrap c-hero-copy">
-          <div className="c-hero-text">
-            <p className="c-readout mono" aria-label="Page load details" data-box="p.readout">
-              <span>GET /</span>
-              <span className="c-ok">200</span>
-              {domReady !== null && showReady && (
-                <span className="c-ready">DOM ready in {domReady} ms</span>
-              )}
-            </p>
-            <h1 id="c-name" className="c-name" data-box="h1">
-              Illona
-              <br />
-              Addae
-            </h1>
-            <p className="c-lede" data-box="p.lede">
-              Software engineer in Accra.{" "}
-              <span className="muted">
-                I build both halves: the page people see, and the bookings, payments and dashboards
-                behind it. Nothing gets lost in the hand-off when one person builds both.
-              </span>
-            </p>
-            <div className="c-actions" data-box="div.actions">
-              <Link
-                to={`${BASE}/book`}
-                className={`rd-btn rd-btn-primary${opening && phase === "done" ? " op-pulse" : ""}`}
-              >
-                Book a call
-              </Link>
-              <Link to={`${BASE}/projects`} className="rd-btn rd-btn-secondary">
-                See projects
-              </Link>
-              <a
-                className="rd-btn rd-btn-secondary"
-                href={live.resumeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Download CV
-                <span className="sr-only"> (PDF, opens in a new tab)</span>
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ---------- in numbers, live from the dashboard ---------- */}
-      <section className="wrap c-facts" aria-labelledby="c-facts-title">
-        <h2 id="c-facts-title" className="sr-only">
-          In numbers
-        </h2>
-        <dl className="c-stats">
-          <Stat to={live.yearsExperience} suffix="+" label="Years building for the web" />
-          <Stat to={live.studentsMentored} suffix="+" label="Students mentored" />
-          <Stat to={certs.length} label="Courses and certifications" />
-          <Stat to={live.techTalks} label="Tech talks given" />
-        </dl>
-      </section>
-
-      <SelectedWork />
-
-      <HomeSections />
-
-      {/* ---------- closing ---------- */}
-      <section className="wrap c-hello" aria-labelledby="c-hello-title">
-        <h2 id="c-hello-title" className="c-hello-title">
-          Say hello.
-        </h2>
-        <p className="muted c-hello-sub">I reply {PERSON.replyTime}.</p>
-        <ul className="c-hello-pills">
-          <li>
-            <Link to={`${BASE}/book`} className="pill">
-              Book a call
-            </Link>
-          </li>
-          <li>
-            <Link to={`${BASE}/brief`} className="pill">
-              Send a project brief
-            </Link>
-          </li>
-          <li>
-            <Link to={`${BASE}/hello`} className="pill">
-              Send a message
-            </Link>
-          </li>
-        </ul>
-      </section>
+      {flip ? (
+        <FlipBook
+          pages={[
+            { label: "Intro", content: hero },
+            { label: "In numbers", content: numbers },
+            { label: "Certificates", content: <OneLineFacts /> },
+            { label: "Projects", content: <SelectedWork /> },
+            { label: "Skills", content: <Skills /> },
+            { label: "Writing", content: <LatestWriting /> },
+            { label: "Say hello", content: hello },
+            { label: "Links", content: <CodeFooter /> },
+          ]}
+        />
+      ) : (
+        <>
+          {hero}
+          {numbers}
+          <SelectedWork />
+          <HomeSections />
+          {hello}
+        </>
+      )}
     </>
   );
 }
