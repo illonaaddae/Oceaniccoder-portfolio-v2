@@ -1,3 +1,4 @@
+/* global DOMRect */
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
@@ -28,9 +29,14 @@ vi.mock("@/hooks/useTurnstile", () => ({
 let ask: Mock<(q: string) => Promise<void>>;
 let clear: Mock<() => void>;
 
-function setMedia({ narrow = false, reduced = false } = {}) {
+/** A viewport `width` wide (narrow: a 390px phone); max-width queries match by it. */
+function setMedia({ narrow = false, reduced = false, width = narrow ? 390 : 1280 } = {}) {
   window.matchMedia = vi.fn((query: string) => ({
-    matches: query.includes("max-width") ? narrow : query.includes("reduce") ? reduced : false,
+    matches: /max-width:\s*(\d+)px/.test(query)
+      ? width <= Number(/max-width:\s*(\d+)px/.exec(query)?.[1])
+      : query.includes("reduce")
+        ? reduced
+        : false,
     media: query,
     onchange: null,
     addEventListener: () => {},
@@ -48,6 +54,7 @@ function setChat(next: Partial<typeof h.state> & { turns?: ChatTurn[] }) {
 function ui() {
   return (
     <MemoryRouter initialEntries={["/new/code"]}>
+      <a href="/new/code/blog">Read the blog</a>
       <ChatDrawer />
     </MemoryRouter>
   );
@@ -105,7 +112,7 @@ describe("ChatDrawer", () => {
     expect(screen.getByRole("button", { name: "Ask about Illona" })).toHaveFocus();
   });
 
-  it("on a narrow screen (matchMedia max-width 600px) the dialog is aria-modal and Tab wraps inside it", () => {
+  it("on a phone the dialog is aria-modal and Tab wraps inside it", () => {
     setMedia({ narrow: true });
     openDrawer();
     expect(dialog()).toHaveAttribute("aria-modal", "true");
@@ -121,6 +128,45 @@ describe("ChatDrawer", () => {
   it("on a wide screen the dialog is not modal", () => {
     openDrawer();
     expect(dialog()).not.toHaveAttribute("aria-modal");
+  });
+
+  it("up to 1024px wide the drawer is modal like the phone sheet: aria-modal, Tab wrap, page scroll locked", () => {
+    setMedia({ width: 1024 });
+    const { unmount } = openDrawer();
+    expect(dialog()).toHaveAttribute("aria-modal", "true");
+    const first = screen.getByRole("button", { name: "Close" });
+    const last = screen.getByRole("button", { name: "Ask" });
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(first).toHaveFocus();
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    unmount();
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+
+  it("at 1025px the drawer is not modal and the page still scrolls", () => {
+    setMedia({ width: 1025 });
+    openDrawer();
+    expect(dialog()).not.toHaveAttribute("aria-modal");
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+
+  it("Escape with focus on the page closes the drawer and leaves focus where it was", () => {
+    openDrawer();
+    const pageLink = screen.getByRole("link", { name: "Read the blog" });
+    pageLink.focus();
+    fireEvent.keyDown(pageLink, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(pageLink).toHaveFocus();
+  });
+
+  it("Escape the page already handled (defaultPrevented) leaves the drawer open", () => {
+    openDrawer();
+    const pageLink = screen.getByRole("link", { name: "Read the blog" });
+    pageLink.focus();
+    pageLink.addEventListener("keydown", (e) => e.preventDefault(), { once: true });
+    fireEvent.keyDown(pageLink, { key: "Escape" });
+    expect(dialog()).toBeInTheDocument();
   });
 
   it("submitting calls ask with the text; the field clears; send is disabled while thinking", () => {
@@ -242,6 +288,16 @@ describe("ChatDrawer", () => {
     }
   });
 
+  it('a message that already names "Say hello" links those words instead of repeating them', () => {
+    const message =
+      "The assistant has reached its limit for today. You can still reach Illona through Say hello.";
+    setChat({ turns: [{ id: "d", question: "q", error: { kind: "daily", message } }] });
+    openDrawer();
+    const line = screen.getByRole("link", { name: "Say hello" }).closest("li") as HTMLElement;
+    expect(within(line).getAllByRole("link", { name: "Say hello" })).toHaveLength(1);
+    expect(line.textContent?.replace(/\s+/g, " ").trim()).toBe(message);
+  });
+
   it("the field stays clear after a failure; Try again re-asks that question", () => {
     const { rerender } = openDrawer();
     fireEvent.change(field(), { target: { value: "Are you free?" } });
@@ -352,5 +408,88 @@ describe("ChatDrawer", () => {
     openDrawer();
     fireEvent.click(screen.getByRole("link", { name: /About/ }));
     expect(dialog()).toBeInTheDocument();
+  });
+});
+
+describe("ChatDrawer log scrolling", () => {
+  // jsdom has no layout: the log sits at 100px, the first question line at
+  // 500px and any later one at 900px, so the newest question's top is 800px down.
+  let scrollTo: Mock;
+  beforeEach(() => {
+    scrollTo = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollTo", {
+      configurable: true,
+      value: scrollTo,
+    });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      let top = 0;
+      if (this.classList.contains("c-chat-log")) top = 100;
+      else if (this.classList.contains("c-chat-line-in"))
+        top = this.textContent?.includes("first") ? 500 : 900;
+      return {
+        top,
+        bottom: top + 40,
+        left: 0,
+        right: 0,
+        width: 0,
+        height: 40,
+        x: 0,
+        y: top,
+      } as DOMRect;
+    });
+  });
+  afterEach(() => {
+    delete (HTMLElement.prototype as { scrollTo?: unknown }).scrollTo;
+  });
+
+  const first: ChatTurn = { id: "t1", question: "first question", answer: "One." };
+  const second: ChatTurn = { id: "t2", question: "second question", answer: "Two." };
+
+  it("a new turn scrolls its question line to the top of the log, smoothly", () => {
+    setChat({ turns: [first] });
+    const { rerender } = openDrawer();
+    scrollTo.mockClear();
+    setChat({ turns: [first, second] });
+    rerender(ui());
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 800, behavior: "smooth" });
+  });
+
+  it("the pending question line scrolls to the top as soon as it shows", () => {
+    setChat({ turns: [first] });
+    const { rerender } = openDrawer();
+    scrollTo.mockClear();
+    setChat({ thinking: true, pending: "second question" });
+    rerender(ui());
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 800, behavior: "smooth" });
+  });
+
+  it("with reduced motion the scroll jumps (behavior auto)", () => {
+    setMedia({ reduced: true });
+    setChat({ turns: [first] });
+    const { rerender } = openDrawer();
+    scrollTo.mockClear();
+    setChat({ turns: [first, second] });
+    rerender(ui());
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 800, behavior: "auto" });
+  });
+
+  it("opening shows the latest question at once", () => {
+    setChat({ turns: [first, second] });
+    openDrawer();
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 800, behavior: "auto" });
+  });
+
+  it("re-renders while the answer types never scroll again (the reader's own scrolling stands)", () => {
+    setChat({ turns: [first] });
+    const { rerender } = openDrawer();
+    setChat({ turns: [first, second] });
+    rerender(ui());
+    scrollTo.mockClear();
+    rerender(ui());
+    rerender(ui());
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 });

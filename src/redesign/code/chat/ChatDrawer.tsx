@@ -22,14 +22,18 @@ import "./chat.css";
 /**
  * The site assistant: a `>_ Ask about Illona` pill that opens a console
  * drawer from the right. Mounted once in CodeLayout, so the conversation
- * survives page changes. Non-modal beside the page on wide screens, a modal
- * full-screen sheet on phones. Answers are plain text, never HTML.
+ * survives page changes. Non-modal beside the page on wide screens; up to
+ * 1024px it is modal (on phones a full-screen sheet), since there the 460px
+ * drawer would hide much of the page that focus could move to. Answers are
+ * plain text, never HTML.
  */
 
 const BASE = "/new/code";
-const NARROW = "(max-width: 600px)";
+/** Up to here the drawer is modal: aria-modal, Tab wraps, the page is locked. */
+const MODAL = "(max-width: 1024px)";
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const MAX_QUESTION = 1000;
+const HELLO = "Say hello";
 const CHIPS = ["What's your stack?", "Walk me through a project", "How do I reach you?"];
 const INFO = "Ask about my projects, stack or experience. Answers can be wrong.";
 const FOCUSABLE =
@@ -120,18 +124,28 @@ function ErrorLine({
   const error = turn.error;
   if (!error) return null;
   const hello = error.kind === "daily" || error.kind === "down";
+  const helloLink = (
+    <Link to={`${BASE}/hello`} className="c-chat-hello" onClick={onNavigate}>
+      {HELLO}
+    </Link>
+  );
+  // The server's daily message already names Say hello: link those words.
+  const at = hello ? error.message.indexOf(HELLO) : -1;
   return (
     <li className="c-chat-line c-chat-line-info mono">
       <LuInfo aria-hidden="true" />
       <div className="c-chat-error">
         <span>
-          {error.message}
-          {hello && (
+          {at >= 0 ? (
             <>
-              {" "}
-              <Link to={`${BASE}/hello`} className="c-chat-hello" onClick={onNavigate}>
-                Say hello
-              </Link>
+              {error.message.slice(0, at)}
+              {helloLink}
+              {error.message.slice(at + HELLO.length)}
+            </>
+          ) : (
+            <>
+              {error.message}
+              {hello && <> {helloLink}</>}
             </>
           )}
         </span>
@@ -187,7 +201,7 @@ function warmPortrait() {
 export default function ChatDrawer() {
   const turnstile = useTurnstile();
   const { turns, thinking, pending, needsCheck, ask, clear } = useChat(turnstile);
-  const narrow = useMedia(NARROW);
+  const modal = useMedia(MODAL);
   const reduced = useMedia(REDUCED);
 
   const [phase, setPhase] = useState<Phase>("closed");
@@ -238,10 +252,10 @@ export default function ChatDrawer() {
     return () => window.clearTimeout(timer);
   }, [phase]);
 
-  // Full screen on phones: the page behind doesn't scroll, and keeps its
-  // scrollbar's room so nothing shifts sideways.
+  // Modal: the page behind doesn't scroll, and keeps its scrollbar's room so
+  // nothing shifts sideways.
   useEffect(() => {
-    if (!open || !narrow) return undefined;
+    if (!open || !modal) return undefined;
     const root = document.documentElement;
     const before = { overflow: root.style.overflow, gutter: root.style.scrollbarGutter };
     root.style.scrollbarGutter = "stable";
@@ -250,12 +264,48 @@ export default function ChatDrawer() {
       root.style.overflow = before.overflow;
       root.style.scrollbarGutter = before.gutter;
     };
-  }, [open, narrow]);
+  }, [open, modal]);
 
-  // Keep the newest line in view.
+  // Escape closes the drawer wherever focus is, so on wide screens, where the
+  // page stays usable beside it, it never sits over links focus has moved to.
+  // Focus goes back to the launcher only when it was inside the drawer.
   useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const inside = !!dialogRef.current?.contains(document.activeElement);
+      returnFocus.current = inside;
+      setFreshId(null);
+      setPhase("closing");
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  // A new question (waiting, or answered) moves to the top of the log, so its
+  // answer types out into view below it. Only then: while the answer grows,
+  // the reader's own scrolling is left alone. Opening jumps there at once.
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      wasOpen.current = false;
+      return;
+    }
+    const smooth = wasOpen.current && !reducedRef.current;
+    wasOpen.current = true;
     const log = logRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
+    const questions = log?.querySelectorAll<HTMLElement>(".c-chat-line-in");
+    const latest = questions?.[questions.length - 1];
+    if (!log || !latest) return;
+    const top =
+      log.scrollTop + latest.getBoundingClientRect().top - log.getBoundingClientRect().top;
+    if (typeof log.scrollTo === "function") {
+      log.scrollTo({ top, behavior: smooth ? "smooth" : "auto" });
+    } else {
+      log.scrollTop = top;
+    }
   }, [open, turns.length, pending]);
 
   const openDrawer = () => {
@@ -271,16 +321,16 @@ export default function ChatDrawer() {
     setPhase("closing");
   };
 
-  // A link inside the drawer: on phones the sheet covers the page it opens.
+  // A link inside the drawer: while modal, the drawer covers the page it opens.
   const onNavigate = () => {
-    if (narrow) close(false);
+    if (modal) close(false);
   };
 
   const send = (question: string) => {
     const q = question.trim();
     if (!q || thinking) return;
     // The chips and the Ask button leave or go disabled while it waits; the
-    // field keeps focus (and on phones, focus stays inside the sheet).
+    // field keeps focus (and while modal, focus stays inside the drawer).
     inputRef.current?.focus();
     // A spent spam-check token is never resent: useChat resets the widget
     // and waits for a new one itself.
@@ -300,8 +350,8 @@ export default function ChatDrawer() {
       close();
       return;
     }
-    // Modal on phones: Tab and Shift+Tab wrap inside the sheet.
-    if (e.key !== "Tab" || !narrow || !dialogRef.current) return;
+    // While modal, Tab and Shift+Tab wrap inside the drawer.
+    if (e.key !== "Tab" || !modal || !dialogRef.current) return;
     const items = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
     if (items.length === 0) return;
     const first = items[0];
@@ -344,7 +394,7 @@ export default function ChatDrawer() {
           className="c-chat-drawer"
           role="dialog"
           aria-labelledby={titleId}
-          aria-modal={narrow && open ? true : undefined}
+          aria-modal={modal && open ? true : undefined}
           data-closing={phase === "closing" || undefined}
           inert={phase === "closing"}
           onKeyDown={onKeyDown}
@@ -459,7 +509,7 @@ export default function ChatDrawer() {
             </button>
           </form>
 
-          {/* Inside the dialog (modal on phones, where outside content is
+          {/* Inside the dialog (modal up to 1024px, where outside content is
               hidden from screen readers), mounted with it before any text. */}
           <p className="sr-only" role="status" aria-live="polite">
             {announce}

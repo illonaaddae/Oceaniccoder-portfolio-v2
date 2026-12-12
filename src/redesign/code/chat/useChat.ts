@@ -51,6 +51,16 @@ function isTurn(value: unknown): value is ChatTurn {
   );
 }
 
+/** A chat token starts with its expiry in ms (`<exp>.<nonce>.<sig>`). */
+function expiryOf(token: string): number {
+  return Number(token.split(".")[0]);
+}
+
+/** Past its expiry the server refuses it, so it counts as no token at all. */
+function expired(token: string | null, now = Date.now()): boolean {
+  return !!token && expiryOf(token) <= now;
+}
+
 function load(): Stored {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
@@ -59,10 +69,11 @@ function load(): Stored {
     if (!data || !Array.isArray(data.turns) || !data.turns.every(isTurn)) {
       return { turns: [], chatToken: null };
     }
-    return {
-      turns: data.turns as ChatTurn[],
-      chatToken: typeof data.chatToken === "string" && data.chatToken ? data.chatToken : null,
-    };
+    const chatToken =
+      typeof data.chatToken === "string" && data.chatToken && !expired(data.chatToken)
+        ? data.chatToken
+        : null;
+    return { turns: data.turns as ChatTurn[], chatToken };
   } catch {
     return { turns: [], chatToken: null };
   }
@@ -117,6 +128,17 @@ export function useChat(turnstile: Turnstile) {
     if (!turnstile.token) clearedSinceSpentRef.current = true;
   }, [turnstile.token]);
 
+  // When the chat token runs out, drop it so the spam check shows again
+  // before the next question rather than after it fails.
+  useEffect(() => {
+    if (!chatToken) return undefined;
+    const ms = expiryOf(chatToken) - Date.now();
+    if (!Number.isFinite(ms)) return undefined;
+    // setTimeout overflows past 2^31 - 1 ms and would fire at once.
+    const timer = setTimeout(() => setChatToken(null), Math.min(Math.max(0, ms), 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [chatToken]);
+
   const ask = useCallback(async (raw: string) => {
     const question = raw.trim().slice(0, MAX_QUESTION);
     if (!question || busyRef.current) return;
@@ -147,6 +169,11 @@ export function useChat(turnstile: Turnstile) {
       if (messages[0].role === "assistant") messages.shift();
 
       const body: Record<string, unknown> = { messages };
+      // The expiry timer may not have fired yet (a device waking from sleep).
+      if (expired(chatTokenRef.current)) {
+        chatTokenRef.current = null;
+        setChatToken(null);
+      }
       if (chatTokenRef.current) {
         body.chatToken = chatTokenRef.current;
       } else {

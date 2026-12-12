@@ -363,4 +363,68 @@ describe("useChat", () => {
     expect(bodyOf(0).messages.at(-1).content).toHaveLength(1000);
     expect(result.current.turns[0].question).toHaveLength(1000);
   });
+
+  describe("an expired chat token", () => {
+    const T0 = Date.parse("2026-12-12T10:00:00Z");
+    // The server's format: `<expiry ms>.<nonce>.<signature>`.
+    const tokenExpiring = (ms: number) => `${ms}.nonce.sig`;
+
+    it("restored from storage counts as absent: the spam check shows and the first ask sends Turnstile", async () => {
+      vi.setSystemTime(T0);
+      sessionStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ turns: [], chatToken: tokenExpiring(T0 - 1) }),
+      );
+      fetchMock.mockResolvedValueOnce(ok());
+      const { result } = renderHook(() => useChat(makeTurnstile()));
+      expect(result.current.needsCheck).toBe(true);
+      await act(() => result.current.ask("hi"));
+      expect(bodyOf(0).chatToken).toBeUndefined();
+      expect(bodyOf(0).turnstileToken).toBe("ts-1");
+    });
+
+    it("a still-valid stored token is used", async () => {
+      vi.setSystemTime(T0);
+      const token = tokenExpiring(T0 + 60_000);
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ turns: [], chatToken: token }));
+      fetchMock.mockResolvedValueOnce(ok());
+      const { result } = renderHook(() => useChat(makeTurnstile()));
+      expect(result.current.needsCheck).toBe(false);
+      await act(() => result.current.ask("hi"));
+      expect(bodyOf(0).chatToken).toBe(token);
+    });
+
+    it("expiring while the page sits brings the spam check back, and the next ask sends Turnstile", async () => {
+      vi.setSystemTime(T0);
+      sessionStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ turns: [], chatToken: tokenExpiring(T0 + 60_000) }),
+      );
+      fetchMock.mockResolvedValueOnce(ok());
+      const { result } = renderHook(() => useChat(makeTurnstile()));
+      expect(result.current.needsCheck).toBe(false);
+      act(() => {
+        vi.advanceTimersByTime(60_001);
+      });
+      expect(result.current.needsCheck).toBe(true);
+      await act(() => result.current.ask("hi"));
+      expect(bodyOf(0).chatToken).toBeUndefined();
+      expect(bodyOf(0).turnstileToken).toBe("ts-1");
+    });
+
+    it("is never sent even if the expiry timer hasn't fired yet (checked before each ask)", async () => {
+      vi.setSystemTime(T0);
+      sessionStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ turns: [], chatToken: tokenExpiring(T0 + 60_000) }),
+      );
+      fetchMock.mockResolvedValueOnce(ok());
+      const { result } = renderHook(() => useChat(makeTurnstile()));
+      // The clock jumps (a laptop waking from sleep) without timers running.
+      vi.setSystemTime(T0 + 120_000);
+      await act(() => result.current.ask("hi"));
+      expect(bodyOf(0).chatToken).toBeUndefined();
+      expect(bodyOf(0).turnstileToken).toBe("ts-1");
+    });
+  });
 });
