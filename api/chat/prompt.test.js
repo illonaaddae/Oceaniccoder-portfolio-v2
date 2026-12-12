@@ -35,6 +35,13 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toMatch(/project brief[^\n]*\bbrief\b/);
   });
 
+  it("says a missing answer in its own voice and names pages only as the site does", () => {
+    expect(prompt).toContain(
+      'say "I don\'t have that" in your own voice (never that Illona has no information)',
+    );
+    expect(prompt).toContain('never a "contact page"');
+  });
+
   it("tells personal projects apart from client work", () => {
     expect(prompt).toMatch(/personalProjects[^\n]*not client work/);
   });
