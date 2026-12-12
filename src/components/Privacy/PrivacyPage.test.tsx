@@ -261,6 +261,9 @@ describe("PrivacyPage", () => {
     expect(text).toContain("1,000 characters");
     expect(text).toContain("until you close the tab or clear it");
     expect(text).toContain("daily total");
+    expect(text).toContain("per minute");
+    expect(text).toContain("kept in memory, not stored");
+    expect(text).not.toContain("The only thing we count");
     expect(text).not.toContain("20 messages");
     expect(text).not.toContain("2,000");
   });

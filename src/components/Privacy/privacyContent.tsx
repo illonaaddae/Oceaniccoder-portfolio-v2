@@ -239,9 +239,11 @@ export function PrivacyBody({ ui }: { ui: LegalUi }) {
         <p>
           The chat assistant sends what you type, through our server, to OpenAI to write a reply.
           Only the latest 12 messages of the conversation are sent, each cut to 1,000 characters. We
-          don&apos;t store chat conversations: they stay in this browser tab until you close the tab
-          or clear it. The only thing we count on our side is the daily total of questions asked.
-          Please don&apos;t share anything sensitive in the chat.
+          don&apos;t store chat conversations: no conversation text is kept on our side, and they
+          stay in this browser tab until you close the tab or clear it. Our server counts the daily
+          total of questions asked, and briefly limits how many questions one connection can send
+          per minute (that count is kept in memory, not stored). Please don&apos;t share anything
+          sensitive in the chat.
         </p>
       </Section>
 
