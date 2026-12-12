@@ -224,6 +224,29 @@ export function QuoteError({
   React.useEffect(() => {
     if (announce) messageRef.current?.focus();
   }, [announce]);
+  // A whole page (level 1) uses the new frame's page heading, like the code
+  // screen; the dashboard preview (level 2) keeps the card.
+  if (headingLevel === 1)
+    return (
+      <div className="ag">
+        <h1 className="pay-h1">{title}</h1>
+        <p
+          ref={messageRef}
+          role={announce ? "alert" : undefined}
+          tabIndex={announce ? -1 : undefined}
+          className="pay-lede ag-message"
+        >
+          {message}
+        </p>
+        {onRetry && (
+          <div className="ag-actions">
+            <button type="button" onClick={onRetry} className="rd-btn rd-btn-primary">
+              Try again
+            </button>
+          </div>
+        )}
+      </div>
+    );
   return (
     <QuoteCard className="text-center">
       <Heading className="text-2xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>

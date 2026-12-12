@@ -154,3 +154,56 @@
 .rd.code.pay .pay-notice + .pay-done-actions {
   justify-content: flex-start;
 }
+
+/* ---------- the code screen (DocumentAccessGate) ---------- */
+/* Pay page heading, the public forms' field and the site's pill buttons. */
+.rd.code.pay .ag {
+  padding-top: clamp(24px, 6vw, 56px);
+}
+.rd.code.pay .ag-form {
+  display: grid;
+  gap: 20px;
+}
+.rd.code.pay .ag-status {
+  margin: 0;
+  color: var(--text);
+  font: 500 15px / 1.5 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.rd.code.pay .ag-status:empty,
+.rd.code.pay .ag-status:has(> span:empty) {
+  display: none;
+}
+.rd.code.pay .ag-code {
+  max-width: 15ch;
+  font: 500 22px / 1 var(--font-mono);
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+.rd.code.pay .ag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.rd.code.pay .ag-message {
+  margin-bottom: 28px;
+  overflow-wrap: anywhere;
+}
+.rd.code.pay .ag-message:focus,
+.rd.code.pay .ag-message:focus-visible {
+  outline: none;
+}
+.rd.code.pay .ag .pay-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rd.code.pay .ag .pay-note a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+.rd.code.pay .ag-wait {
+  /* one word space after the label, not the pill's icon gap */
+  margin-inline-start: calc(0.28em - 10px);
+  font-variant-numeric: tabular-nums;
+}
