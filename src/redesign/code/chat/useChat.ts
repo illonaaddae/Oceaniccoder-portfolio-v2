@@ -1,0 +1,204 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Turnstile } from "@/hooks/useTurnstile";
+import { apiUrl } from "@/utils/apiUrl";
+
+export interface ChatSource {
+  id: string;
+  kind: "case study" | "page";
+  label: string;
+  path: string;
+}
+
+export type ChatErrorKind = "verify" | "busy" | "daily" | "down";
+
+export interface ChatTurn {
+  id: string;
+  question: string;
+  answer?: string;
+  sources?: ChatSource[];
+  error?: { kind: ChatErrorKind; message: string };
+}
+
+export const STORAGE_KEY = "oc-chat-v1";
+
+const MAX_QUESTION = 1000;
+const MAX_HISTORY = 12;
+const REQUEST_TIMEOUT_MS = 25_000;
+const TOKEN_WAIT_MS = 5_000;
+const TOKEN_POLL_MS = 100;
+
+const MESSAGES: Record<Exclude<ChatErrorKind, "daily">, string> = {
+  verify: "Please complete the spam check, then ask again.",
+  busy: "Too many questions. Wait a moment, then ask again.",
+  down: "The assistant isn't available right now.",
+};
+
+interface Stored {
+  turns: ChatTurn[];
+  chatToken: string | null;
+}
+
+function isTurn(value: unknown): value is ChatTurn {
+  if (!value || typeof value !== "object") return false;
+  const t = value as Record<string, unknown>;
+  return (
+    typeof t.id === "string" &&
+    typeof t.question === "string" &&
+    (t.answer === undefined || typeof t.answer === "string") &&
+    (t.sources === undefined || Array.isArray(t.sources)) &&
+    (t.error === undefined ||
+      (!!t.error && typeof (t.error as Record<string, unknown>).message === "string"))
+  );
+}
+
+function load(): Stored {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return { turns: [], chatToken: null };
+    const data = JSON.parse(raw) as Record<string, unknown>;
+    if (!data || !Array.isArray(data.turns) || !data.turns.every(isTurn)) {
+      return { turns: [], chatToken: null };
+    }
+    return {
+      turns: data.turns as ChatTurn[],
+      chatToken: typeof data.chatToken === "string" && data.chatToken ? data.chatToken : null,
+    };
+  } catch {
+    return { turns: [], chatToken: null };
+  }
+}
+
+function save(stored: Stored) {
+  try {
+    if (stored.turns.length === 0 && !stored.chatToken) sessionStorage.removeItem(STORAGE_KEY);
+    else sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+  } catch {
+    // Storage full or blocked: the chat still works for this page view.
+  }
+}
+
+function newId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `t-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export function useChat(turnstile: Turnstile) {
+  const [initial] = useState(load);
+  const [turns, setTurns] = useState<ChatTurn[]>(initial.turns);
+  const [chatToken, setChatToken] = useState<string | null>(initial.chatToken);
+  const [thinking, setThinking] = useState(false);
+
+  // Latest values for async code, which would otherwise read stale closures.
+  const turnsRef = useRef(turns);
+  const chatTokenRef = useRef(chatToken);
+  const turnstileRef = useRef(turnstile);
+  const busyRef = useRef(false);
+  turnsRef.current = turns;
+  chatTokenRef.current = chatToken;
+  turnstileRef.current = turnstile;
+
+  useEffect(() => {
+    save({ turns, chatToken });
+  }, [turns, chatToken]);
+
+  const ask = useCallback(async (raw: string) => {
+    const question = raw.trim().slice(0, MAX_QUESTION);
+    if (!question || busyRef.current) return;
+    busyRef.current = true;
+    setThinking(true);
+
+    const finish = (turn: Omit<ChatTurn, "id" | "question">) => {
+      setTurns((prev) => [...prev, { id: newId(), question, ...turn }]);
+    };
+    const fail = (kind: ChatErrorKind, message = MESSAGES[kind as keyof typeof MESSAGES]) =>
+      finish({ error: { kind, message } });
+
+    try {
+      const history = turnsRef.current
+        .filter((t) => !t.error && t.answer !== undefined)
+        .flatMap((t) => [
+          { role: "user" as const, content: t.question },
+          { role: "assistant" as const, content: t.answer as string },
+        ]);
+      const messages = [...history, { role: "user" as const, content: question }].slice(
+        -MAX_HISTORY,
+      );
+      // Never open the history with an orphaned answer.
+      if (messages[0].role === "assistant") messages.shift();
+
+      const body: Record<string, unknown> = { messages };
+      if (chatTokenRef.current) {
+        body.chatToken = chatTokenRef.current;
+      } else {
+        let waited = 0;
+        while (!turnstileRef.current.token && waited < TOKEN_WAIT_MS) {
+          await sleep(TOKEN_POLL_MS);
+          waited += TOKEN_POLL_MS;
+        }
+        const token = turnstileRef.current.token;
+        if (!token) {
+          fail("verify");
+          return;
+        }
+        body.turnstileToken = token;
+      }
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      let res: Response;
+      let data: Record<string, unknown> = {};
+      try {
+        res = await fetch(apiUrl("/api/chat"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
+        data = ((await res.json().catch(() => ({}))) as Record<string, unknown>) ?? {};
+      } catch {
+        fail("down");
+        return;
+      } finally {
+        clearTimeout(timer);
+      }
+
+      if (typeof data.chatToken === "string" && data.chatToken) setChatToken(data.chatToken);
+
+      if (res.ok && typeof data.reply === "string") {
+        finish({
+          answer: data.reply,
+          sources: Array.isArray(data.sources) ? (data.sources as ChatSource[]) : [],
+        });
+        return;
+      }
+
+      const code = data.code;
+      if (res.status === 403 && code === "verify") {
+        // A rejected chat token is dead; the next ask needs a fresh spam check.
+        setChatToken(null);
+        chatTokenRef.current = null;
+        turnstileRef.current.reset();
+        fail("verify");
+      } else if (res.status === 429 && code === "busy") {
+        fail("busy");
+      } else if (res.status === 429 && code === "daily") {
+        fail("daily", typeof data.error === "string" ? data.error : MESSAGES.busy);
+      } else {
+        fail("down");
+      }
+    } finally {
+      busyRef.current = false;
+      setThinking(false);
+    }
+  }, []);
+
+  const clear = useCallback(() => {
+    setTurns([]);
+    sessionStorage.removeItem(STORAGE_KEY);
+  }, []);
+
+  return { turns, thinking, needsCheck: chatToken === null, ask, clear };
+}
