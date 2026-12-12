@@ -168,8 +168,23 @@ export const PROJECTS: Project[] = [
     service: "Lunch ordering",
     field: "Food, Accra",
     url: "https://wittysbite.com",
+    status: "Live",
     year: "2026",
     stack: ["Next.js", "Appwrite", "TanStack Query", "React Hook Form", "Zod", "dnd kit"],
+    desktop: shot(
+      "wittys-desktop-light.webp",
+      "Witty's Bite home page on a laptop",
+      1424,
+      900,
+      "wittys-desktop-dark.webp",
+    ),
+    phone: shot(
+      "wittys-phone-light.webp",
+      "Witty's Bite home page on a phone",
+      780,
+      1688,
+      "wittys-phone-dark.webp",
+    ),
     photo: shot("wittys-bowl.webp", "A bowl of food from Witty's Bite", 736, 1051),
     problem: todo("How orders came in before the site, and what was hard about it"),
     built: [
