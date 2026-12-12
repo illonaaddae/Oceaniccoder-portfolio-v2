@@ -3,9 +3,9 @@ import { Link, Outlet } from "react-router-dom";
 import { FaGithub, FaInstagram, FaLinkedin, FaXTwitter } from "react-icons/fa6";
 import { LuArrowRight, LuArrowUpRight } from "react-icons/lu";
 import { IMAGES } from "@/utils/imageUrls";
-import { PERSON } from "../data";
-import { PhoneMenu } from "../Menu";
-import { AccraClock, RdModeContext, useRdTheme, useRouteFocus } from "../shared";
+import { MEETING_TYPES, PERSON } from "../data";
+import { RdModeContext, useRdTheme, useRouteFocus } from "../shared";
+import { CodeMenu } from "./CodeMenu";
 import Header, { ThemeButton } from "./Header";
 
 const BASE = "/new/code";
@@ -23,11 +23,22 @@ const SOCIAL = [
   { label: "Instagram", href: PERSON.instagram, Icon: FaInstagram },
 ];
 
+/* One short, true line under each page in the phone menu. */
+const HINTS: Record<string, string> = {
+  Home: `${PERSON.role}, ${PERSON.city}`,
+  Projects: "Case studies and live sites",
+  About: "Career, education and skills",
+  Blog: "Articles",
+  "Say hello": `Reply ${PERSON.replyTime}`,
+};
+const minutes = MEETING_TYPES.map((m) => parseInt(m.duration, 10));
+const BOOK_HINT = `${Math.min(...minutes)} to ${Math.max(...minutes)} min, on Google Meet or Zoom`;
+
 /* The live footer's Scrimba Ambassador link, kept with its referral code. */
 const SCRIMBA = "https://scrimba.com/?via=u01ap3s";
 
 export default function CodeLayout() {
-  const { pref, resolved, choose } = useRdTheme();
+  const { resolved, choose } = useRdTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   useRouteFocus();
 
@@ -47,18 +58,17 @@ export default function CodeLayout() {
           menuOpen={menuOpen}
         />
 
-        <PhoneMenu
+        <CodeMenu
           open={menuOpen}
           onClose={() => setMenuOpen(false)}
-          items={[
-            { to: BASE, label: "Home" },
-            ...NAV,
-            { to: `${BASE}/book`, label: "Book a call" },
-          ]}
-          pref={pref}
-          choose={choose}
+          items={[{ to: BASE, label: "Home" }, ...NAV].map((n) => ({
+            ...n,
+            hint: HINTS[n.label] ?? "",
+          }))}
+          book={{ to: `${BASE}/book`, label: "Book a call", hint: BOOK_HINT }}
+          email={PERSON.email}
+          socials={SOCIAL}
           themeControl={<ThemeButton resolved={resolved} choose={choose} withLabel />}
-          footer={<AccraClock className="mono muted" />}
         />
 
         <main id="rd-main" tabIndex={-1}>
