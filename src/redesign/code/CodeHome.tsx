@@ -10,6 +10,8 @@ import SelectedWork from "./SelectedWork";
 import HomeSections from "./home/HomeSections";
 import { OpeningOverlay, useBoxSizes, useOpening } from "./Opening";
 import { sitePath } from "../base";
+import PageMeta from "../PageMeta";
+import { PAGES, personJsonLd } from "../seo";
 
 /* The same headshot with its light studio backdrop lifted out on this Mac
    (Apple Vision), so in dark mode she stands on the page's own navy. */
@@ -78,8 +80,9 @@ export default function CodeHome() {
 
   return (
     <>
+      <PageMeta {...PAGES.home} />
       <Helmet>
-        <title>Illona Addae, software engineer in Accra</title>
+        <script type="application/ld+json">{personJsonLd()}</script>
       </Helmet>
 
       {/* ---------- hero ---------- */}

@@ -17,6 +17,106 @@
       "statusCode": 302
     },
     {
+      "route": "/services",
+      "redirect": "/brief",
+      "statusCode": 302
+    },
+    {
+      "route": "/contact",
+      "redirect": "/hello",
+      "statusCode": 302
+    },
+    {
+      "route": "/booking",
+      "redirect": "/book",
+      "statusCode": 302
+    },
+    {
+      "route": "/skills",
+      "redirect": "/",
+      "statusCode": 302
+    },
+    {
+      "route": "/inquiry",
+      "redirect": "/brief",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/craigtec-engineering-a-client-website-and-business-dashboard-for-an-electrical-firm-serving-ghanaians-abroad",
+      "redirect": "/projects/craigtec-engineering",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/wittys-bite-office-lunch-ordering-for-a-one-person-kitchen",
+      "redirect": "/projects/wittys-bite",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/character-counter-app",
+      "redirect": "/projects",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/oceaniccoder-portfolio-v1-",
+      "redirect": "/projects",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/note-taking-web-app",
+      "redirect": "/projects",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/jammming-spotify-playlist-creator",
+      "redirect": "/projects",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/kanban-task-management-web-app",
+      "redirect": "/projects",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/gift-genie---ai-powered-gift-recommendation-app",
+      "redirect": "/projects",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/jobseeker-autonomous-job-application-engin",
+      "redirect": "/projects",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/e-commerce-platform",
+      "redirect": "/projects",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/image-recognition-app",
+      "redirect": "/projects",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/omnifood-website",
+      "redirect": "/projects",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/portfolio-website-v2.0",
+      "redirect": "/projects",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/sakama-petroleum",
+      "redirect": "/projects",
+      "statusCode": 302
+    },
+    {
+      "route": "/projects/weather-forecast-app",
+      "redirect": "/projects",
+      "statusCode": 302
+    },
+    {
       "route": "/api/manage/*",
       "allowedRoles": [
         "admin"

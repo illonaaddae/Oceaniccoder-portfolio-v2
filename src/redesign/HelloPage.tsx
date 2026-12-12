@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Helmet } from "react-helmet-async";
+import PageMeta from "./PageMeta";
+import { PAGES } from "./seo";
 import { FaGithub, FaInstagram, FaLinkedin, FaXTwitter } from "react-icons/fa6";
 import {
   LuArrowRight,
@@ -268,9 +269,7 @@ export default function HelloPage() {
 
   return (
     <>
-      <Helmet>
-        <title>{`Say hello · ${PERSON.name}`}</title>
-      </Helmet>
+      <PageMeta {...PAGES.hello} />
 
       <section className="wrap hl-page" aria-labelledby={ids.pageTitle}>
         <header className="hl-top">

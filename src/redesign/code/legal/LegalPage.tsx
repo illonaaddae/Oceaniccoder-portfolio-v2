@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Helmet } from "react-helmet-async";
+import PageMeta from "../../PageMeta";
+import type { PageSeo } from "../../seo";
 import { Link } from "react-router-dom";
 import { LuArrowRight } from "react-icons/lu";
 import { CONTACT_EMAIL, type LegalSection, type LegalUi } from "@/components/legal/legalUi";
@@ -94,8 +95,8 @@ function Contents({
 
 type Props = {
   title: string;
-  docTitle: string;
-  description: string;
+  /** The page's head tags. */
+  seo: PageSeo;
   lead: string;
   updated: string;
   updatedIso: string;
@@ -106,8 +107,7 @@ type Props = {
 
 export default function LegalPage({
   title,
-  docTitle,
-  description,
+  seo,
   lead,
   updated,
   updatedIso,
@@ -128,10 +128,7 @@ export default function LegalPage({
 
   return (
     <section className="wrap p-top lg">
-      <Helmet>
-        <title>{docTitle}</title>
-        <meta name="description" content={description} />
-      </Helmet>
+      <PageMeta {...seo} />
 
       <header className="lg-head">
         <h1 className="lg-title">{title}</h1>

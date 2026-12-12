@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useId, useMemo, useState } from "react";
-import { Helmet } from "react-helmet-async";
+import PageMeta from "../PageMeta";
+import { PAGES } from "../seo";
 import { Link, useSearchParams } from "react-router-dom";
 import { LuArrowRight, LuSearch, LuX } from "react-icons/lu";
 import type { BlogPost } from "@/types";
@@ -121,13 +122,7 @@ export default function CodeBlog() {
 
   return (
     <section className="wrap p-top bl-index">
-      <Helmet>
-        <title>Writing · Illona Addae</title>
-        <meta
-          name="description"
-          content="Writing by Illona Addae: engineering decisions, useful details, and lessons from work in progress."
-        />
-      </Helmet>
+      <PageMeta {...PAGES.blog} />
       <header className="bl-intro">
         <p className="bl-kicker">Notes from building software</p>
         <h1 className="p-title">Writing</h1>

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#01b4e4" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="google-site-verification" content="g9q0-lO6hPqrFEgYZE9PfbUQMk56PB8sWlLtay3sEEY" />
 
     <!-- Security Headers -->
@@ -18,9 +18,14 @@
     <!-- Favicons -->
     <link rel="icon" type="image/svg+xml" href="/images/logo/Oceaniccoder-Icon.svg" />
     <link rel="apple-touch-icon" href="/images/logo/Oceaniccoder-Icon.svg" />
+    <!-- The home page's words (src/redesign/seo.ts PAGES.home), for link
+         previews and crawlers that don't run scripts. Tags marked
+         data-static-head (the title too) are removed as the app starts
+         (src/index.tsx); each page then sets its own, canonical included. -->
     <meta
       name="description"
-      content="Illona Addae (Oceaniccoder) - Software &amp; AI Engineer and tech community leader. Building inclusive tech spaces and innovative solutions."
+      content="Software engineer at AmaliTech and Applied AI student. I care about the whole product: how it feels, how it holds up, and what it changes for the person using it."
+      data-static-head
     />
     <meta
       name="keywords"
@@ -29,30 +34,37 @@
     <meta name="author" content="Illona Addae" />
 
     <!-- Open Graph Tags -->
-    <meta property="og:title" content="Illona Addae - Oceaniccoder Portfolio" />
+    <meta property="og:title" content="Illona Addae, software engineer in Accra" data-static-head />
     <meta
       property="og:description"
-      content="Software &amp; AI Engineer and tech community leader building inclusive tech spaces"
+      content="Software engineer at AmaliTech and Applied AI student. I care about the whole product: how it feels, how it holds up, and what it changes for the person using it."
+      data-static-head
     />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://oceaniccoder.dev" />
-    <meta property="og:image" content="https://oceaniccoder.dev/og-image.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
+    <meta property="og:type" content="website" data-static-head />
+    <meta property="og:url" content="https://oceaniccoder.dev/" data-static-head />
+    <meta property="og:image" content="https://oceaniccoder.dev/og-image.png" data-static-head />
+    <meta property="og:image:width" content="1200" data-static-head />
+    <meta property="og:image:height" content="630" data-static-head />
     <meta
       property="og:image:alt"
       content="Illona Addae, software engineer in Accra, Ghana, with her black and white portrait"
+      data-static-head
     />
 
     <!-- Twitter Card Tags -->
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:card" content="summary_large_image" data-static-head />
     <meta name="twitter:creator" content="@illonaaddae" />
-    <meta name="twitter:title" content="Illona Addae - Oceaniccoder Portfolio" />
+    <meta
+      name="twitter:title"
+      content="Illona Addae, software engineer in Accra"
+      data-static-head
+    />
     <meta
       name="twitter:description"
-      content="Software &amp; AI Engineer and tech community leader"
+      content="Software engineer at AmaliTech and Applied AI student. I care about the whole product: how it feels, how it holds up, and what it changes for the person using it."
+      data-static-head
     />
-    <meta name="twitter:image" content="https://oceaniccoder.dev/og-image.png" />
+    <meta name="twitter:image" content="https://oceaniccoder.dev/og-image.png" data-static-head />
 
     <link rel="apple-touch-icon" href="/images/logo/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
@@ -84,7 +96,7 @@
       />
     </noscript>
 
-    <title>Illona Addae - Oceaniccoder | Software &amp; AI Engineer</title>
+    <title data-static-head>Illona Addae, software engineer in Accra</title>
     <script id="data-theme-init">
       // The old theme (html.dark, data-theme) belongs to the older app frame:
       // the admin dashboard and the client documents (src/routes/appShell.ts),

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
-import { Helmet } from "react-helmet-async";
+import PageMeta from "../PageMeta";
+import { PAGES } from "../seo";
 import { LuArrowUpRight, LuCode, LuLayoutGrid, LuRows3 } from "react-icons/lu";
 import { Link } from "react-router-dom";
 import { mediaImageProps } from "@/utils/imageOptimizer";
@@ -276,9 +277,7 @@ export default function CodeWork() {
 
   return (
     <>
-      <Helmet>
-        <title>Projects · Illona Addae</title>
-      </Helmet>
+      <PageMeta {...PAGES.projects} />
 
       <section className="wrap pj-top" aria-labelledby="w-title">
         <h1 id="w-title" className="pj-title">

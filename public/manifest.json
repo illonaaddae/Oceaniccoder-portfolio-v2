@@ -1,12 +1,12 @@
 {
   "name": "Illona Addae - Oceaniccoder",
   "short_name": "Oceaniccoder",
-  "description": "Full-Stack Developer & Tech Community Leader building inclusive tech spaces and innovative solutions.",
+  "description": "Software engineer at AmaliTech and Applied AI student. I care about the whole product: how it feels, how it holds up, and what it changes for the person using it.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "theme_color": "#01b4e4",
+  "theme_color": "#ffffff",
   "background_color": "#ffffff",
   "icons": [
     {

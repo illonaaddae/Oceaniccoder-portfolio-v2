@@ -18,6 +18,8 @@ import type { Testimonial } from "@/types";
 import { mediaImageProps } from "@/utils/imageOptimizer";
 import TurnstileSlot from "../../components/TurnstileSlot";
 import { PERSON } from "../data";
+import PageMeta from "../PageMeta";
+import { PAGES } from "../seo";
 import { sendErrorDetail } from "../sendError";
 import { Pager, usePager } from "./Pager";
 import "./kindWords.css";
@@ -243,9 +245,7 @@ export function KindWordsPage() {
 
   return (
     <>
-      <Helmet>
-        <title>{`Kind words · ${PERSON.name}`}</title>
-      </Helmet>
+      <PageMeta {...PAGES.kindWords} />
 
       <section className="wrap hl-page kw-page" aria-labelledby={`${id}-title`}>
         <header className="hl-top">

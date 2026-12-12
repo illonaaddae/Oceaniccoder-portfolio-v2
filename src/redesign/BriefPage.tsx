@@ -1,6 +1,7 @@
 /* global HTMLHeadingElement */
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Helmet } from "react-helmet-async";
+import PageMeta from "./PageMeta";
+import { PAGES } from "./seo";
 import {
   LuAppWindow,
   LuArrowLeft,
@@ -356,9 +357,7 @@ export default function BriefPage() {
   if (status === "sent") {
     return (
       <section className="wrap bf-page" aria-labelledby={`${id}-q`}>
-        <Helmet>
-          <title>{`Brief sent · ${PERSON.name}`}</title>
-        </Helmet>
+        <PageMeta {...PAGES.brief} title={`Brief sent · ${PERSON.name}`} />
         <div className="bf-stage">
           <h1 id={`${id}-q`} ref={heading} tabIndex={-1} className="bf-q">
             Sent. Thanks, {sentName}.
@@ -391,13 +390,7 @@ export default function BriefPage() {
 
   return (
     <section className="wrap bf-page" aria-labelledby={`${id}-q`}>
-      <Helmet>
-        <title>{`Start a project · ${PERSON.name}`}</title>
-        <meta
-          name="description"
-          content="Tell me about the project you want built and get a reply within 24 hours."
-        />
-      </Helmet>
+      <PageMeta {...PAGES.brief} />
 
       <div className="bf-stage">
         <div className="bf-top">

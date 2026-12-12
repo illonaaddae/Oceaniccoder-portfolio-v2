@@ -1,9 +1,10 @@
-import { Helmet } from "react-helmet-async";
 import { groupCareer } from "./about/career";
 import { useEffect, useId, useRef, useState, type ComponentRef, type CSSProperties } from "react";
 import type { Education, Journey } from "@/types";
 import { mediaImageProps } from "@/utils/imageOptimizer";
 import { PERSON } from "../data";
+import PageMeta from "../PageMeta";
+import { PAGES } from "../seo";
 import { useAboutLive } from "../aboutLive";
 import { KindWordsSection, useKindWords } from "./KindWords";
 import { useInView } from "../shared";
@@ -349,9 +350,7 @@ export default function CodeAbout() {
 
   return (
     <>
-      <Helmet>
-        <title>{`About · ${PERSON.name}`}</title>
-      </Helmet>
+      <PageMeta {...PAGES.about} />
 
       <AboutOpening />
 

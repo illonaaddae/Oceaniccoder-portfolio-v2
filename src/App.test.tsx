@@ -72,6 +72,13 @@ describe("App", () => {
     expect(screen.queryByRole("heading", { name: /New site/ })).toBeNull();
   });
 
+  // index.html's own title leaves as the app starts (src/utils/staticHead.ts),
+  // so the dashboard names its tab itself.
+  it.each(["/admin", "/admin/dashboard", "/dashboard"])("names the tab at %s", async (path) => {
+    openAt(path);
+    await waitFor(() => expect(document.title).toBe("Dashboard · Illona Addae"));
+  });
+
   it("keeps client documents in their own frame, with one main", async () => {
     openAt("/q/some-token");
     expect(await screen.findByRole("heading", { name: "Your quote" })).toBeInTheDocument();

@@ -10,7 +10,9 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { Helmet } from "react-helmet-async";
+import PageMeta from "./PageMeta";
+import { PAGES } from "./seo";
+import { PERSON } from "./data";
 import { FaVideo } from "react-icons/fa";
 import {
   LuArrowLeft,
@@ -408,9 +410,7 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
   if (sent) {
     return (
       <section className="wrap bk-page" data-niche={niche} aria-labelledby={`${id}-title`}>
-        <Helmet>
-          <title>Call booked · OceanicCoder</title>
-        </Helmet>
+        <PageMeta {...PAGES.book} title={`Call booked · ${PERSON.name}`} />
         <div className="bk-stage bk-success">
           <p className="bk-kicker">
             <LuCheck aria-hidden="true" /> Booking received · {bookingRef}
@@ -639,10 +639,7 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
 
   return (
     <section className="wrap bk-page" data-niche={niche} aria-labelledby={`${id}-title`}>
-      <Helmet>
-        <title>{`Book a call · OceanicCoder`}</title>
-        <meta name="description" content="Choose a time for a call with OceanicCoder." />
-      </Helmet>
+      <PageMeta {...PAGES.book} />
       <div className="bk-stage">
         <header className="bk-heading">
           <p className="bk-kicker">

@@ -7,6 +7,11 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import "./styles/index.css";
 import App from "./App";
 import { queryClient } from "./lib/queryClient";
+import { dropStaticHead } from "./utils/staticHead";
+
+// index.html's home tags are for crawlers that don't run scripts; each page
+// sets its own from here on. Before the first render, so React never adopts one.
+dropStaticHead();
 
 // Clean up stale service workers (one-time, non-blocking)
 if ("serviceWorker" in navigator) {

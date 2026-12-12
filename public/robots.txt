@@ -3,5 +3,14 @@ User-agent: *
 Disallow: /dashboard
 Disallow: /admin
 Disallow: /pay/
+Disallow: /q/
+Disallow: /plan/
+Disallow: /receipt/
+Disallow: /new/
+# The pages read their posts and projects from /api/data; search engines
+# need it to render them. Every other endpoint stays out.
+Allow: /api/data/
+Disallow: /api/
+Disallow: /.auth/
 
 Sitemap: https://oceaniccoder.dev/sitemap.xml

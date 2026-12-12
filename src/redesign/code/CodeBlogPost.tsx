@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Helmet } from "react-helmet-async";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Link, useParams } from "react-router-dom";
@@ -29,6 +28,8 @@ import { findSavedPost } from "./blog/savedPosts";
 import ArticleComments from "./blog/ArticleComments";
 import CodeNotFound from "./CodeNotFound";
 import { sitePath } from "../base";
+import PageMeta from "../PageMeta";
+import { PAGES, absoluteImage, pageTitle, plainDescription } from "../seo";
 
 type Counts = { likes: number; dislikes: number };
 
@@ -325,9 +326,7 @@ export default function CodeBlogPost() {
   if (failed && !post)
     return (
       <section className="wrap p-top bl-article">
-        <Helmet>
-          <title>Writing · Illona Addae</title>
-        </Helmet>
+        <PageMeta {...PAGES.blog} path={`/blog/${slug}`} />
         <Link className="bl-back" to={sitePath("blog")}>
           <LuArrowLeft aria-hidden="true" /> All writing
         </Link>
@@ -352,10 +351,13 @@ export default function CodeBlogPost() {
     "Date unavailable";
   return (
     <section className="wrap p-top bl-article">
-      <Helmet>
-        <title>{post.title} · Illona Addae</title>
-        <meta name="description" content={post.excerpt || post.title} />
-      </Helmet>
+      <PageMeta
+        title={pageTitle(post.title)}
+        description={plainDescription(post.excerpt || post.title)}
+        path={`/blog/${post.slug || slug}`}
+        image={absoluteImage(post.image)}
+        type="article"
+      />
       <Link className="bl-back" to={sitePath("blog")}>
         <LuArrowLeft aria-hidden="true" /> All writing
       </Link>

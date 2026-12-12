@@ -1,4 +1,5 @@
-import { Helmet } from "react-helmet-async";
+import PageMeta from "../PageMeta";
+import { CASES, PAGES, absoluteImage, pageTitle } from "../seo";
 import { Link, useParams } from "react-router-dom";
 import { useEffect, useState, type ReactNode } from "react";
 import { mediaImageProps } from "@/utils/imageOptimizer";
@@ -182,9 +183,12 @@ export default function CodeCase() {
 
   return (
     <>
-      <Helmet>
-        <title>{`${project.name} · Illona Addae`}</title>
-      </Helmet>
+      <PageMeta
+        title={pageTitle(project.name)}
+        description={CASES[project.slug]?.description || project.line || PAGES.projects.description}
+        path={`/projects/${project.slug}`}
+        image={CASES[project.slug]?.image ?? absoluteImage(project.desktop?.src)}
+      />
 
       <section className="wrap p-top" aria-labelledby="cs-title">
         {/* Back to the list as it was left: same count, same scroll position. */}
