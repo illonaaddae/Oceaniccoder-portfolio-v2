@@ -149,6 +149,7 @@ const STATES = [
 export default function PlanPreview() {
   const [params] = useSearchParams();
   const state = params.get("state");
+  const farewell = params.get("cancel") === "buddy" ? "buddy" : "slip";
   const [page, setPage] = useState<PlanPage>(() => sample(state));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -179,13 +180,29 @@ export default function PlanPreview() {
   return (
     <QuoteShell title="Maintenance plan" width="wide">
       <nav className="pl-states" aria-label="Preview states">
-        {STATES.map((s) => (
+        {STATES.map((st) => (
           <Link
-            key={s}
-            to={s === "choose" ? "?" : `?state=${s}`}
-            aria-current={(state || "choose") === s ? "page" : undefined}
+            key={st}
+            to={`?${new URLSearchParams({ ...(st === "choose" ? {} : { state: st }), cancel: farewell })}`}
+            aria-current={(state || "choose") === st ? "page" : undefined}
           >
-            {s}
+            {st}
+          </Link>
+        ))}
+      </nav>
+      <nav className="pl-states" aria-label="Cancel style">
+        {(
+          [
+            ["slip", "A · the slip"],
+            ["buddy", "B · the bot"],
+          ] as const
+        ).map(([f, label]) => (
+          <Link
+            key={f}
+            to={`?${new URLSearchParams({ ...(state ? { state } : {}), cancel: f })}`}
+            aria-current={farewell === f ? "page" : undefined}
+          >
+            {label}
           </Link>
         ))}
       </nav>
@@ -261,7 +278,18 @@ export default function PlanPreview() {
             );
           })
         }
-        onCancel={() => later(() => setPage(sample("cancelled")))}
+        onCancel={() =>
+          later(() =>
+            setPage((pg) => {
+              const p = pg.plan || PLAN;
+              // Paid periods run to the end; an unpaid plan ends now.
+              return p.periodsPaid > 0 && p.status !== "overdue"
+                ? { ...pg, plan: { ...p, cancelAt: p.paidThrough }, payable: false }
+                : { ...pg, plan: { ...p, status: "cancelled" }, payable: false };
+            }),
+          )
+        }
+        farewell={farewell}
       />
     </QuoteShell>
   );

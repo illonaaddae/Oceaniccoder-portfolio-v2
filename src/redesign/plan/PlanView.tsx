@@ -7,6 +7,7 @@ import PlanChoose from "./PlanChoose";
 import PlanManage, { nextLine, PlanProblem } from "./PlanManage";
 import "../pay/receipt.css";
 import "./plan.css";
+import "./farewell.css";
 
 /**
  * The maintenance plan page (/plan/:quoteId) in the new look: choosing a plan,
@@ -28,6 +29,7 @@ export default function PlanView({
   onPay,
   onCancel,
   onSwitch,
+  farewell,
 }: {
   page: PlanPage;
   /** The open plan (scheduled, active or overdue), or null to choose one. */
@@ -46,6 +48,8 @@ export default function PlanView({
   onPay: (req: PayRequest) => void;
   onCancel: () => void;
   onSwitch: (method: PlanMethod, consent?: boolean) => void;
+  /** Preview: which cancel moment to show. */
+  farewell?: "slip" | "buddy";
 }) {
   const paused = page.billing === "off";
   const ended =
@@ -112,6 +116,7 @@ export default function PlanView({
           printed={paid}
           notice={notice}
           paymentNote={payment && !payment.ok ? payment.text : null}
+          farewell={farewell}
         />
       ) : paused ? (
         errorLine

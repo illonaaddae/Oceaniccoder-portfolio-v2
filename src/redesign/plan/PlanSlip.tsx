@@ -1,4 +1,6 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
+import { LuScissors } from "react-icons/lu";
+import type { Mood } from "./PlanBuddy";
 
 export type SlipStatus = "active" | "due" | "overdue" | "quiet";
 
@@ -13,6 +15,9 @@ export default function PlanSlip({
   facts,
   stamp,
   printed = false,
+  mood = "idle",
+  scissors = false,
+  children,
 }: {
   label: string;
   amount: string;
@@ -21,6 +26,12 @@ export default function PlanSlip({
   stamp?: { text: string; status: SlipStatus };
   /** A payment just went through: the slip prints out like the pay page's receipt. */
   printed?: boolean;
+  /** The cancel moment: the slip flinches, is relieved or says goodbye. */
+  mood?: Mood;
+  /** Style A: scissors come to the dashed line while Cancel is open. */
+  scissors?: boolean;
+  /** Under the slip, travelling with it (style B's bot). */
+  children?: ReactNode;
 }) {
   const id = useId();
   return (
@@ -29,6 +40,7 @@ export default function PlanSlip({
       aria-labelledby={`${id}-label`}
       data-status={stamp?.status}
       data-state={printed ? "paid" : undefined}
+      data-mood={scissors ? mood : undefined}
     >
       {/* Paid: the pay page's till printer feeds the slip out, then the stamp
           lands (pay.css). Decoration only. */}
@@ -49,7 +61,7 @@ export default function PlanSlip({
             <span className="rc-kind mono">Maintenance</span>
           </div>
           {stamp && (
-            <span className="pay-stamp" aria-hidden="true">
+            <span key={stamp.text} className="pay-stamp" aria-hidden="true">
               {stamp.text}
             </span>
           )}
@@ -58,6 +70,11 @@ export default function PlanSlip({
           </h2>
           <p className="pay-bill-amount">{amount}</p>
           <p className="pay-bill-of">{of}</p>
+          {scissors && mood !== "idle" && (
+            <div className="pl-snip" aria-hidden="true">
+              <LuScissors />
+            </div>
+          )}
           <dl className="pay-facts">
             {stamp && (
               <div className="sr-only">
@@ -74,6 +91,7 @@ export default function PlanSlip({
           </dl>
         </div>
       </div>
+      {children}
     </aside>
   );
 }

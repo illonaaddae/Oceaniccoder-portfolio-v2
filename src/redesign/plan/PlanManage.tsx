@@ -13,6 +13,7 @@ import type { ClientPlan, PlanMethod, PlanPage } from "@/services/api/maintenanc
 import { day, money } from "@/components/MaintenancePlan/planUi";
 import { NET_BRAND } from "../pay/payParts";
 import PlanSlip, { type SlipStatus } from "./PlanSlip";
+import PlanBuddy, { type Mood } from "./PlanBuddy";
 import PlanSwitch from "./PlanSwitch";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -72,6 +73,7 @@ export default function PlanManage({
   printed,
   notice,
   paymentNote,
+  farewell = "slip",
 }: {
   page: PlanPage;
   plan: ClientPlan;
@@ -93,6 +95,8 @@ export default function PlanManage({
   notice?: string | null;
   /** The payment check while it isn't settled ("Checking…", failed, slow). */
   paymentNote?: string | null;
+  /** Preview: which cancel moment to show (A the slip, B the bot). */
+  farewell?: "slip" | "buddy";
 }) {
   const id = useId();
   const [email, setEmail] = useState(page.clientEmail);
@@ -108,6 +112,17 @@ export default function PlanManage({
     else if (wasConfirming.current) cancelRef.current?.focus();
     wasConfirming.current = confirming;
   }, [confirming]);
+
+  // The cancel moment. Kept: a short "phew"; cancelled while open here: goodbye.
+  const [kept, setKept] = useState(false);
+  const openedWithCancel = useRef(Boolean(plan.cancelAt));
+  const justCancelled = Boolean(plan.cancelAt) && !openedWithCancel.current;
+  useEffect(() => {
+    if (!kept) return;
+    const t = window.setTimeout(() => setKept(false), 3200);
+    return () => window.clearTimeout(t);
+  }, [kept]);
+  const mood: Mood = justCancelled ? "bye" : confirming ? "worried" : kept ? "relieved" : "idle";
 
   const amount = money(plan.amountMinor, plan.currency);
   const cancelled = Boolean(plan.cancelAt);
@@ -142,7 +157,11 @@ export default function PlanManage({
         facts={facts}
         stamp={stampOf(page, plan)}
         printed={printed}
-      />
+        mood={mood}
+        scissors={farewell === "slip"}
+      >
+        {farewell === "buddy" && <PlanBuddy mood={mood} where="side" />}
+      </PlanSlip>
 
       <div className="pay-panel pl-panel">
         {page.payable && (
@@ -308,6 +327,7 @@ export default function PlanManage({
             <h2 id={`${id}-end`} className="pay-sub">
               Cancel
             </h2>
+            {farewell === "buddy" && mood !== "idle" && <PlanBuddy mood={mood} where="inline" />}
             {confirming ? (
               <div role="group" aria-labelledby={`${id}-cq`} className="pl-confirm">
                 <p id={`${id}-cq`} className="pl-confirm-q">
@@ -328,23 +348,47 @@ export default function PlanManage({
                   <button
                     type="button"
                     className="rd-btn rd-btn-primary"
-                    onClick={() => setConfirming(false)}
+                    onClick={() => {
+                      setConfirming(false);
+                      setKept(true);
+                    }}
                   >
                     Keep plan
                   </button>
                 </div>
               </div>
             ) : (
-              <button
-                ref={cancelRef}
-                type="button"
-                className="rd-btn rd-btn-secondary"
-                disabled={preview}
-                onClick={() => setConfirming(true)}
-              >
-                Cancel plan
-              </button>
+              <>
+                {kept && (
+                  <p className="pl-done pay-swap" role="status">
+                    <LuCircleCheck aria-hidden="true" />
+                    <span>Phew. Your site stays looked after.</span>
+                  </p>
+                )}
+                <button
+                  ref={cancelRef}
+                  type="button"
+                  className="rd-btn rd-btn-secondary"
+                  disabled={preview}
+                  onClick={() => setConfirming(true)}
+                >
+                  Cancel plan
+                </button>
+              </>
             )}
+          </section>
+        )}
+
+        {justCancelled && (
+          <section className="pl-section pl-bye pay-swap" aria-labelledby={`${id}-bye`}>
+            {farewell === "buddy" && <PlanBuddy mood="bye" where="inline" />}
+            <h2 id={`${id}-bye`} className="pl-bye-title" tabIndex={-1}>
+              We&rsquo;re sorry to see you go
+            </h2>
+            <p className="pay-hint">
+              Thank you for letting me look after {page.title}. If you change your mind, you can
+              choose a plan again here once this one ends.
+            </p>
           </section>
         )}
 
