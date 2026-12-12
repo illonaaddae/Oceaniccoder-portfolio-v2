@@ -365,6 +365,7 @@ export function Button({
   label,
   expanded,
   controls,
+  pressed,
   ref,
   id,
 }: {
@@ -384,6 +385,8 @@ export function Button({
   /** For a button that shows and hides a region: whether it is shown, and its id. */
   expanded?: boolean;
   controls?: string;
+  /** For one of a set of toggle buttons: whether it is the chosen one. */
+  pressed?: boolean;
   ref?: React.Ref<HTMLButtonElement>;
   /** For focus to come back to it, e.g. after an inline form it opened closes. */
   id?: string;
@@ -418,6 +421,7 @@ export function Button({
       aria-label={label}
       aria-expanded={expanded}
       aria-controls={controls}
+      aria-pressed={pressed}
       className={`flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 ${ring} ${look}`}
       style={colours[variant]}
     >
