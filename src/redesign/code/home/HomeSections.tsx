@@ -24,7 +24,7 @@ function RailSkeleton() {
   );
 }
 
-export function Skills() {
+function Skills() {
   const { ref, near } = useNear<HTMLElement>("600px");
   return (
     <section className="hs-skills" aria-labelledby="hs-skills-title" ref={ref}>
