@@ -18,17 +18,19 @@ function load(): Promise<Cert[]> {
   pending ??= getCertifications()
     .then((rows) => {
       const list = rows.map((r): Cert => {
+        // The dashboard can save stray spaces (" Scrimba"), which miss the logo map.
+        const issuer = r.issuer.trim();
         const copy = byTitle.get(r.title.trim().toLowerCase());
         if (
           copy &&
-          copy.issuer === r.issuer &&
+          copy.issuer === issuer &&
           copy.date === r.date &&
           copy.verifyLink === (r.verifyLink ?? "")
         )
           return copy;
         return {
           title: r.title,
-          issuer: r.issuer,
+          issuer,
           date: r.date,
           type: r.certificationType ?? copy?.type ?? "",
           credential: r.credential ?? copy?.credential,

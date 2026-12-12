@@ -20,8 +20,11 @@ function mark(issuer: string) {
 const PLATFORM: Record<string, string> = {
   "Amazon Web Services": "AWS",
   "Google, on Coursera": "Coursera",
+  // Saved under these names in the dashboard; the certificates are on frontendmasters.com.
+  "Master.dev": "Frontend Masters",
+  "Masters.dev": "Frontend Masters",
 };
-const platformOf = (issuer: string) => PLATFORM[issuer] ?? issuer;
+const platformOf = (issuer: string) => PLATFORM[issuer.trim()] ?? issuer.trim();
 
 /** Logos changed in the dashboard (Settings: platform logos), loaded once. */
 let overrides: Promise<void> | null = null;
