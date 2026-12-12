@@ -166,6 +166,8 @@ export default function PlanPreview() {
 
   const later = (fn: () => void) => {
     setBusy(true);
+    setNotice(null);
+    setPayment(null);
     timer.current = window.setTimeout(() => {
       fn();
       setBusy(false);
@@ -218,13 +220,40 @@ export default function PlanPreview() {
         }
         onPay={() =>
           later(() => {
-            setPage(sample("active"));
+            // The period is paid; a card payment saves the card.
+            setPage((pg) => {
+              const p = pg.plan || PLAN;
+              const card = p.method === "card" ? CARD : null;
+              return {
+                ...pg,
+                plan: {
+                  ...p,
+                  status: "active",
+                  periodsPaid: p.periodsPaid + 1,
+                  paidThrough: p.periodsPaid ? "2027-03-19" : "2027-02-19",
+                  card,
+                },
+                payable: false,
+                stopsOn: null,
+                savedCard: Boolean(card),
+              };
+            });
             setPayment({ text: "Payment received. Your plan is active.", ok: true });
           })
         }
         onSwitch={(m) =>
           later(() => {
-            setPage(sample(m === "card" ? "due" : "invoice"));
+            // Same plan, other method: invoices drop the saved card; card
+            // waits for the next payment on this page to save one.
+            setPage((pg) => {
+              const p = pg.plan || PLAN;
+              return {
+                ...pg,
+                plan: { ...p, method: m, card: null },
+                savedCard: false,
+                switchConsent: m === "invoice" ? consent(p.amountMinor, p.period) : null,
+              };
+            });
             setNotice(
               m === "card"
                 ? "Done. Your next payment is made by card on this page, which saves the card."

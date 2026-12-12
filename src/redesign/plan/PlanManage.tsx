@@ -1,5 +1,12 @@
 import { useEffect, useId, useRef, useState, type ComponentRef, type Ref } from "react";
-import { LuCheck, LuCircleAlert, LuCreditCard, LuLock, LuSmartphone } from "react-icons/lu";
+import {
+  LuCheck,
+  LuCircleAlert,
+  LuCircleCheck,
+  LuCreditCard,
+  LuLock,
+  LuSmartphone,
+} from "react-icons/lu";
 import { MOMO_NETWORKS, type MomoNetwork } from "@/components/Payment/MomoNetworkPicker";
 import type { PayRequest } from "@/components/MaintenancePlan/PlanStatus";
 import type { ClientPlan, PlanMethod, PlanPage } from "@/services/api/maintenancePlan";
@@ -62,6 +69,9 @@ export default function PlanManage({
   onCancel,
   onSwitch,
   footer,
+  printed,
+  notice,
+  paymentNote,
 }: {
   page: PlanPage;
   plan: ClientPlan;
@@ -77,6 +87,12 @@ export default function PlanManage({
   onSwitch: (method: PlanMethod, consent?: boolean) => void;
   /** The page's error line, kept under the pay button. */
   footer?: React.ReactNode;
+  /** A payment just went through: print the slip. */
+  printed?: boolean;
+  /** "Done. …" after switching how they pay, shown in that section. */
+  notice?: string | null;
+  /** The payment check while it isn't settled ("Checking…", failed, slow). */
+  paymentNote?: string | null;
 }) {
   const id = useId();
   const [email, setEmail] = useState(page.clientEmail);
@@ -125,6 +141,7 @@ export default function PlanManage({
         of={`${plan.name}, every ${plan.period}`}
         facts={facts}
         stamp={stampOf(page, plan)}
+        printed={printed}
       />
 
       <div className="pay-panel pl-panel">
@@ -244,6 +261,7 @@ export default function PlanManage({
                   `Pay ${amount}`
                 )}
               </button>
+              {paymentNote && <p className="pay-note pay-swap">{paymentNote}</p>}
               {footer}
               <p className="pay-hint pay-safe">
                 <LuLock aria-hidden="true" />
@@ -267,6 +285,12 @@ export default function PlanManage({
             <h2 id={`${id}-how`} className="pay-sub">
               How you pay
             </h2>
+            {notice && (
+              <p className="pl-done pay-swap">
+                <LuCircleCheck aria-hidden="true" />
+                <span>{notice}</span>
+              </p>
+            )}
             <PlanSwitch
               key={plan.method}
               plan={plan}
@@ -324,6 +348,7 @@ export default function PlanManage({
           </section>
         )}
 
+        {!page.payable && paymentNote && <p className="pay-note pay-swap">{paymentNote}</p>}
         {!page.payable && footer}
       </div>
     </div>

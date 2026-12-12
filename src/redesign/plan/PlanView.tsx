@@ -56,11 +56,14 @@ export default function PlanView({
           ? "Your previous plan is cancelled. You can choose a plan again."
           : null
       : null;
+  // Paid: the slip prints and the sentence under the heading says so, as on
+  // the pay page. Any other payment word sits under the pay button.
+  const paid = Boolean(payment && payment.ok);
   const errorLine = <PlanProblem text={problem} innerRef={problemRef} />;
 
   return (
     <div className="pl">
-      <div className="pay-intro">
+      <div className="pay-intro" data-swap={paid || undefined}>
         <p className="mono muted pay-kicker">
           {page.quoteNumber} · {page.title}
         </p>
@@ -68,7 +71,11 @@ export default function PlanView({
           {plan ? "Your maintenance plan" : "Choose a maintenance plan"}
         </h1>
         <p className="pay-lede">
-          {plan ? nextLine(page, plan) : ended || `Your plan starts on ${day(page.startsOn)}.`}
+          {paid && payment
+            ? payment.text
+            : plan
+              ? nextLine(page, plan)
+              : ended || `Your plan starts on ${day(page.startsOn)}.`}
         </p>
       </div>
 
@@ -84,16 +91,11 @@ export default function PlanView({
           <span>Plan sign-ups and payments are paused right now. Please check back later.</span>
         </p>
       )}
-      <div aria-live="polite">
-        {notice && <p className="hl-banner hl-banner-success pl-banner">{notice}</p>}
-        {payment && (
-          <p
-            className={`hl-banner pl-banner ${payment.ok ? "hl-banner-success" : "hl-banner-sending"}`}
-          >
-            {payment.text}
-          </p>
-        )}
-      </div>
+      {/* Screen readers hear every update here; on screen each one sits
+          beside what it's about (the lede, the pay button, How you pay). */}
+      <p className="sr-only" aria-live="polite">
+        {notice || (payment && payment.text) || ""}
+      </p>
 
       {plan ? (
         <PlanManage
@@ -107,6 +109,9 @@ export default function PlanView({
           onCancel={onCancel}
           onSwitch={onSwitch}
           footer={errorLine}
+          printed={paid}
+          notice={notice}
+          paymentNote={payment && !payment.ok ? payment.text : null}
         />
       ) : paused ? (
         errorLine

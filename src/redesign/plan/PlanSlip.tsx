@@ -12,12 +12,15 @@ export default function PlanSlip({
   of,
   facts,
   stamp,
+  printed = false,
 }: {
   label: string;
   amount: string;
   of: string;
   facts: Array<[string, string]>;
   stamp?: { text: string; status: SlipStatus };
+  /** A payment just went through: the slip prints out like the pay page's receipt. */
+  printed?: boolean;
 }) {
   const id = useId();
   return (
@@ -25,36 +28,51 @@ export default function PlanSlip({
       className="pay-bill rc-bill pl-bill"
       aria-labelledby={`${id}-label`}
       data-status={stamp?.status}
+      data-state={printed ? "paid" : undefined}
     >
-      <div className="pay-paper rc-paper">
-        <div className="rc-head">
-          <span className="rc-mark">oceaniccoder</span>
-          <span className="rc-kind mono">Maintenance</span>
+      {/* Paid: the pay page's till printer feeds the slip out, then the stamp
+          lands (pay.css). Decoration only. */}
+      {printed && (
+        <div className="pay-printer" aria-hidden="true">
+          <div className="pay-printer-body">
+            <span className="pay-printer-seam" />
+            <span className="pay-printer-mark">oceaniccoder</span>
+            <span className="pay-printer-led" />
+            <span className="pay-printer-key" />
+          </div>
         </div>
-        {stamp && (
-          <span className="pay-stamp" aria-hidden="true">
-            {stamp.text}
-          </span>
-        )}
-        <h2 id={`${id}-label`} className="pay-bill-label">
-          {label}
-        </h2>
-        <p className="pay-bill-amount">{amount}</p>
-        <p className="pay-bill-of">{of}</p>
-        <dl className="pay-facts">
+      )}
+      <div className="pay-feed">
+        <div className="pay-paper rc-paper">
+          <div className="rc-head">
+            <span className="rc-mark">oceaniccoder</span>
+            <span className="rc-kind mono">Maintenance</span>
+          </div>
           {stamp && (
-            <div className="sr-only">
-              <dt>Status</dt>
-              <dd>{stamp.text}</dd>
-            </div>
+            <span className="pay-stamp" aria-hidden="true">
+              {stamp.text}
+            </span>
           )}
-          {facts.map(([dt, dd]) => (
-            <div key={dt}>
-              <dt>{dt}</dt>
-              <dd>{dd}</dd>
-            </div>
-          ))}
-        </dl>
+          <h2 id={`${id}-label`} className="pay-bill-label">
+            {label}
+          </h2>
+          <p className="pay-bill-amount">{amount}</p>
+          <p className="pay-bill-of">{of}</p>
+          <dl className="pay-facts">
+            {stamp && (
+              <div className="sr-only">
+                <dt>Status</dt>
+                <dd>{stamp.text}</dd>
+              </div>
+            )}
+            {facts.map(([dt, dd]) => (
+              <div key={dt}>
+                <dt>{dt}</dt>
+                <dd>{dd}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </div>
     </aside>
   );

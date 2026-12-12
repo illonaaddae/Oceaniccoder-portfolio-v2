@@ -158,3 +158,27 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+
+/* The heading takes focus after each step (so it isn't lost with the button
+   pressed). It isn't a control, so no ring. */
+.rd.code.pay .pl .pay-h1:focus-visible {
+  outline: none;
+}
+
+/* "Done. …" after switching how they pay. */
+.rd.code.pay .pl-done {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 14px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.rd.code.pay .pl-done svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  margin-top: 2px;
+  color: var(--accent);
+}
