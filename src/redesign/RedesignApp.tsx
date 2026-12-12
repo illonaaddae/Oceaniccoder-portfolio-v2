@@ -20,6 +20,7 @@ import HelloPage from "./HelloPage";
 import BriefPage from "./BriefPage";
 import CheckoutPreview from "./pay/CheckoutPreview";
 import QuotePreview from "./pay/QuotePreview";
+import PaidPreview from "./pay/PaidPreview";
 import CodeNotFound from "./code/CodeNotFound";
 import { CodeMaintenanceTerms, CodePrivacy } from "./code/legal/CodeLegal";
 
@@ -58,6 +59,8 @@ export default function RedesignApp() {
         <Route path="/new/pay-preview" element={<CheckoutPreview />} />
         {/* Design preview of the client quote page; sample data, nothing is saved. */}
         <Route path="/new/quote-preview" element={<QuotePreview />} />
+        {/* Design preview of the paid page states; sample data, nothing is charged. */}
+        <Route path="/new/paid-preview" element={<PaidPreview />} />
         <Route path="/new/code" element={<CodeLayout />}>
           <Route index element={<CodeHome />} />
           <Route path="projects" element={<CodeWork />} />

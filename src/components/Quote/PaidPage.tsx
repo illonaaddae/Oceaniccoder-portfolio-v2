@@ -4,6 +4,7 @@ import { LuArrowLeft, LuCheck } from "react-icons/lu";
 import QuoteShell from "./QuoteShell";
 import { checkStagePayment, fetchClientQuote } from "@/services/api/quotes";
 import { BillCard, useCountUp, usePrinted } from "@/redesign/pay/payParts";
+import { Burst } from "@/redesign/pay/PaidMoment";
 import { formatDate, formatMinor } from "@/utils/quoteMath";
 import type { ClientQuote, PaymentCheckState } from "@/types/quote";
 
@@ -176,14 +177,17 @@ function Notice({
  * stamped Paid, then "Paid so far" counts up to include this payment. The
  * same bill the client saw on the pay page.
  */
-function PaidBill({
+export function PaidBill({
   quote,
   stageId,
   actions,
+  celebrate = false,
 }: {
   quote: ClientQuote;
   stageId: string;
   actions: ReactNode;
+  /** Throws paper confetti as the stamp lands (design preview only for now). */
+  celebrate?: boolean;
 }) {
   const id = useId();
   const printed = usePrinted(true);
@@ -210,7 +214,12 @@ function PaidBill({
       </div>
 
       <div className="pay-grid">
-        <aside className="pay-bill" aria-labelledby={`${id}-bill`} data-state="paid">
+        <aside
+          className={celebrate ? "pay-bill pm-celebrate" : "pay-bill"}
+          aria-labelledby={`${id}-bill`}
+          data-state="paid"
+        >
+          {celebrate && <Burst />}
           {/* The receipt prints down out of a till printer, top line first,
               tears off, and the printer lifts away. Decoration only. */}
           <div className="pay-printer" aria-hidden="true">
