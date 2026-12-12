@@ -44,6 +44,16 @@ describe("an empty answer", () => {
     }
   });
 
+  it("a non-JSON reply that is only markdown markers gets the same fallback", () => {
+    for (const raw of ["**", "# ", "- \n* ", "__"]) {
+      expect(parseAnswer(raw, pages)).toEqual({ reply: FALLBACK, sources: [pages[2]] });
+    }
+  });
+
+  it("a truncated reply with no answer text yet gets the same fallback", () => {
+    expect(parseAnswer('{"answer":"', pages)).toEqual({ reply: FALLBACK, sources: [pages[2]] });
+  });
+
   it("fallbackAnswer is that reply, and has no source when there is no hello page", () => {
     expect(FALLBACK).toBe("I don't have that. You can ask Illona through Say hello.");
     expect(fallbackAnswer(pages)).toEqual({ reply: FALLBACK, sources: [pages[2]] });

@@ -47,16 +47,19 @@ function partialAnswer(raw) {
  * @param {{id: string, kind: string, label: string, path: string}[]} pages
  */
 function parseAnswer(raw, pages) {
+  // Text that isn't the expected JSON is shown as it is, unless cleaning
+  // leaves nothing (only markdown markers): then the fallback, as below.
+  const plain = (text) => {
+    const reply = cleanText(text);
+    return reply ? { reply, sources: [] } : fallbackAnswer(pages);
+  };
   let parsed;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    const partial = partialAnswer(raw);
-    return { reply: cleanText(partial ?? raw), sources: [] };
+    return plain(partialAnswer(raw) ?? raw);
   }
-  if (!parsed || typeof parsed.answer !== "string") {
-    return { reply: cleanText(raw), sources: [] };
-  }
+  if (!parsed || typeof parsed.answer !== "string") return plain(raw);
   const byId = new Map(pages.map((p) => [p.id, p]));
   const sources = [];
   const ids = Array.isArray(parsed.sources) ? parsed.sources : [];

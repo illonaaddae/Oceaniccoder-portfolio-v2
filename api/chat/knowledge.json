@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T21:21:43.416Z",
+  "generatedAt": "2026-12-12T21:44:05.539Z",
   "profile": {
     "name": "Illona Addae",
     "role": "Software engineer",
@@ -189,7 +189,7 @@
     },
     {
       "name": "Portfolio v1",
-      "line": "My first portfolio, in plain HTML, CSS and JavaScript.",
+      "line": "Her first portfolio, in plain HTML, CSS and JavaScript.",
       "stack": [
         "HTML",
         "CSS",

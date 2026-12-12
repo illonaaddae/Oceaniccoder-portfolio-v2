@@ -87,6 +87,11 @@ const lines = (text: string) =>
     .map((l) => l.trim())
     .filter(Boolean);
 
+/** The Projects page writes some lines as her ("My first portfolio"); the
+ *  assistant speaks about her, so its copy says "her". Site copy is unchanged. */
+const thirdPerson = (line: string) =>
+  line.replace(/\b(M|m)y\b/g, (_, m: string) => (m === "M" ? "Her" : "her"));
+
 const STATIC_PAGES: Array<[string, string, string]> = [
   ["projects", "Projects", "projects"],
   ["about", "About", "about"],
@@ -169,7 +174,7 @@ export function buildKnowledge(src: KnowledgeSource): Knowledge {
     // with drafts, planned and client rows left out (mergeEarlier).
     personalProjects: mergeEarlier(EARLIER_SNAPSHOT, src.liveRows ?? []).map((e) => ({
       name: e.name,
-      line: e.line,
+      line: thirdPerson(e.line),
       ...(e.year ? { year: e.year } : {}),
       stack: e.stack,
       page: "projects" as const,

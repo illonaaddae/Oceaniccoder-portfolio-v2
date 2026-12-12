@@ -37,6 +37,33 @@ export function pickSection(fresh, previous, snapshot) {
   return fresh ?? previous ?? snapshot;
 }
 
+/**
+ * For each section whose fetch failed: each key from the previous file when
+ * it has that key, else the snapshot build. One warning per such section,
+ * naming the source each key actually came from.
+ * @param {Record<string, unknown>} built the build (snapshot data where a fetch failed)
+ * @param {Record<string, unknown> | undefined} previous the last written file
+ * @param {[string, string[], unknown][]} sections name, keys, fetched rows (null: failed)
+ */
+export function fillMissing(built, previous, sections) {
+  const out = { ...built };
+  const warnings = [];
+  for (const [name, keys, fetched] of sections) {
+    if (fetched) continue;
+    const from = { "the previous file": [], "the repo snapshot": [] };
+    for (const k of keys) {
+      const prev = previous?.[k];
+      out[k] = pickSection(null, prev, built[k]);
+      from[prev !== undefined ? "the previous file" : "the repo snapshot"].push(k);
+    }
+    const parts = Object.entries(from)
+      .filter(([, ks]) => ks.length > 0)
+      .map(([source, ks]) => `${ks.join(", ")} from ${source}`);
+    warnings.push(`chat knowledge: ${name} not fetched; ${parts.join(", ")}`);
+  }
+  return { out, warnings };
+}
+
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
 
 async function readJson(file) {
@@ -87,8 +114,8 @@ async function main() {
     await server.close();
   }
 
-  // For each section: the fresh build when its fetch worked, else the previous
-  // file's section, else the snapshot build already in `built`.
+  // For each section: the fresh build when its fetch worked, else, key by key,
+  // the previous file's version, else the snapshot build already in `built`.
   const sections = [
     ["projects", ["projects", "personalProjects", "caseStudies", "pages"], rows],
     ["certifications", ["certifications"], certRows],
@@ -96,15 +123,8 @@ async function main() {
     ["journey", ["career"], journey],
     ["education", ["education"], education],
   ];
-  const out = { ...built };
-  for (const [name, keys, fetched] of sections) {
-    if (fetched) continue;
-    const prevHas = previous && keys.every((k) => previous[k] !== undefined);
-    console.warn(
-      `chat knowledge: ${name} not fetched, using ${prevHas ? "the previous file" : "the repo snapshot"}`,
-    );
-    for (const k of keys) out[k] = pickSection(null, previous?.[k], built[k]);
-  }
+  const { out, warnings } = fillMissing(built, previous, sections);
+  for (const w of warnings) console.warn(w);
 
   await mkdir(path.dirname(OUT), { recursive: true });
   await writeFile(OUT, JSON.stringify(out, null, 2) + "\n");

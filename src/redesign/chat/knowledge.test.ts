@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import aboutSnapshot from "../aboutSnapshot.json";
 import { CERTS } from "../data";
+import { EARLIER_SNAPSHOT } from "../earlierLive";
 import type { LiveRow } from "../projectsLive";
 import { buildKnowledge, type KnowledgeSource } from "./knowledge";
 
@@ -146,6 +147,32 @@ describe("buildKnowledge", () => {
   it("with no dashboard rows the personal projects are the page's own snapshot", () => {
     const names = buildKnowledge(source({ liveRows: null })).personalProjects.map((p) => p.name);
     expect(names).toEqual(expect.arrayContaining(["JobSeeker", "Gift Genie", "Kanban"]));
+  });
+
+  it("personal project lines are third person for the assistant; the site copy keeps its own", () => {
+    const k = buildKnowledge(source({ liveRows: null }));
+    const v1 = k.personalProjects.find((p) => p.name === "Portfolio v1");
+    expect(v1?.line).toBe("Her first portfolio, in plain HTML, CSS and JavaScript.");
+    for (const p of k.personalProjects) expect(p.line).not.toMatch(/\b(my|My|I|I'm|me)\b/);
+    expect(EARLIER_SNAPSHOT.find((p) => p.name === "Portfolio v1")?.line).toBe(
+      "My first portfolio, in plain HTML, CSS and JavaScript.",
+    );
+  });
+
+  it("a dashboard row written in the first person is told in the third", () => {
+    const rows: LiveRow[] = [
+      {
+        $id: "new1",
+        kind: "personal",
+        title: "Side Thing",
+        description: "My take on a habit tracker, built for my own mornings.",
+        status: "Completed",
+      },
+    ];
+    const k = buildKnowledge(source({ liveRows: rows }));
+    expect(k.personalProjects.find((p) => p.name === "Side Thing")?.line).toBe(
+      "Her take on a habit tracker, built for her own mornings.",
+    );
   });
 
   it("no path starts with /", () => {
