@@ -22,6 +22,7 @@ import CheckoutPreview from "./pay/CheckoutPreview";
 import QuotePreview from "./pay/QuotePreview";
 import ReceiptPreview from "./pay/ReceiptPreview";
 import InvoicePreview from "./pay/InvoicePreview";
+import PlanPreview from "./plan/PlanPreview";
 import PaidPreview from "./pay/PaidPreview";
 import CodeNotFound from "./code/CodeNotFound";
 import { CodeMaintenanceTerms, CodePrivacy } from "./code/legal/CodeLegal";
@@ -69,6 +70,7 @@ export default function RedesignApp() {
         <Route path="/new/paid-preview" element={<PaidPreview />} />
         <Route path="/new/receipt-preview" element={<ReceiptPreview />} />
         <Route path="/new/invoice-preview" element={<InvoicePreview />} />
+        <Route path="/new/plan-preview" element={<PlanPreview />} />
         <Route path="/new/code" element={<CodeLayout />}>
           <Route index element={<CodeHome />} />
           <Route path="projects" element={<CodeWork />} />
