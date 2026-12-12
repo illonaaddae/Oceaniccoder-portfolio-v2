@@ -1,13 +1,9 @@
-/* Inner pages: work index, project, book, hello. Shared by both niches. */
+/* Inner pages: work index, project, book, hello. */
 
 /* page top */
 .rd .p-top {
   padding-top: clamp(40px, 7vw, 96px);
   padding-bottom: clamp(32px, 5vw, 56px);
-}
-.rd.series .p-top,
-.rd.series .ep-hero {
-  padding-top: clamp(56px, 8vw, 112px);
 }
 /* Back to the list: a quiet link, not a file path. */
 .rd .p-back {
@@ -1274,11 +1270,6 @@
 .rd .ep-next-name {
   font: 600 clamp(28px, 3.4vw, 44px) / 1.05 var(--font-display);
   letter-spacing: -0.035em;
-}
-
-/* the facts column on a Series page reuses Code's spec sheet look */
-.rd.series .c-spec {
-  margin: 0;
 }
 
 /* ---------- Code home: project tabs with laptop and phone ---------- */

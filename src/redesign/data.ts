@@ -5,8 +5,6 @@
  */
 import { IMAGES } from "@/utils/imageUrls";
 
-export type Niche = "series" | "code";
-
 export const PERSON = {
   name: "Illona Addae",
   role: "Software engineer",

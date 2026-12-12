@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigationType } from "react-router-dom";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigationType } from "react-router-dom";
 import { mediaImageProps } from "@/utils/imageOptimizer";
-import { isTodo, type Niche, type Shot, type Todo } from "./data";
+import { isTodo, type Shot, type Todo } from "./data";
 
 /* ---------- theme ---------- */
 
@@ -14,78 +14,22 @@ export function useShotSrc(shot: Shot | undefined): string | undefined {
   return mode === "dark" && shot?.dark ? shot.dark : shot?.src;
 }
 
-export type ThemePref = "light" | "dark" | "system";
+export type ThemePref = "light" | "dark";
 const THEME_KEY = "oc-rd-theme";
-
-function systemTheme(): "light" | "dark" {
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
 
 export function useRdTheme() {
   // Light unless the visitor picked dark with the sun/moon button; the
-  // device's setting doesn't decide it (Illona, 2026-12-12). A "system"
-  // saved by the old three-way switch counts as no choice.
+  // device's setting doesn't decide it (Illona, 2026-12-12). Anything else
+  // saved (the old three-way switch's "system") counts as no choice.
   const [pref, setPref] = useState<ThemePref>(() =>
     localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light",
   );
-  const [system, setSystem] = useState<"light" | "dark">(systemTheme);
-
-  useEffect(() => {
-    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
-    if (!mq) return;
-    const onChange = () => setSystem(mq.matches ? "dark" : "light");
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-
   const choose = (next: ThemePref) => {
     setPref(next);
     localStorage.setItem(THEME_KEY, next);
   };
 
-  return { pref, resolved: pref === "system" ? system : pref, choose };
-}
-
-const SunIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-    <circle cx="12" cy="12" r="4" />
-    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-  </svg>
-);
-const MoonIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-    <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
-  </svg>
-);
-const SystemIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-    <rect x="3" y="4" width="18" height="12" rx="1.5" />
-    <path d="M8 20h8M12 16v4" />
-  </svg>
-);
-
-export function ThemeSwitch({ pref, choose }: { pref: ThemePref; choose: (p: ThemePref) => void }) {
-  const options: Array<[ThemePref, string, ReactNode]> = [
-    ["light", "Light theme", <SunIcon key="l" />],
-    ["dark", "Dark theme", <MoonIcon key="d" />],
-    ["system", "Match my device", <SystemIcon key="s" />],
-  ];
-  return (
-    <div className="theme-switch" role="group" aria-label="Theme">
-      {options.map(([value, label, icon]) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={pref === value}
-          aria-label={label}
-          title={label}
-          onClick={() => choose(value)}
-        >
-          {icon}
-        </button>
-      ))}
-    </div>
-  );
+  return { pref, resolved: pref, choose };
 }
 
 /* ---------- Accra clock ---------- */
@@ -202,26 +146,6 @@ export function useRouteFocus() {
   }, [pathname]);
 }
 
-/* ---------- preview dock ---------- */
-
-export function PreviewDock({ niche, extra }: { niche: Niche; extra?: ReactNode }) {
-  const { pathname } = useLocation();
-  const rest = pathname.replace(/^\/new\/(series|code)/, "");
-  const other = (n: Niche) => `/new/${n}${rest}`;
-  return (
-    <nav className="dock" aria-label="Preview: switch niche">
-      <span aria-hidden="true">preview</span>
-      <Link to={other("series")} aria-current={niche === "series" ? "true" : undefined}>
-        Series
-      </Link>
-      <Link to={other("code")} aria-current={niche === "code" ? "true" : undefined}>
-        Code
-      </Link>
-      {extra}
-    </nav>
-  );
-}
-
 /* ---------- small pieces ---------- */
 
 export function TodoNote({ value }: { value: Todo }) {
@@ -239,31 +163,6 @@ export function TextOrTodo({ value }: { value: string | Todo }) {
 
 /** `sizes` is how wide the screenshot shows; it picks the Blob copy to load. */
 type ShotProps = { shot: Shot; url?: string; eager?: boolean; sizes?: string };
-
-export function BrowserShot({ shot, url, eager, sizes = "100vw" }: ShotProps) {
-  const src = useShotSrc(shot);
-  return (
-    <figure className="browser" style={{ margin: 0 }}>
-      <div className="browser-bar" aria-hidden="true">
-        <span className="browser-dots">
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="browser-url">{url?.replace(/^https?:\/\//, "") ?? ""}</span>
-      </div>
-      <img
-        src={src}
-        {...mediaImageProps(src, sizes)}
-        alt={shot.alt}
-        width={shot.width}
-        height={shot.height}
-        loading={eager ? "eager" : "lazy"}
-        decoding="async"
-      />
-    </figure>
-  );
-}
 
 /**
  * The site open on a laptop: a dark screen bezel with the camera notch, a
