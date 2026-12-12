@@ -18,6 +18,7 @@ import ArticleSkeleton from "./code/blog/ArticleSkeleton";
 import BookPage from "./BookPage";
 import HelloPage from "./HelloPage";
 import { KindWordsPage, KindWordsPreview } from "./code/KindWords";
+import ShareCard from "./code/preview/ShareCard";
 import BriefPage from "./BriefPage";
 import CheckoutPreview from "./pay/CheckoutPreview";
 import QuotePreview from "./pay/QuotePreview";
@@ -74,6 +75,8 @@ export default function RedesignApp() {
         <Route path="/new/invoice-preview" element={<InvoicePreview />} />
         <Route path="/new/invoice-pay-preview" element={<InvoicePayPreview />} />
         <Route path="/new/plan-preview" element={<PlanPreview />} />
+        {/* The share image, drawn at 1200 × 630 to save as public/og-image.png. */}
+        <Route path="/new/share-card" element={<ShareCard />} />
         <Route path="/new/code" element={<CodeLayout />}>
           <Route index element={<CodeHome />} />
           <Route path="projects" element={<CodeWork />} />
