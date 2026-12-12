@@ -29,14 +29,34 @@ describe("parseAnswer", () => {
 
   it("cleans the answer text of a valid JSON reply", () => {
     const out = parseAnswer(JSON.stringify({ answer: "A — B", sources: [] }), pages);
-    expect(out.reply).toBe("A, B");
+    expect(out.reply).toBe("A - B");
+  });
+});
+
+describe("truncated model output", () => {
+  it("returns the answer prefix, cut to the last full sentence, with no sources", () => {
+    const raw =
+      '{"answer":"She built West Africa Wander. It is for a Ghanaian travel company, with';
+    expect(parseAnswer(raw, pages)).toEqual({
+      reply: "She built West Africa Wander.",
+      sources: [],
+    });
+  });
+
+  it("unescapes the prefix and keeps it whole when there is no full sentence", () => {
+    const raw = '{"answer":"She said \\"hi\\" and then';
+    expect(parseAnswer(raw, pages).reply).toBe('She said "hi" and then');
   });
 });
 
 describe("cleanText", () => {
+  it("writes dash ranges with a plain hyphen", () => {
+    expect(cleanText("Nov 2025 \u2013 Present")).toBe("Nov 2025 - Present");
+  });
+
   it("strips markdown and replaces dashes", () => {
-    expect(cleanText("**Hi** — there")).toBe("Hi, there");
-    expect(cleanText("2019–2021")).toBe("2019, 2021");
+    expect(cleanText("**Hi** — there")).toBe("Hi - there");
+    expect(cleanText("2019–2021")).toBe("2019 - 2021");
     expect(cleanText("__a__")).toBe("a");
     expect(cleanText("# Title\n- one\n* two")).toBe("Title\none\ntwo");
   });

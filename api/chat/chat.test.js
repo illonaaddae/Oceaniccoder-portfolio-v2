@@ -310,3 +310,69 @@ describe("chat grounding", () => {
     expect(res.body.code).toBe("daily");
   });
 });
+
+describe("chat truncated answer", () => {
+  it("never shows raw JSON when the model is cut off", async () => {
+    const { chat, callOpenAI } = setup();
+    callOpenAI.mockResolvedValueOnce({
+      status: 200,
+      body: JSON.stringify({
+        choices: [
+          {
+            finish_reason: "length",
+            message: {
+              content:
+                '{"answer":"She built West Africa Wander for a Ghanaian travel company, with',
+            },
+          },
+        ],
+      }),
+    });
+    const res = await chat();
+    expect(res.status).toBe(200);
+    expect(res.body.reply).toBe("She built West Africa Wander for a Ghanaian travel company, with");
+    expect(res.body.sources).toEqual([]);
+  });
+});
+
+describe("httpsPost timeout", () => {
+  it("rejects with ETIMEDOUT within the timeout when the server never answers", async () => {
+    const http = await import("node:http");
+    const { httpsPost } = await import("./index.js");
+    const server = http.createServer((req) => {
+      req.resume(); // read the request, never respond
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    const started = Date.now();
+    try {
+      await expect(
+        httpsPost(`127.0.0.1:${server.address().port}`, "/x", {}, { a: 1 }, 100, http),
+      ).rejects.toMatchObject({ code: "ETIMEDOUT" });
+      expect(Date.now() - started).toBeLessThan(1500);
+    } finally {
+      server.closeAllConnections();
+      await new Promise((r) => server.close(r));
+    }
+  });
+
+  it("caps a body that trickles in after the headers", async () => {
+    const http = await import("node:http");
+    const { httpsPost } = await import("./index.js");
+    const server = http.createServer((req, res) => {
+      req.resume();
+      res.writeHead(200);
+      res.write("{");
+      const t = setInterval(() => res.write(" "), 30);
+      res.on("close", () => clearInterval(t));
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      await expect(
+        httpsPost(`127.0.0.1:${server.address().port}`, "/x", {}, { a: 1 }, 150, http),
+      ).rejects.toMatchObject({ code: "ETIMEDOUT" });
+    } finally {
+      server.closeAllConnections();
+      await new Promise((r) => server.close(r));
+    }
+  });
+});

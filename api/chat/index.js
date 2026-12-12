@@ -141,12 +141,21 @@ function dailyLimit(env) {
   return Number.isInteger(n) && n >= 0 ? n : DEFAULT_DAILY_LIMIT;
 }
 
-function httpsPost(hostname, path, headers, body, timeoutMs) {
+function httpsPost(hostname, path, headers, body, timeoutMs, transport = https) {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(body);
-    const req = https.request(
+    let timer;
+    let settled = false;
+    const settle = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn(value);
+    };
+    const req = transport.request(
       {
-        hostname,
+        hostname: hostname.split(":")[0],
+        port: hostname.includes(":") ? Number(hostname.split(":")[1]) : undefined,
         path,
         method: "POST",
         headers: { ...headers, "Content-Length": Buffer.byteLength(data) },
@@ -156,14 +165,24 @@ function httpsPost(hostname, path, headers, body, timeoutMs) {
         res.on("data", (chunk) => {
           raw += chunk;
         });
-        res.on("end", () => resolve({ status: res.statusCode, body: raw }));
+        res.on("end", () => settle(resolve, { status: res.statusCode, body: raw }));
+        res.on("error", (err) => settle(reject, err));
+        res.on("aborted", () =>
+          settle(
+            reject,
+            Object.assign(new Error("OpenAI response aborted"), { code: "ECONNRESET" }),
+          ),
+        );
       },
     );
-    req.on("error", reject);
+    req.on("error", (err) => settle(reject, err));
     if (timeoutMs) {
-      req.setTimeout(timeoutMs, () => {
-        req.destroy(Object.assign(new Error("OpenAI request timed out"), { code: "ETIMEDOUT" }));
-      });
+      // Wall clock for the whole exchange, so a trickling body can't outlast it.
+      timer = setTimeout(() => {
+        const err = Object.assign(new Error("OpenAI request timed out"), { code: "ETIMEDOUT" });
+        settle(reject, err);
+        req.destroy(err);
+      }, timeoutMs);
     }
     req.write(data);
     req.end();
@@ -309,3 +328,4 @@ function createHandler(deps = {}) {
 module.exports = createHandler();
 module.exports.createHandler = createHandler;
 module.exports.trimConversation = trimConversation;
+module.exports.httpsPost = httpsPost;
