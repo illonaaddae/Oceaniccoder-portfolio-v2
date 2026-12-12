@@ -67,10 +67,12 @@ export default function ReceiptDoc({ receipt }: { receipt: ReceiptView }) {
             </div>
           </dl>
 
-          <footer className="rc-foot">
+          {/* A div, not <footer>: the live site tints every light-mode footer
+              grey with !important (styles/components.css). */}
+          <div className="rc-foot">
             <span>OceanicCoder · Web and app development</span>
             <span>hello@oceaniccoder.dev · oceaniccoder.dev</span>
-          </footer>
+          </div>
         </div>
       </article>
 

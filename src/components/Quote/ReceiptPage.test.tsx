@@ -175,3 +175,30 @@ describe("ReceiptPage behind the access code", () => {
     expect(await screen.findByText("Receipt not found.")).toBeInTheDocument();
   });
 });
+
+describe("ReceiptPage document", () => {
+  it("shows one heading, the amount, every fact and the balance", async () => {
+    mockApi([{ status: 200, body: { receipt } }]);
+    renderAt("/receipt/R-100?s=sig1");
+    expect(await screen.findByRole("heading", { level: 1, name: "Receipt" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const slip = screen.getByRole("article", { name: "Amount paid" });
+    for (const text of [
+      "Ama Owusu",
+      "Mobile Money",
+      "Q-2026-0001 · Online store",
+      "Deposit",
+      "INV-Q-1",
+      "R-100",
+    ])
+      expect(slip).toHaveTextContent(text);
+    expect(slip).toHaveTextContent(/Balance remaining\s*GHS\s*40\.00/);
+    expect(screen.getByRole("button", { name: /Print or save PDF/ })).toBeInTheDocument();
+  });
+
+  it("says Fully paid when nothing is left", async () => {
+    mockApi([{ status: 200, body: { receipt: { ...receipt, balanceMinor: 0 } } }]);
+    renderAt("/receipt/R-100?s=sig1");
+    expect(await screen.findByText("Fully paid")).toBeInTheDocument();
+  });
+});
