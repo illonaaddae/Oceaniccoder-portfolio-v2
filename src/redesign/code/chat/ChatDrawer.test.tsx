@@ -13,7 +13,6 @@ const h = vi.hoisted(() => ({
     ask: (() => Promise.resolve()) as (q: string) => Promise<void>,
     clear: (() => {}) as () => void,
   },
-  reset: { calls: [] as string[] },
 }));
 
 vi.mock("./useChat", () => ({ useChat: () => h.state }));
@@ -22,7 +21,7 @@ vi.mock("@/hooks/useTurnstile", () => ({
     ref: () => {},
     token: null,
     error: null,
-    reset: () => h.reset.calls.push("reset"),
+    reset: () => {},
   }),
 }));
 
@@ -64,11 +63,7 @@ const field = () => screen.getByRole("textbox", { name: "Your question" });
 const dialog = () => screen.getByRole("dialog", { name: "Ask about my work" });
 
 beforeEach(() => {
-  ask = vi.fn((q: string) => {
-    h.reset.calls.push(`ask:${q}`);
-    return Promise.resolve();
-  });
-  h.reset.calls = [];
+  ask = vi.fn((_q: string) => Promise.resolve());
   clear = vi.fn(() => {});
   setChat({ turns: [], thinking: false, pending: null, needsCheck: false, ask, clear });
   setMedia();
@@ -277,26 +272,6 @@ describe("ChatDrawer", () => {
     });
     rerender(ui());
     expect(screen.queryByRole("button", { name: /^Try again/ })).toBeNull();
-  });
-
-  it("retrying while the spam check is still needed resets Turnstile before asking", () => {
-    setChat({
-      needsCheck: true,
-      turns: [{ id: "t1", question: "Hi?", error: { kind: "down", message: "Down." } }],
-    });
-    openDrawer();
-    fireEvent.click(screen.getByRole("button", { name: /^Try again/ }));
-    expect(h.reset.calls).toEqual(["reset", "ask:Hi?"]);
-  });
-
-  it("does not reset Turnstile when the chat token is still good", () => {
-    setChat({
-      needsCheck: false,
-      turns: [{ id: "t1", question: "Hi?", error: { kind: "busy", message: "Busy." } }],
-    });
-    openDrawer();
-    fireEvent.click(screen.getByRole("button", { name: /^Try again/ }));
-    expect(h.reset.calls).toEqual(["ask:Hi?"]);
   });
 
   it("on a narrow screen, sending from a chip keeps focus in the sheet (on the field)", () => {

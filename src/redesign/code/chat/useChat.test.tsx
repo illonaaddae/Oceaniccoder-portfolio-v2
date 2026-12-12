@@ -200,6 +200,78 @@ describe("useChat", () => {
     expect(bodyOf(0).turnstileToken).toBe("late");
   });
 
+  it("a retry after a failure never resends the spent Turnstile token: it resets and sends the new one", async () => {
+    fetchMock.mockResolvedValueOnce(reply(503, {})).mockResolvedValueOnce(ok("Yes"));
+    let ts = makeTurnstile("ts-1");
+    const { result, rerender } = renderHook(() => useChat(ts));
+    await act(() => result.current.ask("are you free?"));
+    expect(bodyOf(0).turnstileToken).toBe("ts-1");
+    expect(result.current.turns[0].error?.kind).toBe("down");
+    expect(result.current.needsCheck).toBe(true);
+
+    // The widget still reports the old token until Cloudflare issues a new one.
+    const spent = ts;
+    let p!: Promise<void>;
+    act(() => {
+      p = result.current.ask("are you free?");
+    });
+    expect(spent.reset).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1); // still waiting, the spent token wasn't sent
+    ts = makeTurnstile("ts-2");
+    rerender();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+      await p;
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(bodyOf(1).turnstileToken).toBe("ts-2");
+    expect(result.current.turns[1].answer).toBe("Yes");
+  });
+
+  it("a retry with no fresh Turnstile token within 5 s fails with verify instead of resending the old one", async () => {
+    fetchMock.mockResolvedValueOnce(reply(503, {}));
+    const ts = makeTurnstile("ts-1");
+    const { result } = renderHook(() => useChat(ts));
+    await act(() => result.current.ask("hi"));
+    let p!: Promise<void>;
+    act(() => {
+      p = result.current.ask("hi");
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_100);
+      await p;
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.current.turns[1].error?.kind).toBe("verify");
+  });
+
+  it("accepts the same token value when the widget clears and issues it again (Cloudflare's test key)", async () => {
+    fetchMock.mockResolvedValueOnce(reply(503, {})).mockResolvedValueOnce(ok("Yes"));
+    let ts = makeTurnstile("DUMMY");
+    const { result, rerender } = renderHook(() => useChat(ts));
+    await act(() => result.current.ask("hi"));
+    let p!: Promise<void>;
+    act(() => {
+      p = result.current.ask("hi");
+    });
+    ts = makeTurnstile(null); // reset() cleared it
+    rerender();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    ts = makeTurnstile("DUMMY"); // the widget solved again; the test key repeats its token
+    rerender();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+      await p;
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(bodyOf(1).turnstileToken).toBe("DUMMY");
+  });
+
   it("persists turns and chatToken in sessionStorage and reloads on mount", async () => {
     fetchMock.mockResolvedValueOnce(ok("A", { chatToken: "ct-1" }));
     const first = renderHook(() => useChat(makeTurnstile()));

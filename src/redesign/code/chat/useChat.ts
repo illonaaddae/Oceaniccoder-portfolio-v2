@@ -97,6 +97,11 @@ export function useChat(turnstile: Turnstile) {
   const chatTokenRef = useRef(chatToken);
   const turnstileRef = useRef(turnstile);
   const busyRef = useRef(false);
+  // Turnstile tokens are single-use: the last one sent is never sent again,
+  // unless the widget has cleared and issued it anew (Cloudflare's test key
+  // repeats one dummy value).
+  const spentTokenRef = useRef<string | null>(null);
+  const clearedSinceSpentRef = useRef(false);
   // clear() bumps the generation and aborts the request, so a late reply is dropped.
   const generationRef = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
@@ -107,6 +112,10 @@ export function useChat(turnstile: Turnstile) {
   useEffect(() => {
     save({ turns, chatToken });
   }, [turns, chatToken]);
+
+  useEffect(() => {
+    if (!turnstile.token) clearedSinceSpentRef.current = true;
+  }, [turnstile.token]);
 
   const ask = useCallback(async (raw: string) => {
     const question = raw.trim().slice(0, MAX_QUESTION);
@@ -141,19 +150,32 @@ export function useChat(turnstile: Turnstile) {
       if (chatTokenRef.current) {
         body.chatToken = chatTokenRef.current;
       } else {
+        // A token already sent (say the request then failed) is spent: ask the
+        // widget for a new one. reset() only takes effect on a later render,
+        // so the wait below skips the spent token rather than trusting null.
+        const spent = spentTokenRef.current;
+        const fresh = () => {
+          const t = turnstileRef.current.token;
+          return t && (t !== spent || clearedSinceSpentRef.current) ? t : null;
+        };
+        if (spent && turnstileRef.current.token === spent && !clearedSinceSpentRef.current) {
+          turnstileRef.current.reset();
+        }
         let waited = 0;
-        while (!turnstileRef.current.token && waited < TOKEN_WAIT_MS) {
+        while (!fresh() && waited < TOKEN_WAIT_MS) {
           await sleep(TOKEN_POLL_MS);
           waited += TOKEN_POLL_MS;
           if (stale()) return;
         }
         if (stale()) return;
-        const token = turnstileRef.current.token;
+        const token = fresh();
         if (!token) {
           fail("verify");
           return;
         }
         body.turnstileToken = token;
+        spentTokenRef.current = token;
+        clearedSinceSpentRef.current = false;
       }
 
       const controller = new AbortController();

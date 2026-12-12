@@ -282,8 +282,8 @@ export default function ChatDrawer() {
     // The chips and the Ask button leave or go disabled while it waits; the
     // field keeps focus (and on phones, focus stays inside the sheet).
     inputRef.current?.focus();
-    // After a failure the spam-check token may already be spent: get a fresh one.
-    if (needsCheck && turns[turns.length - 1]?.error) turnstile.reset();
+    // A spent spam-check token is never resent: useChat resets the widget
+    // and waits for a new one itself.
     void ask(q);
   };
 
