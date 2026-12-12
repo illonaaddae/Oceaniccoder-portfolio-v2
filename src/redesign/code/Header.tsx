@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
+import { LuMenu } from "react-icons/lu";
 import type { ThemePref } from "../shared";
 
 /*
@@ -99,9 +100,10 @@ export default function Header({ base, nav, resolved, choose, onMenu, menuOpen }
             className="c-head-menu"
             aria-haspopup="dialog"
             aria-expanded={menuOpen}
+            aria-label="Menu"
             onClick={onMenu}
           >
-            Menu
+            <LuMenu aria-hidden="true" />
           </button>
         </div>
       </div>

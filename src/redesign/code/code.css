@@ -69,13 +69,19 @@
 .rd.code .c-head-menu {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
   min-height: var(--tap);
-  padding: 0 4px;
+  margin-right: -10px;
+  padding: 0;
   background: none;
   border: 0;
   color: var(--text);
-  font: 500 15px/1 var(--font-body);
   cursor: pointer;
+}
+.rd.code .c-head-menu svg {
+  width: 24px;
+  height: 24px;
 }
 @media (min-width: 900px) {
   .rd.code .c-head-row {
