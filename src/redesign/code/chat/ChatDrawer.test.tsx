@@ -13,11 +13,17 @@ const h = vi.hoisted(() => ({
     ask: (() => Promise.resolve()) as (q: string) => Promise<void>,
     clear: (() => {}) as () => void,
   },
+  reset: { calls: [] as string[] },
 }));
 
 vi.mock("./useChat", () => ({ useChat: () => h.state }));
 vi.mock("@/hooks/useTurnstile", () => ({
-  useTurnstile: () => ({ ref: () => {}, token: null, error: null, reset: () => {} }),
+  useTurnstile: () => ({
+    ref: () => {},
+    token: null,
+    error: null,
+    reset: () => h.reset.calls.push("reset"),
+  }),
 }));
 
 let ask: Mock<(q: string) => Promise<void>>;
@@ -58,7 +64,11 @@ const field = () => screen.getByRole("textbox", { name: "Your question" });
 const dialog = () => screen.getByRole("dialog", { name: "Ask about my work" });
 
 beforeEach(() => {
-  ask = vi.fn((_q: string) => Promise.resolve());
+  ask = vi.fn((q: string) => {
+    h.reset.calls.push(`ask:${q}`);
+    return Promise.resolve();
+  });
+  h.reset.calls = [];
   clear = vi.fn(() => {});
   setChat({ turns: [], thinking: false, pending: null, needsCheck: false, ask, clear });
   setMedia();
@@ -104,7 +114,7 @@ describe("ChatDrawer", () => {
     setMedia({ narrow: true });
     openDrawer();
     expect(dialog()).toHaveAttribute("aria-modal", "true");
-    const first = screen.getByRole("button", { name: "Clear the conversation" });
+    const first = screen.getByRole("button", { name: "Close" });
     const last = screen.getByRole("button", { name: "Ask" });
     last.focus();
     fireEvent.keyDown(last, { key: "Tab" });
@@ -237,13 +247,96 @@ describe("ChatDrawer", () => {
     }
   });
 
-  it("a failed question goes back in the field so it can be resent", () => {
+  it("the field stays clear after a failure; Try again re-asks that question", () => {
     const { rerender } = openDrawer();
+    fireEvent.change(field(), { target: { value: "Are you free?" } });
+    fireEvent.submit(field().closest("form") as HTMLFormElement);
     setChat({
       turns: [{ id: "t1", question: "Are you free?", error: { kind: "down", message: "Down." } }],
     });
     rerender(ui());
-    expect(field()).toHaveValue("Are you free?");
+    expect(field()).toHaveValue("");
+    const retry = screen.getByRole("button", { name: /^Try again/ });
+    expect(retry).toHaveTextContent("Try again");
+    fireEvent.click(retry);
+    expect(ask).toHaveBeenLastCalledWith("Are you free?");
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(field()).toHaveFocus();
+  });
+
+  it("no Try again for the daily limit, or while a question is waiting", () => {
+    setChat({
+      turns: [{ id: "t1", question: "q", error: { kind: "daily", message: "Out today." } }],
+    });
+    const { rerender } = openDrawer();
+    expect(screen.queryByRole("button", { name: /^Try again/ })).toBeNull();
+    setChat({
+      turns: [{ id: "t1", question: "q", error: { kind: "busy", message: "Too many." } }],
+      thinking: true,
+      pending: "next",
+    });
+    rerender(ui());
+    expect(screen.queryByRole("button", { name: /^Try again/ })).toBeNull();
+  });
+
+  it("retrying while the spam check is still needed resets Turnstile before asking", () => {
+    setChat({
+      needsCheck: true,
+      turns: [{ id: "t1", question: "Hi?", error: { kind: "down", message: "Down." } }],
+    });
+    openDrawer();
+    fireEvent.click(screen.getByRole("button", { name: /^Try again/ }));
+    expect(h.reset.calls).toEqual(["reset", "ask:Hi?"]);
+  });
+
+  it("does not reset Turnstile when the chat token is still good", () => {
+    setChat({
+      needsCheck: false,
+      turns: [{ id: "t1", question: "Hi?", error: { kind: "busy", message: "Busy." } }],
+    });
+    openDrawer();
+    fireEvent.click(screen.getByRole("button", { name: /^Try again/ }));
+    expect(h.reset.calls).toEqual(["ask:Hi?"]);
+  });
+
+  it("on a narrow screen, sending from a chip keeps focus in the sheet (on the field)", () => {
+    setMedia({ narrow: true });
+    const { rerender } = openDrawer();
+    const chip = screen.getByRole("button", { name: "What's your stack?" });
+    chip.focus();
+    fireEvent.click(chip);
+    setChat({ thinking: true, pending: "What's your stack?" });
+    rerender(ui());
+    expect(screen.queryByRole("button", { name: "What's your stack?" })).toBeNull();
+    expect(field()).toHaveFocus();
+  });
+
+  it("sending with the Ask button moves focus to the field before it is disabled", () => {
+    const { rerender } = openDrawer();
+    fireEvent.change(field(), { target: { value: "Hello" } });
+    const send = screen.getByRole("button", { name: "Ask" });
+    send.focus();
+    fireEvent.click(send);
+    setChat({ thinking: true, pending: "Hello" });
+    rerender(ui());
+    expect(field()).toHaveFocus();
+  });
+
+  it("the live region sits inside the dialog from the moment it opens", () => {
+    openDrawer();
+    const live = within(dialog()).getByRole("status");
+    expect(live).toBeEmptyDOMElement();
+  });
+
+  it("icon buttons show a visible tooltip with their name; Clear chat only once there are turns", () => {
+    const { rerender } = openDrawer();
+    expect(screen.queryByRole("button", { name: "Clear chat" })).toBeNull();
+    const closeBtn = screen.getByRole("button", { name: "Close" });
+    expect(closeBtn.querySelector(".c-chat-tip")).toHaveTextContent("Close");
+    setChat({ turns: [{ id: "t1", question: "q", answer: "a" }] });
+    rerender(ui());
+    const clearBtn = screen.getByRole("button", { name: "Clear chat" });
+    expect(clearBtn.querySelector(".c-chat-tip")).toHaveTextContent("Clear chat");
   });
 
   it("shows the spam check only while needsCheck", () => {
@@ -256,8 +349,9 @@ describe("ChatDrawer", () => {
   });
 
   it("clear button calls clear", () => {
+    setChat({ turns: [{ id: "t1", question: "q", answer: "a" }] });
     openDrawer();
-    fireEvent.click(screen.getByRole("button", { name: "Clear the conversation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear chat" }));
     expect(clear).toHaveBeenCalledTimes(1);
   });
 

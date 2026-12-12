@@ -8,12 +8,13 @@ import {
   useSyncExternalStore,
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { Link } from "react-router-dom";
-import { LuArrowUp, LuArrowUpRight, LuInfo, LuRotateCcw, LuX } from "react-icons/lu";
+import { LuArrowUp, LuArrowUpRight, LuInfo, LuTrash2, LuX } from "react-icons/lu";
 import TurnstileSlot from "@/components/TurnstileSlot";
 import { useTurnstile } from "@/hooks/useTurnstile";
-import Portrait from "./Portrait";
+import Portrait, { PORTRAIT_SRC } from "./Portrait";
 import { useChat, type ChatSource, type ChatTurn } from "./useChat";
 import { useTypedText } from "./useTypedText";
 import "./chat.css";
@@ -106,26 +107,81 @@ function Answer({
   );
 }
 
-function ErrorLine({ turn, onNavigate }: { turn: ChatTurn; onNavigate: () => void }) {
+function ErrorLine({
+  turn,
+  onNavigate,
+  onRetry,
+}: {
+  turn: ChatTurn;
+  onNavigate: () => void;
+  /** Absent while a question is waiting, and for the daily limit (retrying can't help). */
+  onRetry?: () => void;
+}) {
   const error = turn.error;
   if (!error) return null;
   const hello = error.kind === "daily" || error.kind === "down";
   return (
     <li className="c-chat-line c-chat-line-info mono">
       <LuInfo aria-hidden="true" />
-      <span>
-        {error.message}
-        {hello && (
-          <>
-            {" "}
-            <Link to={`${BASE}/hello`} className="c-chat-hello" onClick={onNavigate}>
-              Say hello
-            </Link>
-          </>
+      <div className="c-chat-error">
+        <span>
+          {error.message}
+          {hello && (
+            <>
+              {" "}
+              <Link to={`${BASE}/hello`} className="c-chat-hello" onClick={onNavigate}>
+                Say hello
+              </Link>
+            </>
+          )}
+        </span>
+        {onRetry && (
+          <button
+            type="button"
+            className="rd-btn rd-btn-secondary c-chat-retry"
+            aria-label={`Try again: ${turn.question}`}
+            onClick={onRetry}
+          >
+            Try again
+          </button>
         )}
-      </span>
+      </div>
     </li>
   );
+}
+
+/** An icon button with a visible tooltip on hover and keyboard focus. */
+function IconButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button type="button" className="c-chat-icon" aria-label={label} onClick={onClick}>
+      {children}
+      <span className="c-chat-tip" aria-hidden="true">
+        {label}
+      </span>
+    </button>
+  );
+}
+
+/** closed: launcher only. open: the drawer. closing: the drawer slides out
+ *  while the launcher fades back in, then it unmounts. */
+type Phase = "closed" | "open" | "closing";
+
+let portraitWarm = false;
+/** Fetch the portrait before the first open, so the header doesn't pop in. */
+function warmPortrait() {
+  if (portraitWarm || typeof Image === "undefined") return;
+  portraitWarm = true;
+  const img = new Image();
+  img.decoding = "async";
+  img.src = PORTRAIT_SRC;
 }
 
 export default function ChatDrawer() {
@@ -134,7 +190,9 @@ export default function ChatDrawer() {
   const narrow = useMedia(NARROW);
   const reduced = useMedia(REDUCED);
 
-  const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState<Phase>("closed");
+  const open = phase === "open";
+  const [everOpened, setEverOpened] = useState(false);
   const [draft, setDraft] = useState("");
   const launcherRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -151,34 +209,46 @@ export default function ChatDrawer() {
   if (turns.length !== seen) {
     setSeen(turns.length);
     const last = turns[turns.length - 1];
-    if (turns.length > seen && last) {
-      setFreshId(last.id);
-      // A failed question goes back in the field, ready to resend.
-      if (last.error) setDraft((d) => (d.trim() ? d : last.question));
-    } else {
-      setFreshId(null);
-    }
+    setFreshId(turns.length > seen && last ? last.id : null);
   }
   const fresh = turns.find((t) => t.id === freshId);
   const announce = open && fresh ? (fresh.answer ?? fresh.error?.message ?? "") : "";
 
   useEffect(() => {
-    if (open) {
+    if (phase === "open") {
       inputRef.current?.focus();
     } else if (returnFocus.current) {
+      // The launcher is back as soon as the drawer starts to leave.
       returnFocus.current = false;
       launcherRef.current?.focus();
     }
-  }, [open]);
+  }, [phase]);
 
-  // Full screen on phones: the page behind doesn't scroll.
+  // Unmount once the slide-out ends. No animation running (reduced motion
+  // off-screen, or no CSS at all): at once. A timer covers a lost animationend.
+  useEffect(() => {
+    if (phase !== "closing") return undefined;
+    const el = dialogRef.current;
+    const name = el ? window.getComputedStyle(el).animationName : "";
+    if (!name || name === "none") {
+      setPhase("closed");
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setPhase("closed"), 600);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  // Full screen on phones: the page behind doesn't scroll, and keeps its
+  // scrollbar's room so nothing shifts sideways.
   useEffect(() => {
     if (!open || !narrow) return undefined;
     const root = document.documentElement;
-    const before = root.style.overflow;
+    const before = { overflow: root.style.overflow, gutter: root.style.scrollbarGutter };
+    root.style.scrollbarGutter = "stable";
     root.style.overflow = "hidden";
     return () => {
-      root.style.overflow = before;
+      root.style.overflow = before.overflow;
+      root.style.scrollbarGutter = before.gutter;
     };
   }, [open, narrow]);
 
@@ -188,10 +258,17 @@ export default function ChatDrawer() {
     if (log) log.scrollTop = log.scrollHeight;
   }, [open, turns.length, pending]);
 
+  const openDrawer = () => {
+    warmPortrait();
+    setEverOpened(true);
+    setPhase("open");
+  };
+
   const close = (restoreFocus = true) => {
+    if (phase !== "open") return;
     returnFocus.current = restoreFocus;
     setFreshId(null);
-    setOpen(false);
+    setPhase("closing");
   };
 
   // A link inside the drawer: on phones the sheet covers the page it opens.
@@ -202,6 +279,11 @@ export default function ChatDrawer() {
   const send = (question: string) => {
     const q = question.trim();
     if (!q || thinking) return;
+    // The chips and the Ask button leave or go disabled while it waits; the
+    // field keeps focus (and on phones, focus stays inside the sheet).
+    inputRef.current?.focus();
+    // After a failure the spam-check token may already be spent: get a fresh one.
+    if (needsCheck && turns[turns.length - 1]?.error) turnstile.reset();
     void ask(q);
   };
 
@@ -238,13 +320,15 @@ export default function ChatDrawer() {
 
   return (
     <div className="c-chat">
-      {!open && (
+      {phase !== "open" && (
         <button
           ref={launcherRef}
           type="button"
-          className="rd-btn rd-btn-primary c-chat-launch"
+          className={`rd-btn rd-btn-primary c-chat-launch${everOpened ? " c-chat-launch-back" : ""}`}
           aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
+          onPointerEnter={warmPortrait}
+          onFocus={warmPortrait}
+          onClick={openDrawer}
         >
           <span className="mono" aria-hidden="true">
             &gt;_
@@ -253,15 +337,20 @@ export default function ChatDrawer() {
         </button>
       )}
 
-      {open && (
+      {phase !== "closed" && (
         // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape and the Tab wrap belong to the dialog as a whole
         <div
           ref={dialogRef}
           className="c-chat-drawer"
           role="dialog"
           aria-labelledby={titleId}
-          aria-modal={narrow ? true : undefined}
+          aria-modal={narrow && open ? true : undefined}
+          data-closing={phase === "closing" || undefined}
+          inert={phase === "closing"}
           onKeyDown={onKeyDown}
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget && phase === "closing") setPhase("closed");
+          }}
         >
           <div className="c-chat-head">
             <Portrait />
@@ -271,25 +360,20 @@ export default function ChatDrawer() {
               </h2>
               <p className="c-chat-sub">AI answers from this site</p>
             </div>
-            <button
-              type="button"
-              className="c-chat-icon"
-              aria-label="Clear the conversation"
-              onClick={() => {
-                clear();
-                inputRef.current?.focus();
-              }}
-            >
-              <LuRotateCcw aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="c-chat-icon"
-              aria-label="Close"
-              onClick={() => close()}
-            >
+            {(turns.length > 0 || thinking) && (
+              <IconButton
+                label="Clear chat"
+                onClick={() => {
+                  clear();
+                  inputRef.current?.focus();
+                }}
+              >
+                <LuTrash2 aria-hidden="true" />
+              </IconButton>
+            )}
+            <IconButton label="Close" onClick={() => close()}>
               <LuX aria-hidden="true" />
-            </button>
+            </IconButton>
           </div>
 
           {/* Focusable so the conversation can be scrolled from the keyboard. */}
@@ -304,6 +388,7 @@ export default function ChatDrawer() {
                 turn={t}
                 typing={t.id === freshId && !reduced}
                 onNavigate={onNavigate}
+                onRetry={thinking || t.error?.kind === "daily" ? undefined : () => send(t.question)}
               />
             ))}
             {thinking && pending && (
@@ -373,12 +458,14 @@ export default function ChatDrawer() {
               <LuArrowUp aria-hidden="true" />
             </button>
           </form>
+
+          {/* Inside the dialog (modal on phones, where outside content is
+              hidden from screen readers), mounted with it before any text. */}
+          <p className="sr-only" role="status" aria-live="polite">
+            {announce}
+          </p>
         </div>
       )}
-
-      <p className="sr-only" role="status" aria-live="polite">
-        {announce}
-      </p>
     </div>
   );
 }
@@ -398,16 +485,18 @@ function TurnLines({
   turn,
   typing,
   onNavigate,
+  onRetry,
 }: {
   turn: ChatTurn;
   typing: boolean;
   onNavigate: () => void;
+  onRetry?: () => void;
 }) {
   return (
     <>
       <QuestionLine question={turn.question} />
       {turn.error ? (
-        <ErrorLine turn={turn} onNavigate={onNavigate} />
+        <ErrorLine turn={turn} onNavigate={onNavigate} onRetry={onRetry} />
       ) : (
         <Answer turn={turn} typing={typing} onNavigate={onNavigate} />
       )}
