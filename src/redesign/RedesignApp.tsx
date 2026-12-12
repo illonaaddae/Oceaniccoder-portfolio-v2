@@ -17,6 +17,7 @@ import CodeBlog from "./code/CodeBlog";
 import ArticleSkeleton from "./code/blog/ArticleSkeleton";
 import BookPage from "./BookPage";
 import HelloPage from "./HelloPage";
+import { KindWordsPage, KindWordsPreview } from "./code/KindWords";
 import BriefPage from "./BriefPage";
 import CheckoutPreview from "./pay/CheckoutPreview";
 import QuotePreview from "./pay/QuotePreview";
@@ -90,6 +91,9 @@ export default function RedesignApp() {
           />
           <Route path="book" element={<BookPage niche="code" />} />
           <Route path="hello" element={<HelloPage niche="code" />} />
+          <Route path="kind-words" element={<KindWordsPage />} />
+          {/* Design preview of the About section with sample notes. */}
+          <Route path="kind-words-preview" element={<KindWordsPreview />} />
           <Route path="brief" element={<BriefPage niche="code" />} />
           {/* Services was dropped from the new site (2026-12-11); old links land on the brief. */}
           <Route path="services" element={<Navigate to="/new/code/brief" replace />} />

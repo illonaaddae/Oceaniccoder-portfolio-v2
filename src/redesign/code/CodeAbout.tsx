@@ -5,6 +5,7 @@ import type { Education, Journey } from "@/types";
 import { mediaImageProps } from "@/utils/imageOptimizer";
 import { PERSON } from "../data";
 import { useAboutLive } from "../aboutLive";
+import { KindWordsSection, useKindWords } from "./KindWords";
 import { useInView } from "../shared";
 import Certificates from "./Certificates";
 import AboutOpening from "./AboutOpening";
@@ -343,6 +344,7 @@ function SchoolBlock({ school }: { school: School }) {
 
 export default function CodeAbout() {
   const live = useAboutLive();
+  const kindWords = useKindWords();
   const bio = bioText(live.studentsMentored);
 
   return (
@@ -487,6 +489,9 @@ export default function CodeAbout() {
       </section>
 
       <Certificates />
+
+      {/* Kind words: only the ones she has approved; nothing until there is one. */}
+      <KindWordsSection items={kindWords} />
     </>
   );
 }
