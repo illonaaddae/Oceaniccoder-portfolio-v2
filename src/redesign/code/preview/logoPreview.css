@@ -1,0 +1,68 @@
+.lp {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 40px 24px 80px;
+  font-family: system-ui, sans-serif;
+}
+.lp-h1 {
+  margin: 0 0 32px;
+  font-size: 28px;
+}
+.lp-option {
+  margin-bottom: 48px;
+}
+.lp-title {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.lp-note {
+  margin: 0 0 12px;
+  font-size: 15px;
+  opacity: 0.75;
+}
+.rd.code.lp-frame {
+  min-height: 0;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.lp-frame .lp-head {
+  position: static;
+}
+.lp-frame .lp-nav {
+  display: flex;
+  color: var(--text-2);
+  font-size: 15px;
+}
+.lp-brand {
+  gap: 10px;
+}
+/* A: the wave from the logo, in a circle of the site's accent */
+.lp-mark {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.lp-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  mask: url("/images/pay/oc-mark.png") center / 142% no-repeat;
+}
+/* B: the logo file cropped to its round icon */
+.lp-icon {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  object-position: left center;
+}
+.lp-full {
+  display: block;
+  height: 32px;
+  width: auto;
+}
