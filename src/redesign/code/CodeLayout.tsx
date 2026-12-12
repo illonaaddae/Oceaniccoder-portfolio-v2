@@ -9,13 +9,13 @@ import { RdModeContext, useRdTheme, useRouteFocus } from "../shared";
 import ChatDrawer from "./chat/ChatDrawer";
 import { CodeMenu } from "./CodeMenu";
 import Header, { ThemeButton } from "./Header";
+import { sitePath } from "../base";
 
-const BASE = "/new/code";
 const NAV = [
-  { to: `${BASE}/projects`, label: "Projects" },
-  { to: `${BASE}/about`, label: "About" },
-  { to: `${BASE}/blog`, label: "Blog" },
-  { to: `${BASE}/hello`, label: "Say hello" },
+  { to: sitePath("projects"), label: "Projects" },
+  { to: sitePath("about"), label: "About" },
+  { to: sitePath("blog"), label: "Blog" },
+  { to: sitePath("hello"), label: "Say hello" },
 ];
 
 const SOCIAL = [
@@ -53,7 +53,6 @@ export default function CodeLayout() {
         </a>
 
         <Header
-          base={BASE}
           nav={NAV}
           resolved={resolved}
           choose={choose}
@@ -64,11 +63,11 @@ export default function CodeLayout() {
         <CodeMenu
           open={menuOpen}
           onClose={() => setMenuOpen(false)}
-          items={[{ to: BASE, label: "Home" }, ...NAV].map((n) => ({
+          items={[{ to: sitePath(), label: "Home" }, ...NAV].map((n) => ({
             ...n,
             hint: HINTS[n.label] ?? "",
           }))}
-          book={{ to: `${BASE}/book`, label: "Book a call", hint: BOOK_HINT }}
+          book={{ to: sitePath("book"), label: "Book a call", hint: BOOK_HINT }}
           email={PERSON.email}
           socials={SOCIAL}
           themeControl={<ThemeButton resolved={resolved} choose={choose} withLabel />}
@@ -94,7 +93,7 @@ export default function CodeLayout() {
             <div className="f-top">
               <p className="f-line">Something you want built?</p>
               <div className="f-actions">
-                <Link to={`${BASE}/book`} className="f-cta">
+                <Link to={sitePath("book")} className="f-cta">
                   Book a call <LuArrowRight aria-hidden="true" />
                 </Link>
                 <a className="f-email" href={`mailto:${PERSON.email}`}>
@@ -110,19 +109,19 @@ export default function CodeLayout() {
                 </h2>
                 <ul className="f-links">
                   <li>
-                    <Link to={BASE}>Home</Link>
+                    <Link to={sitePath()}>Home</Link>
                   </li>
                   <li>
-                    <Link to={`${BASE}/projects`}>Projects</Link>
+                    <Link to={sitePath("projects")}>Projects</Link>
                   </li>
                   <li>
-                    <Link to={`${BASE}/about`}>About</Link>
+                    <Link to={sitePath("about")}>About</Link>
                   </li>
                   <li>
-                    <Link to={`${BASE}/blog`}>Blog</Link>
+                    <Link to={sitePath("blog")}>Blog</Link>
                   </li>
                   <li>
-                    <Link to={`${BASE}/hello`}>Say hello</Link>
+                    <Link to={sitePath("hello")}>Say hello</Link>
                   </li>
                 </ul>
               </nav>
@@ -178,10 +177,10 @@ export default function CodeLayout() {
               </p>
               <ul className="f-legal">
                 <li>
-                  <Link to={`${BASE}/privacy`}>Privacy</Link>
+                  <Link to={sitePath("privacy")}>Privacy</Link>
                 </li>
                 <li>
-                  <Link to={`${BASE}/maintenance-terms`}>Maintenance terms</Link>
+                  <Link to={sitePath("maintenance-terms")}>Maintenance terms</Link>
                 </li>
               </ul>
             </div>

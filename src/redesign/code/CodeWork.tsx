@@ -9,8 +9,8 @@ import { useEarlierProjects, type EarlierProject } from "../earlierLive";
 import { useClientProjects } from "../projectsLive";
 import { useInView, useShotSrc } from "../shared";
 import { ShowMoreButton, useFocusNew, useShowMore } from "./ShowMore";
+import { sitePath } from "../base";
 
-const BASE = "/new/code";
 const VIEW_KEY = "oc-rd-projects-view";
 /** Projects shown at first, and added by each "Show more". */
 const STEP = 6;
@@ -102,7 +102,7 @@ function Tile({ p, i }: { p: Project; i: number }) {
       data-tall={tall || undefined}
       data-in={inView || undefined}
     >
-      <Link to={`${BASE}/projects/${p.slug}`} className="pj-card" viewTransition>
+      <Link to={sitePath(`projects/${p.slug}`)} className="pj-card" viewTransition>
         <span className="pj-frame">
           <Media p={p} tall={tall} eager={i < 2} />
           {/* Always on screen, so it's clear the tile opens; the words
@@ -138,7 +138,7 @@ function IndexRow({ p, i }: { p: Project; i: number }) {
   const src = useShotSrc(still);
   return (
     <li className="pj-irow">
-      <Link to={`${BASE}/projects/${p.slug}`} className="pj-ilink" viewTransition>
+      <Link to={sitePath(`projects/${p.slug}`)} className="pj-ilink" viewTransition>
         <span className="pj-inum" aria-hidden="true">
           {String(i + 1).padStart(2, "0")}
         </span>
@@ -259,7 +259,7 @@ export default function CodeWork() {
   useFocusNew(client.focusTick, client.visible.length, () => {
     const p = client.focusIndex === null ? undefined : projects[client.focusIndex];
     const link = p
-      ? clientBox.current?.querySelector<HTMLElement>(`a[href="${BASE}/projects/${p.slug}"]`)
+      ? clientBox.current?.querySelector<HTMLElement>(`a[href="${sitePath(`projects/${p.slug}`)}"]`)
       : null;
     link?.focus();
     return !!link;

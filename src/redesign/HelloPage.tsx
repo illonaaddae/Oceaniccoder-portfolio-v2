@@ -36,6 +36,7 @@ import {
   type HelloFieldName,
   type HelloFormValues,
 } from "./hello/validateHello";
+import { sitePath } from "./base";
 
 type SubmitStatus = "idle" | "sending" | "success" | "error";
 
@@ -126,8 +127,7 @@ function CopyEmailButton({ email }: { email: string }) {
  * replacements 13), Wabi-style raised panel holding the live contact form
  * (her-picks 02), and hairline-ruled direct details with a call booking link.
  */
-export default function HelloPage({ niche = "code" }: { niche?: string }) {
-  const base = `/new/${niche}`;
+export default function HelloPage() {
   const [searchParams] = useSearchParams();
   const aboutParam = searchParams.get("about");
 
@@ -557,7 +557,7 @@ export default function HelloPage({ niche = "code" }: { niche?: string }) {
                 Pick a time straight on my calendar for hiring chats, technical collaboration, or
                 mentorship.
               </p>
-              <Link to={`${base}/book`} className="rd-btn rd-btn-secondary hl-call-btn">
+              <Link to={sitePath("book")} className="rd-btn rd-btn-secondary hl-call-btn">
                 Book a call <LuArrowUpRight aria-hidden="true" />
               </Link>
             </div>

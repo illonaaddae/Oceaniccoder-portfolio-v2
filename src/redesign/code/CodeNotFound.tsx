@@ -6,27 +6,26 @@ import { getBlogPosts } from "@/services/api";
 import { useClientProjects } from "../projectsLive";
 import { rankPlaces, requestedPath, type Place, type Ranked } from "./notfound/nearest";
 import "./notfound.css";
-
-const BASE = "/new/code";
+import { sitePath } from "../base";
 
 const PAGES: Place[] = [
-  { to: BASE, label: "Home", kind: "Page", keys: ["home", "index", "start"] },
+  { to: sitePath(), label: "Home", kind: "Page", keys: ["home", "index", "start"] },
   {
-    to: `${BASE}/projects`,
+    to: sitePath("projects"),
     label: "Projects",
     kind: "Page",
     keys: ["projects", "work", "portfolio", "case studies"],
   },
-  { to: `${BASE}/about`, label: "About", kind: "Page", keys: ["about", "cv", "resume", "me"] },
+  { to: sitePath("about"), label: "About", kind: "Page", keys: ["about", "cv", "resume", "me"] },
   {
-    to: `${BASE}/blog`,
+    to: sitePath("blog"),
     label: "Blog",
     kind: "Page",
     keys: ["blog", "writing", "posts", "articles"],
   },
-  { to: `${BASE}/hello`, label: "Say hello", kind: "Page", keys: ["hello", "contact", "email"] },
-  { to: `${BASE}/book`, label: "Book a call", kind: "Page", keys: ["book", "call", "meeting"] },
-  { to: `${BASE}/brief`, label: "Project brief", kind: "Page", keys: ["brief", "hire", "quote"] },
+  { to: sitePath("hello"), label: "Say hello", kind: "Page", keys: ["hello", "contact", "email"] },
+  { to: sitePath("book"), label: "Book a call", kind: "Page", keys: ["book", "call", "meeting"] },
+  { to: sitePath("brief"), label: "Project brief", kind: "Page", keys: ["brief", "hire", "quote"] },
 ];
 
 /** Posts are fetched only when someone lands here; projects come from the shared hook. */
@@ -43,7 +42,7 @@ function usePlaces(): { places: Place[]; ready: boolean } {
           rows
             .filter((p) => p.slug && p.title)
             .map((p) => ({
-              to: `${BASE}/blog/${p.slug}`,
+              to: sitePath(`blog/${p.slug}`),
               label: p.title,
               kind: "Post" as const,
               keys: [p.slug, p.title],
@@ -62,7 +61,7 @@ function usePlaces(): { places: Place[]; ready: boolean } {
     () => [
       ...PAGES,
       ...projects.map((p) => ({
-        to: `${BASE}/projects/${p.slug}`,
+        to: sitePath(`projects/${p.slug}`),
         label: p.name,
         kind: "Project" as const,
         keys: [p.slug, p.name],

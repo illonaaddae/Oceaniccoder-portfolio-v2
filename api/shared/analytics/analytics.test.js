@@ -54,19 +54,19 @@ describe("validatePayload", () => {
   it("accepts allow-listed events and leave timings", () => {
     const out = validatePayload(
       body([
-        { t: "ev", name: "form_submit", prop: "booking", path: "/booking" },
+        { t: "ev", name: "form_submit", prop: "booking", path: "/book" },
         { t: "ev", name: "chat_open", path: "/" },
-        { t: "leave", path: "/booking", ms: 30500 },
+        { t: "leave", path: "/book", ms: 30500 },
       ]),
     );
     expect(out.events).toEqual([
-      { type: "ev", name: "form_submit", prop: "booking", path: "/booking" },
+      { type: "ev", name: "form_submit", prop: "booking", path: "/book" },
       { type: "ev", name: "chat_open", prop: null, path: "/" },
-      { type: "leave", path: "/booking", ms: 30500 },
+      { type: "leave", path: "/book", ms: 30500 },
     ]);
   });
 
-  it.each(["/(404)", "/", "/about", "/projects/craigtec", "/blog/my-post", "/inquiry"])(
+  it.each(["/(404)", "/", "/about", "/projects/craigtec", "/blog/my-post", "/brief"])(
     "accepts the public path %s",
     (path) => {
       expect(validatePayload(body([pv({ path })]))).not.toBeNull();
@@ -145,7 +145,7 @@ describe("isExcludedPath", () => {
     "/dashboard",
   ])("excludes %s", (path) => expect(isExcludedPath(path)).toBe(true));
 
-  it.each(["/", "/blog/q", "/projects/pay-app", "/services"])("keeps %s", (path) =>
+  it.each(["/", "/blog/q", "/projects/pay-app", "/brief"])("keeps %s", (path) =>
     expect(isExcludedPath(path)).toBe(false),
   );
 });

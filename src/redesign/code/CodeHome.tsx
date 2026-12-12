@@ -9,8 +9,8 @@ import { RdModeContext, useInView } from "../shared";
 import SelectedWork from "./SelectedWork";
 import HomeSections from "./home/HomeSections";
 import { OpeningOverlay, useBoxSizes, useOpening } from "./Opening";
+import { sitePath } from "../base";
 
-const BASE = "/new/code";
 /* The same headshot with its light studio backdrop lifted out on this Mac
    (Apple Vision), so in dark mode she stands on the page's own navy. */
 const HEADSHOT_CUTOUT = "/redesign/portrait/headshot-cutout.webp";
@@ -124,12 +124,12 @@ export default function CodeHome() {
             </p>
             <div className="c-actions" data-box="div.actions">
               <Link
-                to={`${BASE}/book`}
+                to={sitePath("book")}
                 className={`rd-btn rd-btn-primary${opening && phase === "done" ? " op-pulse" : ""}`}
               >
                 Book a call
               </Link>
-              <Link to={`${BASE}/projects`} className="rd-btn rd-btn-secondary">
+              <Link to={sitePath("projects")} className="rd-btn rd-btn-secondary">
                 See projects
               </Link>
               <a
@@ -171,17 +171,17 @@ export default function CodeHome() {
         <p className="muted c-hello-sub">I reply {PERSON.replyTime}.</p>
         <ul className="c-hello-pills">
           <li>
-            <Link to={`${BASE}/book`} className="pill">
+            <Link to={sitePath("book")} className="pill">
               Book a call
             </Link>
           </li>
           <li>
-            <Link to={`${BASE}/brief`} className="pill">
+            <Link to={sitePath("brief")} className="pill">
               Send a project brief
             </Link>
           </li>
           <li>
-            <Link to={`${BASE}/hello`} className="pill">
+            <Link to={sitePath("hello")} className="pill">
               Send a message
             </Link>
           </li>

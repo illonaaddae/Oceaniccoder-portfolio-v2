@@ -8,8 +8,7 @@ import { toBlocks, useCaseStory, type CaseStory } from "../caseStory";
 import { featureLead } from "../featureLead";
 import { LaptopShot, PhoneShot, RETURN_STATE, returnTo, TextOrTodo, TodoNote } from "../shared";
 import CodeNotFound from "./CodeNotFound";
-
-const BASE = "/new/code";
+import { sitePath } from "../base";
 
 /** Dashboard text as paragraphs, sub-headings and lists with a bold lead. */
 function Prose({ source }: { source?: string }) {
@@ -189,7 +188,7 @@ export default function CodeCase() {
 
       <section className="wrap p-top" aria-labelledby="cs-title">
         {/* Back to the list as it was left: same count, same scroll position. */}
-        <Link to={returnTo(`${BASE}/projects`)} state={RETURN_STATE} className="p-back">
+        <Link to={returnTo(sitePath("projects"))} state={RETURN_STATE} className="p-back">
           <span aria-hidden="true">←</span> All projects
         </Link>
         <h1 id="cs-title" className="p-title">
@@ -218,7 +217,7 @@ export default function CodeCase() {
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           )}
-          <Link to={`${BASE}/book`} className="rd-btn rd-btn-secondary">
+          <Link to={sitePath("book")} className="rd-btn rd-btn-secondary">
             Need something like this? Book a call
           </Link>
         </div>
@@ -319,7 +318,7 @@ export default function CodeCase() {
         </div>
       )}
 
-      <Link to={`${BASE}/projects/${next.slug}`} className="cs-next">
+      <Link to={sitePath(`projects/${next.slug}`)} className="cs-next">
         <span className="wrap cs-next-inner">
           <span className="mono muted">Next project</span>
           <span className="cs-next-name">

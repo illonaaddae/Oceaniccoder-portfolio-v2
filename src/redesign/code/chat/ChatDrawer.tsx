@@ -18,6 +18,7 @@ import Portrait, { PORTRAIT_SRC } from "./Portrait";
 import { useChat, type ChatSource, type ChatTurn } from "./useChat";
 import { useTypedText } from "./useTypedText";
 import "./chat.css";
+import { sitePath } from "../../base";
 
 /**
  * The site assistant: a `>_ Ask about Illona` pill that opens a console
@@ -29,7 +30,6 @@ import "./chat.css";
  * plain text, never HTML.
  */
 
-const BASE = "/new/code";
 /** Up to here the drawer is modal: aria-modal, Tab wraps, the page is locked. */
 const MODAL = "(max-width: 1024px)";
 const REDUCED = "(prefers-reduced-motion: reduce)";
@@ -55,11 +55,6 @@ function useMedia(query: string): boolean {
     () => false,
   );
 }
-
-const sitePath = (path: string) => {
-  const rest = path.replace(/^\/+/, "");
-  return rest ? `${BASE}/${rest}` : BASE;
-};
 
 /** Blank lines split paragraphs; single line breaks stay (CSS pre-line). */
 const paragraphs = (text: string) =>
@@ -126,7 +121,7 @@ function ErrorLine({
   if (!error) return null;
   const hello = error.kind === "daily" || error.kind === "down";
   const helloLink = (
-    <Link to={`${BASE}/hello`} className="c-chat-hello" onClick={onNavigate}>
+    <Link to={sitePath("hello")} className="c-chat-hello" onClick={onNavigate}>
       {HELLO}
     </Link>
   );

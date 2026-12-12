@@ -22,6 +22,7 @@ import { sendErrorDetail } from "../sendError";
 import { Pager, usePager } from "./Pager";
 import "./kindWords.css";
 import "./pager.css";
+import { sitePath } from "../base";
 
 /*
  * Kind words: what people say about working with Illona. The About page
@@ -30,8 +31,7 @@ import "./pager.css";
  * dashboard's Testimonials tab until she approves it.
  */
 
-const BASE = "/new/code";
-export const KIND_WORDS_PATH = `${BASE}/kind-words`;
+export const KIND_WORDS_PATH = sitePath("kind-words");
 /** Notes on each page. */
 const KIND_WORDS_PER_PAGE = 3;
 
@@ -272,7 +272,7 @@ export function KindWordsPage() {
                   I&rsquo;ll read it soon. Your words show on my About page once I&rsquo;ve approved
                   them.
                 </p>
-                <Link className="rd-btn rd-btn-secondary" to={`${BASE}/about`}>
+                <Link className="rd-btn rd-btn-secondary" to={sitePath("about")}>
                   Go to my About page
                 </Link>
               </div>
@@ -499,7 +499,7 @@ export function KindWordsPage() {
                     </button>
                     <p className="hl-privacy">
                       <span>Nothing shows until I approve it.</span>
-                      <Link to={`${BASE}/privacy`} className="link">
+                      <Link to={sitePath("privacy")} className="link">
                         Privacy notice
                       </Link>
                     </p>
@@ -532,7 +532,7 @@ export function KindWordsPage() {
                 </span>
                 <span>
                   Once approved, they appear under Kind words on my{" "}
-                  <Link className="link" to={`${BASE}/about`}>
+                  <Link className="link" to={sitePath("about")}>
                     About page
                   </Link>
                   .
@@ -619,7 +619,7 @@ SAMPLE.push(
   },
 );
 
-/** /new/code/kind-words-preview: the About section with sample notes. */
+/** /kind-words-preview (development only): the About section with sample notes. */
 export function KindWordsPreview() {
   return (
     <>

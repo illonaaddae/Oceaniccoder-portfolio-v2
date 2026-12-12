@@ -86,8 +86,12 @@
 
     <title>Illona Addae - Oceaniccoder | Software &amp; AI Engineer</title>
     <script id="data-theme-init">
+      // The old theme (html.dark, data-theme) is the admin dashboard's only;
+      // the public site and client pages keep their own light/dark switch.
+      // The paths are those of src/routes/adminRoutes.tsx.
       (function () {
         try {
+          if (!/^\/(admin(\/.*)?|dashboard\/?)$/.test(window.location.pathname)) return;
           var key = "oc-theme-v2";
           var stored = localStorage.getItem(key);
           var theme =

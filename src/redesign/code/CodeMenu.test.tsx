@@ -22,10 +22,10 @@ function renderMenu(path: string, onClose = vi.fn()) {
         open
         onClose={onClose}
         items={[
-          { to: "/new/code", label: "Home", hint: "Software engineer, Accra" },
-          { to: "/new/code/projects", label: "Projects", hint: "Case studies and live sites" },
+          { to: "/", label: "Home", hint: "Software engineer, Accra" },
+          { to: "/projects", label: "Projects", hint: "Case studies and live sites" },
         ]}
-        book={{ to: "/new/code/book", label: "Book a call", hint: "30 to 60 min" }}
+        book={{ to: "/book", label: "Book a call", hint: "30 to 60 min" }}
         email="hello@oceaniccoder.dev"
         socials={[{ label: "GitHub", href: "https://github.com/illonaaddae", Icon: FaGithub }]}
         themeControl={<button type="button">Dark theme</button>}
@@ -37,7 +37,7 @@ function renderMenu(path: string, onClose = vi.fn()) {
 
 describe("CodeMenu", () => {
   it("lists each page with its line and marks the current one, case pages included", () => {
-    renderMenu("/new/code/projects/wittys-bite");
+    renderMenu("/projects/wittys-bite");
     const nav = screen.getByRole("navigation", { name: "Pages" });
     expect(nav).toHaveTextContent("Case studies and live sites");
     expect(screen.getByRole("link", { name: /Projects/ })).toHaveAttribute("aria-current", "page");
@@ -45,12 +45,20 @@ describe("CodeMenu", () => {
     expect(screen.getByText("You're here")).toBeInTheDocument();
   });
 
+  it("marks Home only on the home page itself", () => {
+    renderMenu("/");
+    expect(screen.getByRole("link", { name: /Home/ })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: /Projects/ })).not.toHaveAttribute("aria-current");
+  });
+
+  it("does not mark Home on another page", () => {
+    renderMenu("/about");
+    expect(screen.getByRole("link", { name: /Home/ })).not.toHaveAttribute("aria-current");
+  });
+
   it("offers the call, the email, socials and the site's theme button", () => {
-    renderMenu("/new/code");
-    expect(screen.getByRole("link", { name: /Book a call/ })).toHaveAttribute(
-      "href",
-      "/new/code/book",
-    );
+    renderMenu("/");
+    expect(screen.getByRole("link", { name: /Book a call/ })).toHaveAttribute("href", "/book");
     expect(screen.getByRole("link", { name: "hello@oceaniccoder.dev" })).toHaveAttribute(
       "href",
       "mailto:hello@oceaniccoder.dev",
@@ -65,7 +73,7 @@ describe("CodeMenu", () => {
 
   it("closes from the close button", () => {
     vi.useFakeTimers();
-    const onClose = renderMenu("/new/code");
+    const onClose = renderMenu("/");
     onClose.mockClear(); // the route effect calls it once on mount
     fireEvent.click(screen.getByRole("button", { name: "Close menu" }));
     vi.advanceTimersByTime(400);

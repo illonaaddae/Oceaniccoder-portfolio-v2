@@ -30,8 +30,8 @@ const FILLED: BriefForm = {
 function page() {
   return (
     <HelmetProvider>
-      <MemoryRouter initialEntries={["/new/code/brief"]}>
-        <BriefPage niche="code" />
+      <MemoryRouter initialEntries={["/brief"]}>
+        <BriefPage />
       </MemoryRouter>
     </HelmetProvider>
   );

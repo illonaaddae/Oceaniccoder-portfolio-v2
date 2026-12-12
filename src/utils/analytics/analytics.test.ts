@@ -1,6 +1,4 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { createRoutesFromElements } from "react-router-dom";
-import publicRoutes from "@/routes/publicRoutes";
 import { trackingAllowed, optOutOfTracking } from "./consent";
 import { normalisePath, isExcluded, NOT_FOUND_PATH, TRACKED_ROUTES } from "./routes";
 import { classify, externalReferrerHost, parseUtm, type Utm } from "./channel";
@@ -105,12 +103,26 @@ describe("normalisePath", () => {
     expect(normalisePath("/projects/pay-app")).toBe("/projects/pay-app");
   });
 
-  // Fails when a public route is added or renamed without updating TRACKED_ROUTES.
-  it("matches the public routes, minus client documents and the catch-all", () => {
-    const paths = createRoutesFromElements(publicRoutes)
-      .map((r) => r.path ?? "")
-      .filter((p) => p !== "*" && !isExcluded(p));
-    expect(paths.sort()).toEqual([...TRACKED_ROUTES].sort());
+  // The site's pages (src/redesign/RedesignApp.tsx); RedesignApp.test.tsx checks
+  // each one opens a page. Old addresses (/contact, /booking, /inquiry,
+  // /services, /skills) are redirected before the app loads.
+  it("tracks the site's pages", () => {
+    expect([...TRACKED_ROUTES].sort()).toEqual(
+      [
+        "/",
+        "/about",
+        "/projects",
+        "/projects/:slug",
+        "/blog",
+        "/blog/:slug",
+        "/book",
+        "/hello",
+        "/brief",
+        "/kind-words",
+        "/privacy",
+        "/maintenance-terms",
+      ].sort(),
+    );
   });
 
   // /api/visit only stores paths that fit its own copy of the list.

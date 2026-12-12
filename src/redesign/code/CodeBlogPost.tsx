@@ -28,8 +28,8 @@ import { neighbours, readTimeOf } from "./blog/indexModel";
 import { findSavedPost } from "./blog/savedPosts";
 import ArticleComments from "./blog/ArticleComments";
 import CodeNotFound from "./CodeNotFound";
+import { sitePath } from "../base";
 
-const BASE = "/new/code";
 type Counts = { likes: number; dislikes: number };
 
 /**
@@ -112,7 +112,7 @@ function ReadNext({ next, other }: { next: BlogPost; other: BlogPost | null }) {
         <div className="bl-next-text">
           {next.category && <p className="bl-next-kicker">{next.category}</p>}
           <h2 className="bl-next-title">
-            <Link to={`${BASE}/blog/${next.slug}`} className="bl-next-link">
+            <Link to={sitePath(`blog/${next.slug}`)} className="bl-next-link">
               {next.title}
             </Link>
           </h2>
@@ -128,7 +128,7 @@ function ReadNext({ next, other }: { next: BlogPost; other: BlogPost | null }) {
         </div>
       </article>
       {other && (
-        <Link to={`${BASE}/blog/${other.slug}`} className="bl-next-other">
+        <Link to={sitePath(`blog/${other.slug}`)} className="bl-next-other">
           <span className="bl-next-other-label">Newer</span>
           <span className="bl-next-other-title">{other.title}</span>
         </Link>
@@ -328,7 +328,7 @@ export default function CodeBlogPost() {
         <Helmet>
           <title>Writing · Illona Addae</title>
         </Helmet>
-        <Link className="bl-back" to={`${BASE}/blog`}>
+        <Link className="bl-back" to={sitePath("blog")}>
           <LuArrowLeft aria-hidden="true" /> All writing
         </Link>
         <header className="bl-article-head">
@@ -356,7 +356,7 @@ export default function CodeBlogPost() {
         <title>{post.title} · Illona Addae</title>
         <meta name="description" content={post.excerpt || post.title} />
       </Helmet>
-      <Link className="bl-back" to={`${BASE}/blog`}>
+      <Link className="bl-back" to={sitePath("blog")}>
         <LuArrowLeft aria-hidden="true" /> All writing
       </Link>
       <article>
@@ -425,7 +425,7 @@ export default function CodeBlogPost() {
       {(older || newer) && (
         <ReadNext next={(older ?? newer) as BlogPost} other={older ? newer : null} />
       )}
-      <Link className="bl-back bl-bottom-back" to={`${BASE}/blog`}>
+      <Link className="bl-back bl-bottom-back" to={sitePath("blog")}>
         <LuArrowLeft aria-hidden="true" /> More writing
       </Link>
     </section>

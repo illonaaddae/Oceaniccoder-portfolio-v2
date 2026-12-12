@@ -56,7 +56,7 @@ describe("KindWordsSection", () => {
     expect(screen.getByText("Product manager")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /share a few words/i })).toHaveAttribute(
       "href",
-      "/new/code/kind-words",
+      "/kind-words",
     );
   });
 });

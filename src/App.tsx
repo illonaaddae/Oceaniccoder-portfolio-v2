@@ -1,56 +1,83 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { HelmetProvider } from "react-helmet-async";
-import { BrowserRouter, useLocation } from "react-router-dom";
-import { PortfolioProvider } from "./Context";
+import { BrowserRouter, Routes, useLocation } from "react-router-dom";
 import RouteErrorBoundary from "./components/RouteErrorBoundary";
-import MainLayout, { isClientDocumentPath } from "./components/MainLayout";
-import AnimatedRoutes from "./components/AnimatedRoutes";
+import MainLayout from "./components/MainLayout";
 import RouteChangeHandler from "./components/RouteChangeHandler";
 import LoginReturn from "./components/AdminLogin/LoginReturn";
 import PageViewTracker from "./components/PageViewTracker";
-import TerminalLoader from "./components/TerminalLoader";
-import Chatbot from "./components/Chatbot";
 import useTheme from "./hooks/useTheme";
+import SiteErrorBoundary, { savedMode } from "./redesign/SiteErrorBoundary";
+import clientRoutes from "./routes/publicRoutes";
+import adminRoutes from "./routes/adminRoutes";
+import { usesAppShell } from "./routes/appShell";
 import { incrementSiteViews, hasAdminSession, logoutAdmin } from "./services/api";
 import { prefetchRoutes } from "./utils/prefetchRoutes";
-import { PREFETCHABLE_ROUTES } from "./routes/lazyComponents";
+import { PREFETCHABLE_ROUTES, RedesignApp } from "./routes/lazyComponents";
 import { optOutOfTracking } from "./utils/analytics/consent";
 
-// The redesign preview lives at /new, outside the live site's frame.
-const RedesignApp = React.lazy(() => import("./redesign/RedesignApp"));
-const isRedesignPath = (pathname: string) => pathname === "/new" || pathname.startsWith("/new/");
+interface AdminProps {
+  isAdminLoggedIn: boolean;
+  onAdminLogout: () => void;
+}
 
-function SiteOrRedesign({ children }: { children: React.ReactNode }) {
-  const { pathname } = useLocation();
-  if (!isRedesignPath(pathname)) return <>{children}</>;
+/**
+ * The admin dashboard and the client documents, in the older app frame: its
+ * theme (html.dark), its <main>, its error screen.
+ */
+function AppShell({ isAdminLoggedIn, onAdminLogout }: AdminProps) {
+  useTheme();
+  const location = useLocation();
   return (
-    <React.Suspense fallback={<div className="min-h-dvh" />}>
-      <RedesignApp />
-    </React.Suspense>
+    <div className="min-h-dvh bg-white dark:bg-brand-dark-1 text-brand-ocean-1 dark:text-white">
+      <RouteErrorBoundary>
+        <MainLayout>
+          <React.Suspense
+            fallback={<div className="min-h-dvh" style={{ background: "var(--bg-primary)" }} />}
+          >
+            <Routes location={location} key={location.pathname}>
+              {clientRoutes}
+              {adminRoutes({ isAdminLoggedIn, onAdminLogout })}
+            </Routes>
+            <RouteChangeHandler />
+          </React.Suspense>
+        </MainLayout>
+      </RouteErrorBoundary>
+    </div>
   );
 }
 
-// Client documents (quotes, invoices, receipts) are for reading and paying; the
-// floating chat bubble sat beside their actions and pulled focus from them.
-function SiteChatbot() {
+/** The site: every other address. */
+function Site() {
   const { pathname } = useLocation();
-  if (isClientDocumentPath(pathname)) return null;
-  return <Chatbot />;
+  return (
+    <>
+      <SiteErrorBoundary resetKey={pathname}>
+        <React.Suspense
+          fallback={<div className="rd code" data-niche="code" data-mode={savedMode()} />}
+        >
+          <RedesignApp />
+        </React.Suspense>
+      </SiteErrorBoundary>
+      {/* Compared inline so a flag-off build drops the tracker entirely. */}
+      {import.meta.env.VITE_ANALYTICS_ENABLED === "true" && <PageViewTracker />}
+    </>
+  );
+}
+
+function SiteOrAppShell(props: AdminProps) {
+  const { pathname } = useLocation();
+  return usesAppShell(pathname) ? <AppShell {...props} /> : <Site />;
 }
 
 function App() {
-  const { theme, toggleTheme } = useTheme();
-
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
 
-  // Warm public route chunks once idle. A deploy deletes the content-hashed
-  // files an already-open tab points at, and Azure Static Web Apps has no asset
+  // Warm route chunks once idle. A deploy deletes the content-hashed files an
+  // already-open tab points at, and Azure Static Web Apps has no asset
   // retention to prevent that — so getting the modules into the registry early
   // is what actually avoids the "Something went wrong" screen mid-session.
-  // The redesign under /new uses none of these pages (they'd cost it ~400 KB),
-  // so it skips them; it gets its own list when it replaces the live site.
   useEffect(() => {
-    if (isRedesignPath(window.location.pathname)) return;
     prefetchRoutes(PREFETCHABLE_ROUTES);
   }, []);
 
@@ -85,34 +112,12 @@ function App() {
 
   return (
     <HelmetProvider>
-      <PortfolioProvider>
-        <div className="min-h-dvh bg-white dark:bg-brand-dark-1 text-brand-ocean-1 dark:text-white">
-          <BrowserRouter>
-            <SiteOrRedesign>
-              <LoginReturn isAdmin={isAdminLoggedIn} />
-              <RouteErrorBoundary>
-                <MainLayout theme={theme} toggleTheme={toggleTheme}>
-                  <TerminalLoader />
-                  <React.Suspense
-                    fallback={
-                      <div className="min-h-dvh" style={{ background: "var(--bg-primary)" }} />
-                    }
-                  >
-                    <AnimatedRoutes
-                      isAdminLoggedIn={isAdminLoggedIn}
-                      onAdminLogout={handleAdminLogout}
-                    />
-                    <RouteChangeHandler />
-                    {/* Compared inline so a flag-off build drops the tracker entirely. */}
-                    {import.meta.env.VITE_ANALYTICS_ENABLED === "true" && <PageViewTracker />}
-                    <SiteChatbot />
-                  </React.Suspense>
-                </MainLayout>
-              </RouteErrorBoundary>
-            </SiteOrRedesign>
-          </BrowserRouter>
-        </div>
-      </PortfolioProvider>
+      <BrowserRouter>
+        {/* Static Web Apps lands the admin on "/" after GitHub sign-in, which
+            is the site; this finishes the trip to the dashboard from there. */}
+        <LoginReturn isAdmin={isAdminLoggedIn} />
+        <SiteOrAppShell isAdminLoggedIn={isAdminLoggedIn} onAdminLogout={handleAdminLogout} />
+      </BrowserRouter>
     </HelmetProvider>
   );
 }

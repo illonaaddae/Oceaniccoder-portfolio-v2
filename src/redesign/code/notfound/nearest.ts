@@ -3,6 +3,8 @@
  * can say "did you mean" with the site's own projects and posts.
  */
 
+import { SITE } from "../../base";
+
 export type PlaceKind = "Page" | "Project" | "Post";
 
 export interface Place {
@@ -19,11 +21,9 @@ export interface Ranked {
   score: number;
 }
 
-const BASE = "/new/code";
-
 /** The part of the address after the site base, decoded, without edge slashes. */
 export function requestedPath(pathname: string): string {
-  let rest = pathname.startsWith(BASE) ? pathname.slice(BASE.length) : pathname;
+  let rest = SITE && pathname.startsWith(SITE) ? pathname.slice(SITE.length) : pathname;
   rest = rest.replace(/^\/+|\/+$/g, "");
   try {
     return decodeURIComponent(rest);

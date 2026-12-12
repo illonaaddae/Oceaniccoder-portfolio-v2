@@ -12,21 +12,21 @@ const MAX_PATH = 150;
 const PATH = /^\/[a-z0-9/_-]*$/;
 export const NOT_FOUND_PATH = "/(404)";
 
-// The public pages in src/routes/publicRoutes.tsx, minus the client documents
-// and the catch-all. /api/visit keeps the same list (TRACKED_ROUTES in
-// api/shared/analytics/validate.js); analytics.test.ts fails if either drifts.
+// The site's pages (src/redesign/RedesignApp.tsx), minus redirects and the
+// catch-all. /api/visit keeps the same list (TRACKED_ROUTES in
+// api/shared/analytics/validate.js); analytics.test.ts fails if either drifts,
+// and RedesignApp.test.tsx checks each one opens a page.
 export const TRACKED_ROUTES = [
   "/",
   "/about",
-  "/skills",
   "/projects",
   "/projects/:slug",
-  "/services",
   "/blog",
   "/blog/:slug",
-  "/contact",
-  "/booking",
-  "/inquiry",
+  "/book",
+  "/hello",
+  "/brief",
+  "/kind-words",
   "/privacy",
   "/maintenance-terms",
 ];

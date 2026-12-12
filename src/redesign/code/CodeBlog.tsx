@@ -7,8 +7,7 @@ import { getBlogPosts } from "@/services/api";
 import { mediaImageProps } from "@/utils/imageOptimizer";
 import { PAGE_SIZE, filterPosts, groupByYear, readTimeOf, topicsOf } from "./blog/indexModel";
 import { savedPostRows } from "./blog/savedPosts";
-
-const BASE = "/new/code";
+import { sitePath } from "../base";
 
 const dateLabel = (value?: string, month: "short" | "long" = "short") => {
   if (!value) return "Undated";
@@ -242,7 +241,7 @@ export default function CodeBlog() {
                       <Link
                         data-row={rowIndex}
                         className="bl-row-link"
-                        to={`${BASE}/blog/${post.slug}`}
+                        to={sitePath(`blog/${post.slug}`)}
                       >
                         <span className="bl-row-title">{post.title}</span>
                         {post.excerpt && (
@@ -308,7 +307,7 @@ function LeadStory({ post }: { post: BlogPost }) {
           {post.category && <span>{post.category}</span>}
         </p>
         <h2 className="bl-lead-title">
-          <Link to={`${BASE}/blog/${post.slug}`} className="bl-lead-link">
+          <Link to={sitePath(`blog/${post.slug}`)} className="bl-lead-link">
             {post.title}
           </Link>
         </h2>

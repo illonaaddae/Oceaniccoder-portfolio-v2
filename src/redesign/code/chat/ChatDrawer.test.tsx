@@ -54,8 +54,8 @@ function setChat(next: Partial<typeof h.state> & { turns?: ChatTurn[] }) {
 
 function ui() {
   return (
-    <MemoryRouter initialEntries={["/new/code"]}>
-      <a href="/new/code/blog">Read the blog</a>
+    <MemoryRouter initialEntries={["/"]}>
+      <a href="/blog">Read the blog</a>
       <ChatDrawer />
     </MemoryRouter>
   );
@@ -216,10 +216,10 @@ describe("ChatDrawer", () => {
     expect(screen.getByText("Illona built West Africa Wander.").tagName).toBe("P");
     expect(screen.getByText("She also built Craigtec.").tagName).toBe("P");
     const link = screen.getByRole("link", { name: /case study\s*West Africa Wander/ });
-    expect(link).toHaveAttribute("href", "/new/code/projects/west-africa-wander");
+    expect(link).toHaveAttribute("href", "/projects/west-africa-wander");
     expect(screen.getByRole("link", { name: /page\s*Projects/ })).toHaveAttribute(
       "href",
-      "/new/code/projects",
+      "/projects",
     );
   });
 
@@ -282,7 +282,7 @@ describe("ChatDrawer", () => {
       const line = screen.getByText(t.error!.message).closest("li") as HTMLElement;
       const hello = within(line).queryByRole("link", { name: "Say hello" });
       if (t.error!.kind === "daily" || t.error!.kind === "down") {
-        expect(hello).toHaveAttribute("href", "/new/code/hello");
+        expect(hello).toHaveAttribute("href", "/hello");
       } else {
         expect(hello).toBeNull();
       }
@@ -428,10 +428,10 @@ function RouteFocus() {
 
 function routedUi() {
   return (
-    <MemoryRouter initialEntries={["/new/code"]}>
+    <MemoryRouter initialEntries={["/"]}>
       <RouteFocus />
       <main id="main" tabIndex={-1}>
-        <Link to="/new/code/blog">Blog</Link>
+        <Link to="/blog">Blog</Link>
       </main>
       <ChatDrawer />
     </MemoryRouter>

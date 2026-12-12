@@ -18,8 +18,7 @@ import {
 } from "@/components/MaintenanceTerms/maintenanceTermsContent";
 import LegalPage, { redesignLegalUi } from "./LegalPage";
 import "./legal.css";
-
-const BASE = "/new/code";
+import { sitePath } from "../../base";
 
 const privacyUi = redesignLegalUi(PRIVACY_SECTIONS);
 const termsUi = redesignLegalUi(MAINTENANCE_SECTIONS);
@@ -34,7 +33,7 @@ export function CodePrivacy() {
       updated={PRIVACY_LAST_UPDATED}
       updatedIso={PRIVACY_LAST_UPDATED_ISO}
       sections={PRIVACY_SECTIONS}
-      also={{ to: `${BASE}/maintenance-terms`, label: MAINTENANCE_TITLE }}
+      also={{ to: sitePath("maintenance-terms"), label: MAINTENANCE_TITLE }}
     >
       <PrivacyBody ui={privacyUi} />
     </LegalPage>
@@ -51,7 +50,7 @@ export function CodeMaintenanceTerms() {
       updated={MAINTENANCE_LAST_UPDATED}
       updatedIso={MAINTENANCE_LAST_UPDATED_ISO}
       sections={MAINTENANCE_SECTIONS}
-      also={{ to: `${BASE}/privacy`, label: PRIVACY_TITLE }}
+      also={{ to: sitePath("privacy"), label: PRIVACY_TITLE }}
     >
       <MaintenanceTermsBody ui={termsUi} />
     </LegalPage>

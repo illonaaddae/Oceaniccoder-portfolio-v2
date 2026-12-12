@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { LuMenu } from "react-icons/lu";
+import { sitePath } from "../base";
 import type { ThemePref } from "../shared";
 
 /*
@@ -10,7 +11,6 @@ import type { ThemePref } from "../shared";
  */
 
 interface Props {
-  base: string;
   nav: Array<{ to: string; label: string }>;
   resolved: "light" | "dark";
   choose: (p: ThemePref) => void;
@@ -66,7 +66,7 @@ export function ThemeButton({
   );
 }
 
-export default function Header({ base, nav, resolved, choose, onMenu, menuOpen }: Props) {
+export default function Header({ nav, resolved, choose, onMenu, menuOpen }: Props) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -78,7 +78,7 @@ export default function Header({ base, nav, resolved, choose, onMenu, menuOpen }
   return (
     <header className="c-head" data-scrolled={scrolled || undefined}>
       <div className="c-head-row">
-        <Link to={base} className="c-head-name">
+        <Link to={sitePath()} className="c-head-name">
           <span className="c-head-mark" aria-hidden="true" />
           Illona Addae
         </Link>
@@ -93,7 +93,7 @@ export default function Header({ base, nav, resolved, choose, onMenu, menuOpen }
 
         <div className="c-head-end">
           <ThemeButton resolved={resolved} choose={choose} />
-          <Link to={`${base}/book`} className="rd-btn rd-btn-secondary c-head-book">
+          <Link to={sitePath("book")} className="rd-btn rd-btn-secondary c-head-book">
             Book a call <span aria-hidden="true">→</span>
           </Link>
           <button

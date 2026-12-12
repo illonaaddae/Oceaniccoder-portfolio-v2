@@ -5,8 +5,8 @@ import { listRows } from "@/services/api/dataApi";
 import type { BlogPost } from "@/types";
 import { SAVED_POSTS, type SavedPost } from "../blog/savedPosts";
 import { useNear } from "./useNear";
+import { sitePath } from "../../base";
 
-const BASE = "/new/code";
 const SHOW = 3;
 
 type Post = SavedPost;
@@ -79,7 +79,7 @@ export default function LatestWriting() {
         <div className="hs-writing-head">
           <h2 id="hs-live-title">Latest writing.</h2>
           <p className="muted">What I&rsquo;ve been thinking about lately.</p>
-          <Link to={`${BASE}/blog`} className="hs-writing-all">
+          <Link to={sitePath("blog")} className="hs-writing-all">
             <span className="hs-writing-all-text">All writing</span>
             <span aria-hidden="true">&rarr;</span>
           </Link>
@@ -95,7 +95,7 @@ export default function LatestWriting() {
                   {post.category && <span>{post.category}</span>}
                 </p>
                 {/* The link stretches over the whole row, so the row is the target. */}
-                <Link to={`${BASE}/blog/${post.slug}`} className="hs-writing-title">
+                <Link to={sitePath(`blog/${post.slug}`)} className="hs-writing-title">
                   {post.title}
                 </Link>
                 {post.excerpt && <p className="hs-post-excerpt">{plainText(post.excerpt)}</p>}

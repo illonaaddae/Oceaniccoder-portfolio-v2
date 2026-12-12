@@ -4,7 +4,7 @@ import { bareLink, describeSource, resolveHref } from "./links";
 describe("resolveHref", () => {
   it("keeps a safe href", () => {
     expect(resolveHref("https://a.dev/x", "A")).toBe("https://a.dev/x");
-    expect(resolveHref("/new/code", "home")).toBe("/new/code");
+    expect(resolveHref("/", "home")).toBe("/");
     expect(resolveHref("mailto:hi@a.dev", "mail")).toBe("mailto:hi@a.dev");
   });
 
@@ -81,6 +81,6 @@ describe("bareLink", () => {
   });
 
   it("ignores links inside the site", () => {
-    expect(bareLink("/new/code/blog", "/new/code/blog")).toBeNull();
+    expect(bareLink("/blog", "/blog")).toBeNull();
   });
 });

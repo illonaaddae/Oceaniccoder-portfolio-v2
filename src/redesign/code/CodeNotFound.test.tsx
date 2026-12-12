@@ -18,10 +18,10 @@ describe("CodeNotFound", () => {
   it("renders for an unknown path under the code route", () => {
     render(
       <HelmetProvider>
-        <MemoryRouter initialEntries={["/new/code/does-not-exist"]}>
+        <MemoryRouter initialEntries={["/does-not-exist"]}>
           <div className="rd code">
             <Routes>
-              <Route path="/new/code/*" element={<CodeNotFound />} />
+              <Route path="/*" element={<CodeNotFound />} />
             </Routes>
           </div>
         </MemoryRouter>
@@ -32,10 +32,7 @@ describe("CodeNotFound", () => {
       "Nothing lives at this address.",
     );
     expect(screen.getByText("/does-not-exist")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Projects/ })).toHaveAttribute(
-      "href",
-      "/new/code/projects",
-    );
+    expect(screen.getByRole("link", { name: /Projects/ })).toHaveAttribute("href", "/projects");
   });
 });
 
@@ -43,15 +40,15 @@ describe("CodeNotFound suggestions", () => {
   it("lists the closest post for a mistyped blog address", async () => {
     render(
       <HelmetProvider>
-        <MemoryRouter initialEntries={["/new/code/blog/hugging-face"]}>
+        <MemoryRouter initialEntries={["/blog/hugging-face"]}>
           <Routes>
-            <Route path="/new/code/*" element={<CodeNotFound />} />
+            <Route path="/*" element={<CodeNotFound />} />
           </Routes>
         </MemoryRouter>
       </HelmetProvider>,
     );
     const first = await screen.findByRole("link", { name: /Nvidia is buying Hugging Face/ });
-    expect(first).toHaveAttribute("href", "/new/code/blog/nvidia-is-buying-hugging-face");
+    expect(first).toHaveAttribute("href", "/blog/nvidia-is-buying-hugging-face");
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(
       "Closest to it on this site",
     );

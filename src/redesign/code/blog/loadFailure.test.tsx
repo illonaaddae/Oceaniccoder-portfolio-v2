@@ -33,8 +33,8 @@ function show(path: string) {
       <MemoryRouter initialEntries={[path]}>
         <div className="rd code">
           <Routes>
-            <Route path="/new/code/blog" element={<CodeBlog />} />
-            <Route path="/new/code/blog/:slug" element={<CodeBlogPost />} />
+            <Route path="/blog" element={<CodeBlog />} />
+            <Route path="/blog/:slug" element={<CodeBlogPost />} />
           </Routes>
         </div>
       </MemoryRouter>
@@ -50,7 +50,7 @@ beforeEach(() => {
 
 describe("blog list when the posts can't be loaded", () => {
   it("falls back to the saved posts home shows, and says the list is incomplete", async () => {
-    show("/new/code/blog");
+    show("/blog");
 
     expect(
       await screen.findByText("The full list couldn’t be loaded. Showing the 3 newest posts."),
@@ -58,7 +58,7 @@ describe("blog list when the posts can't be loaded", () => {
     for (const post of SAVED_POSTS) {
       expect(
         screen.getByRole("link", { name: new RegExp(post.title.slice(0, 20)) }),
-      ).toHaveAttribute("href", `/new/code/blog/${post.slug}`);
+      ).toHaveAttribute("href", `/blog/${post.slug}`);
     }
   });
 
@@ -66,7 +66,7 @@ describe("blog list when the posts can't be loaded", () => {
     api.getBlogPosts.mockResolvedValue([
       { $id: "a", slug: "live-post", title: "A live post", excerpt: "", content: "" },
     ]);
-    show("/new/code/blog");
+    show("/blog");
 
     expect(await screen.findByRole("link", { name: /A live post/ })).toBeInTheDocument();
     expect(screen.queryByText(/couldn’t be loaded/)).not.toBeInTheDocument();
@@ -76,7 +76,7 @@ describe("blog list when the posts can't be loaded", () => {
 describe("blog post when it can't be loaded", () => {
   it("shows a saved post's title and summary, not the not-found page", async () => {
     const saved = SAVED_POSTS[0];
-    show(`/new/code/blog/${saved.slug}`);
+    show(`/blog/${saved.slug}`);
 
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(saved.title);
     expect(screen.getByText(saved.excerpt)).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe("blog post when it can't be loaded", () => {
   });
 
   it("says the article couldn't be loaded when it isn't one of the saved posts", async () => {
-    show("/new/code/blog/getting-started-react");
+    show("/blog/getting-started-react");
 
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
       "This article couldn’t be loaded.",
@@ -101,7 +101,7 @@ describe("blog post when it can't be loaded", () => {
 
   it("keeps the not-found page for a slug the API says doesn't exist", async () => {
     api.getBlogPostBySlug.mockRejectedValue(new api.BlogPostNotFoundError("Blog post not found"));
-    show("/new/code/blog/no-such-post");
+    show("/blog/no-such-post");
 
     expect(await screen.findByText("That post isn’t here.")).toBeInTheDocument();
   });
@@ -115,7 +115,7 @@ describe("blog post when it can't be loaded", () => {
       content: "",
       published: false,
     });
-    show("/new/code/blog/draft");
+    show("/blog/draft");
 
     expect(await screen.findByText("That post isn’t here.")).toBeInTheDocument();
   });

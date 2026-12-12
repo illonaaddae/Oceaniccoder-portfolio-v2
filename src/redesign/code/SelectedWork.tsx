@@ -4,8 +4,8 @@ import { mediaImageProps } from "@/utils/imageOptimizer";
 import { PROJECTS } from "../data";
 import { LaptopShot, PhoneShot } from "../shared";
 import { useRailEdges } from "./useRailEdges";
+import { sitePath } from "../base";
 
-const BASE = "/new/code";
 /** "a, b and c" */
 const joinList = (items: string[]) =>
   items.length < 2
@@ -43,7 +43,7 @@ export default function SelectedWork() {
       <div className="wrap">
         <div className="c-section-head">
           <h2 id="c-work-title">Projects</h2>
-          <Link to={`${BASE}/projects`} className="arrow-link link">
+          <Link to={sitePath("projects")} className="arrow-link link">
             All projects <span aria-hidden="true">→</span>
           </Link>
         </div>
@@ -122,7 +122,7 @@ export default function SelectedWork() {
             </p>
             <p className="c-work-stack muted">Built with {joinList(project.stack)}.</p>
             <div className="c-work-actions">
-              <Link to={`${BASE}/projects/${project.slug}`} className="rd-btn rd-btn-primary">
+              <Link to={sitePath(`projects/${project.slug}`)} className="rd-btn rd-btn-primary">
                 How it was built <span aria-hidden="true">→</span>
               </Link>
               {project.url && (

@@ -1,24 +1,8 @@
 import React from "react";
 import { Route } from "react-router-dom";
-import PageWrapper from "@/components/PageWrapper";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { QuoteRouteFallback } from "@/components/Quote/QuoteShell";
 import {
-  Home,
-  Skills,
-  Projects,
-  Testimonials,
-  About,
-  Services,
-  Contact,
-  ProjectCaseStudy,
-  Blog,
-  BlogPost,
-  NotFound,
-  Privacy,
-  MaintenanceTerms,
-  Booking,
-  ClientInquiry,
   PaymentPage,
   QuotePage,
   CheckoutPage,
@@ -30,133 +14,13 @@ import {
 
 const Fallback = () => <LoadingSpinner />;
 
+/**
+ * The client documents: quotes, invoice pay pages, receipts and maintenance
+ * plans, each in its own frame (QuoteShell). The site's pages live in
+ * src/redesign/RedesignApp.tsx.
+ */
 const publicRoutes = (
   <>
-    <Route
-      path="/"
-      element={
-        <PageWrapper>
-          <Home />
-          <Skills />
-          <Projects />
-          <Testimonials />
-        </PageWrapper>
-      }
-    />
-    <Route
-      path="/about"
-      element={
-        <React.Suspense fallback={<Fallback />}>
-          <PageWrapper>
-            <About />
-          </PageWrapper>
-        </React.Suspense>
-      }
-    />
-    <Route
-      path="/skills"
-      element={
-        <PageWrapper>
-          <Skills pageTitle />
-        </PageWrapper>
-      }
-    />
-    <Route
-      path="/projects"
-      element={
-        <PageWrapper>
-          <Projects pageTitle />
-        </PageWrapper>
-      }
-    />
-    <Route
-      path="/projects/:slug"
-      element={
-        <React.Suspense fallback={<Fallback />}>
-          <PageWrapper>
-            <ProjectCaseStudy />
-          </PageWrapper>
-        </React.Suspense>
-      }
-    />
-    <Route
-      path="/services"
-      element={
-        <React.Suspense fallback={<Fallback />}>
-          <PageWrapper>
-            <Services />
-          </PageWrapper>
-        </React.Suspense>
-      }
-    />
-    <Route
-      path="/blog"
-      element={
-        <React.Suspense fallback={<Fallback />}>
-          <PageWrapper>
-            <Blog />
-          </PageWrapper>
-        </React.Suspense>
-      }
-    />
-    <Route
-      path="/blog/:slug"
-      element={
-        <React.Suspense fallback={<Fallback />}>
-          <PageWrapper>
-            <BlogPost />
-          </PageWrapper>
-        </React.Suspense>
-      }
-    />
-    <Route
-      path="/contact"
-      element={
-        <React.Suspense fallback={<Fallback />}>
-          <PageWrapper>
-            <Contact />
-          </PageWrapper>
-        </React.Suspense>
-      }
-    />
-    <Route
-      path="/booking"
-      element={
-        <React.Suspense fallback={<Fallback />}>
-          <PageWrapper>
-            <Booking />
-          </PageWrapper>
-        </React.Suspense>
-      }
-    />
-    <Route
-      path="/inquiry"
-      element={
-        <React.Suspense fallback={<Fallback />}>
-          <ClientInquiry />
-        </React.Suspense>
-      }
-    />
-    <Route
-      path="/privacy"
-      element={
-        <React.Suspense fallback={<Fallback />}>
-          <PageWrapper>
-            <Privacy />
-          </PageWrapper>
-        </React.Suspense>
-      }
-    />
-    <Route
-      path="/maintenance-terms"
-      element={
-        <React.Suspense fallback={<Fallback />}>
-          <PageWrapper>
-            <MaintenanceTerms />
-          </PageWrapper>
-        </React.Suspense>
-      }
-    />
     <Route
       path="/pay/:invoiceNumber"
       element={
@@ -210,16 +74,6 @@ const publicRoutes = (
       element={
         <React.Suspense fallback={<QuoteRouteFallback />}>
           <ReceiptPage />
-        </React.Suspense>
-      }
-    />
-    <Route
-      path="*"
-      element={
-        <React.Suspense fallback={<Fallback />}>
-          <PageWrapper>
-            <NotFound />
-          </PageWrapper>
         </React.Suspense>
       }
     />

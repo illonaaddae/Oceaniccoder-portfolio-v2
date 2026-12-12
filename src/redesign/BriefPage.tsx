@@ -42,6 +42,7 @@ import {
   PROJECT_TYPES,
   TIMELINES,
 } from "./brief/options";
+import { sitePath } from "./base";
 
 // Bump when the saved shape changes, so an old draft is dropped, not restored.
 const DRAFT_KEY = "brief-draft";
@@ -135,8 +136,7 @@ type Status = "idle" | "sending" | "sent" | "error";
  * an automatic move on, and a last screen that reads the brief back as a short
  * letter with an Edit beside each line. Sends the same row as the live form.
  */
-export default function BriefPage({ niche = "code" }: { niche?: string }) {
-  const base = `/new/${niche}`;
+export default function BriefPage() {
   const [params] = useSearchParams();
   const service = params.get("service");
   const id = useId();
@@ -368,10 +368,10 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
             steps.
           </p>
           <div className="bf-done-links">
-            <Link to={base} className="rd-btn rd-btn-secondary">
+            <Link to={sitePath()} className="rd-btn rd-btn-secondary">
               Back to home
             </Link>
-            <Link to={`${base}/projects`} className="arrow-link">
+            <Link to={sitePath("projects")} className="arrow-link">
               See my projects <span aria-hidden="true">→</span>
             </Link>
           </div>
@@ -813,7 +813,7 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
             {step === 0 && (
               <p className="bf-alt">
                 Rather talk first?{" "}
-                <Link to={`${base}/book`} className="link">
+                <Link to={sitePath("book")} className="link">
                   Book a call
                 </Link>
               </p>

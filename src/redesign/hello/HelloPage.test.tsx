@@ -21,11 +21,11 @@ vi.mock("../../components/Contact/validateForm", () => ({
 
 const { default: HelloPage } = await import("../HelloPage");
 
-function renderHello(route = "/new/code/hello") {
+function renderHello(route = "/hello") {
   return render(
     <HelmetProvider>
       <MemoryRouter initialEntries={[route]}>
-        <HelloPage niche="code" />
+        <HelloPage />
       </MemoryRouter>
     </HelmetProvider>,
   );
@@ -73,7 +73,7 @@ describe("HelloPage", () => {
     expect(emailLink).toHaveAttribute("href", "mailto:hello@oceaniccoder.dev");
 
     const bookLink = screen.getByRole("link", { name: /book a call/i });
-    expect(bookLink).toHaveAttribute("href", "/new/code/book");
+    expect(bookLink).toHaveAttribute("href", "/book");
 
     const radios = screen.getAllByRole("radio");
     expect(radios).toHaveLength(4);
@@ -84,7 +84,7 @@ describe("HelloPage", () => {
   });
 
   it("pre-selects Collaboration when opened with ?about=project", () => {
-    renderHello("/new/code/hello?about=project");
+    renderHello("/hello?about=project");
 
     expect(screen.getByRole("radio", { name: "Collaboration" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Role or hiring" })).not.toBeChecked();
@@ -153,7 +153,7 @@ describe("HelloPage", () => {
 
   it("combines the chosen topic with an optional custom subject", async () => {
     createMessage.mockResolvedValue({});
-    renderHello("/new/code/hello?about=project");
+    renderHello("/hello?about=project");
 
     fillValidFields({ subject: "Open-source design system" });
     fireEvent.click(screen.getByRole("button", { name: /send message/i }));

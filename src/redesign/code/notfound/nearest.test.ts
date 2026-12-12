@@ -2,39 +2,39 @@ import { describe, expect, it } from "vitest";
 import { rankPlaces, requestedPath, similarity, type Place } from "./nearest";
 
 const places: Place[] = [
-  { to: "/new/code", label: "Home", kind: "Page", keys: ["home"] },
-  { to: "/new/code/blog", label: "Blog", kind: "Page", keys: ["blog", "writing"] },
-  { to: "/new/code/about", label: "About", kind: "Page", keys: ["about"] },
+  { to: "/", label: "Home", kind: "Page", keys: ["home"] },
+  { to: "/blog", label: "Blog", kind: "Page", keys: ["blog", "writing"] },
+  { to: "/about", label: "About", kind: "Page", keys: ["about"] },
   {
-    to: "/new/code/blog/nvidia-is-buying-hugging-face",
+    to: "/blog/nvidia-is-buying-hugging-face",
     label: "Nvidia is buying Hugging Face",
     kind: "Post",
     keys: ["nvidia-is-buying-hugging-face", "Nvidia is buying Hugging Face"],
   },
   {
-    to: "/new/code/projects/gads",
+    to: "/projects/gads",
     label: "GADS",
     kind: "Project",
     keys: ["gads", "GADS"],
   },
   {
-    to: "/new/code/projects/west-africa-wander",
+    to: "/projects/west-africa-wander",
     label: "West Africa Wander",
     kind: "Project",
     keys: ["west-africa-wander", "West Africa Wander"],
   },
-  { to: "/new/code/projects", label: "Projects", kind: "Page", keys: ["projects", "work"] },
+  { to: "/projects", label: "Projects", kind: "Page", keys: ["projects", "work"] },
 ];
 
 describe("requestedPath", () => {
   it("strips the site base and slashes", () => {
-    expect(requestedPath("/new/code/blgo/")).toBe("blgo");
-    expect(requestedPath("/new/code")).toBe("");
-    expect(requestedPath("/new/code/projects/gadz")).toBe("projects/gadz");
+    expect(requestedPath("/blgo/")).toBe("blgo");
+    expect(requestedPath("/")).toBe("");
+    expect(requestedPath("/projects/gadz")).toBe("projects/gadz");
   });
 
   it("decodes escaped characters", () => {
-    expect(requestedPath("/new/code/hugging%20face")).toBe("hugging face");
+    expect(requestedPath("/hugging%20face")).toBe("hugging face");
   });
 });
 

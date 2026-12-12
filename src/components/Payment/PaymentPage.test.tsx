@@ -7,15 +7,6 @@ import PaymentPage from "./PaymentPage";
 import MainLayout, { isClientDocumentPath } from "@/components/MainLayout";
 import { captureLinkCode } from "@/utils/linkCode";
 
-// The site chrome, as stand-ins: only whether MainLayout renders it matters here.
-vi.mock("@/components/Navbar", () => ({ default: () => <nav aria-label="Site" /> }));
-vi.mock("@/components/Footer", () => ({ default: () => <footer>Site footer</footer> }));
-vi.mock("@/components/SupportButton", () => ({
-  default: () => <button type="button">Support</button>,
-}));
-vi.mock("@/components/EventBanner", () => ({ default: () => null }));
-vi.mock("@/components/ScrollToTop", () => ({ default: () => null }));
-
 // Paystack's window, as a stand-in: each test says how it ends.
 const paystack = vi.hoisted(() => ({ open: vi.fn() }));
 vi.mock("./invoicePay", async (importOriginal) => ({
@@ -421,13 +412,13 @@ describe("PaymentPage behind the access code", () => {
 });
 
 // /pay/ is a client document like /q/ and /receipt/: its own small header
-// (logo home link, email, theme toggle) instead of the site's chrome.
-describe("PaymentPage inside the site layout", () => {
+// (logo home link, email, theme toggle) inside the app frame's one <main>.
+describe("PaymentPage inside the app frame", () => {
   function renderInLayout(path: string) {
     render(
       <HelmetProvider>
         <MemoryRouter initialEntries={[path]}>
-          <MainLayout theme="light" toggleTheme={vi.fn()}>
+          <MainLayout>
             <Routes>
               <Route path="/pay/:invoiceNumber" element={<PaymentPage />} />
               <Route path="/" element={<p>Home</p>} />
@@ -438,9 +429,8 @@ describe("PaymentPage inside the site layout", () => {
     );
   }
   const expectNoSiteChrome = () => {
-    expect(screen.queryByRole("navigation", { name: "Site" })).toBeNull();
-    expect(screen.queryByText("Site footer")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Support" })).toBeNull();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.queryByRole("contentinfo")).toBeNull();
     expect(screen.getAllByRole("main")).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: /^Switch to (dark|light) theme$/ })).toHaveLength(
       1,
@@ -465,14 +455,6 @@ describe("PaymentPage inside the site layout", () => {
     expectNoSiteChrome();
   });
 
-  it("keeps the site chrome on other pages", () => {
-    renderInLayout("/");
-    expect(screen.getByRole("navigation", { name: "Site" })).toBeInTheDocument();
-    expect(screen.getByText("Site footer")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Support" })).toBeInTheDocument();
-  });
-
-  // App's SiteChatbot hides the chat bubble on the same paths.
   it.each([
     ["/pay/INV-600001", true],
     ["/q/token", true],
