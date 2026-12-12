@@ -4,7 +4,7 @@ import { LuArrowLeft, LuCheck } from "react-icons/lu";
 import QuoteShell from "./QuoteShell";
 import { checkStagePayment, fetchClientQuote } from "@/services/api/quotes";
 import { BillCard, useCountUp, usePrinted } from "@/redesign/pay/payParts";
-import { Burst } from "@/redesign/pay/PaidMoment";
+import { Burst, PaidMoment } from "@/redesign/pay/PaidMoment";
 import { formatDate, formatMinor } from "@/utils/quoteMath";
 import type { ClientQuote, PaymentCheckState } from "@/types/quote";
 
@@ -20,6 +20,7 @@ export default function PaidPage() {
   // The quote, for the printed bill. Only fetched once the payment is paid on
   // an unlocked browser; if it doesn't load, the page still says paid.
   const [quote, setQuote] = useState<ClientQuote | null>(null);
+  const [quoteDone, setQuoteDone] = useState(false);
 
   useEffect(() => {
     if (!reference) return;
@@ -57,7 +58,10 @@ export default function PaidPage() {
       .then(({ quote: q }) => {
         if (!stop) setQuote(q);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!stop) setQuoteDone(true);
+      });
     return () => {
       stop = true;
     };
@@ -68,8 +72,24 @@ export default function PaidPage() {
       <LuArrowLeft aria-hidden="true" /> Back to your quote
     </Link>
   );
+  const backRow = <div className="pay-done-actions">{back}</div>;
 
-  if (reference && state === "paid") {
+  if (!reference)
+    return (
+      <PaidMoment
+        kind="missing"
+        title="We couldn't find that payment."
+        lede="This link has no payment reference, so there's nothing to look up. If you've paid, your receipt will be in your email. If not, you can pay from your quote page."
+      >
+        {backRow}
+      </PaidMoment>
+    );
+
+  // Paid on an unlocked browser: keep the waiting moment while the quote
+  // loads, so the full bill prints once instead of the short slip flashing.
+  const quotePending = state === "paid" && !!receiptPath && !quoteDone;
+
+  if (state === "paid" && !quotePending) {
     const stage =
       quote && receiptPath ? quote.stages.find((s) => s.receiptPath === receiptPath) : undefined;
     const actions = receiptPath ? (
@@ -86,89 +106,63 @@ export default function PaidPage() {
         </Link>
       </div>
     );
-    if (quote && stage) return <PaidBill quote={quote} stageId={stage.id} actions={actions} />;
+    if (quote && stage)
+      return <PaidBill quote={quote} stageId={stage.id} actions={actions} celebrate />;
     return (
-      <Notice
+      <PaidMoment
+        kind="paid"
         title="Payment received. Thank you!"
         lede="We've emailed your receipt. You'll hear from us shortly about next steps."
-        tick
+        reference={reference}
       >
         {actions}
-      </Notice>
+      </PaidMoment>
     );
   }
 
-  if (!reference)
+  if (state === "checking" || state === "pending" || quotePending)
     return (
-      <Notice title="We couldn't find that payment.">
-        <div className="pay-done-actions">{back}</div>
-      </Notice>
-    );
-
-  if (state === "checking" || state === "pending")
-    return (
-      <Notice
+      <PaidMoment
+        kind="waiting"
         title="Confirming your payment…"
         lede="This usually takes a few seconds. For Mobile Money, approve the prompt on your phone. Keep this page open."
-        busy
+        reference={reference}
       />
     );
 
   if (state === "slow")
     return (
-      <Notice
+      <PaidMoment
+        kind="slow"
         title="Still waiting for Paystack"
         lede="If you approved the payment, you don't need to do anything. We'll email your receipt as soon as Paystack confirms it."
+        reference={reference}
       >
-        <div className="pay-done-actions">{back}</div>
-      </Notice>
+        {backRow}
+      </PaidMoment>
+    );
+
+  if (state === "duplicate")
+    return (
+      <PaidMoment
+        kind="duplicate"
+        title="This stage was already paid"
+        lede="We've flagged the extra payment and will refund it. No action needed."
+        reference={reference}
+      >
+        {backRow}
+      </PaidMoment>
     );
 
   return (
-    <Notice
-      title={
-        state === "duplicate" ? "This stage was already paid" : "The payment didn't go through"
-      }
-      lede={
-        state === "duplicate"
-          ? "We've flagged the extra payment and will refund it. No action needed."
-          : "Nothing was recorded against your quote. You can try again from your quote page."
-      }
+    <PaidMoment
+      kind="failed"
+      title="The payment didn't go through"
+      lede="Nothing was recorded against your quote. You can try again from your quote page."
+      reference={reference}
     >
-      <div className="pay-done-actions">{back}</div>
-    </Notice>
-  );
-}
-
-/** One message with its next step: confirming, not found, still waiting, failed. */
-function Notice({
-  title,
-  lede,
-  busy = false,
-  tick = false,
-  children,
-}: {
-  title: string;
-  lede?: string;
-  busy?: boolean;
-  tick?: boolean;
-  children?: ReactNode;
-}) {
-  return (
-    <QuoteShell title="Payment" width="narrow">
-      {/* Polite live region: the heading changes as Paystack answers. */}
-      <div className="pay-intro pay-notice" aria-live="polite" aria-busy={busy || undefined}>
-        {busy && <span className="pay-spin pay-notice-mark" aria-hidden="true" />}
-        {tick && (
-          <span className="pay-notice-mark pay-notice-tick" aria-hidden="true">
-            <LuCheck />
-          </span>
-        )}
-        <h1 className="pay-h1">{title}</h1>
-        {lede && <p className="pay-lede">{lede}</p>}
-      </div>
-      {children}
-    </QuoteShell>
+      {backRow}
+    </PaidMoment>
   );
 }
 
@@ -186,7 +180,7 @@ export function PaidBill({
   quote: ClientQuote;
   stageId: string;
   actions: ReactNode;
-  /** Throws paper confetti as the stamp lands (design preview only for now). */
+  /** Throws paper confetti as the stamp lands. */
   celebrate?: boolean;
 }) {
   const id = useId();

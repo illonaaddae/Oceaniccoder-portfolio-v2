@@ -78,7 +78,9 @@ describe("PaidPage", () => {
   it("shows paid with a receipt link", async () => {
     checkStagePayment.mockResolvedValue({ state: "paid", receiptPath: "/receipt/R1?s=x" });
     renderAt();
-    expect(await screen.findByText(/payment received/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /payment received/i }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /receipt/i })).toHaveAttribute(
       "href",
       "/receipt/R1?s=x",
@@ -94,7 +96,9 @@ describe("PaidPage", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
-    expect(await screen.findByText(/payment received/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /payment received/i }),
+    ).toBeInTheDocument();
   });
 
   it("shows failure with a way back", async () => {
@@ -145,7 +149,9 @@ describe("PaidPage", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
-    expect(await screen.findByText(/payment received/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /payment received/i }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/emailed your receipt/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open your quote" })).toHaveAttribute("href", "/q/tok");
     expect(screen.queryByRole("link", { name: /receipt/i })).toBeNull();
@@ -167,10 +173,34 @@ describe("PaidPage", () => {
     );
   });
 
+  it("waits for the quote before showing paid, so the bill prints once", async () => {
+    checkStagePayment.mockResolvedValue({ state: "paid", receiptPath: "/receipt/R1?s=x" });
+    let answer: (v: { quote: ClientQuote }) => void = () => {};
+    fetchClientQuote.mockReturnValue(new Promise((r) => (answer = r)));
+    renderAt();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/confirming/i);
+    await act(async () => answer({ quote: paidQuote }));
+    expect(await screen.findByRole("heading", { name: "You paid" })).toBeInTheDocument();
+  });
+
+  it("a second payment for a paid stage says it will be refunded", async () => {
+    checkStagePayment.mockResolvedValue({ state: "duplicate", receiptPath: null });
+    renderAt();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /already paid/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/will refund it/i)).toBeInTheDocument();
+  });
+
   it("never asks for the quote on a browser with no unlock", async () => {
     checkStagePayment.mockResolvedValue({ state: "paid", receiptPath: null });
     renderAt();
-    expect(await screen.findByText(/payment received/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /payment received/i }),
+    ).toBeInTheDocument();
     expect(fetchClientQuote).not.toHaveBeenCalled();
   });
 });
