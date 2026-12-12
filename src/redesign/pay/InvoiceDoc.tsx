@@ -46,7 +46,7 @@ export default function InvoiceDoc({ quote, stage, payTo, receiptTo, backTo }: P
       : `${amount} due by ${formatDate(stage.dueBy)}.`;
   const facts: [string, string][] = [
     ["Billed to", billedTo],
-    ["From", "OceanicCoder · hello@oceaniccoder.dev"],
+    ["From", "OceanicCoder"],
     ["Issued", formatDate(stage.dueAt)],
     ["Due by", formatDate(stage.dueBy)],
   ];
@@ -102,8 +102,7 @@ export default function InvoiceDoc({ quote, stage, payTo, receiptTo, backTo }: P
           </dl>
 
           <div className="rc-foot">
-            <span>OceanicCoder · Web and app development</span>
-            <span>hello@oceaniccoder.dev · oceaniccoder.dev</span>
+            <span>Questions? hello@oceaniccoder.dev</span>
           </div>
         </div>
       </article>

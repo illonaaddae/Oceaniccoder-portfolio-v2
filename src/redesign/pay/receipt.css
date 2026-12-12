@@ -11,6 +11,12 @@
 .rd.code.pay .rc-paper {
   padding-top: 24px;
 }
+/* The pay page pins its bill beside the form on wide screens (sticky). A
+   document has nothing beside it, so the slip scrolls with the page; pinned,
+   the buttons below slid up under it. */
+.rd.code.pay .rc .rc-bill {
+  position: static;
+}
 .rd.code.pay .rc-head {
   display: flex;
   align-items: baseline;
@@ -72,11 +78,6 @@
   display: flex;
   justify-content: flex-end;
   margin-top: 28px;
-}
-@media (min-width: 640px) {
-  .rd.code.pay .rc-foot {
-    grid-template-columns: 1fr auto;
-  }
 }
 
 /* ---------- the stage invoice (InvoiceDoc) ----------
