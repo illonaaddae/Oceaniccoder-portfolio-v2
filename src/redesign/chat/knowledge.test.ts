@@ -102,6 +102,52 @@ describe("buildKnowledge", () => {
     expect(waw?.path).toBe("projects/west-africa-wander");
   });
 
+  it("lists the personal projects the Projects page shows, citing the projects page", () => {
+    const k = buildKnowledge(source());
+    const jobSeeker = k.personalProjects.find((p) => p.name === "JobSeeker");
+    expect(jobSeeker).toEqual({
+      name: "JobSeeker",
+      line: expect.stringContaining("tailored letter"),
+      year: "2026",
+      stack: ["Python", "React", "Claude API"],
+      page: "projects",
+    });
+    expect(k.personalProjects.map((p) => p.name)).toEqual(
+      expect.arrayContaining(["Gift Genie", "Kanban"]),
+    );
+    expect(k.pages.some((p) => p.id === "projects")).toBe(true);
+    // Just what the assistant needs: no links or screenshots.
+    expect(JSON.stringify(k.personalProjects)).not.toMatch(/https?:/);
+  });
+
+  it("personal projects follow the dashboard like the page: drafts, planning and client rows out, new ones in", () => {
+    const rows: LiveRow[] = [
+      { $id: "69e29c5b0039b45d8a15", kind: "personal", title: "Gift Genie", status: "Planning" },
+      { $id: "699307580035a7842c1a", kind: "client", title: "Kanban" },
+      {
+        $id: "new1",
+        kind: "personal",
+        title: "New Thing",
+        description: "Does a new thing.",
+        technologies: ["Go"],
+        year: "2027",
+        status: "Completed",
+      },
+      { $id: "new2", kind: "personal", title: "Draft Thing", status: "draft" },
+    ];
+    const names = buildKnowledge(source({ liveRows: rows })).personalProjects.map((p) => p.name);
+    expect(names).toContain("New Thing");
+    expect(names).toContain("JobSeeker");
+    expect(names).not.toContain("Gift Genie");
+    expect(names).not.toContain("Draft Thing");
+    expect(names).not.toContain("Kanban");
+  });
+
+  it("with no dashboard rows the personal projects are the page's own snapshot", () => {
+    const names = buildKnowledge(source({ liveRows: null })).personalProjects.map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(["JobSeeker", "Gift Genie", "Kanban"]));
+  });
+
   it("no path starts with /", () => {
     const k = buildKnowledge(source());
     for (const p of k.pages) expect(p.path.startsWith("/")).toBe(false);

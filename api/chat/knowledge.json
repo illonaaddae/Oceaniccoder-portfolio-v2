@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T20:22:59.472Z",
+  "generatedAt": "2026-12-12T21:21:43.416Z",
   "profile": {
     "name": "Illona Addae",
     "role": "Software engineer",
@@ -129,6 +129,73 @@
         "dnd kit"
       ],
       "page": "case-wittys-bite"
+    }
+  ],
+  "personalProjects": [
+    {
+      "name": "JobSeeker",
+      "line": "Finds live roles, scores each one against a profile, writes a tailored letter and reads the replies.",
+      "year": "2026",
+      "stack": [
+        "Python",
+        "React",
+        "Claude API"
+      ],
+      "page": "projects"
+    },
+    {
+      "name": "Gift Genie",
+      "line": "A conversational AI app that suggests gifts from the person, the occasion and your limits.",
+      "year": "2026",
+      "stack": [
+        "JavaScript",
+        "OpenAI API",
+        "Netlify Edge Functions"
+      ],
+      "page": "projects"
+    },
+    {
+      "name": "Kanban",
+      "line": "Boards and tasks for organising work the Kanban way, with drag and drop.",
+      "year": "2026",
+      "stack": [
+        "React",
+        "TypeScript",
+        "Appwrite"
+      ],
+      "page": "projects"
+    },
+    {
+      "name": "Jammming",
+      "line": "Search Spotify, build a playlist and save it straight to your Spotify account.",
+      "year": "2026",
+      "stack": [
+        "React",
+        "Spotify Web API",
+        "OAuth 2.0"
+      ],
+      "page": "projects"
+    },
+    {
+      "name": "Note-taking app",
+      "line": "Notes with cloud sync, tags, archiving and live search, in plain JavaScript.",
+      "year": "2026",
+      "stack": [
+        "JavaScript",
+        "Appwrite",
+        "Google OAuth"
+      ],
+      "page": "projects"
+    },
+    {
+      "name": "Portfolio v1",
+      "line": "My first portfolio, in plain HTML, CSS and JavaScript.",
+      "stack": [
+        "HTML",
+        "CSS",
+        "JavaScript"
+      ],
+      "page": "projects"
     }
   ],
   "caseStudies": [

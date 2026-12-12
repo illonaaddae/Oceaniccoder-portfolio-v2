@@ -12,7 +12,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const OUT = path.join(ROOT, "api/chat/knowledge.json");
 const TIMEOUT_MS = 10_000;
 
-/** GET a collection's documents; null on any failure (never throws). */
+/**
+ * GET a collection's documents; null on any failure (never throws). An empty
+ * list counts as a failure too, as on the site (`list.length ? list : SNAPSHOT`),
+ * so a blip that returns nothing can't wipe a section.
+ */
 export async function fetchSection(url, fetchImpl = fetch, timeoutMs = TIMEOUT_MS) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
@@ -20,7 +24,7 @@ export async function fetchSection(url, fetchImpl = fetch, timeoutMs = TIMEOUT_M
     const res = await fetchImpl(url, { signal: ctl.signal });
     if (!res.ok) return null;
     const body = await res.json();
-    return Array.isArray(body?.documents) ? body.documents : null;
+    return Array.isArray(body?.documents) && body.documents.length > 0 ? body.documents : null;
   } catch {
     return null;
   } finally {
@@ -86,7 +90,7 @@ async function main() {
   // For each section: the fresh build when its fetch worked, else the previous
   // file's section, else the snapshot build already in `built`.
   const sections = [
-    ["projects", ["projects", "caseStudies", "pages"], rows],
+    ["projects", ["projects", "personalProjects", "caseStudies", "pages"], rows],
     ["certifications", ["certifications"], certRows],
     ["skills", ["skills"], skillRows],
     ["journey", ["career"], journey],

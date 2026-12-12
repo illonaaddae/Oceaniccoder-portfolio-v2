@@ -308,6 +308,30 @@ describe("chat grounding", () => {
     const res = await b.chat();
     expect(res.status).toBe(429);
     expect(res.body.code).toBe("daily");
+    expect(res.body.error).toBe(
+      "The assistant has reached its limit for today. You can still reach Illona through Say hello.",
+    );
+  });
+
+  it.each([
+    ["no content", { content: null }],
+    ["a refusal", { content: null, refusal: "I can't help with that." }],
+    ["empty content", { content: "" }],
+  ])("%s gets the Say hello fallback with the hello source", async (_name, message) => {
+    const { chat, callOpenAI } = setup();
+    callOpenAI.mockResolvedValueOnce({
+      status: 200,
+      body: JSON.stringify({ choices: [{ message }] }),
+    });
+    const res = await chat();
+    expect(res.status).toBe(200);
+    expect(res.body.reply).toBe("I don't have that. You can ask Illona through Say hello.");
+    expect(res.body.sources.map((s) => s.id)).toEqual(["hello"]);
+  });
+
+  it("no reply mentions the contact form", async () => {
+    const src = require("fs").readFileSync(require("path").join(__dirname, "index.js"), "utf8");
+    expect(src).not.toMatch(/contact form/i);
   });
 });
 

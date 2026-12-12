@@ -37,7 +37,7 @@ const { getAnalyticsContainer } = require("../shared/cosmos");
 const { signLink, verifyLink } = require("../shared/tokens");
 const knowledge = require("./knowledge.json");
 const { buildSystemPrompt, pageIds } = require("./prompt");
-const { parseAnswer } = require("./answer");
+const { parseAnswer, fallbackAnswer } = require("./answer");
 
 const SYSTEM_PROMPT = buildSystemPrompt(knowledge);
 const PAGE_IDS = pageIds(knowledge);
@@ -284,7 +284,8 @@ function createHandler(deps = {}) {
       const day = new Date(now()).toISOString().slice(0, 10);
       if ((await ceiling(day, 1)) < 1) {
         return reply(429, {
-          error: "The assistant has reached its limit for today. Please use the contact form.",
+          error:
+            "The assistant has reached its limit for today. You can still reach Illona through Say hello.",
           code: "daily",
           ...(issued && { chatToken: issued }),
         });
@@ -306,10 +307,11 @@ function createHandler(deps = {}) {
       }
 
       const data = JSON.parse(result.body);
+      // No content (a refusal, or an empty reply): point to Say hello.
       const content = data.choices?.[0]?.message?.content;
       const answer = content
         ? parseAnswer(content, knowledge.pages)
-        : { reply: "I'm not sure how to help. Please use the contact form!", sources: [] };
+        : fallbackAnswer(knowledge.pages);
       return reply(200, { ...answer, ...(issued && { chatToken: issued }) });
     } catch (err) {
       if (err && err.code === "ETIMEDOUT") {

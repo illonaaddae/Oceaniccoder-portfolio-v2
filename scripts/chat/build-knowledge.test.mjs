@@ -27,6 +27,9 @@ describe("fetchSection", () => {
   it("returns null when documents is missing", async () => {
     expect(await fetchSection("u", ok({}))).toBeNull();
   });
+  it("returns null for an empty list, so a section falls back instead of being wiped", async () => {
+    expect(await fetchSection("u", ok({ documents: [] }))).toBeNull();
+  });
 });
 
 describe("pickSection", () => {

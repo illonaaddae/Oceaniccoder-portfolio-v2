@@ -3,6 +3,15 @@
 
 const MAX_SOURCES = 3;
 
+/** What the visitor sees when the model gives nothing usable. */
+const FALLBACK = "I don't have that. You can ask Illona through Say hello.";
+
+/** The fallback reply, citing the Say hello page when the knowledge has it. */
+function fallbackAnswer(pages) {
+  const hello = pages.find((p) => p.id === "hello");
+  return { reply: FALLBACK, sources: hello ? [hello] : [] };
+}
+
 /** Plain text only: no markdown markers, and no em or en dashes. */
 function cleanText(s) {
   return String(s ?? "")
@@ -56,7 +65,9 @@ function parseAnswer(raw, pages) {
     if (page && !sources.includes(page)) sources.push(page);
     if (sources.length === MAX_SOURCES) break;
   }
-  return { reply: cleanText(parsed.answer), sources };
+  const reply = cleanText(parsed.answer);
+  if (!reply) return fallbackAnswer(pages);
+  return { reply, sources };
 }
 
-module.exports = { parseAnswer, cleanText };
+module.exports = { parseAnswer, cleanText, fallbackAnswer, FALLBACK };

@@ -7,7 +7,8 @@
 import caseStudies from "../caseStudies.json";
 import { PERSON, PROJECTS, type Cert, type Project } from "../data";
 import { groupSkills, type SkillRow } from "../code/home/skillsData";
-import { hiddenHandBuilt, liveClientProjects, type LiveRow } from "../projectsLive";
+import { EARLIER_SNAPSHOT } from "../earlierLive";
+import { hiddenHandBuilt, liveClientProjects, mergeEarlier, type LiveRow } from "../projectsLive";
 
 export interface KnowledgePage {
   id: string;
@@ -28,6 +29,14 @@ export interface Knowledge {
     kind: string;
     stack: string[];
     page?: string;
+  }[];
+  /** Her own projects (Personal projects on the Projects page), cited by that page. */
+  personalProjects: {
+    name: string;
+    line: string;
+    year?: string;
+    stack: string[];
+    page: "projects";
   }[];
   caseStudies: {
     page: string;
@@ -155,6 +164,15 @@ export function buildKnowledge(src: KnowledgeSource): Knowledge {
       kind: p.kind,
       stack: p.stack,
       page: `case-${p.slug}`,
+    })),
+    // The page's own list: its snapshot brought up to date by the dashboard,
+    // with drafts, planned and client rows left out (mergeEarlier).
+    personalProjects: mergeEarlier(EARLIER_SNAPSHOT, src.liveRows ?? []).map((e) => ({
+      name: e.name,
+      line: e.line,
+      ...(e.year ? { year: e.year } : {}),
+      stack: e.stack,
+      page: "projects" as const,
     })),
     caseStudies: caseStudyList,
     certifications: src.certs.map((c) => ({ title: c.title, issuer: c.issuer, date: c.date })),

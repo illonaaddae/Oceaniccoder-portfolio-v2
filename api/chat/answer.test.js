@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 
-const { parseAnswer, cleanText } = await import("./answer.js");
+const { parseAnswer, cleanText, fallbackAnswer, FALLBACK } = await import("./answer.js");
 
 const pages = [
   { id: "projects", kind: "page", label: "Projects", path: "projects" },
@@ -30,6 +30,24 @@ describe("parseAnswer", () => {
   it("cleans the answer text of a valid JSON reply", () => {
     const out = parseAnswer(JSON.stringify({ answer: "A — B", sources: [] }), pages);
     expect(out.reply).toBe("A - B");
+  });
+});
+
+describe("an empty answer", () => {
+  it("gets the Say hello fallback text and the hello source instead of a blank line", () => {
+    for (const answer of ["", "   ", "**"]) {
+      const out = parseAnswer(JSON.stringify({ answer, sources: ["about"] }), pages);
+      expect(out).toEqual({
+        reply: "I don't have that. You can ask Illona through Say hello.",
+        sources: [pages[2]],
+      });
+    }
+  });
+
+  it("fallbackAnswer is that reply, and has no source when there is no hello page", () => {
+    expect(FALLBACK).toBe("I don't have that. You can ask Illona through Say hello.");
+    expect(fallbackAnswer(pages)).toEqual({ reply: FALLBACK, sources: [pages[2]] });
+    expect(fallbackAnswer([])).toEqual({ reply: FALLBACK, sources: [] });
   });
 });
 

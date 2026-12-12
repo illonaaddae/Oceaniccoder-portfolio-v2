@@ -22,7 +22,8 @@ export interface EarlierProject {
 
 const MEDIA = "https://oceaniccodermedia.blob.core.windows.net/media";
 
-const SNAPSHOT: EarlierProject[] = [
+/** Also the chat assistant's list when the dashboard can't be reached (chat/knowledge.ts). */
+export const EARLIER_SNAPSHOT: EarlierProject[] = [
   {
     id: "6a8adedc0037bc37e8b7",
     name: "JobSeeker",
@@ -88,5 +89,5 @@ const SNAPSHOT: EarlierProject[] = [
 /** The copies above, brought up to date by the dashboard once it answers. */
 export function useEarlierProjects(): EarlierProject[] {
   const { rows } = useLiveRows();
-  return useMemo(() => mergeEarlier(SNAPSHOT, rows), [rows]);
+  return useMemo(() => mergeEarlier(EARLIER_SNAPSHOT, rows), [rows]);
 }

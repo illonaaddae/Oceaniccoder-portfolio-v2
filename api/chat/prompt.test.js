@@ -13,10 +13,30 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("hello@oceaniccoder.dev");
   });
 
+  // The rules may say "freelancing" (to forbid it); the knowledge never may.
+  const knowledgePart = prompt.slice(prompt.indexOf("Knowledge:"));
+
   it("leaves out claims and data that must not be there", () => {
-    expect(prompt).not.toContain("Freelance");
-    expect(prompt).not.toContain("percentage");
-    expect(prompt).not.toContain("Raised by");
+    expect(knowledgePart).not.toMatch(/freelanc/i);
+    expect(knowledgePart).not.toContain("percentage");
+    expect(knowledgePart).not.toContain("Raised by");
+  });
+
+  it("forbids availability and side-work claims, and keeps client work named as client work", () => {
+    expect(prompt).toContain(
+      "Never say or imply that she is available for hire, takes freelance or side work, or is open to new projects.",
+    );
+    expect(prompt).toContain("Client projects are named as client work");
+  });
+
+  it("asks for the hello, book and brief page ids in sources whenever it points to those pages", () => {
+    expect(prompt).toMatch(/Say hello[^\n]*include the hello page id in sources/);
+    expect(prompt).toMatch(/Book a call[^\n]*\bbook\b/);
+    expect(prompt).toMatch(/project brief[^\n]*\bbrief\b/);
+  });
+
+  it("tells personal projects apart from client work", () => {
+    expect(prompt).toMatch(/personalProjects[^\n]*not client work/);
   });
 
   it("states the rules", () => {
