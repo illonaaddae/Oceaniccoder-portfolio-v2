@@ -9,6 +9,8 @@ import { lazyWithReload } from "@/utils/lazyWithReload";
 
 /** The site: every page outside the dashboard and the client documents. */
 const RedesignApp = lazyWithReload("RedesignApp", () => import("@/redesign/RedesignApp"));
+/** The older frame around the dashboard and the client documents. */
+const AppShell = lazyWithReload("AppShell", () => import("@/AppShell"));
 const AdminDashboard = lazyWithReload(
   "AdminDashboard",
   () => import("@/components/AdminDashboard"),
@@ -50,6 +52,7 @@ export const PREFETCHABLE_ROUTES: (() => Promise<unknown>)[] = [
 
 export {
   RedesignApp,
+  AppShell,
   AdminDashboard,
   PaymentPage,
   QuotePage,
