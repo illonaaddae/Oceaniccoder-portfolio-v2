@@ -63,6 +63,7 @@ export function BillCard({
   quoteNumber,
   invoiceNumber,
   stageLabel,
+  docLabel = "Quote",
 }: {
   method: BillMethod;
   network: MomoNetwork | null;
@@ -73,6 +74,8 @@ export function BillCard({
   quoteNumber: string;
   invoiceNumber: string;
   stageLabel: string;
+  /** What `quoteNumber` is called on the card face: "Invoice" on the invoice pay page. */
+  docLabel?: string;
 }) {
   const tilt = useTilt();
   const net = MOMO_NETWORKS.find((n) => n.id === network);
@@ -89,7 +92,7 @@ export function BillCard({
         ? {
             label: method === "apple_pay" ? "Amount due · Apple Pay" : "Amount due",
             left: ["Card holder", holder],
-            right: ["Quote", quoteNumber],
+            right: [docLabel, quoteNumber],
           }
         : look === "momo"
           ? {

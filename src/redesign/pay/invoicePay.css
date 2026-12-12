@@ -1,0 +1,51 @@
+/* The invoice pay page (/pay/:invoiceNumber): only what pay.css and
+   receipt.css don't already give the quote's pay page and invoice. */
+.rd.code.pay .ivp .pay-intro .pay-h1:focus-visible {
+  outline: none;
+}
+.rd.code.pay .ivp-banner {
+  margin-bottom: 20px;
+}
+.rd.code.pay .ivp-banner-title {
+  margin: 0 0 2px;
+  font: 600 15px / 1.4 var(--font-body);
+  color: var(--text);
+}
+.rd.code.pay .ivp-banner p {
+  margin: 0;
+}
+.rd.code.pay .ivp-bank-sub {
+  margin-top: 20px;
+}
+.rd.code.pay .ivp-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+}
+.rd.code.pay .ivp-applepay {
+  width: 100%;
+  min-height: 52px;
+}
+/* The stamp sits under the header rule, beside "Amount paid", as on the
+   receipt and invoice (receipt.css scopes those rules to .rc, which also
+   stops the slip sticking; here it sticks beside the ways to pay). */
+.rd.code.pay .ivp .pay-stamp {
+  top: 70px;
+  padding: 5px 10px;
+  font-size: 14px;
+}
+@media (min-width: 640px) {
+  .rd.code.pay .ivp .pay-stamp {
+    top: 92px;
+    padding: 6px 14px;
+    font-size: 16px;
+    letter-spacing: 0.14em;
+  }
+}
+.rd.code.pay .ivp .pay-facts > div:last-child {
+  border-bottom: 0;
+}
+.rd.code.pay .ivp dd {
+  overflow-wrap: anywhere;
+}
