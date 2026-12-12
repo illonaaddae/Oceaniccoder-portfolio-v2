@@ -1,6 +1,7 @@
 /* global DOMRect */
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { useEffect, useRef } from "react";
+import { Link, MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { ChatTurn } from "./useChat";
 import ChatDrawer from "./ChatDrawer";
@@ -411,6 +412,92 @@ describe("ChatDrawer", () => {
   });
 });
 
+/** Moves focus to the page's main on a route change, as useRouteFocus does. */
+function RouteFocus() {
+  const { pathname } = useLocation();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    document.getElementById("main")?.focus();
+  }, [pathname]);
+  return null;
+}
+
+function routedUi() {
+  return (
+    <MemoryRouter initialEntries={["/new/code"]}>
+      <RouteFocus />
+      <main id="main" tabIndex={-1}>
+        <Link to="/new/code/blog">Blog</Link>
+      </main>
+      <ChatDrawer />
+    </MemoryRouter>
+  );
+}
+
+describe("ChatDrawer outside taps and page changes", () => {
+  const launcher = () => screen.queryByRole("button", { name: "Ask about Illona" });
+
+  it("at 768px a pointerdown on the page closes the drawer, unlocks the page and leaves focus alone", () => {
+    setMedia({ width: 768 });
+    openDrawer();
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    const pageLink = screen.getByRole("link", { name: "Read the blog" });
+    fireEvent.pointerDown(pageLink);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.documentElement.style.overflow).toBe("");
+    expect(launcher()).toBeInTheDocument();
+    expect(launcher()).not.toHaveFocus();
+  });
+
+  it("at 1024px a pointerdown outside closes it too; one inside the drawer keeps it open", () => {
+    setMedia({ width: 1024 });
+    openDrawer();
+    fireEvent.pointerDown(field());
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Close" }));
+    expect(dialog()).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("a pointerdown then click on the launcher opens the drawer once (no double toggle)", () => {
+    setMedia({ width: 768 });
+    render(ui());
+    const button = screen.getByRole("button", { name: "Ask about Illona" });
+    fireEvent.pointerDown(button);
+    fireEvent.click(button);
+    expect(dialog()).toBeInTheDocument();
+    expect(field()).toHaveFocus();
+  });
+
+  it("at 1280px a pointerdown on the page leaves the drawer open (non-modal beside the page)", () => {
+    openDrawer();
+    fireEvent.pointerDown(screen.getByRole("link", { name: "Read the blog" }));
+    expect(dialog()).toBeInTheDocument();
+  });
+
+  it("at 768px a page change closes the drawer and keeps focus where navigation put it", () => {
+    setMedia({ width: 768 });
+    render(routedUi());
+    fireEvent.click(screen.getByRole("button", { name: "Ask about Illona" }));
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    fireEvent.click(screen.getByRole("link", { name: "Blog" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.documentElement.style.overflow).toBe("");
+    expect(document.getElementById("main")).toHaveFocus();
+  });
+
+  it("at 1280px a page change keeps the drawer open", () => {
+    render(routedUi());
+    fireEvent.click(screen.getByRole("button", { name: "Ask about Illona" }));
+    fireEvent.click(screen.getByRole("link", { name: "Blog" }));
+    expect(dialog()).toBeInTheDocument();
+  });
+});
+
 describe("ChatDrawer log scrolling", () => {
   // jsdom has no layout: the log sits at 100px, the first question line at
   // 500px and any later one at 900px, so the newest question's top is 800px down.
@@ -505,6 +592,59 @@ describe("ChatDrawer log scrolling", () => {
     expect(lines[lines.length - 1].style.minHeight).toBe("550px");
     // Only the newest answer keeps the room.
     expect(lines[0].style.minHeight).toBe("");
+  });
+
+  it("when the log resizes (a phone keyboard closing) the reserved room follows, without scrolling", () => {
+    let logHeight = 600;
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains("c-chat-log") ? logHeight : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains("c-chat-line-in") ? 50 : 0;
+    });
+    const observers: { cb: () => void; targets: Element[]; off: boolean }[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        o: { cb: () => void; targets: Element[]; off: boolean };
+        constructor(cb: () => void) {
+          this.o = { cb, targets: [], off: false };
+          observers.push(this.o);
+        }
+        observe(el: Element) {
+          this.o.targets.push(el);
+        }
+        unobserve() {}
+        disconnect() {
+          this.o.off = true;
+        }
+      },
+    );
+    try {
+      setChat({ turns: [first] });
+      const { rerender } = openDrawer();
+      setChat({ turns: [first, second] });
+      rerender(ui());
+      const lines = () => dialog().querySelectorAll<HTMLElement>(".c-chat-line-out");
+      const newest = () => lines()[lines().length - 1];
+      expect(newest().style.minHeight).toBe("550px");
+      scrollTo.mockClear();
+
+      const log = dialog().querySelector(".c-chat-log");
+      const live = observers.filter((o) => !o.off && o.targets.includes(log as Element));
+      expect(live.length).toBeGreaterThan(0);
+      logHeight = 400;
+      act(() => live.forEach((o) => o.cb()));
+      expect(newest().style.minHeight).toBe("350px");
+      expect(lines()[0].style.minHeight).toBe("");
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("re-renders while the answer types never scroll again (the reader's own scrolling stands)", () => {

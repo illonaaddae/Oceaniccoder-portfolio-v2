@@ -1,4 +1,4 @@
-/* global HTMLOListElement */
+/* global HTMLOListElement, Node, PointerEvent */
 import {
   useCallback,
   useEffect,
@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { LuArrowUp, LuArrowUpRight, LuInfo, LuTrash2, LuX } from "react-icons/lu";
 import TurnstileSlot from "@/components/TurnstileSlot";
 import { useTurnstile } from "@/hooks/useTurnstile";
@@ -24,7 +24,8 @@ import "./chat.css";
  * drawer from the right. Mounted once in CodeLayout, so the conversation
  * survives page changes. Non-modal beside the page on wide screens; up to
  * 1024px it is modal (on phones a full-screen sheet), since there the 460px
- * drawer would hide much of the page that focus could move to. Answers are
+ * drawer would hide much of the page that focus could move to. While modal,
+ * a tap on the page beside it, or a page change, closes it. Answers are
  * plain text, never HTML.
  */
 
@@ -184,6 +185,15 @@ function IconButton({
   );
 }
 
+/** The line kept as room under the newest question fills the log's height
+ *  less that question's, so the question can sit at the top. */
+function sizeRoom(log: HTMLElement) {
+  const room = log.querySelector<HTMLElement>("[data-room]");
+  const question = room?.previousElementSibling;
+  if (!room || !(question instanceof HTMLElement)) return;
+  room.style.minHeight = `${Math.max(0, log.clientHeight - question.offsetHeight)}px`;
+}
+
 /** closed: launcher only. open: the drawer. closing: the drawer slides out
  *  while the launcher fades back in, then it unmounts. */
 type Phase = "closed" | "open" | "closing";
@@ -203,6 +213,7 @@ export default function ChatDrawer() {
   const { turns, thinking, pending, needsCheck, ask, clear } = useChat(turnstile);
   const modal = useMedia(MODAL);
   const reduced = useMedia(REDUCED);
+  const { pathname } = useLocation();
 
   const [phase, setPhase] = useState<Phase>("closed");
   const open = phase === "open";
@@ -282,6 +293,37 @@ export default function ChatDrawer() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // While modal the page beside the drawer still takes taps, so a tap there
+  // closes it: the tap goes on through and the page unlocks. Focus is left to
+  // the tap, not sent back to the launcher.
+  useEffect(() => {
+    if (!open || !modal) return undefined;
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (!target || dialogRef.current?.contains(target)) return;
+      if (launcherRef.current?.contains(target)) return;
+      returnFocus.current = false;
+      setFreshId(null);
+      setPhase("closing");
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [open, modal]);
+
+  // A page change while modal closes it too (the drawer lives across pages);
+  // focus stays where the navigation put it. Beside the page it stays open.
+  const modalRef = useRef(modal);
+  modalRef.current = modal;
+  const shownPath = useRef(pathname);
+  useEffect(() => {
+    if (shownPath.current === pathname) return;
+    shownPath.current = pathname;
+    if (!modalRef.current) return;
+    returnFocus.current = false;
+    setFreshId(null);
+    setPhase((p) => (p === "open" ? "closing" : p));
+  }, [pathname]);
+
   // A new question (waiting, or answered) moves to the top of the log, so its
   // answer types out into view below it. Only then: while the answer grows,
   // the reader's own scrolling is left alone. Opening jumps there at once.
@@ -307,10 +349,8 @@ export default function ChatDrawer() {
       delete el.dataset.room;
     });
     const below = latest.nextElementSibling;
-    if (below instanceof HTMLElement) {
-      below.dataset.room = "";
-      below.style.minHeight = `${Math.max(0, log.clientHeight - latest.offsetHeight)}px`;
-    }
+    if (below instanceof HTMLElement) below.dataset.room = "";
+    sizeRoom(log);
     const top =
       log.scrollTop + latest.getBoundingClientRect().top - log.getBoundingClientRect().top;
     if (typeof log.scrollTo === "function") {
@@ -319,6 +359,16 @@ export default function ChatDrawer() {
       log.scrollTop = top;
     }
   }, [open, turns.length, pending]);
+
+  // The log changes height (a phone keyboard closing, a rotation): the room
+  // follows, without scrolling, so the reader's place stands.
+  useEffect(() => {
+    const log = logRef.current;
+    if (!open || !log || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => sizeRoom(log));
+    observer.observe(log);
+    return () => observer.disconnect();
+  }, [open]);
 
   const openDrawer = () => {
     warmPortrait();
