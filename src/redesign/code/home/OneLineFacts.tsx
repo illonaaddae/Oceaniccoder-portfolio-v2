@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { mediaImageProps } from "@/utils/imageOptimizer";
 import { getPlatformLogo } from "@/utils/platformLogos";
 import { useCertsLive } from "../../certsLive";
 import { issuerLabel, logoPlatform } from "../../issuers";
@@ -30,6 +31,7 @@ function Logo({ issuer, inline }: { issuer: string; inline?: boolean }) {
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <img
         src={src}
+        {...mediaImageProps(src, "24px")}
         alt=""
         loading="lazy"
         decoding="async"

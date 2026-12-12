@@ -11,6 +11,7 @@ import {
   LuThumbsUp,
 } from "react-icons/lu";
 import type { BlogPost } from "@/types";
+import { mediaImageProps } from "@/utils/imageOptimizer";
 import {
   BlogPostNotFoundError,
   addReaction,
@@ -99,7 +100,13 @@ function ReadNext({ next, other }: { next: BlogPost; other: BlogPost | null }) {
       <article className="bl-next-card">
         {next.image && (
           <div className="bl-next-media">
-            <img src={next.image} alt="" loading="lazy" decoding="async" />
+            <img
+              src={next.image}
+              {...mediaImageProps(next.image, "(min-width: 760px) min(42vw, 400px), 100vw")}
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
           </div>
         )}
         <div className="bl-next-text">
@@ -368,7 +375,13 @@ export default function CodeBlogPost() {
         </header>
         {post.image && (
           <figure className="bl-cover">
-            <img src={post.image} alt={post.title} fetchPriority="high" decoding="async" />
+            <img
+              src={post.image}
+              {...mediaImageProps(post.image, "min(100vw, 900px)")}
+              alt={post.title}
+              fetchPriority="high"
+              decoding="async"
+            />
           </figure>
         )}
         {failed ? (

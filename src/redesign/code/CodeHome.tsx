@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
+import { mediaImageProps } from "@/utils/imageOptimizer";
 import { PERSON } from "../data";
 import { useAboutLive } from "../aboutLive";
 import { useCertsLive } from "../certsLive";
@@ -88,6 +89,10 @@ export default function CodeHome() {
         <div className="c-portrait" data-box="img.portrait" data-cutout={dark || undefined}>
           <img
             src={dark ? HEADSHOT_CUTOUT : PERSON.photos.headshot}
+            {...mediaImageProps(
+              dark ? HEADSHOT_CUTOUT : PERSON.photos.headshot,
+              "(min-width: 900px) 62vw, 100vw",
+            )}
             alt="Illona Addae, in a black turtleneck, black and white studio portrait"
             width={895}
             height={1067}

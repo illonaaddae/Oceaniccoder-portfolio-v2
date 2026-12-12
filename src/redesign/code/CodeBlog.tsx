@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { LuArrowRight, LuSearch, LuX } from "react-icons/lu";
 import type { BlogPost } from "@/types";
 import { getBlogPosts } from "@/services/api";
+import { mediaImageProps } from "@/utils/imageOptimizer";
 import { PAGE_SIZE, filterPosts, groupByYear, readTimeOf, topicsOf } from "./blog/indexModel";
 import { savedPostRows } from "./blog/savedPosts";
 
@@ -255,6 +256,7 @@ export default function CodeBlog() {
                         <img
                           className="bl-thumb"
                           src={post.image}
+                          {...mediaImageProps(post.image, "(max-width: 640px) 88px, 148px")}
                           alt=""
                           loading="lazy"
                           decoding="async"
@@ -291,7 +293,13 @@ function LeadStory({ post }: { post: BlogPost }) {
     <article className="bl-lead">
       {post.image && (
         <div className="bl-lead-media">
-          <img src={post.image} alt="" fetchPriority="high" decoding="async" />
+          <img
+            src={post.image}
+            {...mediaImageProps(post.image, "(min-width: 900px) min(48vw, 640px), 100vw")}
+            alt=""
+            fetchPriority="high"
+            decoding="async"
+          />
         </div>
       )}
       <div className="bl-lead-text">

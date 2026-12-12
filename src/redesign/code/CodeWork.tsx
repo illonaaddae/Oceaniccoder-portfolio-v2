@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { Helmet } from "react-helmet-async";
 import { LuArrowUpRight, LuCode, LuLayoutGrid, LuRows3 } from "react-icons/lu";
 import { Link } from "react-router-dom";
+import { mediaImageProps } from "@/utils/imageOptimizer";
 import type { Project } from "../data";
 import { useEarlierProjects, type EarlierProject } from "../earlierLive";
 import { useClientProjects } from "../projectsLive";
@@ -37,6 +38,7 @@ function Media({ p, tall, eager }: { p: Project; tall: boolean; eager: boolean }
       <span className="pj-media" data-kind="photo">
         <img
           src={photo}
+          {...mediaImageProps(photo, "(min-width: 760px) min(46vw, 600px), 100vw")}
           alt=""
           width={p.photo.width}
           height={p.photo.height}
@@ -52,6 +54,7 @@ function Media({ p, tall, eager }: { p: Project; tall: boolean; eager: boolean }
       <span className="pj-media" data-kind="phone">
         <img
           src={phone}
+          {...mediaImageProps(phone, "(min-width: 760px) min(25vw, 340px), 50vw")}
           alt=""
           width={p.phone.width}
           height={p.phone.height}
@@ -73,6 +76,7 @@ function Media({ p, tall, eager }: { p: Project; tall: boolean; eager: boolean }
     <span className="pj-media" data-kind="site">
       <img
         src={desktop}
+        {...mediaImageProps(desktop, "(min-width: 760px) min(40vw, 520px), 78vw")}
         alt=""
         width={p.desktop.width}
         height={p.desktop.height}
@@ -150,6 +154,7 @@ function IndexRow({ p, i }: { p: Project; i: number }) {
           <span className="pj-ipeek" aria-hidden="true" data-kind={p.desktop ? "site" : "photo"}>
             <img
               src={src}
+              {...mediaImageProps(src, "280px")}
               alt=""
               width={still.width}
               height={still.height}
@@ -177,7 +182,16 @@ function Earlier({ e }: { e: EarlierProject }) {
           tabIndex={-1}
           aria-hidden="true"
         >
-          <img src={e.image} alt="" loading="lazy" decoding="async" />
+          <img
+            src={e.image}
+            {...mediaImageProps(
+              e.image,
+              "(min-width: 1024px) 380px, (min-width: 640px) 50vw, 100vw",
+            )}
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
         </a>
       )}
       <h3 className="pe-name" id={`pe-${e.id}`} tabIndex={-1}>

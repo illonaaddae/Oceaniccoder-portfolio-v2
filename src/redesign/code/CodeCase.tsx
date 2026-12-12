@@ -1,6 +1,7 @@
 import { Helmet } from "react-helmet-async";
 import { Link, useParams } from "react-router-dom";
 import { useEffect, useState, type ReactNode } from "react";
+import { mediaImageProps } from "@/utils/imageOptimizer";
 import { isTodo, type Project } from "../data";
 import { useClientProjects } from "../projectsLive";
 import { toBlocks, useCaseStory, type CaseStory } from "../caseStory";
@@ -227,11 +228,16 @@ export default function CodeCase() {
         {project.desktop ? (
           <div className="cs-shots">
             <div className="cs-desktop" style={{ viewTransitionName: `shot-${project.slug}` }}>
-              <LaptopShot shot={project.desktop} url={project.url} eager />
+              <LaptopShot
+                shot={project.desktop}
+                url={project.url}
+                eager
+                sizes="(min-width: 1024px) min(70vw, 940px), 70vw"
+              />
             </div>
             {project.phone && (
               <div className="cs-phone">
-                <PhoneShot shot={project.phone} eager />
+                <PhoneShot shot={project.phone} eager sizes="(min-width: 1024px) 250px, 24vw" />
               </div>
             )}
           </div>
@@ -241,6 +247,7 @@ export default function CodeCase() {
               <img
                 style={{ viewTransitionName: `shot-${project.slug}` }}
                 src={project.photo.src}
+                {...mediaImageProps(project.photo.src, "min(100vw, 520px)")}
                 alt={project.photo.alt}
                 width={project.photo.width}
                 height={project.photo.height}
@@ -321,6 +328,7 @@ export default function CodeCase() {
           {nextStill && (
             <img
               src={nextStill.src}
+              {...mediaImageProps(nextStill.src, "(min-width: 1024px) 380px, 100vw")}
               alt=""
               width={nextStill.width}
               height={nextStill.height}

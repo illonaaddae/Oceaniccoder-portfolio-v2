@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { FaGithub, FaInstagram, FaLinkedin, FaXTwitter } from "react-icons/fa6";
 import { LuArrowRight, LuArrowUpRight } from "react-icons/lu";
+import { mediaImageProps } from "@/utils/imageOptimizer";
 import { IMAGES } from "@/utils/imageUrls";
 import { MEETING_TYPES, PERSON } from "../data";
 import { RdModeContext, useRdTheme, useRouteFocus } from "../shared";
@@ -131,7 +132,14 @@ export default function CodeLayout() {
               </div>
               <div className="f-side">
                 <a className="f-scrimba" href={SCRIMBA} rel="noreferrer" target="_blank">
-                  <img src={IMAGES.scrimba} alt="" width={28} height={28} loading="lazy" />
+                  <img
+                    src={IMAGES.scrimba}
+                    {...mediaImageProps(IMAGES.scrimba, "28px")}
+                    alt=""
+                    width={28}
+                    height={28}
+                    loading="lazy"
+                  />
                   <span>
                     <span className="f-scrimba-name">
                       Scrimba Ambassador <span className="f-off">20% off</span>

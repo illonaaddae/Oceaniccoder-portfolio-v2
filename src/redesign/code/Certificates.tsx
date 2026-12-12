@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { applyPlatformLogoOverrides, getPlatformLogo } from "@/utils/platformLogos";
 import { getPlatformLogoOverrides } from "@/services/api/settings";
+import { mediaImageProps } from "@/utils/imageOptimizer";
 import { logoPlatform } from "../issuers";
 import type { Cert } from "../data";
 import { useCertsLive } from "../certsLive";
@@ -48,6 +49,7 @@ function IssuerLogo({ issuer }: { issuer: string }) {
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <img
         src={src}
+        {...mediaImageProps(src, "40px")}
         alt=""
         loading="lazy"
         decoding="async"
@@ -143,6 +145,7 @@ export default function Certificates() {
                   <img
                     key={c.title}
                     src={c.image.src}
+                    {...mediaImageProps(c.image.src, "(min-width: 640px) 450px, 72vw")}
                     alt=""
                     width={c.image.width}
                     height={c.image.height}
@@ -286,6 +289,7 @@ export default function Certificates() {
             <div className="ct-view-frame">
               <img
                 src={viewing.image.src}
+                {...mediaImageProps(viewing.image.src, "min(1040px, 100vw)")}
                 alt={viewing.image.alt}
                 width={viewing.image.width}
                 height={viewing.image.height}

@@ -2,6 +2,7 @@ import { Helmet } from "react-helmet-async";
 import { groupCareer } from "./about/career";
 import { useEffect, useId, useRef, useState, type ComponentRef, type CSSProperties } from "react";
 import type { Education, Journey } from "@/types";
+import { mediaImageProps } from "@/utils/imageOptimizer";
 import { PERSON } from "../data";
 import { useAboutLive } from "../aboutLive";
 import { useInView } from "../shared";
@@ -238,7 +239,13 @@ function Crest({ school }: { school: School }) {
     <span className="ed-crest" aria-hidden="true">
       {school.logo && !failed ? (
         // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- load fallback, not a user interaction
-        <img src={school.logo} alt="" loading="lazy" onError={() => setFailed(true)} />
+        <img
+          src={school.logo}
+          {...mediaImageProps(school.logo, "50px")}
+          alt=""
+          loading="lazy"
+          onError={() => setFailed(true)}
+        />
       ) : (
         <span>{school.initials}</span>
       )}
@@ -363,7 +370,12 @@ export default function CodeAbout() {
 
         <div className="ab-intro">
           <figure className="ab-portrait">
-            <img src={PERSON.photos.headshot} alt="Illona Addae" fetchPriority="high" />
+            <img
+              src={PERSON.photos.headshot}
+              {...mediaImageProps(PERSON.photos.headshot, "(min-width: 960px) 470px, 100vw")}
+              alt="Illona Addae"
+              fetchPriority="high"
+            />
           </figure>
 
           <div className="ab-words">

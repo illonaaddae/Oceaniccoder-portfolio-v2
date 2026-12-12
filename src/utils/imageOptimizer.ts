@@ -6,6 +6,7 @@
  * smallest copy at least as wide as asked for. Any other URL is used as it is.
  */
 
+import type { SyntheticEvent } from "react";
 /** Base URL of the Blob `media` container, no trailing slash. */
 export const MEDIA_BASE_URL = (
   import.meta.env.VITE_AZURE_MEDIA_BASE_URL ||
@@ -122,6 +123,36 @@ export function getResponsiveImageUrls(url: string): {
 export function generateSrcSet(url: string): string {
   if (!isMediaImageUrl(url)) return "";
   return MEDIA_VARIANT_WIDTHS.map((w) => `${getMediaVariantUrl(url, w)} ${w}w`).join(", ");
+}
+
+/**
+ * `srcSet` and `sizes` for an `<img>` that keeps its original `src`: a Blob
+ * original gets its stored copies, anything else (bundled files, SVGs, other
+ * hosts, no image) gets nothing, so `sizes` never sits on an image without a
+ * `srcSet`. If a copy is missing, `onError` drops the copies and the browser
+ * loads the original. Spread it before an `<img>`'s own `onError`, which then
+ * wins.
+ */
+export function mediaImageProps(
+  url: string | undefined,
+  sizes: string,
+): {
+  srcSet?: string;
+  sizes?: string;
+  onError?: (event: SyntheticEvent<HTMLImageElement>) => void;
+} {
+  const srcSet = url ? generateSrcSet(url) : "";
+  if (!srcSet) return {};
+  return {
+    srcSet,
+    sizes,
+    onError: (event) => {
+      const img = event.currentTarget;
+      if (!img.hasAttribute("srcset")) return;
+      img.removeAttribute("srcset");
+      img.removeAttribute("sizes");
+    },
+  };
 }
 
 /**

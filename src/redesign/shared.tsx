@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigationType } from "react-router-dom";
+import { mediaImageProps } from "@/utils/imageOptimizer";
 import { isTodo, type Niche, type Shot, type Todo } from "./data";
 
 /* ---------- theme ---------- */
@@ -234,7 +235,10 @@ export function TextOrTodo({ value }: { value: string | Todo }) {
   return isTodo(value) ? <TodoNote value={value} /> : <>{value}</>;
 }
 
-export function BrowserShot({ shot, url, eager }: { shot: Shot; url?: string; eager?: boolean }) {
+/** `sizes` is how wide the screenshot shows; it picks the Blob copy to load. */
+type ShotProps = { shot: Shot; url?: string; eager?: boolean; sizes?: string };
+
+export function BrowserShot({ shot, url, eager, sizes = "100vw" }: ShotProps) {
   const src = useShotSrc(shot);
   return (
     <figure className="browser" style={{ margin: 0 }}>
@@ -248,6 +252,7 @@ export function BrowserShot({ shot, url, eager }: { shot: Shot; url?: string; ea
       </div>
       <img
         src={src}
+        {...mediaImageProps(src, sizes)}
         alt={shot.alt}
         width={shot.width}
         height={shot.height}
@@ -262,7 +267,7 @@ export function BrowserShot({ shot, url, eager }: { shot: Shot; url?: string; ea
  * The site open on a laptop: a dark screen bezel with the camera notch, a
  * slim browser bar, and the aluminium base underneath, wider than the lid.
  */
-export function LaptopShot({ shot, url, eager }: { shot: Shot; url?: string; eager?: boolean }) {
+export function LaptopShot({ shot, url, eager, sizes = "100vw" }: ShotProps) {
   const src = useShotSrc(shot);
   return (
     <figure className="laptop" style={{ margin: 0 }}>
@@ -278,6 +283,7 @@ export function LaptopShot({ shot, url, eager }: { shot: Shot; url?: string; eag
           </div>
           <img
             src={src}
+            {...mediaImageProps(src, sizes)}
             alt={shot.alt}
             width={shot.width}
             height={shot.height}
@@ -291,12 +297,13 @@ export function LaptopShot({ shot, url, eager }: { shot: Shot; url?: string; eag
   );
 }
 
-export function PhoneShot({ shot, eager }: { shot: Shot; eager?: boolean }) {
+export function PhoneShot({ shot, eager, sizes = "100vw" }: Omit<ShotProps, "url">) {
   const src = useShotSrc(shot);
   return (
     <figure className="phone" style={{ margin: 0 }}>
       <img
         src={src}
+        {...mediaImageProps(src, sizes)}
         alt={shot.alt}
         width={shot.width}
         height={shot.height}

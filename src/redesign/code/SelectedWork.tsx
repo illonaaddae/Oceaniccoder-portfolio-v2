@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
+import { mediaImageProps } from "@/utils/imageOptimizer";
 import { PROJECTS } from "../data";
 import { LaptopShot, PhoneShot } from "../shared";
 import { useRailEdges } from "./useRailEdges";
@@ -78,11 +79,15 @@ export default function SelectedWork() {
             {project.desktop ? (
               <>
                 <div className="c-work-desktop">
-                  <LaptopShot shot={project.desktop} url={project.url} />
+                  <LaptopShot
+                    shot={project.desktop}
+                    url={project.url}
+                    sizes="(min-width: 960px) 600px, 72vw"
+                  />
                 </div>
                 {project.phone && (
                   <div className="c-work-phone">
-                    <PhoneShot shot={project.phone} />
+                    <PhoneShot shot={project.phone} sizes="(min-width: 960px) 180px, 24vw" />
                   </div>
                 )}
               </>
@@ -91,6 +96,7 @@ export default function SelectedWork() {
                 <div className="c-work-photo">
                   <img
                     src={project.photo.src}
+                    {...mediaImageProps(project.photo.src, "min(100vw, 420px)")}
                     alt={project.photo.alt}
                     width={project.photo.width}
                     height={project.photo.height}
