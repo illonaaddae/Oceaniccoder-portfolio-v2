@@ -7,6 +7,8 @@
   position: sticky;
   top: 0;
   z-index: 40;
+  /* Its own layer in page transitions, kept above the moving page. */
+  view-transition-name: rd-head;
   background: var(--bg);
   border-bottom: 1px solid transparent;
   transition: border-color var(--dur) var(--ease-emph);

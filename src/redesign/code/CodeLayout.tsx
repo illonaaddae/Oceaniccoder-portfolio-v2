@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, Outlet } from "react-router-dom";
+import { useState, ViewTransition } from "react";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import { FaGithub, FaInstagram, FaLinkedin, FaXTwitter } from "react-icons/fa6";
 import { LuArrowRight, LuArrowUpRight } from "react-icons/lu";
 import { mediaImageProps } from "@/utils/imageOptimizer";
@@ -42,6 +42,7 @@ export default function CodeLayout() {
   const { resolved, choose } = useRdTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   useRouteFocus();
+  const { pathname } = useLocation();
 
   return (
     <RdModeContext.Provider value={resolved}>
@@ -73,7 +74,15 @@ export default function CodeLayout() {
         />
 
         <main id="rd-main" tabIndex={-1}>
-          <Outlet />
+          {/* A new page fades and rises in as the old one fades out. The
+              router changes pages inside a React transition, which is what
+              starts it; browsers without view transitions just swap. Keyed
+              by path, so "Show more" and other search changes don't. */}
+          <ViewTransition key={pathname} enter="rd-page-in" exit="rd-page-out" default="none">
+            <div className="rd-page">
+              <Outlet />
+            </div>
+          </ViewTransition>
         </main>
 
         {/* From the plan: Until's shape (small labels over large links, the

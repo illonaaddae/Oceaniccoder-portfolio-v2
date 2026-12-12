@@ -439,3 +439,57 @@ html[data-theme="redesign"],
 html[data-theme="redesign"] body {
   overflow-x: clip;
 }
+
+/* ---------- moving between pages ----------
+   The old page fades out as it lifts a little; the new one fades in as it
+   rises into place (CodeLayout's ViewTransition). The header and footer
+   stay live: no whole-page cross-fade, and clicks pass through while it
+   runs (except on the header, for that half second). Reduced motion: an
+   instant swap. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+@keyframes rd-page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes rd-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+/* One after the other: two pages showing at once looks muddled. */
+::view-transition-old(.rd-page-out) {
+  animation: rd-page-out 140ms cubic-bezier(0.3, 0, 0.8, 0.15) both;
+}
+::view-transition-new(.rd-page-in) {
+  animation: rd-page-in 340ms cubic-bezier(0.05, 0.7, 0.1, 1) 120ms both;
+}
+/* The header stays put, live and above the page as it moves. */
+::view-transition-group(rd-head) {
+  z-index: 1;
+  animation: none;
+}
+::view-transition-old(rd-head) {
+  display: none;
+}
+::view-transition-new(rd-head) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

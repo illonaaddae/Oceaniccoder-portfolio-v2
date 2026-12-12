@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
 import { mediaImageProps } from "@/utils/imageOptimizer";
 import { isTodo, type Shot, type Todo } from "./data";
@@ -78,7 +78,7 @@ function restoreScroll(y: number) {
     window.addEventListener(e, stop, { passive: true });
   }
   const tick = () => {
-    window.scrollTo(0, y);
+    window.scrollTo({ top: y, left: 0, behavior: "instant" });
     if (Math.abs(window.scrollY - y) < 2 || performance.now() > until) stop();
     else frame = requestAnimationFrame(tick);
   };
@@ -131,8 +131,10 @@ export function useRouteFocus() {
   }, [pathname, search]);
 
   // Only a new path moves focus: compared with the path shown, not a first
-  // run flag, which Strict Mode's second run would get past on load.
-  useEffect(() => {
+  // run flag, which Strict Mode's second run would get past on load. A
+  // layout effect, so the scroll happens before the page transition takes
+  // its picture of the new page.
+  useLayoutEffect(() => {
     if (shownPath.current === pathname) return;
     shownPath.current = pathname;
     document.getElementById("rd-main")?.focus({ preventScroll: true });
@@ -140,7 +142,9 @@ export function useRouteFocus() {
     const saved =
       navType === "POP" ? scrolledTo.get(key) : returning ? lastVisit.get(pathname)?.y : undefined;
     if (saved !== undefined) return restoreScroll(saved);
-    window.scrollTo(0, 0);
+    // Instant: the site's CSS asks for smooth scrolling, which would glide
+    // up under the page transition instead of starting the page at the top.
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     // A new page starts at the top; only the path changing counts as one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
