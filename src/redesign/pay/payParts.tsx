@@ -21,13 +21,17 @@ export const NET_BRAND: Record<MomoNetwork, { logo: string; name: string }> = {
   airteltigo: { logo: "/images/pay/at.webp", name: "AT Money" },
 };
 
+/** True when the visitor asks for less motion (false where matchMedia is missing). */
+const reducedMotion = () =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
 /** The card tilts a little towards the pointer; off for touch and reduced motion. */
 function useTilt() {
   const ref = useRef<HTMLDivElement>(null);
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const el = ref.current;
     if (!el || e.pointerType !== "mouse") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (reducedMotion()) return;
     const r = el.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width;
     const y = (e.clientY - r.top) / r.height;
@@ -182,4 +186,50 @@ export function CopyRow({ label, value }: { label: string; value: string }) {
       </dd>
     </div>
   );
+}
+
+/** Counts up to a number once `run` turns on; jumps straight there with reduced motion. */
+export function useCountUp(target: number, run: boolean, from = 0) {
+  const [value, setValue] = useState(from);
+  useEffect(() => {
+    if (!run) {
+      setValue(from);
+      return;
+    }
+    if (reducedMotion()) {
+      setValue(target);
+      return;
+    }
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 900);
+      setValue(from + (target - from) * (1 - Math.pow(1 - t, 3)));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [target, run, from]);
+  return value;
+}
+
+/** Matches the pay-print animation in pay.css. */
+const PRINT_MS = 2500;
+
+/** True once the receipt has finished printing (straight away under reduced motion). */
+export function usePrinted(paid: boolean) {
+  const [printed, setPrinted] = useState(false);
+  useEffect(() => {
+    if (!paid) {
+      setPrinted(false);
+      return;
+    }
+    if (reducedMotion()) {
+      setPrinted(true);
+      return;
+    }
+    const t = window.setTimeout(() => setPrinted(true), PRINT_MS);
+    return () => window.clearTimeout(t);
+  }, [paid]);
+  return printed;
 }

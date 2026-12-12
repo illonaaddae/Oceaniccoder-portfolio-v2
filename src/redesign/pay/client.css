@@ -122,3 +122,35 @@
 .rd.code.pay.qt-shell.qt-preview {
   min-height: 0;
 }
+
+/* Paid page notices (confirming, not found, still waiting, failed): the
+   message with a small mark above it while Paystack answers, then a tick. */
+.rd.code.pay .pay-notice {
+  padding-top: 24px;
+}
+.rd.code.pay .pay-notice-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 24px;
+}
+.rd.code.pay .pay-spin.pay-notice-mark {
+  width: 36px;
+  height: 36px;
+  border-width: 3px;
+  color: var(--accent);
+}
+.rd.code.pay .pay-notice-tick {
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--btn-text);
+  font-size: 22px;
+}
+.rd.code.pay[data-mode="dark"] .pay-notice-tick {
+  color: var(--bg);
+}
+/* Under a notice the buttons line up with the text, not centred. */
+.rd.code.pay .pay-notice + .pay-done-actions {
+  justify-content: flex-start;
+}

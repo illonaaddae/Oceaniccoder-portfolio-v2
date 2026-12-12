@@ -17,7 +17,7 @@ import { PAYMENT_CONFIG } from "@/config/payment";
 import { PERSON } from "../data";
 import { RdModeContext, useRdTheme } from "../shared";
 import { ThemeButton } from "../code/Header";
-import { BillCard, CopyRow, NET_BRAND, type CardStatus } from "./payParts";
+import { BillCard, CopyRow, NET_BRAND, useCountUp, usePrinted, type CardStatus } from "./payParts";
 import "./pay.css";
 
 /*
@@ -62,52 +62,6 @@ const METHODS: Array<{ id: Method; label: string; sub: string; Icon: typeof LuCr
   { id: "momo", label: "Mobile Money", sub: "MTN, Telecel, AT", Icon: LuSmartphone },
   { id: "bank", label: "Bank transfer", sub: "We send the details", Icon: LuLandmark },
 ];
-
-/** Counts up to a number once `run` turns on; jumps straight there with reduced motion. */
-function useCountUp(target: number, run: boolean, from = 0) {
-  const [value, setValue] = useState(from);
-  useEffect(() => {
-    if (!run) {
-      setValue(from);
-      return;
-    }
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setValue(target);
-      return;
-    }
-    let frame = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / 900);
-      setValue(from + (target - from) * (1 - Math.pow(1 - t, 3)));
-      if (t < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [target, run, from]);
-  return value;
-}
-
-/** Matches the pay-print animation in pay.css. */
-const PRINT_MS = 2500;
-
-/** True once the receipt has finished printing (straight away under reduced motion). */
-function usePrinted(paid: boolean) {
-  const [printed, setPrinted] = useState(false);
-  useEffect(() => {
-    if (!paid) {
-      setPrinted(false);
-      return;
-    }
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setPrinted(true);
-      return;
-    }
-    const t = window.setTimeout(() => setPrinted(true), PRINT_MS);
-    return () => window.clearTimeout(t);
-  }, [paid]);
-  return printed;
-}
 
 /*
  * What Pay does, as on the live page: the button says it's opening Paystack's
