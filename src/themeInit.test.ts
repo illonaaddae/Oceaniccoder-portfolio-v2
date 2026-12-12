@@ -33,7 +33,7 @@ describe("index.html theme init", () => {
     expect(source).toContain("oc-theme-v2");
   });
 
-  it.each(["/", "/about", "/blog/a-post", "/q/token", "/pay/INV-1"])(
+  it.each(["/", "/about", "/blog/a-post", "/quotes", "/payments"])(
     "leaves %s light before paint, even on a dark device",
     (path) => {
       runAt(path);
@@ -42,8 +42,20 @@ describe("index.html theme init", () => {
     },
   );
 
-  it.each(["/admin", "/admin/dashboard", "/dashboard"])(
+  it.each(["/admin", "/admin/dashboard", "/dashboard", "/Admin/Dashboard", "/DASHBOARD"])(
     "still themes the dashboard at %s before paint",
+    (path) => {
+      runAt(path);
+      expect(root).toHaveClass("dark");
+      expect(root).toHaveAttribute("data-theme", "dark");
+    },
+  );
+
+  // Client documents open in the older frame too, whose useTheme sets this
+  // same theme as it mounts; setting it before paint keeps the frame's
+  // loading screen (var(--bg-primary)) from showing the dark default first.
+  it.each(["/q/token", "/q/token/pay/s1", "/pay/INV-1", "/plan/q1", "/receipt/ref-1"])(
+    "gives the client document at %s the older frame's theme before paint",
     (path) => {
       runAt(path);
       expect(root).toHaveClass("dark");

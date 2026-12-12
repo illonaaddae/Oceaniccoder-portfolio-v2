@@ -102,7 +102,24 @@ export const RETURN_STATE = { returning: true } as const;
 export function useRouteFocus() {
   const { pathname, search, key, state } = useLocation();
   const navType = useNavigationType();
-  const shownPath = useRef(pathname);
+  // The site mounts fresh when the visitor comes in from a client page or the
+  // dashboard (the older frame): that is a page change too, so it starts with
+  // no path shown. Every first load is a POP; a link in is a PUSH or REPLACE,
+  // and Back into the site is a POP to an entry whose scroll was kept.
+  const arrived = navType !== "POP" || scrolledTo.has(key);
+  const shownPath = useRef<string | null>(arrived ? null : pathname);
+
+  // Scroll positions are this hook's to restore (below), not the browser's,
+  // which would jump before a page's rows have loaded.
+  useEffect(() => {
+    const history = window.history;
+    if (!("scrollRestoration" in history)) return;
+    const before = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    return () => {
+      history.scrollRestoration = before;
+    };
+  }, []);
 
   // Remember the scroll position of the entry being looked at.
   const here = useRef({ key, pathname, search });

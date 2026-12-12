@@ -86,12 +86,13 @@
 
     <title>Illona Addae - Oceaniccoder | Software &amp; AI Engineer</title>
     <script id="data-theme-init">
-      // The old theme (html.dark, data-theme) is the admin dashboard's only;
-      // the public site and client pages keep their own light/dark switch.
-      // The paths are those of src/routes/adminRoutes.tsx.
+      // The old theme (html.dark, data-theme) belongs to the older app frame:
+      // the admin dashboard and the client documents (src/routes/appShell.ts),
+      // whose useTheme sets the same on mount. The site has its own switch.
       (function () {
         try {
-          if (!/^\/(admin(\/.*)?|dashboard\/?)$/.test(window.location.pathname)) return;
+          var shell = /^\/(admin(\/.*)?|dashboard\/?|(q|pay|plan|receipt)\/.+)$/i;
+          if (!shell.test(window.location.pathname)) return;
           var key = "oc-theme-v2";
           var stored = localStorage.getItem(key);
           var theme =
