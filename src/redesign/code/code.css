@@ -652,6 +652,9 @@
   font: 600 clamp(60px, 15.4vw, 280px) / 1 var(--font-display);
   letter-spacing: -0.02em;
 }
+.rd.code .f-mark::before {
+  content: attr(data-mark);
+}
 
 /* phone menu sheet (shared) */
 .rd .menu-sheet {

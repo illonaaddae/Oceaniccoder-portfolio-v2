@@ -168,9 +168,10 @@ export default function CodeLayout() {
               </ul>
             </div>
           </div>
-          <p className="f-mark" aria-hidden="true">
-            {PERSON.name}
-          </p>
+          {/* The name is drawn by CSS (::before), not written as text: it is
+              decoration, and contrast checkers would otherwise grade it as
+              body text. The © line above carries the name for everyone. */}
+          <p className="f-mark" aria-hidden="true" data-mark={PERSON.name} />
         </footer>
       </div>
     </RdModeContext.Provider>
