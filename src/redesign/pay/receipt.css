@@ -1,0 +1,95 @@
+/* The receipt (ReceiptDoc): the paid page's paper slip as a document. */
+.rd.code.pay .rc {
+  max-width: 600px;
+  margin: 0 auto;
+  padding-top: clamp(16px, 4vw, 40px);
+}
+.rd.code.pay .rc .pay-intro {
+  margin-bottom: 28px;
+}
+.rd.code.pay .rc-paper {
+  padding-top: 24px;
+}
+.rd.code.pay .rc-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 28px;
+  padding-bottom: 16px;
+  border-bottom: 1px dashed var(--control-line);
+}
+.rd.code.pay .rc-mark {
+  color: var(--text);
+  font: 600 18px / 1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.rd.code.pay .rc-kind {
+  color: var(--text-2);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* the stamp sits under the header rule, beside "Amount paid"; on phones it
+   is smaller so it never touches the amount */
+.rd.code.pay .rc .pay-stamp {
+  top: 80px;
+  padding: 5px 10px;
+  font-size: 14px;
+}
+@media (min-width: 640px) {
+  .rd.code.pay .rc .pay-stamp {
+    top: 92px;
+    padding: 6px 14px;
+    font-size: 16px;
+  }
+}
+/* one rule above the balance, not two */
+.rd.code.pay .rc .pay-facts > div:last-child {
+  border-bottom: 0;
+}
+.rd.code.pay .rc dd {
+  overflow-wrap: anywhere;
+}
+.rd.code.pay .rc-foot {
+  display: grid;
+  gap: 4px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rd.code.pay .rc-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 28px;
+}
+@media (min-width: 640px) {
+  .rd.code.pay .rc-foot {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+@media print {
+  .rd.code.pay .rc {
+    max-width: none;
+    padding: 0;
+  }
+  .rd.code.pay .rc .pay-intro,
+  .rd.code.pay .rc-actions {
+    display: none;
+  }
+  .rd.code.pay .rc-bill {
+    filter: none;
+  }
+  .rd.code.pay .rc-paper {
+    mask: none;
+    border: 1px solid var(--line);
+    border-radius: 0;
+  }
+  .rd.code.pay .rc .pay-stamp {
+    animation: none;
+  }
+}
