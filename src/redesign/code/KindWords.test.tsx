@@ -61,6 +61,23 @@ describe("KindWordsSection", () => {
   });
 });
 
+describe("KindWordsSection, many notes", () => {
+  it("shows three, then three more with each press", () => {
+    const many = Array.from({ length: 7 }, (_, i) =>
+      note({ $id: `n${i}`, name: `Person ${i + 1}`, content: `Note number ${i + 1}.` }),
+    );
+    wrap(<KindWordsSection items={many} />);
+    expect(screen.getAllByRole("figure")).toHaveLength(3);
+    expect(screen.getByText("Showing 3 of 7")).toBeInTheDocument();
+    userEvent.click(screen.getByRole("button", { name: "Show more kind words" }));
+    expect(screen.getAllByRole("figure")).toHaveLength(6);
+    expect(screen.getByText("Note number 4.").closest("figure")).toHaveFocus();
+    userEvent.click(screen.getByRole("button", { name: "Show more kind words" }));
+    expect(screen.getAllByRole("figure")).toHaveLength(7);
+    expect(screen.queryByRole("button", { name: /show more/i })).toBeNull();
+  });
+});
+
 describe("KindWordsPage", () => {
   it("says what is missing and moves to the first gap", async () => {
     const user = userEvent; // v13: no setup()

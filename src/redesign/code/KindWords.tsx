@@ -11,6 +11,7 @@ import { mediaImageProps } from "@/utils/imageOptimizer";
 import TurnstileSlot from "../../components/TurnstileSlot";
 import { PERSON } from "../data";
 import { sendErrorDetail } from "../sendError";
+import { ShowMoreButton, useFocusNew, useShowMore } from "./ShowMore";
 import "./kindWords.css";
 
 /*
@@ -22,6 +23,8 @@ import "./kindWords.css";
 
 const BASE = "/new/code";
 export const KIND_WORDS_PATH = `${BASE}/kind-words`;
+/** Notes shown at first, and added by each "Show more". */
+const KIND_WORDS_STEP = 3;
 
 /** The approved testimonials, in the dashboard's order. Empty until loaded or on error. */
 export function useKindWords(): Testimonial[] {
@@ -52,6 +55,15 @@ const initials = (name: string) =>
 
 /** The About page's section. Renders nothing until there is at least one. */
 export function KindWordsSection({ items }: { items: Testimonial[] }) {
+  const list = useShowMore(items, KIND_WORDS_STEP);
+  const box = useRef<HTMLDivElement>(null);
+  // After "Show more", focus lands on the first new quote, not the button.
+  useFocusNew(list.focusTick, list.visible.length, () => {
+    if (list.focusIndex === null) return false;
+    const next = box.current?.querySelectorAll<HTMLElement>(".kw-item")[list.focusIndex];
+    next?.focus();
+    return !!next;
+  });
   if (!items.length) return null;
   return (
     <section className="wrap ab-section ab-split kw" aria-labelledby="ab-kw-title">
@@ -63,11 +75,11 @@ export function KindWordsSection({ items }: { items: Testimonial[] }) {
           {items.length} {items.length === 1 ? "note" : "notes"}
         </p>
       </header>
-      <div>
+      <div ref={box}>
         <ul className="kw-list">
-          {items.map((t) => (
+          {list.visible.map((t) => (
             <li key={t.$id}>
-              <figure className="kw-item">
+              <figure className="kw-item" tabIndex={-1}>
                 <blockquote className="kw-quote">
                   <p>{t.content.trim()}</p>
                 </blockquote>
@@ -99,6 +111,14 @@ export function KindWordsSection({ items }: { items: Testimonial[] }) {
             </li>
           ))}
         </ul>
+        {list.total > KIND_WORDS_STEP && (
+          <ShowMoreButton
+            shown={list.visible.length}
+            total={list.total}
+            noun="kind words"
+            onMore={list.more}
+          />
+        )}
         <Link className="arrow-link kw-ask" to={KIND_WORDS_PATH}>
           Worked with me? Share a few words <LuArrowRight aria-hidden="true" />
         </Link>
@@ -566,6 +586,23 @@ const SAMPLE: Testimonial[] = [
       "Sample text. One without a company, to show how the name and role read on their own. It runs a little longer so the line breaks show how a longer quote wraps across the column.",
   },
 ];
+
+// Five, so the preview shows "Show more" after the first three.
+SAMPLE.push(
+  {
+    $id: "s4",
+    name: "Fourth Sample",
+    role: "Teammate",
+    company: "Sample Team",
+    content: "Sample text. The fourth note, shown after pressing Show more.",
+  },
+  {
+    $id: "s5",
+    name: "Fifth Sample",
+    role: "Student",
+    content: "Sample text. The fifth note.",
+  },
+);
 
 /** /new/code/kind-words-preview: the About section with sample notes. */
 export function KindWordsPreview() {
