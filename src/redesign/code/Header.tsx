@@ -79,6 +79,7 @@ export default function Header({ base, nav, resolved, choose, onMenu, menuOpen }
     <header className="c-head" data-scrolled={scrolled || undefined}>
       <div className="c-head-row">
         <Link to={base} className="c-head-name">
+          <span className="c-head-mark" aria-hidden="true" />
           Illona Addae
         </Link>
 

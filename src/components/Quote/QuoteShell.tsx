@@ -80,6 +80,7 @@ export default function QuoteShell({
         <header className="c-head">
           <div className="c-head-row">
             <Link className="c-head-name" to="/" aria-label="Illona Addae, go to homepage">
+              <span className="c-head-mark" aria-hidden="true" />
               Illona Addae
             </Link>
             <div className="c-head-end">

@@ -278,7 +278,10 @@ export default function QuotePreview() {
 
         <header className="c-head">
           <div className="c-head-row">
-            <span className="c-head-name">Illona Addae</span>
+            <span className="c-head-name">
+              <span className="c-head-mark" aria-hidden="true" />
+              Illona Addae
+            </span>
             <div className="c-head-end">
               <a className="pay-head-mail" href={`mailto:${PERSON.email}`}>
                 {PERSON.email}

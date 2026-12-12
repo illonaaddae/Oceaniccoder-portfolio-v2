@@ -31,6 +31,23 @@
   text-decoration: none;
   font: 600 17px/1 var(--font-display);
   letter-spacing: -0.015em;
+  gap: 10px;
+}
+/* The wave from her logo, drawn in the site's accent so it suits both themes */
+.rd.code .c-head-mark {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.rd.code .c-head-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  mask: url("/images/pay/oc-mark.png") center / 142% no-repeat;
 }
 .rd.code .c-head-end {
   display: flex;
