@@ -6,6 +6,7 @@ import { mediaImageProps } from "@/utils/imageOptimizer";
 import { IMAGES } from "@/utils/imageUrls";
 import { MEETING_TYPES, PERSON } from "../data";
 import { RdModeContext, useRdTheme, useRouteFocus } from "../shared";
+import ChatDrawer from "./chat/ChatDrawer";
 import { CodeMenu } from "./CodeMenu";
 import Header, { ThemeButton } from "./Header";
 
@@ -190,6 +191,8 @@ export default function CodeLayout() {
               body text. The © line above carries it for everyone. */}
           <p className="f-mark" aria-hidden="true" data-mark={PERSON.brand} />
         </footer>
+        {/* The site assistant, mounted once so the conversation survives page changes. */}
+        <ChatDrawer />
       </div>
     </RdModeContext.Provider>
   );
