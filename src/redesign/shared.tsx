@@ -102,7 +102,7 @@ export const RETURN_STATE = { returning: true } as const;
 export function useRouteFocus() {
   const { pathname, search, key, state } = useLocation();
   const navType = useNavigationType();
-  const first = useRef(true);
+  const shownPath = useRef(pathname);
 
   // Remember the scroll position of the entry being looked at.
   const here = useRef({ key, pathname, search });
@@ -130,11 +130,11 @@ export function useRouteFocus() {
     lastVisit.set(pathname, { search, y: prev?.y ?? window.scrollY });
   }, [pathname, search]);
 
+  // Only a new path moves focus: compared with the path shown, not a first
+  // run flag, which Strict Mode's second run would get past on load.
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (shownPath.current === pathname) return;
+    shownPath.current = pathname;
     document.getElementById("rd-main")?.focus({ preventScroll: true });
     const returning = (state as { returning?: boolean } | null)?.returning === true;
     const saved =

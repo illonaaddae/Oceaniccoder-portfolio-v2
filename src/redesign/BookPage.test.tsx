@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { HelmetProvider } from "react-helmet-async";
 import { MemoryRouter } from "react-router-dom";
 /* global MediaQueryList */
@@ -56,5 +57,25 @@ describe("BookPage calendar keyboard", () => {
     expect(start.tabIndex).toBe(-1);
     fireEvent.keyDown(next, { key: "ArrowLeft" });
     expect(document.activeElement).toBe(start);
+  });
+
+  it("leaves focus alone on first load, so Tab still reaches the skip link", () => {
+    // Strict Mode runs effects twice on mount, as the site does in development.
+    render(
+      <StrictMode>
+        <HelmetProvider>
+          <MemoryRouter>
+            <BookPage />
+          </MemoryRouter>
+        </HelmetProvider>
+      </StrictMode>,
+    );
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("moves focus to the heading when the step changes", () => {
+    renderPage();
+    fireEvent.click(dayButtons()[0]);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
   });
 });

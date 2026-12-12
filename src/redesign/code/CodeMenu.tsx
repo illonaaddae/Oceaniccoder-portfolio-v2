@@ -89,10 +89,13 @@ export function CodeMenu({ open, onClose, items, book, email, socials, themeCont
   };
 
   return (
+    // tabIndex -1: Chrome makes the scrolling box a Tab stop of its own,
+    // ringed, after the last control. The controls inside stay in order.
     <dialog
       ref={ref}
       className="mx"
       aria-label="Menu"
+      tabIndex={-1}
       data-closing={closing || undefined}
       onCancel={(e) => {
         e.preventDefault();

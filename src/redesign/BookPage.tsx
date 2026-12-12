@@ -283,7 +283,13 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
     };
   }, [form.preferredDate, form.timezone]);
 
+  // A new step or the sent screen takes focus to the heading. Not on first
+  // load: there the first Tab should reach the skip link and the header.
+  // Compared with what was shown, since Strict Mode runs effects twice.
+  const shown = useRef({ step, sent });
   useEffect(() => {
+    if (shown.current.step === step && shown.current.sent === sent) return;
+    shown.current = { step, sent };
     heading.current?.focus({ preventScroll: true });
   }, [step, sent]);
 
