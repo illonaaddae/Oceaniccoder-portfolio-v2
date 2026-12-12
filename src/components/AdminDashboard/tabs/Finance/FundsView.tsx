@@ -18,10 +18,10 @@ import {
   projectedMonth,
 } from "@/utils/finance/projection";
 import { inflatedTarget } from "@/utils/finance/plan";
+import { GOAL_TEMPLATES, type GoalTemplate } from "@/utils/finance/goalTemplates";
 import { useConfirm } from "../../ConfirmContext";
 import type { FinanceState } from "./useFinance";
 import { FundForm, GROUP_OPTIONS } from "./FundForm";
-import { GOAL_TEMPLATES } from "@/utils/finance/goalTemplates";
 import {
   Button,
   Card,
@@ -595,15 +595,40 @@ function WealthProjection({ state }: { state: FinanceState }) {
 
 export function FundsView({ state }: { state: FinanceState }) {
   const [adding, setAdding] = useState(false);
-  const [templateKey, setTemplateKey] = useState("");
+  const [templateKey, setTemplateKey] = useState<GoalTemplate["key"] | "">("");
+  // Whether she has typed in the new fund form since it last opened or reset.
+  const edited = useRef(false);
+  const confirm = useConfirm();
   const [showArchived, setShowArchived] = useState(false);
   const newFundRef = useRef<HTMLButtonElement>(null);
   const focusLater = useFocusAfterRender();
   const closeNewFund = () => {
     setAdding(false);
     setTemplateKey("");
+    edited.current = false;
     focusLater(() => newFundRef.current);
   };
+  async function chooseTemplate(key: GoalTemplate["key"] | "") {
+    if (key === templateKey) return;
+    if (edited.current) {
+      const ok = await confirm({
+        message: "Replace what you've typed?",
+        description: "The form starts again from the template you chose.",
+        confirmLabel: "Replace",
+        cancelLabel: "Keep editing",
+        variant: "danger",
+      });
+      if (!ok) return;
+    }
+    edited.current = false;
+    setTemplateKey(key);
+    const t = GOAL_TEMPLATES.find((g) => g.key === key);
+    state.announce(
+      t
+        ? `${t.label} template applied: ${t.items.length} costs, ${t.inflationPct}% inflation. Amounts are empty.`
+        : "Blank form",
+    );
+  }
   const archived = state.data.funds.filter((f) => f.archived);
   const shown = showArchived ? [...state.activeFunds, ...archived] : state.activeFunds;
 
@@ -625,10 +650,10 @@ export function FundsView({ state }: { state: FinanceState }) {
         <Card title="New fund">
           <div
             role="group"
-            aria-label="Start from"
+            aria-labelledby="new-fund-start-from"
             className="mb-4 flex flex-wrap items-center gap-2"
           >
-            <span className="text-sm" style={muted} aria-hidden="true">
+            <span id="new-fund-start-from" className="text-sm" style={muted}>
               Start from
             </span>
             {[{ key: "", label: "Blank" }, ...GOAL_TEMPLATES].map((t) => (
@@ -636,23 +661,32 @@ export function FundsView({ state }: { state: FinanceState }) {
                 key={t.key || "blank"}
                 pressed={templateKey === t.key}
                 variant={templateKey === t.key ? "primary" : "secondary"}
-                onClick={() => setTemplateKey(t.key)}
+                onClick={() => void chooseTemplate(t.key as GoalTemplate["key"] | "")}
               >
                 {t.label}
               </Button>
             ))}
           </div>
-          <FundForm
-            // A new key remounts the form with the chosen starting values.
-            key={templateKey || "blank"}
-            template={GOAL_TEMPLATES.find((t) => t.key === templateKey)}
-            onCancel={closeNewFund}
-            onSave={async (input) => {
-              await state.mutate((version) => financeApi.saveFund(input, version));
-              state.announce(`Saved ${input.name}`);
-              closeNewFund();
+          <div
+            onInputCapture={() => {
+              edited.current = true;
             }}
-          />
+            onChangeCapture={() => {
+              edited.current = true;
+            }}
+          >
+            <FundForm
+              // A new key remounts the form with the chosen starting values.
+              key={templateKey || "blank"}
+              template={GOAL_TEMPLATES.find((t) => t.key === templateKey)}
+              onCancel={closeNewFund}
+              onSave={async (input) => {
+                await state.mutate((version) => financeApi.saveFund(input, version));
+                state.announce(`Saved ${input.name}`);
+                closeNewFund();
+              }}
+            />
+          </div>
         </Card>
       )}
       <WealthProjection state={state} />

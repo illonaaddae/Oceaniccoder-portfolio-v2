@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FinanceData, FundInput } from "@/types/finance";
 import { ConfirmProvider } from "../../ConfirmContext";
+import { GOAL_TEMPLATES } from "@/utils/finance/goalTemplates";
 
 const list = vi.fn();
 const saveFund = vi.fn();
@@ -97,12 +98,69 @@ describe("New fund templates", () => {
     expect(input.items.length).toBeGreaterThan(3);
   });
 
+  it("fills every house stage and car cost, all with empty amounts and no date", async () => {
+    await openNewFund();
+    await userEvent.click(within(startFrom()).getByRole("button", { name: "House" }));
+    await userEvent.click(within(form()).getByRole("button", { name: /^Save/ }));
+    const house = saveFund.mock.calls[0][0] as FundInput;
+    expect(house.items.map((i) => i.name)).toEqual(GOAL_TEMPLATES[0].items);
+    expect(house.items.every((i) => i.budgetMinor === 0)).toBe(true);
+    expect(house.targetDate).toBe("");
+  });
+
+  it("tells a screen reader which template it applied", async () => {
+    await openNewFund();
+    await userEvent.click(within(startFrom()).getByRole("button", { name: "Car" }));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Car template applied: 6 costs, 14.4% inflation. Amounts are empty.",
+    );
+  });
+
+  it("asks before replacing what you typed, and keeps it if you say no", async () => {
+    await openNewFund();
+    await userEvent.click(within(startFrom()).getByRole("button", { name: "House" }));
+    const name = within(form()).getByRole("textbox", { name: "Name" });
+    await userEvent.clear(name);
+    await userEvent.type(name, "Plot at Kasoa");
+    await userEvent.click(within(startFrom()).getByRole("button", { name: "Car" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Replace what you've typed?");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }));
+    expect(within(form()).getByRole("textbox", { name: "Name" })).toHaveValue("Plot at Kasoa");
+    expect(within(startFrom()).getByRole("button", { name: "House" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("replaces what you typed once you agree", async () => {
+    await openNewFund();
+    await userEvent.click(within(startFrom()).getByRole("button", { name: "House" }));
+    await userEvent.type(within(form()).getByRole("textbox", { name: "Notes" }), " mine");
+    await userEvent.click(within(startFrom()).getByRole("button", { name: "Car" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Replace" }));
+    await waitFor(() =>
+      expect(within(form()).getByRole("textbox", { name: "Name" })).toHaveValue("Car"),
+    );
+    expect(within(form()).getByRole("textbox", { name: "Yearly inflation (%)" })).toHaveValue(
+      "14.4",
+    );
+    expect(within(form()).queryByDisplayValue("Land")).not.toBeInTheDocument();
+  });
+
   it("goes back to an empty form when you choose Blank", async () => {
     await openNewFund();
     await userEvent.click(within(startFrom()).getByRole("button", { name: "House" }));
     await userEvent.click(within(startFrom()).getByRole("button", { name: "Blank" }));
     expect(within(form()).getByRole("textbox", { name: "Name" })).toHaveValue("");
     expect(within(form()).queryByDisplayValue("Land")).not.toBeInTheDocument();
+    expect(within(form()).getByRole("textbox", { name: "Yearly inflation (%)" })).toHaveValue("");
+    expect(within(form()).getByRole("textbox", { name: "Notes" })).toHaveValue("");
+    expect(within(startFrom()).getByRole("button", { name: "Blank" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("doesn't offer templates when editing a fund", async () => {
