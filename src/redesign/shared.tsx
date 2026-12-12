@@ -22,10 +22,12 @@ function systemTheme(): "light" | "dark" {
 }
 
 export function useRdTheme() {
-  const [pref, setPref] = useState<ThemePref>(() => {
-    const saved = localStorage.getItem(THEME_KEY);
-    return saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
-  });
+  // Light unless the visitor picked dark with the sun/moon button; the
+  // device's setting doesn't decide it (Illona, 2026-12-12). A "system"
+  // saved by the old three-way switch counts as no choice.
+  const [pref, setPref] = useState<ThemePref>(() =>
+    localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light",
+  );
   const [system, setSystem] = useState<"light" | "dark">(systemTheme);
 
   useEffect(() => {
