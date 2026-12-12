@@ -74,6 +74,7 @@ export default function PlanManage({
   notice,
   paymentNote,
   farewell = "slip",
+  onMood,
 }: {
   page: PlanPage;
   plan: ClientPlan;
@@ -97,6 +98,8 @@ export default function PlanManage({
   paymentNote?: string | null;
   /** Preview: which cancel moment to show (A the slip, B the bot). */
   farewell?: "slip" | "buddy";
+  /** Tells the page the cancel mood, for the bot beside the heading. */
+  onMood?: (mood: Mood) => void;
 }) {
   const id = useId();
   const [email, setEmail] = useState(page.clientEmail);
@@ -123,6 +126,9 @@ export default function PlanManage({
     return () => window.clearTimeout(t);
   }, [kept]);
   const mood: Mood = justCancelled ? "bye" : confirming ? "worried" : kept ? "relieved" : "idle";
+  useEffect(() => {
+    onMood?.(mood);
+  }, [mood, onMood]);
 
   const amount = money(plan.amountMinor, plan.currency);
   const cancelled = Boolean(plan.cancelAt);
@@ -159,9 +165,7 @@ export default function PlanManage({
         printed={printed}
         mood={mood}
         scissors={farewell === "slip"}
-      >
-        {farewell === "buddy" && <PlanBuddy mood={mood} where="side" />}
-      </PlanSlip>
+      ></PlanSlip>
 
       <div className="pay-panel pl-panel">
         {page.payable && (

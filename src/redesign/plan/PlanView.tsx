@@ -1,10 +1,11 @@
-import type { ComponentRef, Ref } from "react";
+import { useState, type ComponentRef, type Ref } from "react";
 import { LuInfo } from "react-icons/lu";
 import type { PayRequest } from "@/components/MaintenancePlan/PlanStatus";
 import type { ClientPlan, PlanChoice, PlanMethod, PlanPage } from "@/services/api/maintenancePlan";
 import { day } from "@/components/MaintenancePlan/planUi";
 import PlanChoose from "./PlanChoose";
 import PlanManage, { nextLine, PlanProblem } from "./PlanManage";
+import PlanBuddy, { type Mood } from "./PlanBuddy";
 import "../pay/receipt.css";
 import "./plan.css";
 import "./farewell.css";
@@ -51,6 +52,7 @@ export default function PlanView({
   /** Preview: which cancel moment to show. */
   farewell?: "slip" | "buddy";
 }) {
+  const [mood, setMood] = useState<Mood>("idle");
   const paused = page.billing === "off";
   const ended =
     page.plan && !plan
@@ -67,20 +69,24 @@ export default function PlanView({
 
   return (
     <div className="pl">
-      <div className="pay-intro" data-swap={paid || undefined}>
-        <p className="mono muted pay-kicker">
-          {page.quoteNumber} · {page.title}
-        </p>
-        <h1 ref={titleRef} tabIndex={-1} className="pay-h1">
-          {plan ? "Your maintenance plan" : "Choose a maintenance plan"}
-        </h1>
-        <p className="pay-lede">
-          {paid && payment
-            ? payment.text
-            : plan
-              ? nextLine(page, plan)
-              : ended || `Your plan starts on ${day(page.startsOn)}.`}
-        </p>
+      <div className="pl-top">
+        <div className="pay-intro" data-swap={paid || undefined}>
+          <p className="mono muted pay-kicker">
+            {page.quoteNumber} · {page.title}
+          </p>
+          <h1 ref={titleRef} tabIndex={-1} className="pay-h1">
+            {plan ? "Your maintenance plan" : "Choose a maintenance plan"}
+          </h1>
+          <p className="pay-lede">
+            {paid && payment
+              ? payment.text
+              : plan
+                ? nextLine(page, plan)
+                : ended || `Your plan starts on ${day(page.startsOn)}.`}
+          </p>
+        </div>
+        {/* Style B on wide screens: the bot in the space beside the heading. */}
+        {farewell === "buddy" && plan && <PlanBuddy mood={mood} where="side" />}
       </div>
 
       {admin && (
@@ -117,6 +123,7 @@ export default function PlanView({
           notice={notice}
           paymentNote={payment && !payment.ok ? payment.text : null}
           farewell={farewell}
+          onMood={setMood}
         />
       ) : paused ? (
         errorLine

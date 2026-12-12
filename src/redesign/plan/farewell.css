@@ -163,10 +163,18 @@
 .rd.code.pay .pl-buddy[data-where="inline"] {
   margin-bottom: 16px;
 }
+/* The heading row: words on the left, the bot in the space on the right. */
 @media (min-width: 960px) {
+  .rd.code.pay .pl-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 32px;
+  }
   .rd.code.pay .pl-buddy[data-where="side"] {
     display: flex;
-    margin-top: 36px;
+    min-width: 240px;
+    margin: 0 24px 24px 0;
   }
   .rd.code.pay .pl-buddy[data-where="inline"] {
     display: none;
