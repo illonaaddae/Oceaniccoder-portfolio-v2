@@ -21,6 +21,7 @@ import {
   getVisitorReaction,
   recordBlogView,
 } from "@/services/api";
+import ArticleSkeleton from "./blog/ArticleSkeleton";
 import { bareLink, describeSource, resolveHref } from "./blog/links";
 import { neighbours, readTimeOf } from "./blog/indexModel";
 import { findSavedPost } from "./blog/savedPosts";
@@ -313,23 +314,7 @@ export default function CodeBlogPost() {
   const { counts, mine, busy, react } = useArticleReactions(liveId);
   const { newer, older } = useNextReads(post?.slug);
 
-  if (loading)
-    return (
-      <section className="wrap p-top bl-article">
-        <div
-          className="bl-article-skeleton"
-          role="status"
-          aria-live="polite"
-          aria-label="Loading article"
-          aria-busy="true"
-        >
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-      </section>
-    );
+  if (loading) return <ArticleSkeleton />;
   if (failed && !post)
     return (
       <section className="wrap p-top bl-article">

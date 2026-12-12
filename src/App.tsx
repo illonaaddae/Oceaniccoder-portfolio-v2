@@ -47,7 +47,10 @@ function App() {
   // files an already-open tab points at, and Azure Static Web Apps has no asset
   // retention to prevent that — so getting the modules into the registry early
   // is what actually avoids the "Something went wrong" screen mid-session.
+  // The redesign under /new uses none of these pages (they'd cost it ~400 KB),
+  // so it skips them; it gets its own list when it replaces the live site.
   useEffect(() => {
+    if (isRedesignPath(window.location.pathname)) return;
     prefetchRoutes(PREFETCHABLE_ROUTES);
   }, []);
 

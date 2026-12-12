@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Helmet } from "react-helmet-async";
 import { Navigate, Route, Routes } from "react-router-dom";
 import "./redesign.css";
@@ -14,7 +14,7 @@ import CodeWork from "./code/CodeWork";
 import CodeAbout from "./code/CodeAbout";
 import CodeCase from "./code/CodeCase";
 import CodeBlog from "./code/CodeBlog";
-import CodeBlogPost from "./code/CodeBlogPost";
+import ArticleSkeleton from "./code/blog/ArticleSkeleton";
 import BookPage from "./BookPage";
 import HelloPage from "./HelloPage";
 import BriefPage from "./BriefPage";
@@ -24,6 +24,10 @@ import ReceiptPreview from "./pay/ReceiptPreview";
 import PaidPreview from "./pay/PaidPreview";
 import CodeNotFound from "./code/CodeNotFound";
 import { CodeMaintenanceTerms, CodePrivacy } from "./code/legal/CodeLegal";
+
+/* The article page brings the markdown renderer (about 150 KB), so it loads
+   only when a post is opened, not with every page of the site. */
+const CodeBlogPost = lazy(() => import("./code/CodeBlogPost"));
 
 /**
  * The redesign, mounted at /new/code so it can be compared with the live site
@@ -70,7 +74,14 @@ export default function RedesignApp() {
           <Route path="projects/:slug" element={<CodeCase />} />
           <Route path="about" element={<CodeAbout />} />
           <Route path="blog" element={<CodeBlog />} />
-          <Route path="blog/:slug" element={<CodeBlogPost />} />
+          <Route
+            path="blog/:slug"
+            element={
+              <Suspense fallback={<ArticleSkeleton />}>
+                <CodeBlogPost />
+              </Suspense>
+            }
+          />
           <Route path="book" element={<BookPage niche="code" />} />
           <Route path="hello" element={<HelloPage niche="code" />} />
           <Route path="brief" element={<BriefPage niche="code" />} />
