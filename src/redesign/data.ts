@@ -22,6 +22,8 @@ export const PERSON = {
   },
   /** Straight from her notes. */
   facts: {
+    employer: "AmaliTech",
+    study: "Applied AI student",
     years: "3+ years",
     mentored: "20+ students mentored",
     founded: "Founded SLINT Tech",

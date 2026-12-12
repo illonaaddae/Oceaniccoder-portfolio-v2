@@ -116,7 +116,7 @@ export default function CodeHome() {
               Addae
             </h1>
             <p className="c-lede" data-box="p.lede">
-              Software engineer at AmaliTech and Applied AI student.{" "}
+              {PERSON.role} at {PERSON.facts.employer} and {PERSON.facts.study}.{" "}
               <span className="muted">
                 I care about the whole product: how it feels, how it holds up, and what it changes
                 for the person using it. Founder of SLINT Tech.
