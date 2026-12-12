@@ -16,14 +16,6 @@
   .pt-safe {
     padding-top: env(safe-area-inset-top, 0px);
   }
-  /* Floating widgets sat at bottom-6 (24px), inside the iPhone home-indicator
-     inset (34px), so part of their tap target fell in the system gesture area. */
-  .bottom-safe {
-    bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
-  }
-  .bottom-safe-lg {
-    bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
-  }
 }
 
 /* Optimized CSS Variables */
@@ -169,19 +161,6 @@ html[data-theme="light"] .prose a {
   color: var(--text-primary) !important;
 }
 
-/* Light-mode hero background: use variables and a subtle static look */
-[data-theme="light"] .hero-section,
-html[data-theme="light"] .hero-section,
-body[data-theme="light"] .hero-section {
-  background: linear-gradient(
-    135deg,
-    var(--bg-primary) 0%,
-    var(--bg-secondary) 50%,
-    var(--bg-tertiary) 100%
-  ) !important;
-  animation: none !important;
-}
-
 /* Convert utility class usages that assume dark backgrounds */
 [data-theme="light"] .text-white {
   color: var(--text-primary) !important;
@@ -273,38 +252,6 @@ textarea:focus {
   outline-offset: 2px;
 }
 
-/* Optimized Hero Background */
-.hero-section {
-  position: relative;
-  background: linear-gradient(
-    135deg,
-    #0a1628 0%,
-    #0f2027 25%,
-    #1a365d 50%,
-    #2d3748 75%,
-    #0a1628 100%
-  );
-  background-size: 300% 300%;
-}
-
-/* Liquid morph blobs retired for the clean/clear-glass look — kept as no-op so
-   existing markup stays inert until the JSX is removed. */
-.liquid-morph {
-  display: none !important;
-}
-
-.liquid-morph:nth-child(2) {
-  animation: liquid2 30s ease-in-out infinite;
-  animation-delay: -8s;
-  border-radius: 40% 60% 70% 30% / 50% 60% 40% 50%;
-}
-
-.liquid-morph:nth-child(3) {
-  animation: liquid3 35s ease-in-out infinite;
-  animation-delay: -15s;
-  border-radius: 70% 30% 60% 40% / 40% 70% 30% 60%;
-}
-
 /* Optimized Keyframes */
 @keyframes gradientShift {
   0%,
@@ -377,25 +324,9 @@ textarea:focus {
 
 /* Responsive Optimizations */
 @media (max-width: 768px) {
-  .liquid-morph {
-    transform: scale(0.7);
-    filter: blur(20px);
-  }
-
   /* Slightly larger mobile base font to improve legibility with Ysabeau Office */
   body {
     font-size: 15px;
-  }
-
-  .hero-section {
-    animation-duration: 20s;
-  }
-}
-
-@media (max-width: 480px) {
-  .liquid-morph {
-    transform: scale(0.5);
-    filter: blur(15px);
   }
 }
 
@@ -411,22 +342,6 @@ textarea:focus {
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-/* Simple fade-in animation */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.animate-fadeIn {
-  animation: fadeIn 0.3s ease-out forwards;
 }
 
 /* Toast slide-in animation */
@@ -447,30 +362,11 @@ textarea:focus {
 
 /* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
-  .liquid-morph {
-    animation: none;
-  }
-
-  .hero-section {
-    animation: none;
-  }
-
   * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* Accessibility - Skip to Content Link */
-.skip-to-content {
-  position: absolute;
-  transform: translateY(-200%);
-  transition: transform 0.2s ease-in-out;
-}
-
-.skip-to-content:focus {
-  transform: translateY(0);
 }
 
 /* Screen reader only class (visually hidden but accessible) */

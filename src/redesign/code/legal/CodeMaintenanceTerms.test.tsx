@@ -2,25 +2,27 @@ import { describe, it, expect } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
-import MaintenanceTermsPage from "./MaintenanceTermsPage";
-import Copyright from "../Footer/Copyright";
+import { CodeMaintenanceTerms } from "./CodeLegal";
+
+// Each section heading starts with its number, hidden from screen readers.
+const sectionTitle = (h: HTMLElement) => h.textContent?.replace(/^\d+/, "");
 
 const renderPage = () =>
   render(
     <HelmetProvider>
       <MemoryRouter initialEntries={["/maintenance-terms"]}>
-        <MaintenanceTermsPage />
+        <CodeMaintenanceTerms />
       </MemoryRouter>
     </HelmetProvider>,
   );
 
-describe("MaintenanceTermsPage", () => {
+describe("CodeMaintenanceTerms", () => {
   it("has one h1 and a heading for each part of the terms", () => {
     renderPage();
     expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
       "Maintenance plan terms",
     ]);
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+    expect(screen.getAllByRole("heading", { level: 2 }).map(sectionTitle)).toEqual([
       "What a plan is",
       "When billing starts",
       "Paying by card",
@@ -65,36 +67,6 @@ describe("MaintenanceTermsPage", () => {
 
   it("sets the document title", async () => {
     renderPage();
-    await waitFor(() => expect(document.title).toBe("Maintenance plan terms · OceanicCoder"));
-  });
-});
-
-describe("Footer copyright", () => {
-  it("gives both legal links a 44px tap target", () => {
-    render(
-      <MemoryRouter>
-        <Copyright />
-      </MemoryRouter>,
-    );
-    for (const name of ["Privacy", "Maintenance terms"])
-      expect(screen.getByRole("link", { name })).toHaveClass(
-        "inline-flex",
-        "justify-center",
-        "min-w-11",
-        "items-center",
-        "min-h-11",
-      );
-  });
-
-  it("links to the maintenance plan terms", () => {
-    render(
-      <MemoryRouter>
-        <Copyright />
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole("link", { name: "Maintenance terms" })).toHaveAttribute(
-      "href",
-      "/maintenance-terms",
-    );
+    await waitFor(() => expect(document.title).toBe("Maintenance plan terms · Illona Addae"));
   });
 });

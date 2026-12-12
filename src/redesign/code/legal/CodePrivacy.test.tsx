@@ -2,23 +2,25 @@ import { describe, it, expect } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
-import PrivacyPage from "./PrivacyPage";
-import Copyright from "../Footer/Copyright";
+import { CodePrivacy } from "./CodeLegal";
+
+// Each section heading starts with its number, hidden from screen readers.
+const sectionTitle = (h: HTMLElement) => h.textContent?.replace(/^\d+/, "");
 
 const renderPage = () =>
   render(
     <HelmetProvider>
       <MemoryRouter initialEntries={["/privacy"]}>
-        <PrivacyPage />
+        <CodePrivacy />
       </MemoryRouter>
     </HelmetProvider>,
   );
 
-describe("PrivacyPage", () => {
+describe("CodePrivacy", () => {
   it("has one h1 and a section heading for each topic", () => {
     renderPage();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    const sections = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    const sections = screen.getAllByRole("heading", { level: 2 }).map(sectionTitle);
     expect(sections).toEqual([
       "Who we are",
       "When you visit the site",
@@ -66,7 +68,9 @@ describe("PrivacyPage", () => {
       expect(within(processors).getByText(name)).toBeInTheDocument();
     }
     expect(within(processors).queryByText("Appwrite")).not.toBeInTheDocument();
-    expect(screen.getByText("Last updated: 2 November 2026")).toBeInTheDocument();
+    expect(screen.getByText("2 November 2026").closest("p")).toHaveTextContent(
+      "Last updated 2 November 2026",
+    );
   });
 
   it("does not claim registration with the Data Protection Commission", () => {
@@ -270,17 +274,6 @@ describe("PrivacyPage", () => {
 
   it("sets the document title", async () => {
     renderPage();
-    await waitFor(() => expect(document.title).toBe("Privacy · OceanicCoder"));
-  });
-});
-
-describe("Footer copyright", () => {
-  it("links to the privacy notice", () => {
-    render(
-      <MemoryRouter>
-        <Copyright />
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+    await waitFor(() => expect(document.title).toBe("Privacy · Illona Addae"));
   });
 });
