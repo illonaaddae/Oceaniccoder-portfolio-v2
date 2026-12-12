@@ -107,7 +107,7 @@ const STEPS: {
   {
     id: "send",
     question: "Here's your brief.",
-    hint: "Tap any answer to change it, then send.",
+    hint: "Check your answers, change anything you need to, then send.",
     fields: ["consent"],
   },
 ];
@@ -725,7 +725,7 @@ export default function BriefPage({ niche = "code" }: { niche?: string }) {
 
             {current.id === "send" && (
               <>
-                <Letter
+                <Summary
                   form={form}
                   onEdit={(to) => {
                     setReviewing(true);
@@ -954,161 +954,117 @@ function FieldError({ id, text }: { id: string; text?: string }) {
 }
 
 /**
- * The brief read back as a short letter. Every answer in it is the button
- * that changes it; anything skipped shows as a dashed "+ Add" in its place.
+ * The brief read back before it's sent: every answer on its own row, grouped
+ * as the steps were, each with a Change link back to its step. Skipped
+ * answers say so plainly.
  */
-function Letter({ form, onEdit }: { form: BriefForm; onEdit: (step: number) => void }) {
-  const type = resolvedType(form);
+function Summary({ form, onEdit }: { form: BriefForm; onEdit: (step: number) => void }) {
   const at = (s: StepId) => STEPS.findIndex((x) => x.id === s);
   const picked = form.features.filter((f) => featuresFor(form.projectType).includes(f));
-  // `after` is punctuation kept on the same line as its answer.
-  const ans = (s: StepId, what: string, text: ReactNode, empty = false, after = "") => {
-    const button = (
-      <Answer what={what} empty={empty} onClick={() => onEdit(at(s))}>
-        {text}
-      </Answer>
-    );
-    return after ? (
-      <span className="bf-keep">
-        {button}
-        {after}
-      </span>
-    ) : (
-      button
-    );
-  };
-
-  const extras = [
-    form.hasLogo === true && "I have a logo",
-    form.hasLogo === false && "I need a logo",
-    form.needsDomain === false && "I have a domain",
-    form.needsDomain === true &&
-      `I need a domain${form.domainExtension ? ` (${form.domainExtension})` : ""}`,
-    form.needsHosting === false && "I'll handle hosting",
-    form.needsHosting === true && "I'd like you to set up hosting",
-  ].filter(Boolean) as string[];
-
   const budget = form.budgetRange ? splitBudget(form.budgetRange) : null;
+  const yesNo = (v: boolean | null, yes: string, no: string) => (v === null ? null : v ? yes : no);
+
+  const groups: { title: string; rows: SummaryRow[] }[] = [
+    {
+      title: "The project",
+      rows: [
+        { label: "Project type", value: resolvedType(form), step: "type" },
+        { label: "About it", value: form.description.trim(), step: "idea", long: true },
+        { label: "Features", value: picked.length ? picked.join(", ") : null, step: "features" },
+      ],
+    },
+    {
+      title: "Logo, domain and hosting",
+      rows: [
+        {
+          label: "Logo",
+          value: yesNo(form.hasLogo, "I have one", "I need one"),
+          step: "extras",
+        },
+        {
+          label: "Domain",
+          value: yesNo(
+            form.needsDomain,
+            `I need one${form.domainExtension ? ` (${form.domainExtension})` : ""}`,
+            "I have one",
+          ),
+          step: "extras",
+        },
+        {
+          label: "Hosting",
+          value: yesNo(form.needsHosting, "Set it up for me", "I'll handle it"),
+          step: "extras",
+        },
+      ],
+    },
+    {
+      title: "Timing and budget",
+      rows: [
+        { label: "Timeline", value: form.timeline ? dash(form.timeline) : null, step: "when" },
+        {
+          label: "Budget",
+          value: budget ? budget.main : null,
+          extra: budget?.hint || undefined,
+          step: "budget",
+        },
+      ],
+    },
+    {
+      title: "You",
+      rows: [
+        { label: "Name", value: form.name.trim(), step: "you" },
+        { label: "Email", value: form.email.trim(), step: "you" },
+        ...(form.preferredContact !== "Email"
+          ? [{ label: form.preferredContact, value: form.phone.trim(), step: "you" as StepId }]
+          : []),
+        { label: "Note", value: form.notes.trim() || null, step: "you", long: true },
+      ],
+    },
+  ];
 
   return (
-    <div className="bf-letter" role="group" aria-label="Your brief">
-      <p>
-        Hi Illona, I&rsquo;d like you to build {article(type)}{" "}
-        {ans("type", "project type", type.toLowerCase(), false, ".")}
-      </p>
-
-      <button type="button" className="bf-ans-quote" onClick={() => onEdit(at("idea"))}>
-        <span className="sr-only">Change the description: </span>
-        {form.description.trim()}
-      </button>
-
-      <p>
-        {picked.length ? (
-          <>It needs {ans("features", "features", listOf(picked), false, ".")}</>
-        ) : (
-          ans("features", "features", "Add features", true)
-        )}
-      </p>
-
-      <p>
-        {extras.length
-          ? ans("extras", "logo, domain and hosting", sentence(extras), false, ".")
-          : ans("extras", "logo, domain and hosting", "Add logo, domain and hosting", true)}
-      </p>
-
-      <p>
-        {!form.timeline ? (
-          ans("when", "timeline", "Add a timeline", true)
-        ) : form.timeline === "Flexible" ? (
-          <>My timeline is {ans("when", "timeline", "flexible", false, ".")}</>
-        ) : (
-          <>
-            I&rsquo;d like it in{" "}
-            {ans("when", "timeline", dash(form.timeline).toLowerCase(), false, ".")}
-          </>
-        )}{" "}
-        {!budget ? (
-          ans("budget", "budget", "Add a budget", true)
-        ) : form.budgetRange === "Not sure yet" ? (
-          <>I&rsquo;m {ans("budget", "budget", "not sure about budget yet", false, ".")}</>
-        ) : (
-          <>
-            My budget is {ans("budget", "budget", budget.main, false, budget.hint ? "," : ".")}
-            {budget.hint && (
-              <>
-                {" "}
-                <span className="bf-keep">{budget.hint}.</span>
-              </>
-            )}
-          </>
-        )}
-      </p>
-
-      <p>
-        Reply to{" "}
-        {ans(
-          "you",
-          "email",
-          form.email.trim(),
-          false,
-          form.preferredContact === "Email" ? "." : ",",
-        )}
-        {form.preferredContact !== "Email" && (
-          <>
-            {" "}
-            or on {form.preferredContact} at{" "}
-            {ans("you", `${form.preferredContact} number`, form.phone.trim(), false, ".")}
-          </>
-        )}
-      </p>
-
-      <p className="bf-ps">
-        {form.notes.trim() ? (
-          <>P.S. {ans("you", "note", form.notes.trim())}</>
-        ) : (
-          ans("you", "note", "Add a P.S.", true)
-        )}
-      </p>
-
-      <p className="bf-sign">
-        <span className="bf-sign-off">Thanks,</span>
-        {ans("you", "name", form.name.trim())}
-      </p>
+    <div className="bf-summary" role="group" aria-label="Your brief">
+      {groups.map((g) => (
+        <section key={g.title} className="bf-sum-group" aria-label={g.title}>
+          <h2 className="bf-sum-title">{g.title}</h2>
+          <dl className="bf-sum-rows">
+            {g.rows.map((r) => (
+              <div key={r.label} className="bf-sum-row" data-long={r.long || undefined}>
+                <dt>{r.label}</dt>
+                <dd>
+                  {r.value ? (
+                    <>
+                      {r.value}
+                      {r.extra && <span className="bf-sum-extra">, {r.extra}</span>}
+                    </>
+                  ) : (
+                    <span className="bf-sum-none">Not given</span>
+                  )}
+                </dd>
+                <dd className="bf-sum-edit">
+                  <button
+                    type="button"
+                    className="link bf-change"
+                    onClick={() => onEdit(at(r.step))}
+                  >
+                    {r.value ? "Change" : "Add"}
+                    <span className="sr-only"> {r.label.toLowerCase()}</span>
+                  </button>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
     </div>
   );
 }
 
-/** One answer inside the letter: tap it to go back and change it. */
-function Answer({
-  what,
-  empty,
-  onClick,
-  children,
-}: {
-  what: string;
-  empty: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button type="button" className={empty ? "bf-ans bf-ans-empty" : "bf-ans"} onClick={onClick}>
-      <span className="sr-only">{empty ? "" : `Change ${what}: `}</span>
-      {empty && <span aria-hidden="true">+ </span>}
-      {children}
-    </button>
-  );
-}
-
-/** ["a", "b", "c"] -> "a, b and c" */
-function listOf(parts: string[]): string {
-  return parts.length > 1
-    ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`
-    : (parts[0] ?? "");
-}
-
-/** ["a", "b", "c"] -> "A, b and c" */
-function sentence(parts: string[]): string {
-  const joined =
-    parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
-  return joined.charAt(0).toUpperCase() + joined.slice(1);
-}
+type SummaryRow = {
+  label: string;
+  value: string | null;
+  step: StepId;
+  /** Free text: shown in full, wrapped, under its label on small screens. */
+  long?: boolean;
+  extra?: string;
+};

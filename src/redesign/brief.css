@@ -348,124 +348,96 @@
   border-left: 2px solid var(--line);
 }
 
-/* ---------- the letter ---------- */
-/* Read like a note someone wrote; the answers are the ink, and each one is
-   the button that changes it. Line height leaves room for 44px targets. */
-.rd.code .bf-letter {
-  padding: clamp(22px, 3vw, 32px) 0 clamp(18px, 3vw, 26px);
-  border-block: 1px solid var(--line);
+/* ---------- the summary ---------- */
+/* Every answer on its own row: label, answer, Change. Grouped as the steps
+   were, with the same quiet rules as the rest of the site. */
+.rd.code .bf-summary {
+  display: grid;
+  gap: 32px;
+  padding-top: 8px;
+}
+
+.rd.code .bf-sum-title {
+  margin: 0 0 4px;
   color: var(--text);
-  font: 400 clamp(19px, 2.1vw, 23px) / 1.9 var(--font-body);
+  font: 600 17px / 1.4 var(--font-body);
+}
+
+.rd.code .bf-sum-rows {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.rd.code .bf-sum-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) 1fr auto;
+  align-items: baseline;
+  gap: 4px 24px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.rd.code .bf-sum-row dt {
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.rd.code .bf-sum-row dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
-.rd.code .bf-letter p {
-  margin: 0 0 0.55em;
-  text-wrap: pretty;
+.rd.code .bf-sum-row[data-long] dd:not(.bf-sum-edit) {
+  white-space: pre-line;
 }
 
-/* Buttons can't flow as inline text, so each answer is a small inline box,
-   44px tall, sitting on the line's baseline. */
-.rd.code .bf-ans {
-  display: inline-block;
-  max-width: 100%;
+.rd.code .bf-sum-extra,
+.rd.code .bf-sum-none {
+  color: var(--text-2);
+}
+
+.rd.code .bf-sum-edit {
+  justify-self: end;
+}
+
+.rd.code .bf-change {
+  display: inline-flex;
+  align-items: center;
   min-height: var(--tap);
-  margin: 2px 0;
-  padding: 0.22em 0.45em;
+  padding: 0;
   border: 0;
-  border-radius: 8px;
-  background: var(--accent-tint);
-  box-shadow: inset 0 -2px 0 var(--accent-deco);
-  color: var(--text);
-  font: inherit;
-  font-weight: 600;
-  line-height: 1.35;
-  text-align: left;
-  vertical-align: baseline;
+  background: none;
+  font: 500 15px / 1 var(--font-body);
   cursor: pointer;
-  transition-property: background-color, color, box-shadow;
-  transition-duration: var(--dur);
-  transition-timing-function: var(--ease-emph);
 }
 
-.rd.code .bf-ans:hover {
-  background: var(--btn);
-  box-shadow: none;
-  color: var(--btn-text);
-}
-
-.rd.code .bf-ans:focus-visible,
-.rd.code .bf-ans-quote:focus-visible {
+.rd.code .bf-change:focus-visible {
   outline: 2px solid var(--accent-deco);
   outline-offset: 2px;
+  border-radius: 4px;
 }
 
-/* Skipped: a dashed slot inviting an answer. */
-.rd.code .bf-ans-empty {
-  border: 1.5px dashed var(--control-line);
-  background: transparent;
-  box-shadow: none;
-  color: var(--accent);
-  font-weight: 500;
-}
-
-.rd.code .bf-ans-empty:hover {
-  border-color: var(--btn);
-}
-
-.rd.code .bf-ans-quote {
-  display: block;
-  width: 100%;
-  min-height: var(--tap);
-  margin: 0.2em 0 0.7em;
-  padding: 10px 14px 10px 18px;
-  border: 0;
-  border-left: 2px solid var(--accent-deco);
-  border-radius: 0 10px 10px 0;
-  background: none;
-  color: var(--text);
-  font: italic 400 1em / 1.55 var(--font-body);
-  text-align: left;
-  white-space: pre-line;
-  cursor: pointer;
-  transition: background-color var(--dur) var(--ease-emph);
-}
-
-.rd.code .bf-ans-quote:hover {
-  background: var(--surface);
-}
-
-.rd.code .bf-keep {
-  white-space: nowrap;
-}
-
-/* The answer inside still wraps; only the mark after it stays attached. */
-.rd.code .bf-keep .bf-ans {
-  max-width: calc(100% - 0.4em);
-  white-space: normal;
-}
-
-.rd.code .bf-ps {
-  color: var(--text-2);
-}
-
-.rd.code .bf-sign {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  margin-top: 0.6em;
-  line-height: 1.4;
-}
-
-.rd.code .bf-sign-off {
-  color: var(--text-2);
-}
-
-.rd.code .bf-sign .bf-ans {
-  margin-top: 6px;
-  padding: 8px 12px;
-  font: 600 clamp(24px, 3vw, 32px) / 1.2 var(--font-display);
-  letter-spacing: -0.02em;
+/* Small screens: label and Change on one line, the answer under them. */
+@media (max-width: 599px) {
+  .rd.code .bf-sum-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "label edit" "value value";
+    gap: 0 16px;
+    padding: 6px 0 12px;
+  }
+  .rd.code .bf-sum-row dt {
+    grid-area: label;
+    align-self: center;
+  }
+  .rd.code .bf-sum-row dd:not(.bf-sum-edit) {
+    grid-area: value;
+  }
+  .rd.code .bf-sum-edit {
+    grid-area: edit;
+  }
 }
 
 .rd.code .bf-text-btn {
@@ -603,10 +575,5 @@
 
   .rd.code .bf-tile:active {
     transform: none;
-  }
-
-  .rd.code .bf-ans,
-  .rd.code .bf-ans-quote {
-    transition: none;
   }
 }
