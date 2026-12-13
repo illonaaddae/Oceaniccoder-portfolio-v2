@@ -1,0 +1,320 @@
+/* Invoices (InvoicesTab.tsx, InvoiceDrawer.tsx). The list and drawer reuse
+   Client work (clientWork.css), Quotes (quotes.css) and the Overview's cards
+   (overview.css); this adds their columns and the drawer's parts. Tokens only.
+   The drawer renders in its own .rd root, so its rules don't sit under .il. */
+
+.rd .il {
+  /* The Overview's card and chip tints, for the totals. */
+  --ov-radius: 16px;
+  --ov-tint-danger: color-mix(in srgb, var(--danger) 12%, var(--raised));
+  --ov-tint-warn: color-mix(in srgb, var(--warn) 14%, var(--raised));
+}
+.rd .il ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ---------- totals ---------- */
+.rd .il-kpi-value {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rd .il-kpi-line {
+  display: block;
+  white-space: nowrap;
+}
+/* Two cards a row on phones: a smaller figure keeps each amount on one line. */
+@media (max-width: 639px) {
+  .rd .il .il-kpi-value[data-money] {
+    font-size: 17px;
+  }
+}
+.rd .il-kpi-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.rd .il-kpi-skel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.rd .il-kpi-skel .ov-skel {
+  height: 156px;
+  border-radius: var(--ov-radius);
+}
+@media (min-width: 1024px) {
+  .rd .il-kpi-skel {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+/* ---------- search and source ---------- */
+.rd .il-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rd .il-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.rd .il-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-2);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.rd .il-search .dash-field {
+  padding-left: 40px;
+}
+.rd .il-search .dash-field::placeholder {
+  color: var(--text-2);
+}
+@media (min-width: 640px) {
+  .rd .il-tools {
+    flex-direction: row;
+    align-items: center;
+  }
+  .rd .il-source {
+    flex: none;
+    width: 200px;
+  }
+}
+
+/* ---------- the list ---------- */
+/* Phones: the client leads the second line; the amount sits under the status. */
+.rd .il-amt {
+  grid-area: date;
+  justify-self: end;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rd .il-row .cw-date {
+  display: none;
+}
+.rd .il-row .cw-name {
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rd .il-for {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+  .rd .il-cols,
+  .rd .il-row {
+    grid-template-columns:
+      minmax(0, 1.8fr) minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(128px, 1fr)
+      104px 80px 18px;
+  }
+  .rd .il-sub {
+    display: none;
+  }
+  .rd .il-row .il-amt {
+    grid-area: auto;
+    padding-right: 20px;
+    text-align: right;
+  }
+  /* The sort button's own 8px padding plus 12px of margin: the same 20px. */
+  .rd .il-cols > .ql-num {
+    margin-right: 12px;
+  }
+  .rd .il-row .cw-date {
+    display: block;
+  }
+}
+
+/* ---------- the drawer ---------- */
+.rd .il-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 8px;
+}
+.rd .il-sum-amount {
+  font: 600 32px / 1.1 var(--font-body);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.rd .il-sum-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.rd .il-managed {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--cw-soft);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rd .il-managed svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent);
+}
+.rd .il-link {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+/* Line items: a compact table, scrolling sideways on a narrow phone. */
+.rd .il-items {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.rd .il-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.rd .il-table th,
+.rd .il-table td {
+  padding: 0 14px;
+  text-align: left;
+}
+.rd .il-table td {
+  height: 44px;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+}
+.rd .il-table .il-r {
+  text-align: right;
+  white-space: nowrap;
+}
+.rd .il-item-meta {
+  display: none;
+}
+@media (max-width: 519px) {
+  .rd .il-table .il-wide {
+    display: none;
+  }
+  .rd .il-table td {
+    height: auto;
+    padding-block: 10px;
+  }
+  .rd .il-item-meta {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-2);
+    font-size: 13px;
+  }
+}
+.rd .il-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0 0 auto;
+  max-width: 280px;
+  font-variant-numeric: tabular-nums;
+}
+.rd .il-totals > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.rd .il-totals dd {
+  margin: 0;
+  color: var(--text);
+}
+.rd .il-totals .il-total {
+  padding-top: 8px;
+  border-top: 1px dashed var(--control-line);
+  color: var(--text);
+  font-weight: 600;
+}
+.rd .il-totals .il-total dd {
+  font-size: 17px;
+}
+
+/* Access: what Reset access does, then the button. */
+.rd .il-access-text {
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+/* The pay link the browser wouldn't open. */
+.rd .il-blocked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--cw-soft);
+  font-size: 14px;
+}
+.rd .il-blocked .cw-alert-x {
+  margin-left: auto;
+}
+
+/* Mark as paid, opened in the drawer. */
+.rd .il-pay {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--control-line);
+  border-radius: 14px;
+  background: var(--raised);
+}
+.rd .il-sum:focus-visible,
+.rd .il-pay:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd .il-pay-title {
+  font: 600 17px / 1.3 var(--font-body);
+}
+.rd .il-pay-text {
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.rd .il-pay-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 320px;
+}
+.rd .il-label {
+  color: var(--text);
+  font: 500 14px / 1.2 var(--font-body);
+}
+.rd .il-pay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Archive and Restore sit apart from the everyday actions. */
+.rd .il-end {
+  margin-left: auto;
+}

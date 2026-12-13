@@ -22,6 +22,7 @@ import {
 import type { QuoteDraft, QuoteStatus, QuoteSummary } from "@/types/quote";
 import "../ClientWork/clientWork.css";
 import { useDash } from "../../shell/DashContext";
+import { SortBar } from "../../shell/SortBar";
 import "./quotes.css";
 
 /** "paid": accepted and paid in full, shown as Completed. "accepted" then means still being paid. */
@@ -201,6 +202,15 @@ export default function QuotesTab({ theme }: { theme: string }) {
     );
   };
   const sortedAs = [...SORTS, ...SORTS_END].find((c) => c.key === sort.key)!;
+  // The phone "Sort by": picking the field it's already on keeps its order; the arrow flips it.
+  const pickSort = (key: SortKey) => {
+    if (key === sort.key) setSorted(true);
+    else sortBy(key);
+  };
+  const flipSort = () => {
+    setSorted(true);
+    setSort((s) => ({ ...s, dir: s.dir === "asc" ? "desc" : "asc" }));
+  };
   // Empty statuses stay out of the way, unless one is the current filter.
   const filters = [
     { key: "all" as Filter, label: "All", n: quotes.length },
@@ -218,7 +228,7 @@ export default function QuotesTab({ theme }: { theme: string }) {
       <header className="cw-head">
         <div className="cw-head-text">
           <h1>Quotes</h1>
-          <p className="cw-lede" role="status">
+          <p className="cw-lede">
             {loading && quotes.length === 0
               ? "Loading quotes…"
               : `${quotes.length} ${quotes.length === 1 ? "quote" : "quotes"}${
@@ -254,6 +264,16 @@ export default function QuotesTab({ theme }: { theme: string }) {
         </div>
       </header>
 
+      {/* Always mounted, so a sort or a filter is heard even when the list empties. */}
+      <p className="sr-only" role="status">
+        {sorted &&
+          `Sorted by ${sortedAs.label.toLowerCase()}, ${
+            sort.dir === "asc" ? sortedAs.asc : sortedAs.desc
+          }. `}
+        {filter !== "all" &&
+          `${shown.length} ${filters.find((f) => f.key === filter)?.label ?? ""} shown.`}
+      </p>
+
       {error && (
         <div className="cw-alert" role="alert">
           <LuTriangleAlert className="cw-alert-icon" aria-hidden="true" />
@@ -283,6 +303,16 @@ export default function QuotesTab({ theme }: { theme: string }) {
             </button>
           ))}
         </div>
+      )}
+      {quotes.length > 1 && (
+        <SortBar
+          choices={[...SORTS, ...SORTS_END]}
+          sortKey={sort.key}
+          dir={sort.dir}
+          onPick={pickSort}
+          onFlip={flipSort}
+          theme={theme === "dark" ? "dark" : "light"}
+        />
       )}
 
       {loading && quotes.length === 0 ? (
@@ -326,12 +356,6 @@ export default function QuotesTab({ theme }: { theme: string }) {
             <span aria-hidden="true">Next</span>
             {SORTS_END.map(sortHead)}
           </div>
-          <p className="sr-only" role="status">
-            {sorted &&
-              `Sorted by ${sortedAs.label.toLowerCase()}, ${
-                sort.dir === "asc" ? sortedAs.asc : sortedAs.desc
-              }.`}
-          </p>
           {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
           <ul role="list">
             {shown.map((q) => {

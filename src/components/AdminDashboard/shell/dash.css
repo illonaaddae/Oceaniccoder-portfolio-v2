@@ -781,6 +781,28 @@ html:has(.rd > .dash) {
   background: color-mix(in srgb, var(--btn-text) 18%, transparent);
 }
 
+/* ---------- sort by (narrow screens, where the list has no column header) ---------- */
+.rd .dash-sortbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rd .dash-sortbar-select {
+  flex: 1;
+  min-width: 0;
+}
+@media (min-width: 640px) {
+  .rd .dash-sortbar-select {
+    flex: none;
+    width: 190px;
+  }
+}
+@media (min-width: 900px) {
+  .rd .dash-sortbar {
+    display: none;
+  }
+}
+
 /* ---------- fields ----------
    Every dashboard text field: the site's own field (hl-input), a touch
    denser. Thin border, a firm accent border when focused, nothing moves. */

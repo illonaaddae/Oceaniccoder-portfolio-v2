@@ -132,7 +132,7 @@ describe("QuotesTab", () => {
     expect(row).toHaveTextContent("paid GHS 6,000");
     expect(row).toHaveTextContent("Balance due");
     expect(row).toHaveTextContent("Accepted");
-    expect(screen.getAllByRole("status")[0]).toHaveTextContent("1 quote");
+    expect(screen.getByText(/^1 quote/)).toBeInTheDocument();
   });
 
   it("sorts by a column name, and again the other way round", async () => {
