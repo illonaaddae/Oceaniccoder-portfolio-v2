@@ -46,7 +46,10 @@ vi.mock("@/services/api/quotes", () => ({
   sendTestEmail: (n: string) => sendTestEmail(n),
 }));
 
-import EmailsTab, { withAppearance } from "./EmailsTab";
+import EmailsTab, { ICONS, withAppearance } from "./EmailsTab";
+import emailCatalog from "../../../../api/shared/email/catalog.js";
+
+const { CATALOG } = emailCatalog as { CATALOG: { id: string }[] };
 
 const row = (name: RegExp) => screen.findByRole("button", { name });
 
@@ -70,6 +73,32 @@ describe("EmailsTab", () => {
     expect(within(clients).getByText("2")).toBeInTheDocument();
     const admin = screen.getByRole("region", { name: /to you/i });
     expect(within(admin).getByText("Webhook not processed")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Emails" })).toBeInTheDocument();
+  });
+
+  it("shows one audience at a time, and remembers it", async () => {
+    const { unmount } = render(<EmailsTab theme="dark" />);
+    await screen.findByText("Webhook not processed");
+    const show = screen.getByRole("group", { name: "Show emails" });
+    expect(within(show).getByRole("button", { name: /^All\s*3$/ })).toBeInTheDocument();
+    await userEvent.click(within(show).getByRole("button", { name: /^To you\s*1$/ }));
+    expect(screen.queryByText("Quote ready")).toBeNull();
+    expect(screen.getByText("Webhook not processed")).toBeInTheDocument();
+    unmount();
+    render(<EmailsTab theme="dark" />);
+    await screen.findByText("Webhook not processed");
+    expect(screen.queryByText("Quote ready")).toBeNull();
+  });
+
+  it("finds an email by name, trigger or subject", async () => {
+    render(<EmailsTab theme="dark" />);
+    await screen.findByText("Webhook not processed");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search emails" }), "paystack");
+    expect(screen.getByText("Webhook not processed")).toBeInTheDocument();
+    expect(screen.queryByText("Quote ready")).toBeNull();
+    await userEvent.clear(screen.getByRole("searchbox", { name: "Search emails" }));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search emails" }), "zzz");
+    expect(screen.getByText("No emails match your search.")).toBeInTheDocument();
   });
 
   it("previews the selected email with its sender and sends a test", async () => {
@@ -97,7 +126,7 @@ describe("EmailsTab", () => {
       "aria-pressed",
       "true",
     );
-    expect(screen.getByTitle("Preview: Quote ready").className).toContain("w-[390px]");
+    expect(screen.getByTitle("Preview: Quote ready")).toHaveAttribute("data-width", "mobile");
   });
 
   it("previews the email as a dark mail app would show it", async () => {
@@ -119,6 +148,11 @@ describe("EmailsTab", () => {
       "true",
     );
     expect(frame().getAttribute("srcdoc")).toContain("@media all");
+  });
+
+  it("gives every email in the catalog its own icon", () => {
+    expect(CATALOG.length).toBeGreaterThan(0);
+    expect(CATALOG.map((e) => e.id).filter((id) => !ICONS[id])).toEqual([]);
   });
 
   it("forces the email's dark styles on or off whatever the OS is set to", () => {
@@ -148,7 +182,7 @@ describe("EmailsTab", () => {
       // Scaled down, the frame is twice as tall so the visible box stays full,
       // and the wrapper clips what the transform leaves outside it.
       expect(frame.style.height).toBe("200%");
-      expect(frame.parentElement?.className).toContain("overflow-hidden");
+      expect(frame.parentElement).toHaveAttribute("data-fit");
       act(() => report(800));
       expect(frame.style.transform).toBe("");
       act(() => report(320));
@@ -164,16 +198,6 @@ describe("EmailsTab", () => {
     await screen.findByText("Subject quoteSent");
     await userEvent.click(screen.getByRole("button", { name: /plain text/i }));
     expect(screen.getByText("text quoteSent")).toBeInTheDocument();
-  });
-
-  it("collapses a group that holds no selection", async () => {
-    render(<EmailsTab theme="dark" />);
-    await screen.findByText("Webhook not processed");
-    const toggle = screen.getByRole("button", { name: /to you/i });
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Webhook not processed")).not.toBeVisible();
   });
 
   it("ignores a stale preview that resolves after a newer selection", async () => {
@@ -203,14 +227,15 @@ describe("EmailsTab", () => {
     expect(screen.getByText("No emails found.")).toBeInTheDocument();
   });
 
-  it("disables the send button while sending", async () => {
+  it("ignores Send while a test is sending, and keeps focus on the button", async () => {
     let finish: (v: { sent: boolean; to: string }) => void = () => {};
     sendImpl = () => new Promise((res) => (finish = res));
     render(<EmailsTab theme="dark" />);
     await screen.findByText("Subject quoteSent");
     await userEvent.click(screen.getByRole("button", { name: /send me a test/i }));
     const btn = await screen.findByRole("button", { name: /sending/i });
-    expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute("aria-disabled", "true");
+    expect(btn).toHaveFocus();
     await userEvent.click(btn);
     expect(sendTestEmail).toHaveBeenCalledTimes(1);
     finish({ sent: true, to: "x@y.z" });
