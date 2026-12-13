@@ -22,15 +22,17 @@ export function createEntitySubmitHandlers(deps: EntitySubmitDeps) {
     try {
       if (deps.editingProject) {
         await deps.handleUpdateProject(deps.editingProject.$id, data);
-        deps.showSuccess("Project updated successfully!");
+        deps.showSuccess(`Saved "${data.title}".`);
       } else {
         await deps.handleAddProject(data);
-        deps.showSuccess("Project created successfully!");
+        deps.showSuccess(`Created "${data.title}".`);
       }
       deps.closeProjectModal();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unknown error";
-      deps.showError(`Failed to save project: ${msg}`);
+      deps.showError(`Couldn't save the project: ${msg}`);
+      // The form keeps the drawer open on a failure, so the edits survive.
+      throw err;
     }
   };
 

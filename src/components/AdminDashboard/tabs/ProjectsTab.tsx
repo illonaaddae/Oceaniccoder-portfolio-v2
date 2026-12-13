@@ -1,74 +1,315 @@
-// prettier-ignore
-import { useState } from "react";
-// prettier-ignore
-import { FaProjectDiagram, FaCheckCircle, FaExclamationCircle, FaTimes } from "react-icons/fa";
-// prettier-ignore
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import {
+  LuBriefcase,
+  LuChevronRight,
+  LuFilePen,
+  LuFolderKanban,
+  LuPlus,
+  LuStar,
+} from "react-icons/lu";
 import type { Project } from "@/types";
-// prettier-ignore
-import { ProjectsHeader } from "./Projects/ProjectsHeader";
-// prettier-ignore
-import { ProjectStats } from "./Projects/ProjectStats";
-// prettier-ignore
-import { ProjectSearch } from "./Projects/ProjectSearch";
-// prettier-ignore
-import { ProjectMobileCard } from "./Projects/ProjectMobileCard";
-// prettier-ignore
-import { ProjectTableRow } from "./Projects/ProjectTableRow";
-// prettier-ignore
-import { usePagination } from "@/hooks/usePagination";
-// prettier-ignore
 import { Pagination } from "@/components/common/Pagination";
+import { usePagination } from "@/hooks/usePagination";
+import {
+  FILTERS,
+  FILTER_LABELS,
+  compareProjects,
+  inFilter,
+  isClient,
+  isDraft,
+  matchesSearch,
+  statusLabel,
+  statusTone,
+  type ProjectFilter,
+  type SortKey,
+} from "./Projects/projectView";
+import {
+  Kpi,
+  KpiRow,
+  Pills,
+  SearchBox,
+  useDebounced,
+  useListSort,
+  type SortCol,
+} from "./shared/listKit";
+import "./Projects/projects.css";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 12;
 
-// prettier-ignore
-type Props = { theme: "light"|"dark"; loading: boolean; filteredProjects: Project[]; onDelete: (id: string) => Promise<void>|void; onEdit?: (p: Project) => void; onShowForm?: () => void; isReadOnly?: boolean; };
+const COLS: SortCol<SortKey>[] = [
+  { key: "title", label: "Project", asc: "A to Z", desc: "Z to A" },
+  { key: "kind", label: "Type", asc: "client first", desc: "personal first" },
+  { key: "status", label: "Status", asc: "completed first", desc: "drafts first" },
+  { key: "year", label: "Year", num: true, asc: "oldest first", desc: "newest first" },
+];
 
-// prettier-ignore
-export const ProjectsTab: React.FC<Props> = ({ theme, loading, filteredProjects, onDelete, onEdit, onShowForm, isReadOnly = false }) => {
-  const { page, setPage, pageItems, totalItems } = usePagination(filteredProjects, PAGE_SIZE);
-  const [toast, setToast] = useState<{type:"success"|"error"; message:string}|null>(null);
-  const showToast = (type:"success"|"error", message:string) => { setToast({type,message}); setTimeout(()=>setToast(null),4000); };
-  const handleDelete = async (id:string) => {
-    try { await onDelete(id); showToast("success","Project deleted successfully!"); }
-    catch(e:unknown) { if(e instanceof Error && e.message==="cancelled") return; console.error("Failed to delete project:",e); showToast("error","Failed to delete project. Please try again."); }
+type Props = {
+  theme: "light" | "dark";
+  loading: boolean;
+  /** Every project (the name is older than this tab's own search). */
+  filteredProjects: Project[];
+  /** Kept for callers; deleting is in the project's drawer now. */
+  onDelete?: (id: string) => Promise<void> | void;
+  onEdit?: (p: Project) => void;
+  onShowForm?: () => void;
+  isReadOnly?: boolean;
+};
+
+/** The cover, or a quiet icon when a project has none. Decorative: the title is beside it. */
+function Thumb({ project }: { project: Project }) {
+  const [failed, setFailed] = useState(false);
+  if (!project.image || failed) {
+    return (
+      <span className="ql-icon pj-thumb" aria-hidden="true">
+        <LuFolderKanban />
+      </span>
+    );
+  }
+  return (
+    <img
+      className="pj-thumb"
+      src={project.image}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+export const ProjectsTab: React.FC<Props> = ({
+  theme,
+  loading,
+  filteredProjects: projects,
+  onEdit,
+  onShowForm,
+  isReadOnly = false,
+}) => {
+  const [filter, setFilter] = useState<ProjectFilter>("all");
+  const [search, setSearch] = useState("");
+
+  const searched = useMemo(
+    () => projects.filter((p) => matchesSearch(p, search)),
+    [projects, search],
+  );
+  const filtered = useMemo(() => searched.filter((p) => inFilter(p, filter)), [searched, filter]);
+
+  // Pagination is read below; the sort hook resets it through this ref.
+  const toFirstPage = useRef<() => void>(() => {});
+  const sorting = useListSort({
+    rows: filtered,
+    cols: COLS,
+    compare: compareProjects,
+    initial: { key: "year", dir: "desc" },
+    startsAsc: ["title", "kind", "status"],
+    onChange: useCallback(() => toFirstPage.current(), []),
+    theme,
+  });
+  const shown = sorting.list;
+  const { page, setPage, pageItems, totalItems } = usePagination(shown, PAGE_SIZE);
+  toFirstPage.current = () => setPage(1);
+
+  const changeFilter = (f: ProjectFilter) => {
+    setFilter(f);
+    setPage(1);
   };
-  const th = `px-4 py-3 text-left text-xs font-bold uppercase tracking-wider transition-colors duration-300 ${theme==="dark"?"text-white/95":"text-slate-700/90"}`;
-  const emptyCard = "glass-card p-12 text-center";
-  const tableCard = "hidden md:block glass-card overflow-hidden";
-  const toastCls = toast ? `fixed top-4 right-4 z-[200] flex items-center gap-3 px-4 py-3 rounded-xl border backdrop-blur-xl shadow-lg ${toast.type==="success" ? (theme==="dark"?"bg-green-500/20 border-green-400/50 text-green-300":"bg-green-50 border-green-200 text-green-700") : (theme==="dark"?"bg-red-500/20 border-red-400/50 text-red-300":"bg-red-50 border-red-200 text-red-700")}` : "";
+  const changeSearch = (v: string) => {
+    setSearch(v);
+    setPage(1);
+  };
+
+  const client = projects.filter(isClient).length;
+  const featured = projects.filter((p) => p.featured).length;
+  const drafts = projects.filter(isDraft).length;
+  const count = (f: ProjectFilter) => searched.filter((p) => inFilter(p, f)).length;
+  const narrowed = filter !== "all" || search.trim() !== "";
+  const shownCount = useDebounced(narrowed ? `${shown.length} shown.` : "", 700);
+  const firstLoad = loading && projects.length === 0;
+  const canEdit = !isReadOnly && !!onEdit;
+
+  const rowBody = (p: Project) => {
+    const tech = p.technologies ?? [];
+    return (
+      <>
+        <span className="cw-who">
+          <Thumb project={p} />
+          <span className="cw-who-text">
+            <span className="cw-name pj-title">
+              {p.title}
+              {p.featured && (
+                <span className="pj-star">
+                  <LuStar aria-hidden="true" />
+                  <span className="sr-only">, featured</span>
+                </span>
+              )}
+            </span>
+            <span className="cw-meta">
+              {/* Phones have no Type or Year columns: they lead this line. */}
+              <span className="lp-phone">
+                <span className="sr-only">, </span>
+                {[isClient(p) ? "Client" : "Personal", p.year].filter(Boolean).join(" · ")}
+              </span>
+              {tech.length > 0 && (
+                <span className="pj-tech">
+                  <span className="sr-only">, built with </span>
+                  {tech.slice(0, 4).join(", ")}
+                  {tech.length > 4 && ` +${tech.length - 4}`}
+                </span>
+              )}
+            </span>
+          </span>
+        </span>
+        <span className="cw-cell pj-kind">
+          <span className="sr-only">, </span>
+          {isClient(p) ? "Client" : "Personal"}
+        </span>
+        <span className="cw-status" data-tone={statusTone(p.status)}>
+          <span className="sr-only">, status </span>
+          {statusLabel(p.status)}
+        </span>
+        <span className="cw-cell cw-date lp-date">
+          <span className="sr-only">, year </span>
+          {p.year || "—"}
+        </span>
+      </>
+    );
+  };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {toast && (<div className={toastCls}>
-        {toast.type==="success" ? <FaCheckCircle className="text-lg flex-shrink-0"/> : <FaExclamationCircle className="text-lg flex-shrink-0"/>}
-        <p className="flex-1 text-sm font-medium">{toast.message}</p>
-        <button onClick={()=>setToast(null)} className="p-1 rounded-lg hover:bg-black/10 transition-colors" aria-label="Dismiss"><FaTimes className="text-xs"/></button>
-      </div>)}
-      <ProjectsHeader theme={theme} isReadOnly={isReadOnly} onShowForm={onShowForm}/>
-      <ProjectStats theme={theme} projects={filteredProjects}/>
-      <ProjectSearch theme={theme}/>
-      {loading ? (
-        <div className="text-center py-12"><p className={`transition-colors duration-300 ${theme==="dark"?"text-slate-300":"text-slate-600"}`}>Loading projects...</p></div>
-      ) : filteredProjects.length===0 ? (
-        <div className={emptyCard}>
-          <FaProjectDiagram className={`text-4xl mx-auto mb-4 ${theme==="dark"?"text-slate-400/50":"text-slate-400/60"}`}/>
-          <p className={theme==="dark"?"text-slate-300":"text-slate-600"}>No projects yet</p>
+    <div className="cw lp pj">
+      <header className="cw-head">
+        <div className="cw-head-text">
+          <h1>Projects</h1>
+          <p className="cw-lede">
+            {firstLoad
+              ? "Loading projects…"
+              : `${client} client, ${projects.length - client} personal`}
+          </p>
         </div>
-      ) : (<>
-        <div className="block md:hidden space-y-4">
-          {pageItems.map((p)=>(<ProjectMobileCard key={p.$id} theme={theme} project={p} isReadOnly={isReadOnly} onEdit={onEdit} onDelete={handleDelete}/>))}
+        {!isReadOnly && onShowForm && (
+          <div className="cw-head-actions">
+            <button
+              type="button"
+              className="rd-btn rd-btn-primary cw-btn"
+              aria-haspopup="dialog"
+              onClick={onShowForm}
+            >
+              <LuPlus aria-hidden="true" /> New project
+            </button>
+          </div>
+        )}
+      </header>
+
+      {/* Two regions: a search re-reads only the count, not the sort. */}
+      <p className="sr-only" role="status">
+        {sorting.status}
+      </p>
+      <p className="sr-only" role="status">
+        {shownCount}
+      </p>
+
+      <KpiRow loading={firstLoad}>
+        <Kpi icon={LuFolderKanban} label="Projects">
+          {projects.length}
+        </Kpi>
+        <Kpi icon={LuBriefcase} label="Client">
+          {client}
+        </Kpi>
+        <Kpi icon={LuStar} label="Featured">
+          {featured}
+        </Kpi>
+        <Kpi icon={LuFilePen} label="Drafts" tone={drafts ? "warn" : undefined}>
+          {drafts}
+        </Kpi>
+      </KpiRow>
+
+      <Pills
+        label="Show projects"
+        pills={FILTERS.map((f) => ({ key: f, label: FILTER_LABELS[f], n: count(f) }))}
+        value={filter}
+        onChange={changeFilter}
+      />
+
+      <div className="lp-tools">
+        <SearchBox
+          label="Search projects"
+          value={search}
+          onChange={changeSearch}
+          placeholder="Title, category, technology or year"
+        />
+        {sorting.bar}
+      </div>
+
+      {firstLoad ? (
+        <div className="cw-list" aria-hidden="true" data-busy>
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="cw-skel" />
+          ))}
         </div>
-        <div className={tableCard}><div className="overflow-x-auto"><table className="dash-table w-full">
-          <thead><tr className={`border-b transition-colors duration-300 ${theme==="dark"?"border-white/20":"border-oceanic-200/40"}`}>
-            <th className={`${th} py-4`}>Project Name</th><th className={th}>Status</th><th className={th}>Technologies</th><th className={th}>Actions</th>
-          </tr></thead>
-          <tbody className={`divide-y transition-colors duration-300 ${theme==="dark"?"divide-white/5":"divide-oceanic-200/20"}`}>
-            {pageItems.map((p)=>(<ProjectTableRow key={p.$id} theme={theme} project={p} isReadOnly={isReadOnly} onEdit={onEdit} onDelete={handleDelete}/>))}
-          </tbody>
-        </table></div></div>
-        <Pagination page={page} totalItems={totalItems} pageSize={PAGE_SIZE} onPageChange={setPage} theme={theme}/>
-      </>)}
+      ) : shown.length === 0 ? (
+        <div className="cw-empty">
+          <span className="cw-empty-icon" aria-hidden="true">
+            <LuFolderKanban />
+          </span>
+          <p className="cw-empty-title">
+            {projects.length === 0
+              ? "No projects yet"
+              : search
+                ? "No projects match your search"
+                : `No ${FILTER_LABELS[filter].toLowerCase()} projects`}
+          </p>
+          {projects.length === 0 && !isReadOnly && onShowForm && (
+            <button
+              type="button"
+              className="rd-btn rd-btn-secondary cw-btn"
+              aria-haspopup="dialog"
+              onClick={onShowForm}
+            >
+              <LuPlus aria-hidden="true" /> Add your first project
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="cw-list">
+            <div className="cw-cols lp-cols pj-cols" role="group" aria-label="Sort projects">
+              {sorting.head("title")}
+              {sorting.head("kind")}
+              {sorting.head("status")}
+              {sorting.head("year")}
+            </div>
+            {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+            <ul role="list" aria-label="Projects">
+              {pageItems.map((p) => (
+                <li key={p.$id}>
+                  {canEdit ? (
+                    <button
+                      type="button"
+                      className="cw-row lp-row pj-row"
+                      aria-haspopup="dialog"
+                      onClick={() => onEdit?.(p)}
+                    >
+                      {rowBody(p)}
+                      <LuChevronRight className="cw-go" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    // The public dashboard only reads. Case-study links follow the
+                    // site's own rules (client, published, slug), so none here.
+                    <div className="cw-row lp-row pj-row">{rowBody(p)}</div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Pagination
+            page={page}
+            totalItems={totalItems}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+            theme={theme}
+          />
+        </>
+      )}
     </div>
   );
 };

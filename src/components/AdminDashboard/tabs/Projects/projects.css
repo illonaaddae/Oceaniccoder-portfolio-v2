@@ -1,0 +1,54 @@
+/* Projects (ProjectsTab.tsx): its list columns. The page, cards, tools and
+   rows come from listPage.css and clientWork.css. Tokens only. */
+.rd .pj-thumb {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--sunken);
+}
+.rd .ql-icon.pj-thumb {
+  background: var(--accent-tint);
+}
+.rd .pj-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+.rd .pj-star {
+  display: inline-flex;
+  margin-left: 6px;
+  color: var(--warn);
+  vertical-align: -2px;
+}
+.rd .pj-star svg {
+  fill: currentColor;
+}
+/* Phones lead the meta line with type and year; the stack waits for room. */
+.rd .pj-tech {
+  display: none;
+}
+@media (max-width: 899px) {
+  /* Completed is the norm: on phones only other states get a chip. */
+  .rd .pj-row .cw-status[data-tone="ok"] {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .rd .pj-cols,
+  .rd .pj-row {
+    grid-template-columns: minmax(0, 2.6fr) 112px 132px 80px 18px;
+  }
+  .rd .pj-tech {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rd .pj-thumb {
+    width: 48px;
+    height: 48px;
+  }
+}

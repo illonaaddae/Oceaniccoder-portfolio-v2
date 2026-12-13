@@ -42,6 +42,13 @@ const renderOn = (tab: string) =>
     </MemoryRouter>,
   );
 
+// A project's Delete is in its drawer: open the row, then press Delete.
+const openProjectDelete = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: /^Shop/ }));
+  const drawer = await screen.findByRole("dialog", { name: "Edit project" });
+  fireEvent.click(within(drawer).getByRole("button", { name: "Delete project" }));
+};
+
 // Regression: useAdminData calls useConfirm() from inside AdminDashboard, so
 // the provider has to sit above that component. When it sat below, the hook got
 // the context default and every Projects delete was cancelled with no dialog.
@@ -53,12 +60,15 @@ describe("AdminDashboard delete confirmation", () => {
 
   it("asks before deleting a project, and deletes it once confirmed", async () => {
     renderOn("projects");
-    const [trash] = await screen.findAllByTitle("Delete project");
-    fireEvent.click(trash);
+    await openProjectDelete();
 
     const dialog = await screen.findByRole("alertdialog", { name: 'Delete "Shop"?' });
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete project" }));
     await waitFor(() => expect(deleteProject).toHaveBeenCalledWith("p1"));
+    // The drawer of a project that no longer exists closes.
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Edit project" })).not.toBeInTheDocument(),
+    );
   });
 
   it("asks before deleting a certification, and deletes it once confirmed", async () => {
@@ -101,12 +111,13 @@ describe("AdminDashboard delete confirmation", () => {
 
   it("deletes nothing when the dialog is cancelled", async () => {
     renderOn("projects");
-    const [trash] = await screen.findAllByTitle("Delete project");
-    fireEvent.click(trash);
+    await openProjectDelete();
 
     const dialog = await screen.findByRole("alertdialog", { name: 'Delete "Shop"?' });
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(deleteProject).not.toHaveBeenCalled();
+    // Cancelling keeps the project open where it was.
+    expect(screen.getByRole("dialog", { name: "Edit project" })).toBeInTheDocument();
   });
 });

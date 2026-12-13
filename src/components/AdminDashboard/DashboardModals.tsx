@@ -18,6 +18,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitProject}
       theme={p.theme}
       editingProject={p.editingProject}
+      onDelete={p.onDeleteProject}
     />
     <SkillFormModal
       isOpen={p.showSkillModal}

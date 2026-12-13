@@ -32,6 +32,15 @@
   }
 }
 
+/* The site sets overflow-x: hidden on html and body, which turns body into a
+   scroll box that never scrolls: the sidebar and top bar then stopped being
+   sticky, scrolled away with the page and left an empty gutter under the
+   sidebar. clip keeps the no-sideways-scroll guarantee without a scroll box. */
+html:has(.rd > .dash),
+html:has(.rd > .dash) body {
+  overflow-x: clip;
+}
+
 /* Focus is never hidden under the sticky top bar or the phone's bottom bar
    (WCAG 2.4.11): scrolling to a focused control leaves room for both. */
 html:has(.rd > .dash) {

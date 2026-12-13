@@ -8,6 +8,7 @@ export function buildModalsProps(s: DashboardState): DashboardModalsProps {
     editingProject: s.modals.editingProject,
     onCloseProject: s.modals.closeProjectModal,
     onSubmitProject: s.submitHandlers.handleProjectSubmit,
+    onDeleteProject: s.adminData.handleDeleteProject,
     showSkillModal: s.modals.showSkillModal,
     editingSkill: s.modals.editingSkill,
     onCloseSkill: s.modals.closeSkillModal,

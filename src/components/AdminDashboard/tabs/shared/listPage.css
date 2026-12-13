@@ -282,3 +282,193 @@
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* ---------- a record's form in the side drawer (projects, skills, …) ----------
+   Sections stacked; inside each, two columns from 720px and .lp-span takes
+   the full row. */
+.rd .lp-dform {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.rd .lp-dsec {
+  display: grid;
+  gap: 18px;
+}
+@media (min-width: 720px) {
+  .rd .lp-dsec {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .rd .lp-dsec > .lp-span,
+  .rd .lp-dsec-title {
+    grid-column: 1 / -1;
+  }
+}
+/* Sections shown together get a rule between them (not when one shows at a time). */
+.rd .lp-dform:not(:has(> .lp-dsec[hidden])) > .lp-dsec + .lp-dsec {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.rd .lp-dsec-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--text);
+  font: 600 16px / 1.3 var(--font-body);
+}
+.rd .lp-dsec-title svg {
+  color: var(--accent);
+}
+.rd .lp-dsec-title small {
+  color: var(--text-2);
+  font: 500 14px / 1.3 var(--font-body);
+}
+.rd .lp-hint {
+  color: var(--text-2);
+  font: 400 14px / 1.5 var(--font-body);
+}
+.rd .lp-textarea {
+  height: auto;
+  min-height: 88px;
+  padding-block: 10px;
+  resize: vertical;
+}
+.rd .lp-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* A text button the size of a tap target, without making the label row taller. */
+.rd .lp-link-btn {
+  min-height: var(--tap);
+  margin-block: -12px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--accent);
+  font: 600 14px / 1 var(--font-body);
+}
+.rd .lp-link-btn:hover {
+  background: var(--accent-tint);
+}
+.rd .lp-link-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd .lp-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.rd .lp-toggles .dash-pills {
+  flex-wrap: wrap;
+}
+.rd .lp-star[aria-pressed="true"] svg {
+  color: var(--warn);
+  fill: currentColor;
+}
+/* A list you add to: the field and its + button, then the items as chips. */
+.rd .lp-tag-add {
+  display: flex;
+  gap: 8px;
+}
+.rd .lp-tag-add .dash-field {
+  flex: 1;
+  min-width: 0;
+}
+.rd .lp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .lp-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding-left: 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--sunken);
+  color: var(--text);
+  font: 500 14px / 1.2 var(--font-body);
+}
+/* Long items (a key feature, a link) wrap inside the chip, never cut off. */
+.rd .lp-tag-text {
+  min-width: 0;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.rd .lp-tag button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 999px;
+  color: var(--text-2);
+}
+.rd .lp-tag button:hover {
+  color: var(--danger);
+}
+.rd .lp-tag button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+/* AutoTextarea: grows with its text, so it never scrolls inside the drawer. */
+.rd .lp-autogrow {
+  overflow-y: hidden;
+  resize: none;
+}
+/* The drawer's section switch (a long form, one part at a time). */
+.rd .lp-dform-nav {
+  flex-wrap: wrap;
+}
+.rd .lp-dsec[hidden] {
+  display: none;
+}
+/* A one-line field that wraps when its text runs long. */
+.rd .lp-textarea.lp-oneline {
+  min-height: 0;
+}
+.rd .lp-spin {
+  animation: lp-spin 0.9s linear infinite;
+}
+@keyframes lp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd .lp-spin {
+    animation: none;
+  }
+}
+
+/* Long writing (a case study's story): a titled block, the text at reading size. */
+.rd .lp-story {
+  gap: 6px;
+  padding-top: 6px;
+}
+.rd .lp-story-title {
+  color: var(--text);
+  font: 600 17px / 1.3 var(--font-body);
+}
+.rd .lp-story .lp-hint {
+  margin-bottom: 6px;
+}
+.rd .lp-textarea.lp-prose {
+  padding: 14px 16px;
+  background: var(--bg);
+  font-size: 16px;
+  line-height: 1.65;
+}
+.rd .lp-story {
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}

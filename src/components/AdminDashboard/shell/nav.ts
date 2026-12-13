@@ -175,7 +175,6 @@ export const PRIVATE_TABS: TabType[] = [
 export const FILTER_TABS: TabType[] = [
   "messages",
   "skills",
-  "projects",
   "certifications",
   "gallery",
   "education",

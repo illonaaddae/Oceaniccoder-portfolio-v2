@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { Project } from "@/types";
 import type { ProjectFormData } from "./types";
 import { DEFAULT_FORM_DATA } from "./types";
@@ -16,10 +16,13 @@ export function useProjectForm(
   const [newTech, setNewTech] = useState("");
   const [newFeature, setNewFeature] = useState("");
   const [newScreenshot, setNewScreenshot] = useState("");
+  // The form as it opened, to tell whether closing would lose anything.
+  const opened = useRef<ProjectFormData>({ ...DEFAULT_FORM_DATA });
 
   useEffect(() => {
+    let next: ProjectFormData;
     if (editingProject) {
-      setForm({
+      next = {
         kind: editingProject.kind === "client" ? "client" : "personal",
         title: editingProject.title || "",
         description: editingProject.description || "",
@@ -43,11 +46,21 @@ export function useProjectForm(
         lessonsLearned: editingProject.lessonsLearned || "",
         keyFeatures: editingProject.keyFeatures || [],
         screenshots: editingProject.screenshots || [],
-      });
+      };
     } else {
-      setForm({ ...DEFAULT_FORM_DATA });
+      next = { ...DEFAULT_FORM_DATA };
     }
+    opened.current = next;
+    setForm(next);
+    setNewTech("");
+    setNewFeature("");
+    setNewScreenshot("");
   }, [editingProject, isOpen]);
+
+  /** Whether closing now would lose something, a half-typed list item included. */
+  const isDirty = () =>
+    JSON.stringify(form) !== JSON.stringify(opened.current) ||
+    !!(newTech.trim() || newFeature.trim() || newScreenshot.trim());
 
   const addToList = (key: ListKey, value: string, resetFn: (v: string) => void) => {
     const trimmed = value.trim();
@@ -71,12 +84,14 @@ export function useProjectForm(
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     try {
       await onSubmit(form);
       onClose();
-    } catch (err) {
-      console.error("Error submitting project:", err);
+    } catch {
+      // The save said what went wrong (a toast); the drawer stays open with
+      // the edits, so nothing typed is lost.
     } finally {
       setLoading(false);
     }
@@ -96,5 +111,6 @@ export function useProjectForm(
     removeFromList,
     generateSlug,
     handleSubmit,
+    isDirty,
   };
 }

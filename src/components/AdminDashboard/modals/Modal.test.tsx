@@ -7,49 +7,48 @@ afterEach(cleanup);
 
 const open = (props: Partial<React.ComponentProps<typeof Modal>> = {}) =>
   render(
-    <Modal isOpen onClose={() => {}} title="Create New Blog Post" theme="light" {...props}>
+    <Modal isOpen onClose={() => {}} title="Edit project" theme="light" {...props}>
       <p>body</p>
     </Modal>,
   );
 
 describe("admin Modal", () => {
-  it("offsets itself past the sidebar so it is not centred under it", () => {
-    // Centred on the viewport, max-w-3xl leaves roughly the sidebar's own
-    // width of slack per side — so the modal's left edge lands on the sidebar
-    // and every bit of the gap piles up on the right. The offset (sidebar
-    // width plus the container's own padding) puts it in the middle of the
-    // area actually available beside it.
-    const { container } = open();
-
-    const centering = container.querySelector(".min-h-dvh");
-    expect(centering).toHaveClass("lg:pl-[calc(var(--admin-sidebar-w,0px)+1rem)]");
-  });
-
-  it("renders its title and children", () => {
+  it("opens as a side drawer titled by its heading", () => {
     open();
 
-    expect(screen.getByRole("heading", { name: "Create New Blog Post" })).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Edit project" });
+    expect(dialog).toHaveClass("dd-panel");
+    expect(screen.getByRole("heading", { name: "Edit project" })).toBeInTheDocument();
     expect(screen.getByText("body")).toBeInTheDocument();
   });
 
-  it("closes on Escape and on a backdrop click", () => {
+  it("uses the wide drawer for large forms only", () => {
+    open({ size: "lg" });
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-size", "wide");
+    cleanup();
+
+    open({ size: "sm" });
+    expect(screen.getByRole("dialog")).not.toHaveAttribute("data-size");
+  });
+
+  it("closes on Escape and on its Close button", () => {
     const onClose = vi.fn();
-    const { container } = open({ onClose });
+    open({ onClose });
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(container.querySelector(".bg-black\\/60") as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it("renders nothing when closed", () => {
-    const { container } = render(
+    render(
       <Modal isOpen={false} onClose={() => {}} title="Hidden" theme="light">
         <p>body</p>
       </Modal>,
     );
 
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
