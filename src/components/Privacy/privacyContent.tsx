@@ -10,11 +10,11 @@ import type { LegalSection, LegalUi } from "../legal/legalUi";
  * browser for 30 days and sent with forms), describe it under "Forms".
  */
 
-export const PRIVACY_LAST_UPDATED = "2 November 2026";
-export const PRIVACY_LAST_UPDATED_ISO = "2026-11-02";
+export const PRIVACY_LAST_UPDATED = "12 December 2026";
+export const PRIVACY_LAST_UPDATED_ISO = "2026-12-12";
 export const PRIVACY_TITLE = "Privacy notice";
 export const PRIVACY_LEAD =
-  "This page explains what oceaniccoder.dev collects, why, who helps us handle it and what you can ask us to do with it. The short version: we set a sign-in cookie for each quote, invoice or receipt you open; Paystack sets its own cookies only when you open its checkout to pay; there are no tracking or advertising cookies, and we only keep what we need to answer you and run the business.";
+  "This page explains what oceaniccoder.dev collects, why, who helps us handle it and what you can ask us to do with it. The short version: we set a sign-in cookie for each quote, invoice or receipt you open, and a visitor cookie when you read the blog so each reader is counted once; Paystack sets its own cookies only when you open its checkout to pay; there are no tracking or advertising cookies, and we only keep what we need to answer you and run the business.";
 
 const S = {
   whoWeAre: { id: "who-we-are", title: "Who we are" },
@@ -66,8 +66,9 @@ export function PrivacyBody({ ui }: { ui: LegalUi }) {
         <List>
           <li>
             We use no tracking or advertising cookies. The only cookies we set are the quote,
-            invoice and receipt sign-in cookies described under &quot;Quotes and payments&quot;.
-            When you pay, Paystack&apos;s checkout sets its own cookies.
+            invoice and receipt sign-in cookies described under &quot;Quotes and payments&quot;, and
+            the blog visitor cookie described under &quot;Blog reads and reactions&quot;. When you
+            pay, Paystack&apos;s checkout sets its own cookies.
           </li>
           <li>
             We don&apos;t store your IP address or your browser&apos;s full identifying string. Our
@@ -100,7 +101,10 @@ export function PrivacyBody({ ui }: { ui: LegalUi }) {
         <SubHeading>Do Not Track and Global Privacy Control</SubHeading>
         <p>
           If your browser sends a Do Not Track or Global Privacy Control signal, we honour it fully:
-          our analytics record nothing at all, not even an anonymous count.
+          we count nothing at all, not even anonymously. No page views are sent, your visit
+          isn&apos;t added to the site&apos;s visit count and your blog reads aren&apos;t counted. A
+          like or dislike you choose to give is still saved, with the cookie it needs (see
+          &quot;Blog reads and reactions&quot;).
         </p>
 
         <SubHeading>How long we keep it</SubHeading>
@@ -124,10 +128,11 @@ export function PrivacyBody({ ui }: { ui: LegalUi }) {
         </p>
         <p>
           To block spam, the contact, booking, inquiry, comment, testimonial and newsletter forms
-          use Cloudflare Turnstile. Before you send one of these forms, your browser loads Turnstile
-          from Cloudflare, which sees your IP address and checks details about your browser and
-          device to tell people from bots. When you send a form, our server sends the result and
-          your IP address to Cloudflare to confirm it. Our server also uses your IP address in
+          use Cloudflare Turnstile, and so does the chat assistant. Before you send one of these
+          forms, or when the chat assistant asks for the check, your browser loads Turnstile from
+          Cloudflare, which sees your IP address and checks details about your browser and device to
+          tell people from bots. When you send a form or start a chat, our server sends the result
+          and your IP address to Cloudflare to confirm it. Our server also uses your IP address in
           memory to limit how many contact-message alerts and newsletter sign-ups one address can
           trigger, and never saves it.
         </p>
@@ -155,9 +160,9 @@ export function PrivacyBody({ ui }: { ui: LegalUi }) {
             to other visitors; we use it only if we need to reply to you.
           </li>
           <li>
-            <Strong>Testimonials:</Strong> your name, role, company (optional), testimonial text,
-            rating and an optional photo. Submitted testimonials and photos stay off the site until
-            we approve them.
+            <Strong>Testimonials:</Strong> your name, role, company (optional), testimonial text and
+            an optional photo. Submitted testimonials and photos stay off the site until we approve
+            them.
           </li>
           <li>
             <Strong>Newsletter:</Strong> your email address only, so we can send you new posts.
@@ -224,7 +229,8 @@ export function PrivacyBody({ ui }: { ui: LegalUi }) {
           codes, the newsletter, and the alerts of new messages we send to ourselves) are sent
           through Resend, which also holds the newsletter mailing list. We don&apos;t track whether
           you open our emails or click the links in them. You can unsubscribe from the newsletter at
-          any time by emailing <EmailLink />.
+          any time with the unsubscribe link at the bottom of each newsletter, or by emailing{" "}
+          <EmailLink />.
         </p>
         <p>
           If you give us a phone number with an invoice, we may send you a text message when the
@@ -247,9 +253,18 @@ export function PrivacyBody({ ui }: { ui: LegalUi }) {
 
       <Section {...S.blog}>
         <p>
-          When you read a blog post, your browser creates a random id and keeps it in local storage.
-          It is sent with reads and likes so that each reader is counted once and you can change
-          your reaction. It isn&apos;t linked to your name or email. Clearing this site&apos;s data
+          When you open a blog post, our server sets a cookie named __Secure-oc_visitor. It holds a
+          random visitor id, signed so it can&apos;t be forged, and lets us count each reader of a
+          post once (as well as the total number of reads) and remember your like or dislike so you
+          can change it. It lasts one year, your browser sends it only to our view and reaction
+          counters, and scripts on the page can&apos;t read it. It isn&apos;t linked to your name or
+          email. Older versions of the site kept this id in your browser&apos;s local storage; if it
+          is still there, it is sent once so you keep your earlier reaction.
+        </p>
+        <p>
+          If your browser sends Do Not Track or Global Privacy Control, we don&apos;t count your
+          reads and don&apos;t set the cookie when you read. It is set only if you like or dislike a
+          post, because we need it to let you change that later. Clearing this site&apos;s cookies
           in your browser removes it.
         </p>
       </Section>
@@ -282,8 +297,8 @@ export function PrivacyBody({ ui }: { ui: LegalUi }) {
             <Strong>OpenAI</Strong> writes the chat assistant&apos;s replies.
           </li>
           <li>
-            <Strong>Google</Strong> provides Calendar and Meet for bookings, and the site&apos;s
-            fonts, which your browser loads from Google.
+            <Strong>Google</Strong> provides Calendar and Meet for bookings. The site&apos;s fonts
+            are served from our own host, so your browser doesn&apos;t load them from Google.
           </li>
           <li>
             <Strong>Zoom</Strong> hosts the call if you pick Zoom when booking.

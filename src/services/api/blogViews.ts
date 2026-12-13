@@ -1,3 +1,4 @@
+import { privacySignalSet } from "@/utils/analytics/consent";
 import { getJson, postJson } from "./dataApi";
 import { ensureVisitor } from "./visitor";
 import type { BlogViewStats } from "../../types";
@@ -27,9 +28,11 @@ export async function getAllBlogViewStats(): Promise<Record<string, BlogViewStat
 /**
  * Record that this visitor opened the post: the server counts unique readers
  * (by its signed visitor cookie) and repeat reads. Returns the post's stats
- * after the write so callers can render without a second fetch.
+ * after the write so callers can render without a second fetch. Records
+ * nothing (null) under Do Not Track or Global Privacy Control.
  */
 export async function recordBlogView(postId: string): Promise<BlogViewStats | null> {
+  if (privacySignalSet()) return null;
   try {
     await ensureVisitor();
     return await postJson<BlogViewStats>("/api/counters/blog-view", { postId });

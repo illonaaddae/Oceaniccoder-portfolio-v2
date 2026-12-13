@@ -35,7 +35,6 @@ const prefetch = vi.hoisted(() => ({ prefetchRoutes: vi.fn() }));
 vi.mock("./utils/prefetchRoutes", () => prefetch);
 
 import App from "./App";
-import { PREFETCHABLE_ROUTES } from "./routes/lazyComponents";
 
 function openAt(path: string) {
   window.history.pushState({}, "", path);
@@ -121,9 +120,75 @@ describe("App", () => {
     expect(document.querySelector(".rd")).not.toBeNull();
   });
 
-  it("warms the route chunks on the public site too", async () => {
+  it("downloads no other page's code ahead of time on the public site", async () => {
     openAt("/");
     await screen.findByRole("heading", { name: "New site /" });
-    await waitFor(() => expect(prefetch.prefetchRoutes).toHaveBeenCalledWith(PREFETCHABLE_ROUTES));
+    expect(prefetch.prefetchRoutes).not.toHaveBeenCalled();
+  });
+});
+
+// Each client document as a stand-in heading (vi.mock is hoisted, so these
+// apply to the whole file; no test above opens these pages).
+vi.mock("@/components/Payment/PaymentPage", () => ({ default: () => <h1>Invoice payment</h1> }));
+vi.mock("@/components/Quote/CheckoutPage", () => ({ default: () => <h1>Stage checkout</h1> }));
+vi.mock("@/components/Quote/PaidPage", () => ({ default: () => <h1>Payment received</h1> }));
+vi.mock("@/components/Quote/StageInvoicePage", () => ({ default: () => <h1>Stage invoice</h1> }));
+vi.mock("@/components/Quote/ReceiptPage", () => ({ default: () => <h1>Receipt</h1> }));
+vi.mock("@/components/MaintenancePlan/MaintenancePlanPage", () => ({
+  default: () => <h1>Maintenance plan</h1>,
+}));
+
+describe("App client documents and sign-in return", () => {
+  beforeEach(() => {
+    site.crash = false;
+    sessionStorage.clear();
+    api.hasAdminSession.mockResolvedValue(false);
+    api.incrementSiteViews.mockResolvedValue(undefined);
+  });
+  afterEach(() => {
+    vi.clearAllMocks();
+    window.history.pushState({}, "", "/");
+  });
+
+  it.each([
+    ["/q/tok/paid?reference=abc", "Payment received"],
+    ["/pay/INV-1", "Invoice payment"],
+    ["/receipt/ref1", "Receipt"],
+    ["/plan/q1", "Maintenance plan"],
+    ["/q/tok/pay/s1", "Stage checkout"],
+    ["/q/tok/invoice/s1", "Stage invoice"],
+  ])("opens %s in the client frame, with one main and no new-site chrome", async (path, name) => {
+    openAt(path);
+    const heading = await screen.findByRole("heading", { name });
+    // AppShell's MainLayout is the frame's one <main>.
+    const main = document.getElementById("main-content");
+    expect(main).not.toBeNull();
+    expect(main).toContainElement(heading);
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+    expect(screen.queryByRole("heading", { name: /New site/ })).toBeNull();
+    expect(screen.queryByRole("banner")).toBeNull();
+    expect(document.querySelector(".rd")).toBeNull();
+    expect(`${window.location.pathname}${window.location.search}`).toBe(path);
+  });
+
+  it("leaves a visitor without an admin session on the home page, storing nothing", async () => {
+    openAt("/");
+    await screen.findByRole("heading", { name: "New site /" });
+    await waitFor(() => expect(api.hasAdminSession).toHaveBeenCalled());
+    // Let the session answer settle before checking nothing moved.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(window.location.pathname).toBe("/");
+    expect(screen.queryByRole("heading", { name: "Dashboard" })).toBeNull();
+    expect(sessionStorage.getItem("oc:login-return")).toBeNull();
+  });
+
+  it("doesn't follow a noted sign-in return when there is no admin session", async () => {
+    rememberLoginReturn("/admin/dashboard");
+    openAt("/");
+    await screen.findByRole("heading", { name: "New site /" });
+    await waitFor(() => expect(api.hasAdminSession).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(window.location.pathname).toBe("/");
+    expect(screen.queryByRole("heading", { name: "Dashboard" })).toBeNull();
   });
 });

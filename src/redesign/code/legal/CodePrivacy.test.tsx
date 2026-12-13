@@ -68,8 +68,8 @@ describe("CodePrivacy", () => {
       expect(within(processors).getByText(name)).toBeInTheDocument();
     }
     expect(within(processors).queryByText("Appwrite")).not.toBeInTheDocument();
-    expect(screen.getByText("2 November 2026").closest("p")).toHaveTextContent(
-      "Last updated 2 November 2026",
+    expect(screen.getByText("12 December 2026").closest("p")).toHaveTextContent(
+      "Last updated 12 December 2026",
     );
   });
 
@@ -85,7 +85,7 @@ describe("CodePrivacy", () => {
     const forms = screen.getByRole("region", { name: "Forms you fill in" });
     expect(
       within(forms).getByText(
-        /contact, booking, inquiry, comment, testimonial and newsletter forms use\s+Cloudflare Turnstile/,
+        /contact, booking, inquiry, comment, testimonial and newsletter forms\s+use Cloudflare Turnstile, and so does the chat assistant/,
       ),
     ).toBeInTheDocument();
     expect(
@@ -93,7 +93,9 @@ describe("CodePrivacy", () => {
     ).toBeInTheDocument();
     // Turnstile contacts Cloudflare before the form is sent, not only on send.
     expect(
-      within(forms).getByText(/Before you send one of these forms, your browser loads Turnstile/),
+      within(forms).getByText(
+        /Before you send one of these\s+forms, or when the chat assistant asks for the check, your browser loads Turnstile/,
+      ),
     ).toBeInTheDocument();
     expect(within(forms).getByText(/and never saves it/)).toBeInTheDocument();
     const processors = screen.getByRole("region", {
@@ -163,7 +165,9 @@ describe("CodePrivacy", () => {
   it("lists the testimonial form's fields and that submissions wait for approval", () => {
     renderPage();
     const forms = screen.getByRole("region", { name: "Forms you fill in" });
-    expect(within(forms).getByText(/rating and an optional photo/)).toBeInTheDocument();
+    // KindWords sends name, role, company, text and a photo: no rating.
+    expect(within(forms).getByText(/testimonial text and\s+an optional photo/)).toBeInTheDocument();
+    expect(forms.textContent).not.toMatch(/rating/i);
     expect(within(forms).getByText(/stay off the site until we approve them/)).toBeInTheDocument();
   });
 
@@ -270,6 +274,48 @@ describe("CodePrivacy", () => {
     expect(text).not.toContain("The only thing we count");
     expect(text).not.toContain("20 messages");
     expect(text).not.toContain("2,000");
+  });
+
+  // api/shared/counters.js: __Secure-oc_visitor, a year, Path=/api/counters,
+  // HttpOnly. src/services/api/visitor.ts skips it under DNT/GPC unless reacting.
+  it("describes the blog visitor cookie as the code sets it", () => {
+    renderPage();
+    const visiting = screen.getByRole("region", { name: "When you visit the site" });
+    expect(visiting.textContent).toMatch(/and the blog visitor cookie described under/);
+    const blog = screen.getByRole("region", { name: "Blog reads and reactions" });
+    const text = blog.textContent?.replace(/\s+/g, " ") ?? "";
+    expect(text).toContain("__Secure-oc_visitor");
+    expect(text).toContain("count each reader of a post once");
+    expect(text).toContain("lasts one year");
+    expect(text).toContain("only to our view and reaction counters");
+    expect(text).toContain("scripts on the page can't read it");
+    expect(text).toContain("don't set the cookie when you read");
+    expect(text).not.toMatch(/your browser creates a random id/);
+  });
+
+  it("says Do Not Track and Global Privacy Control stop every count", () => {
+    renderPage();
+    const visiting = screen.getByRole("region", { name: "When you visit the site" });
+    const text = visiting.textContent?.replace(/\s+/g, " ") ?? "";
+    expect(text).toContain("we count nothing at all, not even anonymously");
+    expect(text).toContain("isn't added to the site's visit count");
+    expect(text).toContain("your blog reads aren't counted");
+  });
+
+  it("points newsletter readers to the unsubscribe link", () => {
+    renderPage();
+    const email = screen.getByRole("region", { name: "Emails and text messages" });
+    expect(email.textContent).toMatch(/unsubscribe link at the bottom of each newsletter/);
+  });
+
+  // index.html loads no Google Fonts; only the admin dashboard does (AppShell).
+  it("doesn't say visitors load fonts from Google", () => {
+    renderPage();
+    const processors = screen.getByRole("region", {
+      name: "Where your data is stored and who processes it",
+    });
+    expect(processors.textContent).toMatch(/fonts\s+are served from our own host/);
+    expect(processors.textContent).not.toMatch(/which your browser loads from Google/);
   });
 
   it("sets the document title", async () => {

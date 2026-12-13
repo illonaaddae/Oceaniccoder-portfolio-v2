@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { trackingAllowed, optOutOfTracking } from "./consent";
+import { trackingAllowed, optOutOfTracking, privacySignalSet } from "./consent";
 import { normalisePath, isExcluded, NOT_FOUND_PATH, TRACKED_ROUTES } from "./routes";
 import { classify, externalReferrerHost, parseUtm, type Utm } from "./channel";
 import serverValidation from "../../../api/shared/analytics/validate.js";
@@ -62,6 +62,41 @@ describe("trackingAllowed", () => {
     });
     expect(() => optOutOfTracking()).not.toThrow();
     expect(trackingAllowed()).toBe(true);
+  });
+});
+
+describe("privacySignalSet", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const stubNavigator = (extra: Record<string, unknown>) =>
+    vi.stubGlobal("navigator", { ...window.navigator, ...extra });
+
+  it("is off when the browser sends neither signal", () => {
+    stubNavigator({ doNotTrack: null, globalPrivacyControl: undefined });
+    expect(privacySignalSet()).toBe(false);
+  });
+
+  it.each([
+    ["navigator.doNotTrack", { doNotTrack: "1" }],
+    ["Global Privacy Control", { globalPrivacyControl: true }],
+  ])("is on for %s", (_label, nav) => {
+    stubNavigator(nav);
+    expect(privacySignalSet()).toBe(true);
+  });
+
+  it("is on for the older window.doNotTrack", () => {
+    vi.stubGlobal("doNotTrack", "1");
+    expect(privacySignalSet()).toBe(true);
+  });
+
+  // Unlike trackingAllowed, it doesn't depend on the analytics build flag:
+  // the blog and site counters run with analytics off too.
+  it("doesn't depend on VITE_ANALYTICS_ENABLED", () => {
+    stubNavigator({ doNotTrack: "1" });
+    expect(import.meta.env.VITE_ANALYTICS_ENABLED).not.toBe("true");
+    expect(privacySignalSet()).toBe(true);
   });
 });
 

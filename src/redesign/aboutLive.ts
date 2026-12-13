@@ -48,39 +48,62 @@ const SNAPSHOT: AboutLive = {
 
 const pick = (n: unknown, fallback: number) => (typeof n === "number" && n > 0 ? n : fallback);
 
+const read = <T>(c: string) =>
+  getJson<{ documents: T[] }>(`/api/data/${c}`).then((r) => r.documents);
+
+/** The dashboard's rows laid over `prev`; a read that failed or came back empty keeps prev's. */
+function merge(
+  prev: AboutLive,
+  [about, journey, education]: [
+    PromiseSettledResult<About[]>,
+    PromiseSettledResult<Journey[]>,
+    PromiseSettledResult<Education[]>,
+  ],
+): AboutLive {
+  const next = { ...prev };
+  const row = about.status === "fulfilled" ? about.value[0] : undefined;
+  if (row) {
+    next.studentsMentored = pick(row.studentsMentored, prev.studentsMentored);
+    next.techTalks = pick(row.techTalks, prev.techTalks);
+    next.yearsExperience = pick(row.yearsExperience, prev.yearsExperience);
+    next.resumeUrl = cvLink(row.resumeUrl);
+  }
+  if (journey.status === "fulfilled" && journey.value.length) {
+    next.career = [...journey.value].sort(byOrder);
+  }
+  if (education.status === "fulfilled" && education.value.length) {
+    next.education = visible(education.value);
+  }
+  return next;
+}
+
+// One round of reads per page load, shared by Home and About, like
+// projectsLive's rows. `latest` lets a page opened later start from the
+// dashboard's answer instead of flashing the snapshot.
+let latest: AboutLive = SNAPSHOT;
+let pending: Promise<AboutLive> | null = null;
+function loadAbout(): Promise<AboutLive> {
+  pending ??= Promise.allSettled([
+    read<About>(COLLECTIONS.ABOUT),
+    read<Journey>(COLLECTIONS.JOURNEY),
+    read<Education>(COLLECTIONS.EDUCATION),
+  ]).then((results) => {
+    // Local dev has no /api, or a read failed: the next page tries again.
+    if (results.some((r) => r.status === "rejected")) pending = null;
+    latest = merge(latest, results);
+    return latest;
+  });
+  return pending;
+}
+
 export function useAboutLive(): AboutLive {
-  const [live, setLive] = useState<AboutLive>(SNAPSHOT);
+  const [live, setLive] = useState<AboutLive>(() => latest);
 
   useEffect(() => {
     let alive = true;
-    const read = <T>(c: string) =>
-      getJson<{ documents: T[] }>(`/api/data/${c}`).then((r) => r.documents);
-
-    Promise.allSettled([
-      read<About>(COLLECTIONS.ABOUT),
-      read<Journey>(COLLECTIONS.JOURNEY),
-      read<Education>(COLLECTIONS.EDUCATION),
-    ]).then(([about, journey, education]) => {
-      if (!alive) return;
-      setLive((prev) => {
-        const next = { ...prev };
-        const row = about.status === "fulfilled" ? about.value[0] : undefined;
-        if (row) {
-          next.studentsMentored = pick(row.studentsMentored, prev.studentsMentored);
-          next.techTalks = pick(row.techTalks, prev.techTalks);
-          next.yearsExperience = pick(row.yearsExperience, prev.yearsExperience);
-          next.resumeUrl = cvLink(row.resumeUrl);
-        }
-        if (journey.status === "fulfilled" && journey.value.length) {
-          next.career = [...journey.value].sort(byOrder);
-        }
-        if (education.status === "fulfilled" && education.value.length) {
-          next.education = visible(education.value);
-        }
-        return next;
-      });
+    loadAbout().then((next) => {
+      if (alive) setLive(next);
     });
-    // Local dev has no /api; a failed read leaves the snapshot in place.
     return () => {
       alive = false;
     };

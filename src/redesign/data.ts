@@ -1,7 +1,7 @@
 /**
  * Content for the redesign preview. Only facts Illona has given, or that can be
- * read from her own repos, go here. Anything else is a `todo` string, which the
- * pages render as a visible "to fill in" note instead of made-up copy.
+ * read from her own repos, go here. Anything else is a `todo` string: the case
+ * pages leave it out, and a TodoNote shows it as "to fill in" only in local dev.
  */
 import { IMAGES } from "@/utils/imageUrls";
 
@@ -29,12 +29,11 @@ export const PERSON = {
     founded: "Founded SLINT Tech",
     school: "Accra Technical University",
     certifications: "11+ certifications",
-    family: "Raised by my mother and grandmother",
   },
   replyTime: "within 24 hours",
 };
 
-/** A marker the pages show as a dashed "to fill in" note. */
+/** A marker for copy still to come: left out of the built site, a dashed note in dev. */
 export const todo = (what: string) => ({ todo: what }) as const;
 export type Todo = ReturnType<typeof todo>;
 export const isTodo = (v: unknown): v is Todo => typeof v === "object" && v !== null && "todo" in v;

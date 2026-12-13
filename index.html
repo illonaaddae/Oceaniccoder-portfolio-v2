@@ -11,10 +11,6 @@
     <meta http-equiv="X-XSS-Protection" content="1; mode=block" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
 
-    <!-- Critical: Preconnect to external resources (one each, no duplicates) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-
     <!-- Favicons -->
     <link rel="icon" type="image/svg+xml" href="/images/logo/Oceaniccoder-Icon.svg" />
     <link rel="apple-touch-icon" href="/images/logo/Oceaniccoder-Icon.svg" />
@@ -71,26 +67,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Oceaniccoder" />
 
-    <!-- Google Fonts: one request for every family the site uses, loaded
-         without blocking first paint (text shows in the fallback, then swaps).
-         Outfit was dropped: nothing used it. -->
-    <link
-      rel="preload"
-      as="style"
-      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Ysabeau+Office:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
-    />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Ysabeau+Office:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.media = 'all'"
-    />
-    <noscript>
-      <link
-        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Ysabeau+Office:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
-        rel="stylesheet"
-      />
-    </noscript>
+    <!-- No font host here: the site's fonts are self-hosted
+         (src/redesign/redesign.css); the dashboard loads its own Google Fonts
+         from src/AppShell.tsx. -->
 
     <title data-static-head>Illona Addae, software engineer in Accra</title>
     <script id="data-theme-init">

@@ -169,7 +169,9 @@ export function useRouteFocus() {
 
 /* ---------- small pieces ---------- */
 
+/** A "to fill in" note while developing; nothing in a production build. */
 export function TodoNote({ value }: { value: Todo }) {
+  if (!import.meta.env.DEV) return null;
   return (
     <span className="todo">
       <b>to fill in</b>

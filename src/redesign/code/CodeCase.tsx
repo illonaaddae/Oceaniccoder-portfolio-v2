@@ -3,11 +3,11 @@ import { CASES, PAGES, absoluteImage, pageTitle } from "../seo";
 import { Link, useParams } from "react-router-dom";
 import { useEffect, useState, type ReactNode } from "react";
 import { mediaImageProps } from "@/utils/imageOptimizer";
-import { isTodo, type Project } from "../data";
+import { isTodo, type Project, type Todo } from "../data";
 import { useClientProjects } from "../projectsLive";
 import { toBlocks, useCaseStory, type CaseStory } from "../caseStory";
 import { featureLead } from "../featureLead";
-import { LaptopShot, PhoneShot, RETURN_STATE, returnTo, TextOrTodo, TodoNote } from "../shared";
+import { LaptopShot, PhoneShot, RETURN_STATE, returnTo } from "../shared";
 import CodeNotFound from "./CodeNotFound";
 import { sitePath } from "../base";
 
@@ -38,26 +38,33 @@ interface Chapter {
   content: ReactNode;
 }
 
-/** The chapters to show; a chapter the dashboard left empty is left out. */
+/** Words to show: not empty, and not a "to fill in" placeholder. */
+const words = (value?: string | Todo): value is string =>
+  !isTodo(value) && typeof value === "string" && value.trim() !== "";
+
+/**
+ * The chapters to show. A chapter the dashboard left empty is left out, and so
+ * is one (or a built item) still marked to fill in, so visitors never see a
+ * placeholder.
+ */
 export function buildChapters(project: Project, story?: CaseStory): Chapter[] {
   if (!story) {
-    return [
+    const built = project.built.filter(words);
+    const chapters: (Chapter & { shown: boolean })[] = [
       {
         id: "problem",
         title: "The problem",
-        content: (
-          <p className="cs-lead">
-            <TextOrTodo value={project.problem} />
-          </p>
-        ),
+        shown: words(project.problem),
+        content: <p className="cs-lead">{project.problem as string}</p>,
       },
       {
         id: "built",
         title: "What I built",
+        shown: built.length > 0,
         content: (
           <ul className="cs-list">
-            {project.built.map((item, i) => (
-              <li key={i}>{isTodo(item) ? <TodoNote value={item} /> : item}</li>
+            {built.map((item) => (
+              <li key={item}>{item}</li>
             ))}
           </ul>
         ),
@@ -65,13 +72,11 @@ export function buildChapters(project: Project, story?: CaseStory): Chapter[] {
       {
         id: "changed",
         title: "What changed",
-        content: (
-          <p className="cs-lead">
-            <TextOrTodo value={project.result} />
-          </p>
-        ),
+        shown: words(project.result),
+        content: <p className="cs-lead">{project.result as string}</p>,
       },
     ];
+    return chapters.filter((c) => c.shown).map(({ shown: _shown, ...c }) => c);
   }
   const has = (text?: string) => !!text?.trim();
   const chapters: (Chapter & { shown: boolean })[] = [
@@ -256,7 +261,6 @@ export default function CodeCase() {
                 height={project.photo.height}
                 className="cs-photo"
               />
-              <TodoNote value={{ todo: "Screens from the live site, once it loads again" }} />
             </div>
           )
         )}

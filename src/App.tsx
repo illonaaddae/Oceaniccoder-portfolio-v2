@@ -6,8 +6,7 @@ import PageViewTracker from "./components/PageViewTracker";
 import SiteErrorBoundary, { savedMode } from "./redesign/SiteErrorBoundary";
 import { usesAppShell } from "./routes/appShell";
 import { incrementSiteViews, hasAdminSession, logoutAdmin } from "./services/api";
-import { prefetchRoutes } from "./utils/prefetchRoutes";
-import { AppShell, PREFETCHABLE_ROUTES, RedesignApp } from "./routes/lazyComponents";
+import { AppShell, RedesignApp } from "./routes/lazyComponents";
 import { optOutOfTracking } from "./utils/analytics/consent";
 import type { AdminProps } from "./AppShell";
 
@@ -49,23 +48,19 @@ function SiteOrAppShell(props: AdminProps) {
 function App() {
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
 
-  // Warm route chunks once idle. A deploy deletes the content-hashed files an
-  // already-open tab points at, and Azure Static Web Apps has no asset
-  // retention to prevent that — so getting the modules into the registry early
-  // is what actually avoids the "Something went wrong" screen mid-session.
-  useEffect(() => {
-    prefetchRoutes(PREFETCHABLE_ROUTES);
-  }, []);
-
   // Auth gate: the server-side session is the single source of truth (Static
   // Web Apps with the admin role). The legacy localStorage hash fallback was
   // removed (it exposed VITE_ADMIN_PASSWORD_HASH in the client bundle).
   useEffect(() => {
-    hasAdminSession().then((hasSession) => {
-      setIsAdminLoggedIn(hasSession);
-      // The owner's browser: never count its page views.
-      if (hasSession) optOutOfTracking();
-    });
+    hasAdminSession()
+      .then((hasSession) => {
+        setIsAdminLoggedIn(hasSession);
+        // The owner's browser: never count its page views.
+        if (hasSession) optOutOfTracking();
+      })
+      // An odd /.auth/me answer (a principal without roles) rejects; treat it
+      // as signed out rather than leave an unhandled rejection.
+      .catch(() => setIsAdminLoggedIn(false));
   }, []);
 
   const handleAdminLogout = useCallback(() => {
@@ -73,7 +68,8 @@ function App() {
     setIsAdminLoggedIn(false);
   }, []);
 
-  // Track site views once per session
+  // Track site views once per session. incrementSiteViews sends nothing under
+  // Do Not Track or Global Privacy Control.
   useEffect(() => {
     const hasTrackedView = sessionStorage.getItem("viewTracked");
     if (!hasTrackedView) {

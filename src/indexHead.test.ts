@@ -23,6 +23,12 @@ describe("index.html head", () => {
     expect(content('meta[name="twitter:image"]')).toBe(SHARE_IMAGE);
   });
 
+  // The site's fonts are self-hosted (src/redesign/redesign.css); only the
+  // dashboard loads Google Fonts, from AppShell.
+  it("contacts no font host: no Google Fonts link or preconnect", () => {
+    expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+  });
+
   it("has no canonical: each page sets its own", () => {
     expect(parsed.head.querySelector('link[rel="canonical"]')).toBeNull();
   });

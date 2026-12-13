@@ -32,23 +32,11 @@ const MaintenancePlanPage = lazyWithReload(
   () => import("@/components/MaintenancePlan/MaintenancePlanPage"),
 );
 
-/**
- * Route chunks worth warming on idle, so an open tab already holds them in the
- * module registry before a deploy deletes the files they point at. See
- * prefetchRoutes for the reasoning.
- *
- * Visitor routes only. The admin bundle is the largest chunk in the build and is
- * useless to the visitors who make up nearly all traffic, so it is left out —
- * lazyWithReload still covers it.
- */
-export const PREFETCHABLE_ROUTES: (() => Promise<unknown>)[] = [
-  // Ordered by how costly the failure is: losing a payment matters more than a
-  // slow article.
-  () => import("@/components/Payment/PaymentPage"),
-  () => import("@/components/Quote/QuotePage"),
-  () => import("@/redesign/RedesignApp"),
-  () => import("@/redesign/code/CodeBlogPost"),
-];
+// Nothing is warmed ahead of time. The site's pages already hold RedesignApp;
+// the article chunk (markdown and code highlighting) and the client pages
+// (quote, invoice payment) cost every visitor a download they mostly never
+// use, and clients reach their pages from an emailed link, a fresh load.
+// lazyWithReload recovers a tab left open across a deploy.
 
 export {
   RedesignApp,
