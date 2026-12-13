@@ -24,7 +24,6 @@ import {
   StagesStep,
   TermsStep,
   ReviewStep,
-  BRAND_FILL,
   type StepProps,
 } from "./editorSteps";
 import { waLink } from "./waLink";
@@ -82,17 +81,9 @@ const STEPS: {
 const STAGES_STEP = 3;
 const LAST = STEPS.length - 1;
 
-const primaryBtn =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold disabled:opacity-50";
-// White is set inline, not with .text-white, because the light theme repaints
-// that class with --text-primary (!important).
-const primaryStyle = {
-  background: `linear-gradient(135deg, ${BRAND_FILL} 0%, #0d7a6e 100%)`,
-  color: "#fff",
-};
-const quietBtn =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-semibold disabled:opacity-40";
-const quietStyle = { borderColor: "var(--border-subtle)", color: "var(--text-primary)" };
+// The redesign's pill buttons (src/redesign/redesign.css).
+const primaryBtn = "rd-btn rd-btn-primary qs-btn";
+const quietBtn = "rd-btn rd-btn-secondary qs-btn";
 
 const noop = () => {};
 
@@ -162,13 +153,14 @@ export default function QuoteEditor({
     });
   }, []);
 
-  // Each step starts at the top of the page, not wherever the last one ended.
-  const first = useRef(true);
+  // Each step starts at the top, not wherever the last one ended. Only a real
+  // change of step scrolls (not the first render, nor an effect run twice), so
+  // opening a quote never jumps past what's above the editor.
+  const shownKey = useRef(`${step}|${!!sent}`);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    const key = `${step}|${!!sent}`;
+    if (key === shownKey.current) return;
+    shownKey.current = key;
     topRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
   }, [step, sent]);
 
@@ -304,69 +296,41 @@ export default function QuoteEditor({
       )}
 
       {!sent && (
-        <nav aria-label="Quote steps" className="glass-card rounded-2xl p-2">
-          <ol
-            className="grid gap-1"
-            style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
-          >
+        <nav aria-label="Quote steps" className="qe-steps">
+          <ol>
             {steps.map((s, i) => {
               const on = i === step;
               const done = i < step;
+              const bad = hasError(s.fields);
               return (
-                <li key={s.label} className="relative min-w-0">
+                <li
+                  key={s.label}
+                  data-on={on || undefined}
+                  data-done={done || undefined}
+                  data-bad={bad || undefined}
+                >
                   <button
                     type="button"
                     onClick={() => setStep(i)}
                     aria-current={on ? "step" : undefined}
-                    aria-label={`${i + 1}. ${s.label}${hasError(s.fields) ? " (has errors)" : ""}`}
-                    className="flex w-full items-center justify-center lg:justify-start gap-3 rounded-xl px-2 py-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-teal)]"
-                    style={{ background: on ? "var(--bg-tertiary)" : "transparent" }}
+                    aria-label={`${i + 1}. ${s.label}${bad ? " (has errors)" : done ? ", done" : ""}`}
+                    title={s.hint}
                   >
-                    <span
-                      className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold"
-                      style={
-                        on
-                          ? { background: BRAND_FILL, color: "#fff" }
-                          : done
-                            ? {
-                                background: "var(--status-success-bg)",
-                                color: "var(--status-success-text)",
-                              }
-                            : {
-                                border: "1px solid var(--border-subtle)",
-                                color: "var(--text-secondary)",
-                              }
-                      }
-                    >
-                      {done ? <FaCheck aria-hidden /> : i + 1}
+                    <span className="qe-dot" aria-hidden="true">
+                      {bad ? "!" : done ? <FaCheck /> : i + 1}
                     </span>
-                    <span className="hidden min-w-0 lg:block">
-                      <span
-                        className="block truncate text-sm font-semibold"
-                        style={{ color: "var(--text-primary)" }}
-                      >
-                        {s.label}
-                        {hasError(s.fields) && (
-                          <span style={{ color: "var(--status-failed-text)" }}> •</span>
-                        )}
-                      </span>
-                      <span
-                        className="block truncate text-xs"
-                        style={{ color: "var(--text-secondary)" }}
-                      >
-                        {s.hint}
-                      </span>
+                    <span className="qe-label" aria-hidden="true">
+                      {s.label}
+                      {bad && <span className="qe-bad"> •</span>}
                     </span>
                   </button>
                 </li>
               );
             })}
           </ol>
-          <p
-            className="px-3 pb-1 pt-2 text-sm font-semibold lg:hidden"
-            style={{ color: "var(--text-primary)" }}
-          >
+          <p className="qe-now" aria-hidden="true">
             Step {step + 1} of {steps.length} · {steps[step].label}
+            {steps.some((x) => hasError(x.fields)) && " · some steps need fixing"}
           </p>
         </nav>
       )}
@@ -399,11 +363,12 @@ export default function QuoteEditor({
               <div className="p-5 sm:p-6">
                 <h3
                   id="quote-step-title"
-                  className="text-lg font-bold mb-4"
+                  className="text-lg font-bold"
                   style={{ color: "var(--text-primary)" }}
                 >
                   {steps[step].label}
                 </h3>
+                <p className="qe-hint">{steps[step].hint}</p>
                 {readOnly ? (
                   // Disabled controls are dimmed so a sent quote reads as view-only.
                   <fieldset
@@ -438,12 +403,7 @@ export default function QuoteEditor({
               >
                 <div>
                   {step > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setStep(step - 1)}
-                      className={quietBtn}
-                      style={quietStyle}
-                    >
+                    <button type="button" onClick={() => setStep(step - 1)} className={quietBtn}>
                       <FaArrowLeft aria-hidden /> Back
                     </button>
                   )}
@@ -455,7 +415,6 @@ export default function QuoteEditor({
                       disabled={busy !== null || hasInvalidInput}
                       onClick={() => void save()}
                       className={quietBtn}
-                      style={quietStyle}
                     >
                       {busy === "save" ? "Saving…" : "Save draft"}
                     </button>
@@ -466,7 +425,6 @@ export default function QuoteEditor({
                       disabled={blocked}
                       onClick={() => setStep(step + 1)}
                       className={primaryBtn}
-                      style={primaryStyle}
                     >
                       Next <FaArrowRight aria-hidden />
                     </button>
@@ -476,7 +434,6 @@ export default function QuoteEditor({
                       disabled={busy !== null || hasInvalidInput}
                       onClick={() => void saveAndSend()}
                       className={primaryBtn}
-                      style={primaryStyle}
                     >
                       <FaPaperPlane aria-hidden /> {busy === "send" ? "Sending…" : "Save and send"}
                     </button>
@@ -615,12 +572,11 @@ function SentPanel({
               target="_blank"
               rel="noopener noreferrer"
               className={primaryBtn}
-              style={primaryStyle}
             >
               <FaWhatsapp aria-hidden />
               {draft.clientPhone ? "Send on WhatsApp" : "Share on WhatsApp"}
             </a>
-            <button type="button" onClick={onCopy} className={quietBtn} style={quietStyle}>
+            <button type="button" onClick={onCopy} className={quietBtn}>
               {copied ? <FaCheck aria-hidden /> : <FaCopy aria-hidden />}
               {copied ? "Copied" : "Copy link"}
             </button>
@@ -629,7 +585,6 @@ function SentPanel({
               target="_blank"
               rel="noopener noreferrer"
               className={quietBtn}
-              style={quietStyle}
             >
               <FaExternalLinkAlt aria-hidden /> Open as the client sees it
             </a>
@@ -637,7 +592,7 @@ function SentPanel({
         </>
       )}
       <div className="border-t pt-4" style={{ borderColor: "var(--border-subtle)" }}>
-        <button type="button" onClick={onDone} className={quietBtn} style={quietStyle}>
+        <button type="button" onClick={onDone} className={quietBtn}>
           Done
         </button>
       </div>

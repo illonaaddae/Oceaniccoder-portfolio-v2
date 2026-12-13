@@ -35,6 +35,13 @@ html.drawer-open {
   outline: none;
   animation: dd-in 300ms var(--ease-out) both;
 }
+.rd .dd-panel[data-size="wide"] {
+  width: min(1040px, 100vw);
+}
+.rd .dd-bar {
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line);
+}
 @keyframes dd-in {
   from {
     transform: translateX(100%);
@@ -128,7 +135,8 @@ html.drawer-open {
   .rd .dd-body {
     padding: 16px 16px 24px;
   }
-  .rd .dd-foot {
+  .rd .dd-foot,
+  .rd .dd-bar {
     padding-inline: 16px;
   }
 }

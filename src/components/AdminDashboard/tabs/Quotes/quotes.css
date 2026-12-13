@@ -1,0 +1,339 @@
+/* Quotes (QuotesTab.tsx) and one quote in its drawer (QuoteWorkspace.tsx,
+   NewQuoteDrawer.tsx). The list reuses Client work's table (clientWork.css);
+   this adds its columns and the drawer's layout. Tokens only. */
+
+/* ---------- the list ---------- */
+.rd .qt-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 18px;
+}
+.rd .qt-ref {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd .qt-num {
+  text-align: right;
+}
+.rd .qt-paid {
+  display: none;
+}
+.rd .qt-track {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 8%, var(--raised));
+}
+.rd .qt-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left center;
+}
+.rd .qt-next[data-tone="warn"],
+.rd .qt-next-m[data-tone="warn"] {
+  color: var(--danger);
+  font-weight: 600;
+}
+.rd .qt-next[data-tone="ok"],
+.rd .qt-next-m[data-tone="ok"] {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+@media (min-width: 900px) {
+  .rd .qt-cols,
+  .rd .qt-row {
+    grid-template-columns:
+      minmax(0, 1.7fr) minmax(0, 1.2fr) minmax(0, 1.15fr) minmax(0, 1.1fr) minmax(0, 1.3fr)
+      104px 80px 18px;
+  }
+  .rd .qt-sub {
+    display: none;
+  }
+  .rd .qt-row .qt-paid {
+    display: block;
+  }
+}
+
+/* ---------- one quote, in the wide drawer ---------- */
+.rd .qw-chip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 20px;
+}
+.rd .qw-num {
+  font-family: var(--font-mono);
+}
+.rd .qw-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 6%, var(--raised));
+  color: var(--text);
+  font-weight: 600;
+  vertical-align: 1px;
+}
+.rd .qw-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-2);
+}
+.rd .qw-status[data-status="sent"]::before {
+  background: var(--accent);
+}
+.rd .qw-status[data-status="accepted"]::before {
+  background: var(--ok);
+}
+.rd .qw-status[data-status="expired"]::before {
+  background: var(--warn);
+}
+.rd .qw-status[data-status="declined"]::before {
+  background: var(--danger);
+}
+
+.rd .qw-grid {
+  display: grid;
+  gap: 24px;
+  align-items: start;
+}
+.rd .qw-main,
+.rd .qw-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+/* A sent quote is mostly read for its money and actions: those come first
+   when the columns stack. */
+.rd .qw-grid[data-mode="view"] .qw-side {
+  order: -1;
+}
+@media (min-width: 1040px) {
+  .rd .qw-grid {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  .rd .qw-grid[data-mode="view"] .qw-side {
+    order: 0;
+  }
+  .rd .qw-side {
+    position: sticky;
+    top: 0;
+  }
+}
+.rd .qw-skel-main {
+  display: block;
+  height: 420px;
+  border-radius: 14px;
+}
+.rd .qw-skel-side {
+  display: block;
+  height: 260px;
+  border-radius: 14px;
+}
+.rd .qw-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--danger);
+}
+
+/* The quote editor and side column were built for the old dashboard: their
+   colour names are mapped onto the redesign's tokens here, so they follow
+   the drawer's theme instead of the old palette. */
+.rd .qw-grid {
+  --text-primary: var(--text);
+  --text-secondary: var(--text-2);
+  --border-subtle: var(--line);
+  --accent-teal: var(--accent);
+  --bg-primary: var(--bg);
+  --bg-tertiary: var(--sunken);
+  --status-failed-text: var(--danger);
+  --status-failed-bg: color-mix(in srgb, var(--danger) 12%, var(--raised));
+  --status-success-text: var(--ok);
+  --status-success-bg: color-mix(in srgb, var(--ok) 12%, var(--raised));
+  --status-pending-text: var(--text);
+  --status-pending-bg: color-mix(in srgb, var(--warn) 16%, var(--raised));
+}
+.rd .qw-grid .glass-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.rd .qs-btn {
+  min-height: var(--tap);
+  padding: 0 16px;
+  font-size: 14px;
+  box-shadow: none;
+}
+
+/* ---------- the quote's steps ---------- */
+.rd .qe-steps {
+  container-type: inline-size;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+}
+.rd .qe-steps ol {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .qe-steps li {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+/* The line joining one step to the next. */
+.rd .qe-steps li + li::before {
+  content: "";
+  position: absolute;
+  top: 21px;
+  right: calc(50% + 20px);
+  left: calc(-50% + 20px);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.rd .qe-steps li[data-on]::before,
+.rd .qe-steps li[data-done]::before {
+  background: var(--accent);
+}
+.rd .qe-steps button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 2px 2px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-2);
+  font: 500 13px / 1.2 var(--font-body);
+  cursor: pointer;
+}
+.rd .qe-steps button:hover {
+  color: var(--text);
+}
+.rd .qe-dot {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--control-line);
+  border-radius: 50%;
+  background: var(--raised);
+  font-weight: 600;
+  font-size: 13px;
+}
+.rd .qe-steps li[data-done] .qe-dot {
+  border-color: transparent;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.rd .qe-steps li[data-on] .qe-dot {
+  border-color: transparent;
+  background: var(--btn);
+  color: var(--btn-text);
+}
+.rd .qe-steps li[data-on] button {
+  color: var(--text);
+  font-weight: 600;
+}
+.rd .qe-label {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.rd .qe-bad {
+  color: var(--danger);
+}
+.rd .qe-now {
+  display: none;
+  margin-top: 6px;
+  font-weight: 600;
+  text-align: center;
+}
+/* Too narrow for a label under every step: numbers, then one line saying
+   where you are. */
+@container (max-width: 520px) {
+  .rd .qe-label {
+    display: none;
+  }
+  .rd .qe-now {
+    display: block;
+  }
+}
+
+/* ---------- the list, continued ---------- */
+.rd .qt-row .cw-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+.rd .qt-next-m {
+  grid-area: date;
+  justify-self: end;
+  font-size: 13px;
+  text-align: right;
+}
+.rd .qt-row .cw-date {
+  display: none;
+}
+@media (min-width: 900px) {
+  .rd .qt-next-m {
+    display: none;
+  }
+  .rd .qt-row .cw-date {
+    display: block;
+  }
+  .rd .qt-row .qt-next {
+    white-space: normal;
+  }
+}
+.rd .qe-hint {
+  margin: 2px 0 16px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+/* A step with an error shows it on its dot too, so the cue stays when the
+   labels are hidden on narrow screens. */
+.rd .qe-steps li[data-bad] .qe-dot {
+  border: 2px solid var(--danger);
+  background: var(--raised);
+  color: var(--danger);
+}
+@media (max-width: 899px) {
+  .rd .qt-ref {
+    white-space: normal;
+  }
+}

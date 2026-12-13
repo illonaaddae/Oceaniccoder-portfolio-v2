@@ -150,7 +150,11 @@ describe("QuoteEditor", () => {
 
   it("explains At a glance and where Phase 2 goes", async () => {
     render(<QuoteEditor theme="dark" onClose={vi.fn()} onSaved={vi.fn()} />);
-    expect(screen.getByText("Running costs, Phase 2")).toBeInTheDocument();
+    // Each step's hint is its tooltip, and shows under the step's heading.
+    expect(screen.getByRole("button", { name: /^5\. Extras/ })).toHaveAttribute(
+      "title",
+      "Running costs, Phase 2",
+    );
     await fillClient();
     await userEvent.click(screen.getByRole("button", { name: /next/i }));
     expect(

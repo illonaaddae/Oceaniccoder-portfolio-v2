@@ -9,16 +9,10 @@ import { waLink } from "./waLink";
 import QuoteClientPreview from "./QuoteClientPreview";
 import { INVALID_AMOUNT } from "./PriceInput";
 
-const btn =
-  "px-3 py-2 rounded-lg text-sm font-medium border transition hover:opacity-90 disabled:opacity-50";
-const btnStyle = { borderColor: "var(--border-subtle)", color: "var(--text-primary)" };
-// oceanic-600 to oceanic-700: white text is 5.9-8.1:1. The old start colour,
-// --accent-teal, is #26a9c5 in dark theme, where white text was only 2.8:1.
-const primary = {
-  background: "linear-gradient(135deg, #0a6e7d 0%, #085866 100%)",
-  color: "#fff",
-  borderColor: "transparent",
-};
+// The redesign's pill buttons (src/redesign/redesign.css), as everywhere else
+// in the dashboard.
+const btn = "rd-btn rd-btn-secondary qs-btn";
+const btnPrimary = "rd-btn rd-btn-primary qs-btn";
 
 /**
  * The quote page's sidebar: status, what the client did, the client link,
@@ -151,16 +145,10 @@ export default function QuoteSidebar({
 
   return (
     <aside aria-label="Quote status and actions" className="glass-card rounded-2xl p-5 space-y-5">
-      <div>
-        <p className="font-mono text-xs" style={{ color: "var(--text-secondary)" }}>
-          {quote.quoteNumber} · rev {quote.revision} · {quote.status}
-        </p>
-        <p className="text-sm break-words" style={{ color: "var(--text-secondary)" }}>
-          {quote.clientName} · {quote.clientEmail ?? ""} · {money(quote.totalMinor)}
-        </p>
-      </div>
-
+      {/* The number, client, status and total are in the drawer's header and
+          the totals above; this starts with what happened to the quote. */}
       <ul className="text-sm space-y-1" style={{ color: "var(--text-secondary)" }}>
+        {quote.revision > 1 && <li>Revision {quote.revision}</li>}
         {quote.sentAt && (
           <li>
             Sent {formatDate(quote.sentAt)} · valid until {formatDate(quote.validUntil)}
@@ -181,7 +169,6 @@ export default function QuoteSidebar({
         <button
           type="button"
           className={`${btn} inline-flex items-center gap-2`}
-          style={btnStyle}
           onClick={() => setPreviewing(true)}
         >
           <FaEye aria-hidden />
@@ -237,13 +224,12 @@ export default function QuoteSidebar({
             className="glass-input w-full min-w-0 rounded-lg px-3 py-2 text-sm font-mono"
             onFocus={(e) => e.target.select()}
           />
-          <button type="button" className={btn} style={btnStyle} onClick={() => void copyLink()}>
+          <button type="button" className={btn} onClick={() => void copyLink()}>
             <FaCopy className="inline mr-1" />
             Copy
           </button>
           <a
             className={btn}
-            style={btnStyle}
             target="_blank"
             rel="noopener noreferrer"
             href={waLink(
@@ -256,7 +242,6 @@ export default function QuoteSidebar({
           </a>
           <a
             className={btn}
-            style={btnStyle}
             target="_blank"
             rel="noopener noreferrer"
             href={adminPreviewLink(link)}
@@ -305,8 +290,7 @@ export default function QuoteSidebar({
                 <button
                   type="button"
                   disabled={busy}
-                  className={btn}
-                  style={primary}
+                  className={btnPrimary}
                   onClick={() =>
                     void run("requestStage", { stageId: s.id }, `${s.label} requested and emailed.`)
                   }
@@ -320,7 +304,6 @@ export default function QuoteSidebar({
                   disabled={busy}
                   aria-label={`Resend request for ${s.label}`}
                   className={btn}
-                  style={btnStyle}
                   onClick={() =>
                     void run("requestStage", { stageId: s.id }, "Reminder sent with a fresh link.")
                   }
@@ -334,7 +317,6 @@ export default function QuoteSidebar({
                   disabled={busy}
                   aria-label={`Record payment for ${s.label}`}
                   className={btn}
-                  style={btnStyle}
                   onClick={() => setManual({ stageId: s.id, method: "bank", note: "" })}
                 >
                   Record payment
@@ -369,7 +351,6 @@ export default function QuoteSidebar({
             type="button"
             disabled={busy}
             className={btn}
-            style={btnStyle}
             onClick={async () => {
               const resend = Boolean(data.maintenance?.sentAt);
               if (
@@ -475,8 +456,7 @@ export default function QuoteSidebar({
             <button
               type="submit"
               aria-disabled={busy}
-              className={`${btn} aria-disabled:opacity-50`}
-              style={primary}
+              className={`${btnPrimary} aria-disabled:opacity-50`}
             >
               Send email
             </button>
@@ -486,7 +466,6 @@ export default function QuoteSidebar({
               type="button"
               aria-disabled={busy}
               className={`${btn} aria-disabled:opacity-50`}
-              style={btnStyle}
               onClick={() => {
                 if (!busy) closeAgain();
               }}
@@ -531,10 +510,10 @@ export default function QuoteSidebar({
             className="glass-input w-full rounded-lg px-3 py-2"
           />
           <div className="flex gap-2">
-            <button type="submit" disabled={busy} className={btn} style={primary}>
+            <button type="submit" disabled={busy} className={btnPrimary}>
               Record payment
             </button>
-            <button type="button" className={btn} style={btnStyle} onClick={() => setManual(null)}>
+            <button type="button" className={btn} onClick={() => setManual(null)}>
               Cancel
             </button>
           </div>
@@ -569,8 +548,7 @@ export default function QuoteSidebar({
             <button
               type="button"
               disabled={busy || sendBlocked}
-              className={btn}
-              style={primary}
+              className={btnPrimary}
               aria-describedby={sendBlocked ? "quote-send-blocked" : undefined}
               onClick={() => void run("send", {}, "Quote sent to the client.")}
             >
@@ -595,7 +573,6 @@ export default function QuoteSidebar({
             type="button"
             disabled={busy}
             className={btn}
-            style={btnStyle}
             aria-expanded={againOpen}
             aria-controls="quote-email-again"
             onClick={() => {
@@ -612,7 +589,6 @@ export default function QuoteSidebar({
             type="button"
             disabled={busy}
             className={btn}
-            style={btnStyle}
             onClick={async () => {
               if (
                 await confirm({
@@ -633,7 +609,6 @@ export default function QuoteSidebar({
             type="button"
             disabled={busy}
             className={btn}
-            style={btnStyle}
             onClick={async () => {
               if (
                 await confirm({
@@ -654,7 +629,7 @@ export default function QuoteSidebar({
             type="button"
             disabled={busy}
             className={btn}
-            style={{ ...btnStyle, color: "var(--status-failed-text)" }}
+            style={{ color: "var(--status-failed-text)" }}
             onClick={async () => {
               if (
                 await confirm({

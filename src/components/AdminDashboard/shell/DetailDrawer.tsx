@@ -17,6 +17,10 @@ interface Props {
   lead?: ReactNode;
   /** Pinned to the bottom: the drawer's own actions. */
   footer?: ReactNode;
+  /** Pinned under the header, above the scrolling body: tabs, a stepper. */
+  bar?: ReactNode;
+  /** "wide" for work done inside the drawer (a quote, a post), not just read. */
+  size?: "default" | "wide";
   children: ReactNode;
 }
 
@@ -37,6 +41,8 @@ export function DetailDrawer({
   subtitle,
   lead,
   footer,
+  bar,
+  size = "default",
   children,
 }: Props) {
   const titleId = useId();
@@ -83,6 +89,7 @@ export function DetailDrawer({
       <div
         ref={panelRef}
         className="dd-panel"
+        data-size={size === "wide" ? "wide" : undefined}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -105,6 +112,7 @@ export function DetailDrawer({
             <LuX aria-hidden="true" />
           </button>
         </header>
+        {bar && <div className="dd-bar">{bar}</div>}
         <div className="dd-body">{children}</div>
         {footer && <footer className="dd-foot">{footer}</footer>}
       </div>

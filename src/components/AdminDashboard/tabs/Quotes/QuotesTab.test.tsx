@@ -124,9 +124,12 @@ beforeEach(() => {
 describe("QuotesTab", () => {
   it("lists quotes with amount paid and next stage", async () => {
     render(<QuotesTab theme="dark" />);
-    expect(await screen.findByText("Online store")).toBeInTheDocument();
-    expect(screen.getByText(/GHS 6,000.00 of GHS 10,000.00/)).toBeInTheDocument();
-    expect(screen.getByText(/Next: Balance/)).toBeInTheDocument();
+    const row = await screen.findByRole("button", { name: /Online store/ });
+    expect(row).toHaveTextContent("GHS 10,000");
+    expect(row).toHaveTextContent("paid GHS 6,000");
+    expect(row).toHaveTextContent("Balance due");
+    expect(row).toHaveTextContent("Accepted");
+    expect(screen.getByRole("status")).toHaveTextContent("1 quote");
   });
 
   it("opens the detail and requests the balance", async () => {
@@ -139,22 +142,40 @@ describe("QuotesTab", () => {
     expect(await screen.findByDisplayValue("https://oceaniccoder.dev/q/NEW")).toBeInTheDocument();
   });
 
-  it("opens the editor for a new quote in place of the list", async () => {
+  it("opens the editor for a new quote in a drawer over the list", async () => {
     render(<QuotesTab theme="dark" />);
-    await userEvent.click(await screen.findByRole("button", { name: /new quote/i }));
-    expect(screen.getByRole("heading", { name: "New quote" })).toBeInTheDocument();
-    expect(screen.getByLabelText(/client name/i)).toHaveValue("");
-    expect(screen.queryByText("Online store")).not.toBeInTheDocument();
+    await screen.findByText("Online store");
+    await userEvent.click(screen.getByRole("button", { name: /new quote/i }));
+    const drawer = screen.getByRole("dialog", { name: "New quote" });
+    expect(within(drawer).getByLabelText(/client name/i)).toHaveValue("");
+  });
+
+  it("shows only the statuses that have quotes, and filters by one", async () => {
+    quoteAdmin.mockImplementation(async (action: string) => {
+      if (action === "list") return { quotes: [summary, draftSummary] };
+      throw new Error(`unexpected ${action}`);
+    });
+    render(<QuotesTab theme="dark" />);
+    await screen.findByText("Online store");
+    const pills = screen.getByRole("group", { name: "Show quotes" });
+    expect(
+      within(pills)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["All2", "Draft1", "Accepted1"]);
+    await userEvent.click(within(pills).getByRole("button", { name: /Draft/ }));
+    expect(screen.queryByText("Online store")).toBeNull();
+    expect(screen.getByText("Booking site")).toBeInTheDocument();
   });
 
   it("opens the editor prefilled when Client Work hands over a draft", async () => {
     setPendingQuoteDraft({ clientName: "Ama Owusu" });
     render(<QuotesTab theme="dark" />);
-    expect(screen.getByRole("heading", { name: "New quote" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "New quote" })).toBeInTheDocument();
     expect(screen.getByLabelText(/client name/i)).toHaveValue("Ama Owusu");
   });
 
-  it("switches a new quote to its own page after the first save", async () => {
+  it("switches a new quote to its own drawer after the first save", async () => {
     quoteAdmin.mockImplementation(async (action: string, payload?: { id?: string }) => {
       if (action === "list") return { quotes: [summary] };
       if (action === "create") return draftDetail;
@@ -165,16 +186,16 @@ describe("QuotesTab", () => {
     await userEvent.click(await screen.findByRole("button", { name: /new quote/i }));
     await userEvent.type(screen.getByLabelText(/client name/i), "Ama Owusu");
     await userEvent.click(screen.getByRole("button", { name: /save draft/i }));
-    expect(await screen.findByText("Q-2026-0002")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "New quote" })).toBeNull();
-    expect(screen.getByLabelText(/client name/i)).not.toBeDisabled();
-    expect(screen.getByRole("button", { name: /all quotes/i })).toBeInTheDocument();
+    const drawer = await screen.findByRole("dialog", { name: "Booking site" });
+    expect(within(drawer).getByText("Q-2026-0002")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "New quote" })).toBeNull();
+    expect(within(drawer).getByLabelText(/client name/i)).not.toBeDisabled();
   });
 
   it("opens the quote page when the Invoices tab hands over a quote", async () => {
     setPendingQuoteOpen("q1");
     render(<QuotesTab theme="dark" />);
-    expect(await screen.findByRole("button", { name: /all quotes/i })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Online store" })).toBeInTheDocument();
     expect(await within(await sidebar()).findByText("Payment stages")).toBeInTheDocument();
     expect(quoteAdmin).toHaveBeenCalledWith("get", { id: "q1" });
   });
@@ -187,7 +208,7 @@ describe("QuotesTab", () => {
     });
     render(<QuotesTab theme="dark" />);
     await userEvent.click(await screen.findByText("Q-2026-0001"));
-    expect(await screen.findByRole("button", { name: /all quotes/i })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Online store" })).toBeInTheDocument();
     // The header renders before the quote's detail arrives; wait for the form.
     expect(await screen.findByLabelText(/client name/i)).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: /line items/i }));
@@ -212,14 +233,16 @@ describe("QuotesTab", () => {
     await waitFor(() =>
       expect(quoteAdmin).toHaveBeenCalledWith("save", expect.objectContaining({ id: "q2" })),
     );
-    expect(await screen.findByRole("button", { name: /all quotes/i })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Booking site" })).toBeInTheDocument();
     expect(await screen.findByLabelText(/client name/i)).not.toBeDisabled();
   });
 
-  it("goes back to the list", async () => {
+  it("closes back to the list", async () => {
     render(<QuotesTab theme="dark" />);
     await userEvent.click(await screen.findByText("Q-2026-0001"));
-    await userEvent.click(await screen.findByRole("button", { name: /all quotes/i }));
+    const drawer = await screen.findByRole("dialog", { name: "Online store" });
+    await userEvent.click(within(drawer).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(await screen.findByRole("button", { name: /new quote/i })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: /status and actions/i })).toBeNull();
   });
