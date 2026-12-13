@@ -22,6 +22,7 @@ export const CATEGORIES = [
   "Tools & Workflow",
   // Reflecting
   "Career",
+  "Opportunities",
   "Leadership",
   "Community",
   "Personal",
