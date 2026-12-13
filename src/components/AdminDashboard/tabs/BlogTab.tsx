@@ -55,6 +55,13 @@ const COLS: SortCol<SortKey>[] = [
   { key: "date", label: "Date", asc: "oldest first", desc: "newest first" },
 ];
 
+type Part = "details" | "content" | "publish";
+const PARTS: { key: Part; label: string }[] = [
+  { key: "details", label: "Details" },
+  { key: "content", label: "Content" },
+  { key: "publish", label: "Publishing" },
+];
+
 const FALLBACK_IMAGE = IMAGES.blogPlaceholder1;
 
 /** The cover, or a quiet icon when a post has none. Decorative: the title is beside it. */
@@ -97,6 +104,7 @@ const BlogTab: React.FC<BlogTabProps> = ({
   const [search, setSearch] = useState("");
   const [editorMode, setEditorMode] = useState<"write" | "preview">("write");
   const [contentError, setContentError] = useState<string | null>(null);
+  const [part, setPart] = useState<Part>("details");
 
   const searched = useMemo(
     () => blogPosts.filter((p) => matchesSearch(p, search)),
@@ -144,11 +152,13 @@ const BlogTab: React.FC<BlogTabProps> = ({
 
   const editing = blog.editingPost;
   const openNew = () => {
+    setPart("details");
     setEditorMode("write");
     setContentError(null);
     blog.openNewPostModal();
   };
   const openEdit = (p: BlogPost) => {
+    setPart("details");
     setEditorMode("write");
     setContentError(null);
     blog.openEditModal(p);
@@ -162,6 +172,7 @@ const BlogTab: React.FC<BlogTabProps> = ({
     }
     if (!blog.formData.content?.trim()) {
       e.preventDefault();
+      setPart("content");
       setEditorMode("write");
       setContentError("Write the post before saving it.");
       requestAnimationFrame(() => blog.contentTextareaRef.current?.focus());
@@ -169,6 +180,11 @@ const BlogTab: React.FC<BlogTabProps> = ({
     }
     setContentError(null);
     blog.handleSubmit(e);
+  };
+  // A required field on a hidden part: show that part so the browser can point at it.
+  const onInvalid = (e: React.FormEvent<HTMLFormElement>) => {
+    const want = (e.target as HTMLElement).closest<HTMLElement>("[data-part]")?.dataset.part;
+    if (want && want !== part) setPart(want as Part);
   };
   const closeDrawer = async () => {
     if (blog.isDirty() && !(await confirm(DISCARD))) return;
@@ -398,6 +414,22 @@ const BlogTab: React.FC<BlogTabProps> = ({
           }
           title={editing ? "Edit post" : "New post"}
           subtitle={editing ? editing.title : "Write it, then save it as published or a draft"}
+          bar={
+            <div className="dash-pills lp-dform-nav" role="group" aria-label="Part of the form">
+              {PARTS.map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  className="dash-pill"
+                  aria-pressed={part === s.key}
+                  aria-controls={`${formId}-${s.key}`}
+                  onClick={() => setPart(s.key)}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          }
           footer={
             <BlogFormActions
               theme={theme}
@@ -410,33 +442,74 @@ const BlogTab: React.FC<BlogTabProps> = ({
             />
           }
         >
-          <form id={formId} onSubmit={submit} className="bl-form">
-            <BlogFormFields formData={blog.formData} setFormData={blog.setFormData} theme={theme} />
-            <BlogContentEditor
-              formData={blog.formData}
-              setFormData={blog.setFormData}
-              theme={theme}
-              showContentImageUpload={blog.showContentImageUpload}
-              setShowContentImageUpload={blog.setShowContentImageUpload}
-              insertImageToContent={blog.insertImageToContent}
-              contentTextareaRef={blog.contentTextareaRef}
-              mode={editorMode}
-              onModeChange={setEditorMode}
-              contentError={contentError}
-            />
-            <BlogTagsInput
-              tags={blog.formData.tags || []}
-              tagInput={blog.tagInput}
-              setTagInput={blog.setTagInput}
-              onAddTag={blog.handleAddTag}
-              onRemoveTag={blog.handleRemoveTag}
-              theme={theme}
-            />
-            <BlogFormSettings
-              formData={blog.formData}
-              setFormData={blog.setFormData}
-              theme={theme}
-            />
+          <form
+            id={formId}
+            onSubmit={submit}
+            onInvalidCapture={onInvalid}
+            className="bl-form"
+            aria-label={editing ? "Edit post" : "New post"}
+          >
+            <section
+              id={`${formId}-details`}
+              data-part="details"
+              className="bl-part"
+              hidden={part !== "details"}
+              aria-label="Details"
+            >
+              <BlogFormSettings
+                formData={blog.formData}
+                setFormData={blog.setFormData}
+                theme={theme}
+                part="cover"
+              />
+              <BlogFormFields
+                formData={blog.formData}
+                setFormData={blog.setFormData}
+                theme={theme}
+              />
+              <BlogTagsInput
+                tags={blog.formData.tags || []}
+                tagInput={blog.tagInput}
+                setTagInput={blog.setTagInput}
+                onAddTag={blog.handleAddTag}
+                onRemoveTag={blog.handleRemoveTag}
+                theme={theme}
+              />
+            </section>
+            <section
+              id={`${formId}-content`}
+              data-part="content"
+              className="bl-part"
+              hidden={part !== "content"}
+              aria-label="Content"
+            >
+              <BlogContentEditor
+                formData={blog.formData}
+                setFormData={blog.setFormData}
+                theme={theme}
+                showContentImageUpload={blog.showContentImageUpload}
+                setShowContentImageUpload={blog.setShowContentImageUpload}
+                insertImageToContent={blog.insertImageToContent}
+                contentTextareaRef={blog.contentTextareaRef}
+                mode={editorMode}
+                onModeChange={setEditorMode}
+                contentError={contentError}
+              />
+            </section>
+            <section
+              id={`${formId}-publish`}
+              data-part="publish"
+              className="bl-part"
+              hidden={part !== "publish"}
+              aria-label="Publishing"
+            >
+              <BlogFormSettings
+                formData={blog.formData}
+                setFormData={blog.setFormData}
+                theme={theme}
+                part="publish"
+              />
+            </section>
           </form>
         </DetailDrawer>
       )}

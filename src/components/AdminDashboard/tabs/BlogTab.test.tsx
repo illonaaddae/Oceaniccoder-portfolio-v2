@@ -197,6 +197,8 @@ describe("BlogTab post drawer", () => {
     renderTab();
     await user.click(within(rows()[0]).getByRole("button"));
     const drawer = screen.getByRole("dialog", { name: "Edit post" });
+    // Status is under Publishing, the drawer's third part.
+    await user.click(within(drawer).getByRole("button", { name: "Publishing" }));
     await user.click(within(drawer).getByRole("button", { name: "Draft" }));
     expect(within(drawer).getByRole("button", { name: "Draft" })).toHaveAttribute(
       "aria-pressed",
@@ -241,10 +243,36 @@ describe("BlogTab post drawer", () => {
     const drawer = screen.getByRole("dialog", { name: "New post" });
     await user.type(within(drawer).getByLabelText("Title"), "Empty");
     await user.type(within(drawer).getByLabelText("Excerpt"), "Nothing yet");
+    await user.click(within(drawer).getByRole("button", { name: "Content" }));
     await user.click(within(drawer).getByRole("button", { name: /Preview/ }));
+    // Saving from another part still finds the empty body and goes back to it.
+    await user.click(within(drawer).getByRole("button", { name: "Publishing" }));
     await user.click(within(drawer).getByRole("button", { name: "Create post" }));
     expect(onAdd).not.toHaveBeenCalled();
     expect(within(drawer).getByText("Write the post before saving it.")).toBeInTheDocument();
-    expect(within(drawer).getByLabelText(/Content/)).toHaveAttribute("aria-invalid", "true");
+    expect(within(drawer).getByRole("textbox", { name: /Markdown/ })).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(within(drawer).getByRole("button", { name: "Content" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("opens on Details, with the cover first", async () => {
+    renderTab();
+    await userEvent.click(within(rows()[0]).getByRole("button"));
+    const drawer = screen.getByRole("dialog", { name: "Edit post" });
+    expect(within(drawer).getByRole("button", { name: "Details" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const details = within(drawer).getByRole("region", { name: "Details" });
+    const cover = within(details).getByTestId("image-upload");
+    const title = within(details).getByLabelText("Title");
+    expect(
+      cover.compareDocumentPosition(title) & window.Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });

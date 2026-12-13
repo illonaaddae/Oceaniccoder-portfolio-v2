@@ -1,10 +1,13 @@
-import React from "react";
+import React, { useId } from "react";
+import { LuExternalLink, LuFileText, LuImagePlus, LuLoader, LuX } from "react-icons/lu";
 import type { ImageUploadProps } from "./ImageUpload/types";
 import { useImageUpload } from "./ImageUpload/useImageUpload";
-import { FilePreview } from "./ImageUpload/FilePreview";
-import { DropZone } from "./ImageUpload/DropZone";
-import { UrlInput } from "./ImageUpload/UrlInput";
+import "./ImageUpload/imageUpload.css";
 
+/**
+ * An image (or PDF) for a record: the current one with Remove, a button to
+ * upload (or drop a file on it), and a field for pasting a link instead.
+ */
 export const ImageUpload: React.FC<ImageUploadProps> = ({
   value,
   onChange,
@@ -12,10 +15,10 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
   className = "",
   accept = "image/*",
   maxSizeMB = 5,
-  theme = "dark",
   allowPdf = false,
   isPdfValue = false,
 }) => {
+  const id = useId();
   const {
     uploading,
     error,
@@ -30,67 +33,111 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     handleClick,
     handleClear,
     handleImageError,
-  } = useImageUpload({
-    value,
-    onChange,
-    maxSizeMB,
-    allowPdf,
-    isPdfValue,
-    accept,
-  });
+  } = useImageUpload({ value, onChange, maxSizeMB, allowPdf, isPdfValue, accept });
+
+  const kind = allowPdf ? "file" : "image";
+  const types = allowPdf ? "PNG, JPG, WebP or PDF" : "PNG, JPG or WebP";
 
   return (
-    <div className={className}>
+    <div
+      className={`iu ${className}`}
+      role="group"
+      aria-labelledby={label ? `${id}-label` : undefined}
+      aria-label={label ? undefined : "Upload an image"}
+    >
       {label && (
-        <label
-          className={`block text-sm font-medium mb-2 ${
-            theme === "dark" ? "text-gray-300" : "text-slate-700"
-          }`}
-        >
+        <span id={`${id}-label`} className="lp-label">
           {label}
-        </label>
+        </span>
       )}
 
       {value && (
-        <FilePreview
-          value={value}
-          isPdf={isPdf}
-          theme={theme}
-          allowPdf={allowPdf}
-          onClear={handleClear}
-          onImageError={handleImageError}
-        />
+        <div className="iu-preview">
+          {isPdf ? (
+            <div className="iu-pdf">
+              <LuFileText aria-hidden="true" />
+              <a href={value} target="_blank" rel="noopener noreferrer" className="iu-pdf-link">
+                View the PDF <LuExternalLink aria-hidden="true" />
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </div>
+          ) : (
+            <img
+              src={value}
+              alt={label ? `Current ${label.toLowerCase()}` : "Current image"}
+              onError={() => {
+                if (allowPdf) handleImageError();
+              }}
+            />
+          )}
+          <button type="button" className="iu-remove" onClick={handleClear}>
+            <LuX aria-hidden="true" /> Remove
+          </button>
+        </div>
       )}
 
-      <DropZone
-        uploading={uploading}
-        dragOver={dragOver}
-        theme={theme}
-        allowPdf={allowPdf}
-        maxSizeMB={maxSizeMB}
-        acceptTypes={acceptTypes}
-        fileInputRef={fileInputRef}
-        onClick={handleClick}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={acceptTypes}
+        onChange={handleInputChange}
+        hidden
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+      <button
+        type="button"
+        className="iu-drop"
+        data-over={dragOver || undefined}
+        aria-busy={uploading || undefined}
+        aria-describedby={`${id}-types`}
+        onClick={() => {
+          // aria-disabled-style guard: a disabled button would drop focus.
+          if (!uploading) handleClick();
+        }}
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
-        onInputChange={handleInputChange}
-      />
+      >
+        {uploading ? (
+          <LuLoader className="iu-icon lp-spin" aria-hidden="true" />
+        ) : (
+          <LuImagePlus className="iu-icon" aria-hidden="true" />
+        )}
+        <span className="iu-drop-text">
+          {uploading
+            ? "Uploading…"
+            : value
+              ? `Upload a different ${kind}`
+              : `Upload an ${kind}, or drop one here`}
+        </span>
+        <span id={`${id}-types`} className="iu-types">
+          {types}, up to {maxSizeMB} MB
+        </span>
+      </button>
+      <p className="sr-only" role="status">
+        {uploading ? `Uploading the ${kind}.` : ""}
+      </p>
 
       {error && (
-        <p className="mt-2 text-sm text-red-400 flex items-center gap-1">
-          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-            <path
-              fillRule="evenodd"
-              d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
-              clipRule="evenodd"
-            />
-          </svg>
+        <p className="lp-field-error" role="alert">
           {error}
         </p>
       )}
 
-      <UrlInput value={value} onChange={onChange} allowPdf={allowPdf} theme={theme} />
+      <div className="iu-url">
+        <label htmlFor={`${id}-url`} className="iu-url-label">
+          Or paste a link to the {kind}
+        </label>
+        <input
+          id={`${id}-url`}
+          type="url"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="https://…"
+          className="dash-field"
+        />
+      </div>
     </div>
   );
 };

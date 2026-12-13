@@ -57,15 +57,19 @@
 }
 
 /* ---------- the post drawer ---------- */
-.rd .bl-form {
+/* One part of the form at a time (Details, Content, Publishing). */
+.rd .bl-part {
   display: grid;
   gap: 18px;
 }
+.rd .bl-part[hidden] {
+  display: none;
+}
 @media (min-width: 720px) {
-  .rd .bl-form {
+  .rd .bl-part {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-  .rd .bl-form .bl-span {
+  .rd .bl-part .bl-span {
     grid-column: 1 / -1;
   }
 }
