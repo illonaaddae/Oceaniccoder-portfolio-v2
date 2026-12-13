@@ -27,6 +27,21 @@
   color: var(--warn);
   fill: currentColor;
 }
+
+/* ---------- requests (RequestsSection.tsx) ---------- */
+.rd .ts-requests {
+  display: grid;
+  gap: 14px;
+  margin-top: 40px;
+}
+.rd .ts-requests-title {
+  font: 600 22px / 1.2 var(--font-body);
+  letter-spacing: -0.015em;
+}
+.rd .ts-requests-head .cw-lede {
+  margin-top: 4px;
+}
+
 @media (min-width: 900px) {
   .rd .ts-cols,
   .rd .ts-row {
@@ -34,6 +49,9 @@
   }
   .rd .ts-row {
     min-height: 76px;
+  }
+  .rd .ts-req-row {
+    grid-template-columns: minmax(0, 1fr) 120px 96px 18px;
   }
 }
 

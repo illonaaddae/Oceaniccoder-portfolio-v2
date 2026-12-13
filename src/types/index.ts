@@ -292,5 +292,7 @@ export interface Testimonial {
   order?: number;
   /** false for a visitor submission awaiting approval; missing = approved. */
   approved?: boolean;
+  /** The emailed request this answers (/api/testimonial-request). Dashboard only. */
+  requestId?: string;
   $createdAt?: string;
 }

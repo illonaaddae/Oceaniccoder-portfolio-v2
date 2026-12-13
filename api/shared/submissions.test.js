@@ -90,6 +90,24 @@ describe("validateSubmission", () => {
     },
   );
 
+  it("keeps a well-formed request id on a testimonial and refuses anything else", () => {
+    const base = { name: "A", role: "B", content: "C" };
+    const id = "0123456789abcdef0123";
+    expect(validateSubmission("testimonials", { ...base, requestId: id }).requestId).toBe(id);
+    expect(() => validateSubmission("testimonials", { ...base, requestId: "x' OR 1" })).toThrow(
+      "requestId is invalid",
+    );
+    expect(() =>
+      validateSubmission("messages", {
+        name: "A",
+        email: "a@b.co",
+        subject: "S",
+        message: "M",
+        requestId: id,
+      }),
+    ).toThrow("Unexpected field: requestId");
+  });
+
   it("only accepts testimonial photos from our own media storage", () => {
     const base = { name: "A", role: "B", content: "C" };
     const own = "https://oceaniccodermedia.blob.core.windows.net/media/abc/photo.webp";

@@ -16,10 +16,10 @@ vi.mock("@/hooks/useTurnstile", () => ({
 
 import { KindWordsPage, KindWordsSection } from "./KindWords";
 
-const wrap = (ui: React.ReactNode) =>
+const wrap = (ui: React.ReactNode, url = "/kind-words") =>
   render(
     <HelmetProvider>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[url]}>
         <div className="rd code">{ui}</div>
       </MemoryRouter>
     </HelmetProvider>,
@@ -137,6 +137,35 @@ describe("KindWordsPage", () => {
     );
     const thanks = await screen.findByRole("heading", { name: "Thank you, Ama." });
     expect(thanks).toHaveFocus();
+  });
+
+  it("starts with their name from a request link and sends the request id back", async () => {
+    createTestimonial.mockResolvedValue({});
+    const user = userEvent; // v13: no setup()
+    wrap(<KindWordsPage />, "/kind-words?r=0123456789abcdef0123&name=Kofi+Boateng");
+    expect(screen.getByLabelText(/^name/i)).toHaveValue("Kofi Boateng");
+    await user.type(screen.getByLabelText(/your role/i), "Mentee");
+    await user.type(screen.getByLabelText(/your words/i), "Her code reviews made me better.");
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: /^send/i }));
+    await waitFor(() => expect(createTestimonial).toHaveBeenCalledTimes(1));
+    expect(createTestimonial.mock.calls[0][0]).toMatchObject({
+      name: "Kofi Boateng",
+      requestId: "0123456789abcdef0123",
+    });
+  });
+
+  it("ignores a request id that isn't one of ours", async () => {
+    createTestimonial.mockResolvedValue({});
+    const user = userEvent; // v13: no setup()
+    wrap(<KindWordsPage />, "/kind-words?r=not-an-id");
+    await user.type(screen.getByLabelText(/^name/i), "Ama");
+    await user.type(screen.getByLabelText(/your role/i), "Mentee");
+    await user.type(screen.getByLabelText(/your words/i), "She explained things patiently.");
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: /^send/i }));
+    await waitFor(() => expect(createTestimonial).toHaveBeenCalledTimes(1));
+    expect(createTestimonial.mock.calls[0][0]).not.toHaveProperty("requestId");
   });
 
   it("keeps their words and explains when sending fails", async () => {

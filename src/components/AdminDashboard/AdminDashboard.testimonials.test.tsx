@@ -29,6 +29,10 @@ vi.mock("@/services/api", () => ({
 }));
 
 vi.mock("@/services/api/bookings", () => ({ getBookings: vi.fn(async () => []) }));
+vi.mock("@/services/api/testimonialRequests", () => ({
+  getTestimonialRequests: vi.fn(async () => ({ requests: [], sending: true })),
+  sendTestimonialRequest: vi.fn(),
+}));
 
 import { AdminDashboard } from "./index";
 

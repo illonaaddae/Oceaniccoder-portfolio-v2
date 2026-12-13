@@ -139,6 +139,12 @@
       "allowedRoles": [
         "admin"
       ]
+    },
+    {
+      "route": "/api/testimonial-request*",
+      "allowedRoles": [
+        "admin"
+      ]
     }
   ],
   "navigationFallback": {

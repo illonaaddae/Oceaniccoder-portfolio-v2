@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
-import { LuChevronRight, LuHourglass, LuPlus, LuQuote, LuStar } from "react-icons/lu";
+import { LuChevronRight, LuHourglass, LuMailPlus, LuPlus, LuQuote, LuStar } from "react-icons/lu";
 import type { Testimonial } from "@/types";
 import { Pagination } from "@/components/common/Pagination";
 import { usePagination } from "@/hooks/usePagination";
@@ -27,6 +27,8 @@ import {
   useListSort,
   type SortCol,
 } from "./shared/listKit";
+import { RequestDrawer } from "./Testimonials/RequestDrawer";
+import { RequestsSection, useTestimonialRequests } from "./Testimonials/RequestsSection";
 import "./Testimonials/testimonials.css";
 
 const PAGE_SIZE = 12;
@@ -93,6 +95,9 @@ export const TestimonialsTab: React.FC<TestimonialsTabProps> = ({
 }) => {
   const [filter, setFilter] = useState<TestimonialFilter>("all");
   const [search, setSearch] = useState("");
+  const [asking, setAsking] = useState(false);
+  // The requests are private: the public read-only dashboard never loads them.
+  const asks = useTestimonialRequests(!isReadOnly, testimonials.length);
 
   const searched = useMemo(
     () => testimonials.filter((t) => matchesSearch(t, search)),
@@ -186,6 +191,14 @@ export const TestimonialsTab: React.FC<TestimonialsTabProps> = ({
         </div>
         {!isReadOnly && onShowForm && (
           <div className="cw-head-actions">
+            <button
+              type="button"
+              className="rd-btn rd-btn-secondary cw-btn"
+              aria-haspopup="dialog"
+              onClick={() => setAsking(true)}
+            >
+              <LuMailPlus aria-hidden="true" /> Request a testimonial
+            </button>
             <button
               type="button"
               className="rd-btn rd-btn-primary cw-btn"
@@ -305,6 +318,24 @@ export const TestimonialsTab: React.FC<TestimonialsTabProps> = ({
             pageSize={PAGE_SIZE}
             onPageChange={setPage}
             theme={theme}
+          />
+        </>
+      )}
+
+      {!isReadOnly && (
+        <>
+          <RequestsSection
+            requests={asks.requests}
+            error={asks.error}
+            onDismissError={asks.clearError}
+            testimonials={testimonials}
+            onOpen={canEdit ? onEdit : undefined}
+          />
+          <RequestDrawer
+            open={asking}
+            theme={theme}
+            onClose={() => setAsking(false)}
+            onSent={asks.add}
           />
         </>
       )}

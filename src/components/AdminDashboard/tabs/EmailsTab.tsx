@@ -45,6 +45,7 @@ import {
   LuTriangleAlert,
   LuUserPlus,
   LuWallet,
+  LuQuote,
 } from "react-icons/lu";
 import {
   fetchEmailPreview,
@@ -78,6 +79,7 @@ export const ICONS: Record<string, IconType> = {
   inquiryWon: LuHandshake,
   inquiryDeclined: LuCircleX,
   messageReply: LuReply,
+  testimonialRequest: LuQuote,
   newsletterWelcome: LuUserPlus,
   newsletterIssue: LuNewspaper,
   inquiryReceivedAlert: LuInbox,

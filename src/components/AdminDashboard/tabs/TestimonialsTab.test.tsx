@@ -1,9 +1,16 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Testimonial } from "@/types";
 import { TestimonialsTab } from "./TestimonialsTab";
 import { TestimonialFormModal } from "../modals/TestimonialFormModal";
+
+const getRequests = vi.fn();
+const sendRequest = vi.fn();
+vi.mock("@/services/api/testimonialRequests", () => ({
+  getTestimonialRequests: () => getRequests(),
+  sendTestimonialRequest: (input: unknown) => sendRequest(input),
+}));
 
 vi.mock("../ImageUpload", () => ({
   ImageUpload: ({ label }: { label: string }) => <div data-testid="image-upload">{label}</div>,
@@ -33,6 +40,11 @@ const names = () =>
   within(screen.getByRole("list", { name: "Testimonials" }))
     .getAllByRole("listitem")
     .map((li) => li.querySelector(".cw-name")?.firstChild?.textContent);
+
+beforeEach(() => {
+  getRequests.mockReset().mockResolvedValue({ requests: [], sending: true });
+  sendRequest.mockReset();
+});
 
 describe("TestimonialsTab", () => {
   it("leads with what waits for approval and counts plainly", () => {
@@ -126,5 +138,97 @@ describe("TestimonialFormModal", () => {
     renderForm({ onDelete });
     await userEvent.click(screen.getByRole("button", { name: "Delete testimonial" }));
     expect(onDelete).toHaveBeenCalledWith("t2");
+  });
+});
+
+describe("Requesting a testimonial", () => {
+  const renderTab = (props: Partial<React.ComponentProps<typeof TestimonialsTab>> = {}) =>
+    render(
+      <TestimonialsTab
+        theme="light"
+        loading={false}
+        testimonials={T}
+        onEdit={vi.fn()}
+        onShowForm={vi.fn()}
+        {...props}
+      />,
+    );
+
+  it("emails the request and lists it as asked", async () => {
+    sendRequest.mockResolvedValue({
+      id: "r1",
+      name: "Yaw Asante",
+      email: "yaw@example.com",
+      sentAt: "2026-12-13T10:00:00Z",
+      status: "sent",
+    });
+    renderTab();
+    await userEvent.click(screen.getByRole("button", { name: "Request a testimonial" }));
+    const drawer = await screen.findByRole("dialog", { name: "Request a testimonial" });
+    await userEvent.type(within(drawer).getByLabelText("Name"), " Yaw Asante ");
+    await userEvent.type(within(drawer).getByLabelText("Email"), "yaw@example.com");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Send request" }));
+
+    await waitFor(() =>
+      expect(sendRequest).toHaveBeenCalledWith({ name: "Yaw Asante", email: "yaw@example.com" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const list = screen.getByRole("list", { name: "Testimonial requests" });
+    expect(within(list).getByText("Yaw Asante")).toBeInTheDocument();
+    expect(within(list).getByText("Asked")).toBeInTheDocument();
+  });
+
+  it("checks the name and email before sending", async () => {
+    renderTab();
+    await userEvent.click(screen.getByRole("button", { name: "Request a testimonial" }));
+    const drawer = await screen.findByRole("dialog", { name: "Request a testimonial" });
+    await userEvent.type(within(drawer).getByLabelText("Email"), "not-an-email");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Send request" }));
+    expect(within(drawer).getByText("Add their name.")).toBeInTheDocument();
+    expect(within(drawer).getByLabelText("Name")).toHaveFocus();
+    expect(within(drawer).getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    expect(sendRequest).not.toHaveBeenCalled();
+  });
+
+  it("keeps the drawer open with the server's reason when sending fails", async () => {
+    sendRequest.mockRejectedValue(
+      new Error("You've sent today's 10 requests. Try again tomorrow."),
+    );
+    renderTab();
+    await userEvent.click(screen.getByRole("button", { name: "Request a testimonial" }));
+    const drawer = await screen.findByRole("dialog", { name: "Request a testimonial" });
+    await userEvent.type(within(drawer).getByLabelText("Name"), "Yaw");
+    await userEvent.type(within(drawer).getByLabelText("Email"), "yaw@example.com");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Send request" }));
+    expect(await within(drawer).findByRole("alert")).toHaveTextContent("today's 10 requests");
+    expect(within(drawer).getByLabelText("Name")).toHaveValue("Yaw");
+  });
+
+  it("opens the testimonial that answered a request", async () => {
+    getRequests.mockResolvedValue({
+      sending: true,
+      requests: [
+        {
+          id: "r2",
+          name: "Kofi Boateng",
+          email: "kofi@example.com",
+          sentAt: "2026-12-01T10:00:00Z",
+          status: "received",
+          testimonialId: "t2",
+        },
+      ],
+    });
+    const onEdit = vi.fn();
+    renderTab({ onEdit });
+    const list = await screen.findByRole("list", { name: "Testimonial requests" });
+    await userEvent.click(within(list).getByRole("button", { name: /Kofi Boateng/ }));
+    expect(onEdit).toHaveBeenCalledWith(T[1]);
+    expect(screen.getByText("Everyone you asked has answered")).toBeInTheDocument();
+  });
+
+  it("never loads or offers requests on the read-only dashboard", () => {
+    renderTab({ isReadOnly: true });
+    expect(screen.queryByRole("button", { name: "Request a testimonial" })).not.toBeInTheDocument();
+    expect(getRequests).not.toHaveBeenCalled();
   });
 });
