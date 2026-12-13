@@ -71,6 +71,10 @@ describe("categories", () => {
     expect(CATEGORIES[CATEGORIES.length - 1]).toBe("Other");
   });
 
+  it("offers Opportunities, for posts about programmes, fellowships and scholarships", () => {
+    expect(CATEGORIES).toContain("Opportunities");
+  });
+
   it("has no duplicates", () => {
     expect(new Set(CATEGORIES).size).toBe(CATEGORIES.length);
   });
