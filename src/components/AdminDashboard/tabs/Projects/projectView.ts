@@ -1,5 +1,6 @@
 // The Projects tab's list logic: filters, search and sorting. No React here.
 import type { Project } from "@/types";
+import caseStudies from "@/redesign/caseStudies.json";
 
 export type ProjectFilter = "all" | "client" | "personal" | "featured" | "drafts";
 export const FILTERS: ProjectFilter[] = ["all", "client", "personal", "featured", "drafts"];
@@ -11,8 +12,18 @@ export const FILTER_LABELS: Record<ProjectFilter, string> = {
   drafts: "Drafts",
 };
 
-/** Older rows have no kind; the site lists them as personal, and so does this. */
-export const isClient = (p: Project) => p.kind === "client";
+// The client projects with hand-made pages on the site, by dashboard id. The
+// site lists them as client work whatever their row says.
+const HAND_BUILT_CLIENT_IDS = new Set(
+  Object.values(caseStudies as Record<string, { id: string }>).map((s) => s.id),
+);
+
+/**
+ * A row's own kind wins. Older rows have none: the site lists those as personal,
+ * except the hand-built client pages, and so does this.
+ */
+export const isClient = (p: Pick<Project, "$id" | "kind">) =>
+  p.kind ? p.kind === "client" : HAND_BUILT_CLIENT_IDS.has(p.$id);
 export const isDraft = (p: Project) => p.status === "draft";
 
 export function inFilter(p: Project, f: ProjectFilter): boolean {

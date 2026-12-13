@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import type { Project } from "@/types";
 import type { ProjectFormData } from "./types";
 import { DEFAULT_FORM_DATA } from "./types";
+import { isClient } from "../../tabs/Projects/projectView";
 
 type ListKey = "technologies" | "keyFeatures" | "screenshots";
 
@@ -23,7 +24,7 @@ export function useProjectForm(
     let next: ProjectFormData;
     if (editingProject) {
       next = {
-        kind: editingProject.kind === "client" ? "client" : "personal",
+        kind: isClient(editingProject) ? "client" : "personal",
         title: editingProject.title || "",
         description: editingProject.description || "",
         longDescription: editingProject.longDescription || "",

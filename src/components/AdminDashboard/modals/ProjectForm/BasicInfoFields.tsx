@@ -7,7 +7,9 @@ import type { FormFieldProps } from "./types";
 /** Title, category and the two descriptions. */
 export const BasicInfoFields: React.FC<FormFieldProps> = ({ form, setForm, theme, idp }) => (
   <>
-    <div className="lp-form-field">
+    {/* Full width: titles run long, and a wrapped title beside the one-line
+        category box made the pair look misaligned. */}
+    <div className="lp-form-field lp-span">
       <label htmlFor={`${idp}-title`} className="lp-label">
         Title
       </label>
