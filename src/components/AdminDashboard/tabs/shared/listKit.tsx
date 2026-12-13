@@ -131,14 +131,26 @@ export function KpiRow({ loading, children }: { loading: boolean; children: Reac
   );
 }
 
-/** An alert with a button to put it away; scrolled into view when it appears. */
-export function Alert({ children, onDismiss }: { children: ReactNode; onDismiss: () => void }) {
+/**
+ * An alert with a button to put it away; scrolled into view when it appears.
+ * `focus` also moves focus to it, for an action's error in a drawer.
+ */
+export function Alert({
+  children,
+  onDismiss,
+  focus,
+}: {
+  children: ReactNode;
+  onDismiss: () => void;
+  focus?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     ref.current?.scrollIntoView?.({ block: "nearest" });
-  }, []);
+    if (focus) ref.current?.focus();
+  }, [children, focus]);
   return (
-    <div ref={ref} className="cw-alert" role="alert">
+    <div ref={ref} className="cw-alert" role="alert" tabIndex={focus ? -1 : undefined}>
       <LuTriangleAlert className="cw-alert-icon" aria-hidden="true" />
       <p>{children}</p>
       <button type="button" className="cw-alert-x" aria-label="Dismiss" onClick={onDismiss}>

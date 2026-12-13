@@ -1,0 +1,89 @@
+/* Maintenance: the plan list and its drawer. Built on listPage.css. */
+
+/* Plan cell: the plan's name, how it's paid underneath. */
+@media (min-width: 900px) {
+  .rd .mt-row,
+  .rd .mt-cols {
+    grid-template-columns:
+      minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(130px, 1fr)
+      116px 18px;
+  }
+  .rd .mt-plan {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+/* ---------- drawer: payments ---------- */
+.rd .mt-pays {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.rd .mt-pay {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.rd .mt-pay + .mt-pay {
+  border-top: 1px solid var(--line);
+}
+.rd .mt-pay-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.rd .mt-pay-text .cw-meta {
+  overflow-wrap: anywhere;
+}
+.rd .mt-pay-main {
+  color: var(--text);
+  font: 600 14px / 1.35 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- drawer: what happened, a dated thread ---------- */
+.rd .mt-events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .mt-events > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0 8px 18px;
+  color: var(--text);
+  font: 400 14px / 1.5 var(--font-body);
+}
+.rd .mt-events > li::before {
+  content: "";
+  position: absolute;
+  top: 15px;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.rd .mt-events > li + li::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 3px;
+  width: 1px;
+  height: 22px;
+  background: var(--line);
+}
+.rd .mt-event-day {
+  color: var(--text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

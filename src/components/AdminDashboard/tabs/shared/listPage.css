@@ -200,3 +200,75 @@
 .rd .lp-end {
   margin-left: auto;
 }
+
+/* ---------- a standing notice (a setting that pauses something) ---------- */
+.rd .lp-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--control-line);
+  border-left: 3px solid var(--warn);
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--text);
+  font: 500 14px / 1.5 var(--font-body);
+}
+.rd .lp-banner > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--warn);
+}
+
+/* ---------- a form inside a drawer ---------- */
+.rd .lp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--control-line);
+  border-radius: 14px;
+  background: var(--raised);
+}
+.rd .lp-form:focus-visible,
+.rd .cw-alert:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd .lp-form-title {
+  font: 600 17px / 1.3 var(--font-body);
+}
+.rd .lp-form-text {
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.rd .lp-form-row {
+  display: grid;
+  gap: 14px;
+}
+@media (min-width: 640px) {
+  .rd .lp-form-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.rd .lp-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.rd .lp-label {
+  color: var(--text);
+  font: 500 14px / 1.2 var(--font-body);
+}
+.rd .lp-field-error {
+  color: var(--danger);
+  font: 500 13px / 1.4 var(--font-body);
+}
+.rd .lp-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
