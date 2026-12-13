@@ -69,8 +69,6 @@ export const TabContentExtra: React.FC<TabContentProps> = (props) => {
           about={props.about}
           onSave={props.handleSaveAbout}
           isReadOnly={isReadOnly}
-          onSuccess={props.showSuccess}
-          onError={props.showError}
         />
       )}
       {activeTab === "blog" && (

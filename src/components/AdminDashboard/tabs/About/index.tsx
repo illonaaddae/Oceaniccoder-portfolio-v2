@@ -1,13 +1,33 @@
-import React from "react";
-import { FaSave } from "react-icons/fa";
+import React, { useEffect, useId, useRef, useState } from "react";
+import type { IconType } from "react-icons";
+import { LuExternalLink, LuFileText, LuHash, LuSave } from "react-icons/lu";
 import type { About } from "@/types";
-import { useAboutForm } from "./useAboutForm";
-import { ProfileSection } from "./ProfileSection";
-import { HeroImagesSection } from "./HeroImagesSection";
-import { HeroRolesSection } from "./HeroRolesSection";
-import { ResumeSection } from "./ResumeSection";
-import { StatsSection } from "./StatsSection";
-import { StorySection } from "./StorySection";
+import ImageUpload from "../../ImageUpload";
+import { useDash } from "../../shell/DashContext";
+import {
+  NUMBER_KEYS,
+  PUBLISHED_CV,
+  sameForm,
+  toForm,
+  toSave,
+  usesPublishedCv,
+  validCount,
+  type AboutForm,
+  type NumberKey,
+} from "./aboutForm";
+import "../Overview/overview.css";
+import "../shared/listPage.css";
+import "./about.css";
+
+/** The published CV's file, for the Open link (the dev server has no /cv). */
+const PUBLISHED_FILE =
+  "https://oceaniccodermedia.blob.core.windows.net/cv-public/illona-addae-cv.pdf";
+
+const LABELS: Record<NumberKey, string> = {
+  yearsExperience: "Years building",
+  studentsMentored: "Students mentored",
+  techTalks: "Tech talks given",
+};
 
 interface AboutTabProps {
   theme: "light" | "dark";
@@ -15,105 +35,263 @@ interface AboutTabProps {
   about: About | null;
   onSave: (about: Partial<About>) => Promise<void>;
   isReadOnly?: boolean;
-  onSuccess?: (message: string) => void;
-  onError?: (message: string) => void;
 }
 
+function PanelHead({ id, icon: Icon, title }: { id: string; icon: IconType; title: string }) {
+  return (
+    <div className="ov-ph">
+      <span className="ov-chip" aria-hidden="true">
+        <Icon />
+      </span>
+      <h2 id={id} className="ov-ph-title">
+        {title}
+      </h2>
+    </div>
+  );
+}
+
+/**
+ * What the home and About pages read from the About row: three numbers and
+ * where Download CV goes. The pages' words are part of the site itself.
+ */
 export const AboutTab: React.FC<AboutTabProps> = ({
   theme,
   loading,
   about,
   onSave,
   isReadOnly = false,
-  onSuccess,
-  onError,
 }) => {
-  const { form, setForm, saving, saved, handleSaveField, handleSaveAll } = useAboutForm(
-    about,
-    onSave,
-    onSuccess,
-    onError,
-  );
+  const { toast } = useDash();
+  const idp = useId();
+  const saved = useRef<AboutForm>(toForm(about));
+  const [form, setForm] = useState<AboutForm>(saved.current);
+  const [ownFile, setOwnFile] = useState(!usesPublishedCv(saved.current.resumeUrl));
+  const [bad, setBad] = useState<NumberKey[]>([]);
+  const [fileMissing, setFileMissing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const inputs = useRef<Partial<Record<NumberKey, HTMLInputElement | null>>>({});
 
-  const shared = {
-    form,
-    setForm,
-    theme,
-    isReadOnly,
-    saving,
-    saved,
-    onSaveField: handleSaveField,
+  // A fresh read of the row (first load, or after a save) resets the form.
+  useEffect(() => {
+    saved.current = toForm(about);
+    setForm(saved.current);
+    setOwnFile(!usesPublishedCv(saved.current.resumeUrl));
+    setBad([]);
+    setFileMissing(false);
+  }, [about]);
+
+  const dirty = !sameForm(form, saved.current);
+  const firstLoad = loading && !about;
+
+  const setNumber = (k: NumberKey, v: string) => {
+    setForm((f) => ({ ...f, [k]: v }));
+    if (validCount(v)) setBad((b) => b.filter((x) => x !== k));
   };
 
+  const pickCv = (own: boolean) => {
+    setOwnFile(own);
+    setFileMissing(false);
+    const before = saved.current.resumeUrl;
+    // Another file starts from the one saved, if it was one.
+    setForm((f) => ({
+      ...f,
+      resumeUrl: own ? (usesPublishedCv(before) ? "" : before) : PUBLISHED_CV,
+    }));
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isReadOnly || saving || !dirty) return;
+    const wrong = NUMBER_KEYS.filter((k) => !validCount(form[k]));
+    const noFile = ownFile && !form.resumeUrl.trim();
+    setBad(wrong);
+    setFileMissing(noFile);
+    if (wrong.length) {
+      inputs.current[wrong[0]]?.focus();
+      return;
+    }
+    if (noFile) return;
+    setSaving(true);
+    try {
+      await onSave(toSave(form));
+      saved.current = form;
+      toast.success("Saved. The home and About pages show it from their next visit.");
+    } catch (err) {
+      const why = err instanceof Error && err.message ? err.message : "try again";
+      toast.error(`Couldn't save the About page: ${why}.`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const shown = (k: NumberKey) => (validCount(form[k]) ? Number(form[k]) : "…");
+
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-0">
-        <div>
-          <h1
-            className={`text-2xl sm:text-3xl font-bold transition-colors duration-300 ${theme === "dark" ? "text-white" : "text-slate-900"}`}
-          >
-            About Me
-          </h1>
-          <p
-            className={`text-sm sm:text-base transition-colors duration-300 ${theme === "dark" ? "text-slate-300" : "text-slate-600"}`}
-          >
-            Edit your personal story and about section
+    <div className="cw lp abt">
+      <header className="cw-head">
+        <div className="cw-head-text">
+          <h1>About</h1>
+          <p className="cw-lede">
+            The numbers and CV your home and About pages show. Their words are part of the site.
           </p>
         </div>
-        {saved && (
-          <span className="px-4 py-2 rounded-lg bg-green-500/20 text-green-400 text-sm font-medium">
-            ✓ Saved successfully
-          </span>
-        )}
-      </div>
+        <div className="cw-head-actions">
+          <a
+            className="rd-btn rd-btn-secondary cw-btn"
+            href="/about"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <LuExternalLink aria-hidden="true" /> View About page
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </div>
+      </header>
 
-      {loading ? (
-        <div className="text-center py-12">
-          <p className={theme === "dark" ? "text-slate-300" : "text-slate-600"}>Loading about...</p>
+      {firstLoad ? (
+        <div className="abt-panels" aria-hidden="true" data-busy>
+          <span className="cw-skel abt-skel" />
+          <span className="cw-skel abt-skel" />
         </div>
       ) : (
-        <div className="space-y-6">
-          <ProfileSection {...shared} />
-          <HeroImagesSection
-            theme={theme}
-            isReadOnly={isReadOnly}
-            onSuccess={onSuccess}
-            onError={onError}
-          />
-          <HeroRolesSection
-            theme={theme}
-            isReadOnly={isReadOnly}
-            onSuccess={onSuccess}
-            onError={onError}
-          />
-          <ResumeSection {...shared} />
-          <StatsSection {...shared} />
-          <StorySection {...shared} />
+        <form className="abt-panels" onSubmit={submit} noValidate aria-label="About page details">
+          <section className="ov-panel" aria-labelledby={`${idp}-num-h`}>
+            <PanelHead id={`${idp}-num-h`} icon={LuHash} title="Numbers" />
+            <p className="lp-hint abt-intro">
+              On the home page and in the About page&rsquo;s facts.
+            </p>
+            <div className="abt-nums">
+              {NUMBER_KEYS.map((k) => (
+                <div key={k} className="lp-form-field">
+                  <label htmlFor={`${idp}-${k}`} className="lp-label">
+                    {LABELS[k]}
+                  </label>
+                  <input
+                    ref={(el) => {
+                      inputs.current[k] = el;
+                    }}
+                    id={`${idp}-${k}`}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    className="dash-field mono"
+                    value={form[k]}
+                    readOnly={isReadOnly}
+                    onChange={(e) => setNumber(k, e.target.value)}
+                    aria-invalid={bad.includes(k) || undefined}
+                    aria-describedby={bad.includes(k) ? `${idp}-${k}-err` : undefined}
+                  />
+                  {bad.includes(k) && (
+                    <p id={`${idp}-${k}-err`} className="lp-field-error">
+                      A whole number, 1 or more.
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
 
-          {!isReadOnly && (
-            <div className="flex justify-end">
+            <div className="abt-preview">
+              <p className="lp-label" id={`${idp}-prev`}>
+                How the About page reads
+              </p>
+              <dl className="abt-facts" aria-labelledby={`${idp}-prev`}>
+                <div>
+                  <dt>Based in</dt>
+                  <dd>Accra, Ghana</dd>
+                </div>
+                <div>
+                  <dt>Building for</dt>
+                  <dd>{shown("yearsExperience")}+ years</dd>
+                </div>
+                <div>
+                  <dt>Mentored</dt>
+                  <dd>{shown("studentsMentored")}+ students</dd>
+                </div>
+                <div>
+                  <dt>Tech talks</dt>
+                  <dd>{shown("techTalks")}</dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          <section className="ov-panel" aria-labelledby={`${idp}-cv-h`}>
+            <PanelHead id={`${idp}-cv-h`} icon={LuFileText} title="CV" />
+            <p className="lp-hint abt-intro" id={`${idp}-cv-what`}>
+              Where Download CV goes, on the home and About pages.
+            </p>
+            <div
+              className="dash-pills"
+              role="group"
+              aria-labelledby={`${idp}-cv-h`}
+              aria-describedby={`${idp}-cv-what`}
+            >
               <button
                 type="button"
-                onClick={handleSaveAll}
-                disabled={saving === "all"}
-                className={`flex items-center gap-2 px-8 py-3 rounded-xl font-medium transition duration-200 disabled:opacity-50 shadow-lg ${
-                  saved === "all"
-                    ? "bg-green-500/20 text-green-400 border border-green-400/30"
-                    : theme === "dark"
-                      ? "bg-gradient-to-r from-oceanic-600 to-oceanic-900 border border-oceanic-500/50 text-white hover:from-oceanic-500 hover:to-oceanic-900 shadow-oceanic-500/20"
-                      : "bg-gradient-to-r from-oceanic-500 to-oceanic-900 text-white hover:from-oceanic-400 hover:to-oceanic-800 shadow-oceanic-500/20"
-                }`}
+                className="dash-pill"
+                aria-pressed={!ownFile}
+                disabled={isReadOnly}
+                onClick={() => pickCv(false)}
               >
-                <FaSave />
-                {saving === "all"
-                  ? "Saving All..."
-                  : saved === "all"
-                    ? "✓ All Saved!"
-                    : "Save All Changes"}
+                My published CV
+              </button>
+              <button
+                type="button"
+                className="dash-pill"
+                aria-pressed={ownFile}
+                disabled={isReadOnly}
+                onClick={() => pickCv(true)}
+              >
+                Another file
+              </button>
+            </div>
+
+            {ownFile ? (
+              <div className="abt-file">
+                <ImageUpload
+                  value={form.resumeUrl}
+                  onChange={(url) => {
+                    setForm((f) => ({ ...f, resumeUrl: url }));
+                    if (url) setFileMissing(false);
+                  }}
+                  label="CV file"
+                  theme={theme}
+                  allowPdf
+                  maxSizeMB={10}
+                />
+                {fileMissing && (
+                  <p className="lp-field-error" role="alert">
+                    Add a PDF or a link, or choose My published CV.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="abt-cv-note">
+                The CV you publish from the CV tab. It stays up to date by itself.{" "}
+                <a href={PUBLISHED_FILE} target="_blank" rel="noopener noreferrer">
+                  Open it<span className="sr-only"> (PDF, opens in a new tab)</span>
+                </a>
+              </p>
+            )}
+          </section>
+
+          {!isReadOnly && (
+            <div className="abt-bar">
+              <p className="abt-bar-note" role="status">
+                {dirty ? "Unsaved changes" : ""}
+              </p>
+              <button
+                type="submit"
+                className="rd-btn rd-btn-primary cw-btn"
+                aria-disabled={saving || !dirty || undefined}
+                aria-busy={saving || undefined}
+              >
+                <LuSave aria-hidden="true" />
+                {saving ? "Saving…" : "Save changes"}
               </button>
             </div>
           )}
-        </div>
+        </form>
       )}
     </div>
   );
