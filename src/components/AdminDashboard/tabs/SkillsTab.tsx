@@ -73,7 +73,7 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
   const [search, setSearch] = useState("");
   const [onSite, setOnSite] = useState<SiteFilter>("");
 
-  // Until a column is sorted, the list reads like the About page.
+  // Until a column is sorted, the list reads like the home page.
   const ordered = useMemo(() => siteOrder(skills), [skills]);
   const groups = useMemo(() => orderGroups([...new Set(skills.map(groupOf))]), [skills]);
   const searched = useMemo(

@@ -22,13 +22,13 @@ const rowNames = () =>
     .map((li) => li.textContent?.split(",")[0]);
 
 describe("SkillsTab", () => {
-  it("lists skills as the About page does: group by group, strongest first", () => {
+  it("lists skills as the home page does: group by group, strongest first", () => {
     renderTab();
     expect(rowNames()).toEqual(["HTML5", "CSS3", "Node.js", "Rust"]);
     expect(screen.getByText("4 skills in 3 groups")).toBeInTheDocument();
   });
 
-  it("counts what the About page shows and what it hides, with no levels", () => {
+  it("counts what the home page shows and what it hides, with no levels", () => {
     renderTab();
     expect(screen.getByRole("group", { name: "On the site" })).toHaveTextContent("3");
     expect(screen.getByRole("group", { name: "Hidden" })).toHaveTextContent("1");

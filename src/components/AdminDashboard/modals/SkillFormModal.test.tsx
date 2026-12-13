@@ -59,7 +59,7 @@ describe("SkillFormModal", () => {
     );
   });
 
-  it("hides a skill from the About page, and shows it again", async () => {
+  it("hides a skill from the home page, and shows it again", async () => {
     const { onSubmit } = renderForm();
     await userEvent.click(screen.getByRole("button", { name: "Hidden" }));
     expect(screen.getByRole("button", { name: "Hidden" })).toHaveAttribute("aria-pressed", "true");

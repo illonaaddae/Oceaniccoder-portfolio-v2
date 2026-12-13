@@ -33,7 +33,7 @@ export const SkillFormModal: React.FC<SkillFormModalProps> = ({
     if (!editingSkill || !onDelete || deleting) return;
     const ok = await confirm({
       message: `Delete "${editingSkill.name}"?`,
-      description: "It comes off the About page.",
+      description: "It comes off the home page.",
       confirmLabel: "Delete skill",
     });
     if (!ok) return;

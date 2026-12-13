@@ -41,7 +41,7 @@ export interface SkillFieldProps {
   clearGroupError: () => void;
 }
 
-/** Name, group, whether the About page shows it, and icon, with a preview. */
+/** Name, group, whether the home page shows it, and icon, with a preview. */
 export const SkillFields: React.FC<SkillFieldProps> = ({
   form,
   setForm,
@@ -112,14 +112,14 @@ export const SkillFields: React.FC<SkillFieldProps> = ({
         />
         {groupError && (
           <p className="lp-field-error" role="alert">
-            Choose a group. The About page lists skills by group.
+            Choose a group. The home page lists skills by group.
           </p>
         )}
       </div>
 
       <div className="lp-form-field lp-span">
         <span id={`${idp}-site`} className="lp-label">
-          About page
+          Home page
         </span>
         <div className="dash-pills" role="group" aria-labelledby={`${idp}-site`}>
           {SITE_OPTIONS.map((o) => (
@@ -197,7 +197,7 @@ export const SkillFields: React.FC<SkillFieldProps> = ({
 
       <div className="lp-form-field lp-span">
         <span className="lp-label" id={`${idp}-preview`}>
-          {setToShow || keptBy ? "On the About page" : "How it would look on the About page"}
+          {setToShow || keptBy ? "On the home page" : "How it would look on the home page"}
         </span>
         <div className="sk-preview" aria-labelledby={`${idp}-preview`} role="group">
           <span className="sk-preview-name">
