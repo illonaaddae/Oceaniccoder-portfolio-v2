@@ -1,29 +1,6 @@
 import React from "react";
 import { CodeBlock } from "./CodeBlock";
-
-/**
- * Auto-detect language from code content when no explicit language tag is set.
- */
-const detectLanguage = (code) => {
-  if (
-    code.includes("import ") ||
-    code.includes("export ") ||
-    code.includes("const ") ||
-    code.includes("function ")
-  ) {
-    return "javascript";
-  }
-  if (code.includes("def ") || code.includes("print(") || code.includes("import ")) {
-    return "python";
-  }
-  if (code.includes("<html") || code.includes("<div") || code.includes("</")) {
-    return "html";
-  }
-  if (code.includes("{") && code.includes(":") && code.includes(";")) {
-    return "css";
-  }
-  return "";
-};
+import { detectLanguage } from "../../lib/prismLight";
 
 /**
  * ReactMarkdown `code` override — renders fenced blocks via CodeBlock

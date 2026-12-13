@@ -1,73 +1,9 @@
 import React, { useState } from "react";
 import { FaCopy, FaCheck } from "react-icons/fa";
-import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism-light";
 import oneDark from "react-syntax-highlighter/dist/esm/styles/prism/one-dark";
 import oneLight from "react-syntax-highlighter/dist/esm/styles/prism/one-light";
-
-// ─── Language registry ───────────────────────────────────────────────────────
-// Only import the languages actually needed for a developer portfolio blog.
-// This keeps the syntax-highlighter chunk ~15-30 kB instead of ~650 kB.
-import javascript from "react-syntax-highlighter/dist/esm/languages/prism/javascript";
-import typescript from "react-syntax-highlighter/dist/esm/languages/prism/typescript";
-import jsx from "react-syntax-highlighter/dist/esm/languages/prism/jsx";
-import tsx from "react-syntax-highlighter/dist/esm/languages/prism/tsx";
-import bash from "react-syntax-highlighter/dist/esm/languages/prism/bash";
-import css from "react-syntax-highlighter/dist/esm/languages/prism/css";
-import scss from "react-syntax-highlighter/dist/esm/languages/prism/scss";
-import markup from "react-syntax-highlighter/dist/esm/languages/prism/markup"; // HTML & XML
-import json from "react-syntax-highlighter/dist/esm/languages/prism/json";
-import python from "react-syntax-highlighter/dist/esm/languages/prism/python";
-import sql from "react-syntax-highlighter/dist/esm/languages/prism/sql";
-import yaml from "react-syntax-highlighter/dist/esm/languages/prism/yaml";
-import markdown from "react-syntax-highlighter/dist/esm/languages/prism/markdown";
-import rust from "react-syntax-highlighter/dist/esm/languages/prism/rust";
-import go from "react-syntax-highlighter/dist/esm/languages/prism/go";
-import java from "react-syntax-highlighter/dist/esm/languages/prism/java";
-import csharp from "react-syntax-highlighter/dist/esm/languages/prism/csharp";
-import cpp from "react-syntax-highlighter/dist/esm/languages/prism/cpp";
-import docker from "react-syntax-highlighter/dist/esm/languages/prism/docker";
-import graphql from "react-syntax-highlighter/dist/esm/languages/prism/graphql";
-
-// Primary registrations
-SyntaxHighlighter.registerLanguage("javascript", javascript);
-SyntaxHighlighter.registerLanguage("typescript", typescript);
-SyntaxHighlighter.registerLanguage("jsx", jsx);
-SyntaxHighlighter.registerLanguage("tsx", tsx);
-SyntaxHighlighter.registerLanguage("bash", bash);
-SyntaxHighlighter.registerLanguage("css", css);
-SyntaxHighlighter.registerLanguage("scss", scss);
-SyntaxHighlighter.registerLanguage("markup", markup);
-SyntaxHighlighter.registerLanguage("json", json);
-SyntaxHighlighter.registerLanguage("python", python);
-SyntaxHighlighter.registerLanguage("sql", sql);
-SyntaxHighlighter.registerLanguage("yaml", yaml);
-SyntaxHighlighter.registerLanguage("markdown", markdown);
-SyntaxHighlighter.registerLanguage("rust", rust);
-SyntaxHighlighter.registerLanguage("go", go);
-SyntaxHighlighter.registerLanguage("java", java);
-SyntaxHighlighter.registerLanguage("csharp", csharp);
-SyntaxHighlighter.registerLanguage("cpp", cpp);
-SyntaxHighlighter.registerLanguage("docker", docker);
-SyntaxHighlighter.registerLanguage("graphql", graphql);
-
-// Aliases — map common fence identifiers to registered languages
-SyntaxHighlighter.registerLanguage("js", javascript);
-SyntaxHighlighter.registerLanguage("ts", typescript);
-SyntaxHighlighter.registerLanguage("sh", bash);
-SyntaxHighlighter.registerLanguage("shell", bash);
-SyntaxHighlighter.registerLanguage("zsh", bash);
-SyntaxHighlighter.registerLanguage("html", markup);
-SyntaxHighlighter.registerLanguage("xml", markup);
-SyntaxHighlighter.registerLanguage("py", python);
-SyntaxHighlighter.registerLanguage("yml", yaml);
-SyntaxHighlighter.registerLanguage("md", markdown);
-SyntaxHighlighter.registerLanguage("rs", rust);
-SyntaxHighlighter.registerLanguage("golang", go);
-SyntaxHighlighter.registerLanguage("cs", csharp);
-SyntaxHighlighter.registerLanguage("c++", cpp);
-SyntaxHighlighter.registerLanguage("dockerfile", docker);
-SyntaxHighlighter.registerLanguage("gql", graphql);
-// ─────────────────────────────────────────────────────────────────────────────
+// Prism with only the languages this blog needs, shared with the public post page.
+import SyntaxHighlighter from "../../lib/prismLight";
 
 /**
  * Fenced code block with language badge and copy-to-clipboard button.

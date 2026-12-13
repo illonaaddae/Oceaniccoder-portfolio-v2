@@ -628,18 +628,139 @@
   font: 500 0.83em/1.5 var(--font-mono);
   overflow-wrap: anywhere;
 }
-.rd.code .bl-prose .bl-code {
+/* A fenced code block (blog/PostCodeBlock.tsx): a bar with the language and
+   Copy, then the code. The block is the dark code slab in both themes, so
+   every colour in it comes from the --code-* tokens: --code-text, --code-dim,
+   and mixes of them with --code-bg. All text is 4.5:1 or more on --code-bg
+   in light (#04333b) and dark (#000b21) mode. */
+.rd.code .bl-prose .bl-codeblock {
+  --syn-muted: color-mix(in srgb, var(--code-text) 65%, var(--code-bg));
+  --syn-soft: color-mix(in srgb, var(--code-text) 75%, var(--code-bg));
+  --syn-string: color-mix(in srgb, var(--code-dim) 50%, var(--code-text));
   max-width: 100%;
+  min-width: 0;
   margin: 1.8em 0;
-  padding: clamp(18px, 3vw, 28px);
-  overflow-x: auto;
+  /* Dark mode's code slab is close to the page: the hairline marks its edge. */
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   background: var(--code-bg);
+  color: var(--code-text);
+  overflow: hidden;
+  overflow-wrap: normal;
+}
+.rd.code .bl-prose .bl-codebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 6px 4px clamp(16px, 3vw, 28px);
+  border-bottom: 1px solid color-mix(in srgb, var(--code-text) 14%, var(--code-bg));
+}
+.rd.code .bl-prose .bl-codelang {
+  color: var(--syn-soft);
+  font-size: 13px;
+  line-height: 1.2;
+  text-transform: lowercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd.code .bl-prose .bl-copy {
+  flex: none;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 0 16px;
+  background: transparent;
+  color: var(--code-text);
+  border-color: color-mix(in srgb, var(--code-text) 40%, var(--code-bg));
+  font-size: 14px;
+}
+.rd.code .bl-prose .bl-copy:hover {
+  border-color: var(--code-text);
+}
+.rd.code .bl-prose .bl-copy svg {
+  width: 16px;
+  height: 16px;
+}
+/* The page's focus ring colour is too dark on the light theme's code slab. */
+.rd.code .bl-prose .bl-codeblock :focus-visible {
+  outline-color: var(--code-dim);
+}
+.rd.code .bl-prose .bl-codescroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.rd.code .bl-prose .bl-codescroll:focus-visible {
+  outline-offset: -3px;
+}
+.rd.code .bl-prose .bl-code {
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: clamp(16px, 3vw, 24px) clamp(16px, 3vw, 28px);
+  background: none;
   color: var(--code-text);
   font: 400 14px/1.7 var(--font-mono);
   tab-size: 2;
 }
 .rd.code .bl-prose .bl-code code {
   font: inherit;
+}
+/* Prism token classes. One hue family, so kinds differ by lightness,
+   weight and slant as well as colour. */
+.rd.code .bl-code .token.comment,
+.rd.code .bl-code .token.prolog,
+.rd.code .bl-code .token.doctype,
+.rd.code .bl-code .token.cdata {
+  color: var(--syn-muted);
+  font-style: italic;
+}
+.rd.code .bl-code .token.punctuation,
+.rd.code .bl-code .token.operator {
+  color: var(--syn-soft);
+}
+.rd.code .bl-code .token.keyword,
+.rd.code .bl-code .token.atrule,
+.rd.code .bl-code .token.important,
+.rd.code .bl-code .token.rule {
+  color: var(--code-dim);
+  font-weight: 600;
+}
+.rd.code .bl-code .token.string,
+.rd.code .bl-code .token.char,
+.rd.code .bl-code .token.template-string,
+.rd.code .bl-code .token.attr-value,
+.rd.code .bl-code .token.regex,
+.rd.code .bl-code .token.url {
+  color: var(--syn-string);
+}
+/* Interpolations inside template strings read as code again. */
+.rd.code .bl-code .token.interpolation {
+  color: var(--code-text);
+}
+.rd.code .bl-code .token.number,
+.rd.code .bl-code .token.boolean,
+.rd.code .bl-code .token.constant,
+.rd.code .bl-code .token.symbol,
+.rd.code .bl-code .token.builtin,
+.rd.code .bl-code .token.attr-name {
+  color: var(--code-dim);
+}
+.rd.code .bl-code .token.function,
+.rd.code .bl-code .token.class-name,
+.rd.code .bl-code .token.tag,
+.rd.code .bl-code .token.selector {
+  color: var(--code-text);
+  font-weight: 600;
+}
+.rd.code .bl-code .token.property {
+  color: var(--syn-string);
+}
+.rd.code .bl-code .token.italic {
+  font-style: italic;
+}
+.rd.code .bl-code .token.bold {
+  font-weight: 600;
 }
 .rd.code .bl-prose img {
   display: block;

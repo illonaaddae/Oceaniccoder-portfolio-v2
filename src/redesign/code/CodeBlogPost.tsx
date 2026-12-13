@@ -26,6 +26,8 @@ import { bareLink, describeSource, resolveHref } from "./blog/links";
 import { neighbours, readTimeOf } from "./blog/indexModel";
 import { findSavedPost } from "./blog/savedPosts";
 import ArticleComments from "./blog/ArticleComments";
+import PostCodeBlock from "./blog/PostCodeBlock";
+import { readFence } from "./blog/codeFence";
 import CodeNotFound from "./CodeNotFound";
 import { sitePath } from "../base";
 import PageMeta from "../PageMeta";
@@ -303,8 +305,20 @@ export function ArticleBody({ content }: { content: string }) {
             src && /^(https?:|\/)/i.test(src) ? (
               <img src={src} alt={alt || ""} loading="lazy" decoding="async" />
             ) : null,
-          pre: ({ children }) => <pre className="bl-code">{children}</pre>,
-          code: ({ children, className }) => <code className={className}>{children}</code>,
+          // A fenced block: language bar, Copy button and Prism colours.
+          pre: ({ node, children }) => {
+            const inner = node?.children.find((c) => c.type === "element" && c.tagName === "code");
+            if (!inner || inner.type !== "element")
+              return <pre className="bl-code">{children}</pre>;
+            const className = inner.properties?.className;
+            const fence = readFence(
+              Array.isArray(className) ? className.join(" ") : undefined,
+              textOf(inner),
+            );
+            return <PostCodeBlock code={fence.code} language={fence.language} />;
+          },
+          // Only inline code reaches here (fenced blocks are drawn by `pre`).
+          code: ({ children }) => <code>{children}</code>,
         }}
       >
         {normalized}
