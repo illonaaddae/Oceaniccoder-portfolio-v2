@@ -142,7 +142,7 @@ describe("readFence", () => {
   it("changes nothing else", () => {
     const text = "Javascript\nCopy code\nconst a = 1;\n\n";
     expect(readFence("language-javascript", text)).toEqual({
-      code: "Javascript\nCopy code\nconst a = 1;\n",
+      code: "Javascript\nCopy code\nconst a = 1;",
       language: "javascript",
     });
     expect(readFence(undefined, "const x = 'Copy code';\n").code).toBe("const x = 'Copy code';");

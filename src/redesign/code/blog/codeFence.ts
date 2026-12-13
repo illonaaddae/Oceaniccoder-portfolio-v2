@@ -16,7 +16,8 @@ const COPY_LINE = /^\s*copy code\s*$/i;
  * Code pasted from a chat app can start with the app's own header: a
  * "Copy code" line, then a line naming the language ("Javascript"). Those
  * two lines are dropped here, at render time only, and the named language is
- * used when the fence had none. Nothing else in the block changes.
+ * used when the fence had none. Blank lines before and after the code go
+ * too, so the block doesn't open on empty space. Nothing else changes.
  */
 export function readFence(className: string | undefined, text: string): Fence {
   const fromClass = /(?:^|\s)language-(\S+)/.exec(className ?? "")?.[1]?.toLowerCase() ?? null;
@@ -33,5 +34,6 @@ export function readFence(className: string | undefined, text: string): Fence {
     }
     code = lines.slice(drop).join("\n");
   }
+  code = code.replace(/^(?:[ \t]*\n)+/, "").replace(/(?:\n[ \t]*)+$/, "");
   return { code, language };
 }

@@ -44,6 +44,24 @@
   --code-bg: #04333b;
   --code-text: #e6f7fa;
   --code-dim: #8dd7e7;
+  /* Blog code blocks: the a11y One Light palette (Eric Bailey, MIT), built
+     for 4.5:1 or more on white. */
+  --syn-bg: #ffffff;
+  --syn-text: #111827;
+  --syn-comment: #6b7280;
+  --syn-keyword: #a21caf;
+  --syn-string: #4d7c0f;
+  --syn-number: #b45309;
+  --syn-constant: #b45309;
+  --syn-class: #b45309;
+  --syn-attr: #b45309;
+  --syn-attr-value: #4d7c0f;
+  --syn-function: #1d4ed8;
+  --syn-operator: #1d4ed8;
+  --syn-property: #c2410c;
+  --syn-atrule: #b45309;
+  --syn-regex: #4d7c0f;
+  --syn-url: #0369a1;
   --scrim: 255, 255, 255;
   --raised: #ffffff;
   --btn-shadow: 0 1px 1px rgba(4, 51, 59, 0.12), 0 8px 18px -8px rgba(4, 51, 59, 0.5);
@@ -68,6 +86,24 @@
   --code-bg: #000b21;
   --code-text: #e6f7fa;
   --code-dim: #8dd7e7;
+  /* Blog code blocks: the a11y Dark palette (Eric Bailey, MIT), built for
+     4.5:1 or more on its own #2b2b2b. */
+  --syn-bg: #2b2b2b;
+  --syn-text: #f8f8f2;
+  --syn-comment: #d4d0ab;
+  --syn-keyword: #00e0e0;
+  --syn-string: #abe338;
+  --syn-number: #00e0e0;
+  --syn-constant: #ffa07a;
+  --syn-class: #f8f8f2;
+  --syn-attr: #abe338;
+  --syn-attr-value: #ffd700;
+  --syn-function: #ffd700;
+  --syn-operator: #00e0e0;
+  --syn-property: #ffa07a;
+  --syn-atrule: #ffd700;
+  --syn-regex: #ffd700;
+  --syn-url: #00e0e0;
   --scrim: 0, 19, 33;
   --raised: var(--surface);
   --btn-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.6);
