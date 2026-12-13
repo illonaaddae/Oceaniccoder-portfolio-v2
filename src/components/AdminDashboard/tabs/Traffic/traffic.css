@@ -1,0 +1,156 @@
+/* Traffic page (TrafficTab.tsx), on the Overview's panels and chips. Tokens only. */
+
+.rd .tr-head {
+  align-items: flex-start;
+  gap: 16px;
+}
+.rd .tr-title {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.rd .tr-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rd .tr-refresh {
+  min-height: var(--tap);
+  padding: 0 16px;
+}
+.rd .tr-refresh[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}
+/* Headings take focus only after Try again, so the button that vanished
+   doesn't drop focus to the page; no ring for that programmatic move. */
+.rd .tr-title h1:focus,
+.rd .ov-site .ov-ph-title:focus {
+  outline: none;
+}
+.rd .tr-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  color: var(--text-2);
+  font: 500 13px / 1.3 var(--font-body);
+}
+.rd .tr-change svg {
+  flex: none;
+  font-size: 15px;
+}
+.rd .tr-change[data-tone="ok"] svg {
+  color: var(--ok);
+}
+.rd .tr-change[data-tone="danger"] svg {
+  color: var(--danger);
+}
+.rd .tr-sub {
+  margin: 18px 0 6px;
+  color: var(--text-2);
+  font: 600 13px / 1.2 var(--font-body);
+  letter-spacing: 0.01em;
+}
+.rd .tr-none {
+  padding: 8px 0;
+}
+.rd .tr-empty-title {
+  margin: 0;
+  font-size: 17px;
+}
+.rd .tr-foot {
+  max-width: 70ch;
+}
+
+/* Ranked lists with an inline bar under each name. */
+.rd .tr-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+}
+.rd .tr-bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: baseline;
+}
+.rd .tr-bar-name {
+  min-width: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.rd .tr-bar-n {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rd .tr-track {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ov-soft);
+  overflow: hidden;
+}
+.rd .tr-fill {
+  display: block;
+  width: calc(max(var(--w), 0.02) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-deco);
+}
+.rd .tr-bar-row:first-child .tr-fill {
+  background: var(--accent);
+}
+
+.rd .tr-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.rd .tr-loading-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.rd .tr-skel-kpi {
+  height: 132px;
+  border-radius: 16px;
+}
+.rd .tr-skel-chart {
+  height: 280px;
+  border-radius: 16px;
+}
+@media (min-width: 900px) {
+  .rd .tr-loading-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Entrance, Traffic page only (opened a few times a day): each bar grows
+   from its left edge, rows 40ms apart, once. Reduced motion: a short fade. */
+.rd .tr-bars[data-enter] .tr-fill {
+  transform-origin: left center;
+  animation: tr-grow 240ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+@keyframes tr-grow {
+  from {
+    transform: scaleX(0.04);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd .tr-bars[data-enter] .tr-fill {
+    animation: tr-fade 150ms ease both;
+    animation-delay: 0ms;
+  }
+}
+@keyframes tr-fade {
+  from {
+    opacity: 0;
+  }
+}

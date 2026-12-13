@@ -370,12 +370,12 @@ export default function ClientWorkTab({ theme, onCreateQuote }: ClientWorkTabPro
       )}
 
       {!loading && inquiries.length > 0 && (
-        <div className="cw-filters" role="group" aria-label="Show briefs">
+        <div className="dash-pills" role="group" aria-label="Show briefs">
           {filters.map((f) => (
             <button
               key={f.key}
               type="button"
-              className="cw-filter"
+              className="dash-pill"
               aria-pressed={activeStatus === f.key}
               onClick={() => {
                 setActiveStatus(f.key);
@@ -383,7 +383,7 @@ export default function ClientWorkTab({ theme, onCreateQuote }: ClientWorkTabPro
               }}
             >
               {f.label}
-              <span className="cw-filter-n">{f.count}</span>
+              <span className="dash-pill-n">{f.count}</span>
             </button>
           ))}
         </div>

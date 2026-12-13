@@ -133,6 +133,12 @@
       "allowedRoles": [
         "admin"
       ]
+    },
+    {
+      "route": "/api/admin-insights*",
+      "allowedRoles": [
+        "admin"
+      ]
     }
   ],
   "navigationFallback": {

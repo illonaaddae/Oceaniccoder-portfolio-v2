@@ -65,6 +65,7 @@ export const TAB_GROUPS: TabGroup[] = [
       { id: "invoices", label: "Invoices", icon: FaFileInvoiceDollar },
       { id: "payments", label: "Payments", icon: FaCreditCard },
       { id: "analytics", label: "Analytics", icon: FaChartLine },
+      { id: "traffic", label: "Traffic", icon: FaChartLine },
       { id: "emails", label: "Emails", icon: FaEnvelopeOpenText },
     ],
   },

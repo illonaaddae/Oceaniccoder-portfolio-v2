@@ -17,6 +17,7 @@ export type TabType =
   | "invoices"
   | "payments"
   | "analytics"
+  | "traffic"
   | "storage"
   | "quotes"
   | "maintenance"

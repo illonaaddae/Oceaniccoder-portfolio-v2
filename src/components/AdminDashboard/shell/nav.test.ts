@@ -22,9 +22,9 @@ describe("dashboard navigation", () => {
     ]);
   });
 
-  it("lists 20 items, with the five About tabs folded into one", () => {
+  it("lists 21 items, with the five About tabs folded into one", () => {
     const items = NAV_GROUPS.flatMap((g) => g.items);
-    expect(items).toHaveLength(20);
+    expect(items).toHaveLength(21);
     expect(items.find((i) => i.id === "about-page")?.tabs).toEqual(ABOUT_PAGE_TABS);
   });
 
@@ -42,11 +42,13 @@ describe("dashboard navigation", () => {
       "Payments",
       "Maintenance",
       "Emails",
+      "Money report",
     ]);
   });
 
-  it("puts Analytics with the site it measures", () => {
-    expect(groupOf("analytics").id).toBe("site");
+  it("puts Traffic with the site it measures, and the money report with the money", () => {
+    expect(groupOf("traffic").id).toBe("site");
+    expect(groupOf("analytics").id).toBe("clients");
   });
 
   it("finds the item and group for a tab inside About page", () => {

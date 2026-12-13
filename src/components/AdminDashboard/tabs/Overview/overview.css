@@ -596,3 +596,122 @@
     transform: none;
   }
 }
+
+/* ---------- Your site (SitePanel.tsx) ---------- */
+.rd .ov-site-grid {
+  display: grid;
+  gap: 24px;
+  margin-top: 4px;
+}
+.rd .ov-site-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.rd .ov-site-big {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+}
+.rd .ov-site-num {
+  font: 650 clamp(36px, 5vw, 48px) / 1 var(--font-body);
+  letter-spacing: -0.02em;
+}
+.rd .ov-site-unit {
+  color: var(--text-2);
+  font-size: 15px;
+}
+.rd .ov-site-change {
+  margin: 0;
+}
+.rd .ov-site-mini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 12px 0 4px;
+}
+.rd .ov-site-mini dt {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd .ov-site-mini dd {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.rd .ov-site-side {
+  min-width: 0;
+}
+.rd .ov-site-h3:first-child {
+  margin-top: 0;
+}
+.rd .ov-site-none {
+  margin-top: 12px;
+}
+.rd .ov-site-skel-main {
+  height: 260px;
+}
+.rd .ov-site-skel-side {
+  height: 200px;
+}
+.rd .ov-site-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.rd .ov-site-error svg {
+  color: var(--danger);
+  font-size: 20px;
+}
+.rd .ov-site-error p {
+  flex: 1;
+  min-width: 16ch;
+  margin: 0;
+}
+.rd .ov-site-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 20px !important;
+  padding-top: 14px !important;
+  border-top: 1px solid var(--line);
+}
+.rd .ov-site-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 0 12px 0 8px;
+  border-radius: 10px;
+  color: var(--text-2);
+  font-size: 14px;
+  text-decoration: none;
+}
+.rd .ov-site-count svg {
+  color: var(--accent);
+  font-size: 16px;
+}
+.rd a.ov-site-count:hover {
+  background: var(--ov-soft);
+  color: var(--text);
+}
+.rd .ov-site-count-n {
+  color: var(--text);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 900px) {
+  .rd .ov-site-grid {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    gap: 36px;
+  }
+  .rd .ov-site-side {
+    padding-left: 28px;
+    border-left: 1px solid var(--line);
+  }
+}

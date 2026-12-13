@@ -2,6 +2,7 @@ import type { IconType } from "react-icons";
 import {
   LuBriefcase,
   LuCalendar,
+  LuChartColumn,
   LuChartLine,
   LuCircleUser,
   LuCreditCard,
@@ -100,6 +101,7 @@ export const NAV_GROUPS: NavGroup[] = [
       one("payments", "Payments", LuCreditCard, "Money that came in"),
       one("maintenance", "Maintenance", LuWrench, "Monthly and yearly plans"),
       one("emails", "Emails", LuMail, "What the site sent clients"),
+      one("analytics", "Money report", LuChartColumn, "Money in and out over time"),
     ],
   },
   {
@@ -112,7 +114,7 @@ export const NAV_GROUPS: NavGroup[] = [
       one("gallery", "Gallery", LuImage, "Photos on the site"),
       one("testimonials", "Testimonials", LuQuote, "Kind words"),
       one("comments", "Comments", LuMessageSquare, "On your posts"),
-      one("analytics", "Analytics", LuChartLine, "Who came, and from where"),
+      one("traffic", "Traffic", LuChartLine, "Who came, and from where"),
     ],
   },
   {
@@ -163,6 +165,7 @@ export const PRIVATE_TABS: TabType[] = [
   "invoices",
   "payments",
   "analytics",
+  "traffic",
   "storage",
   "finance",
   "cv",

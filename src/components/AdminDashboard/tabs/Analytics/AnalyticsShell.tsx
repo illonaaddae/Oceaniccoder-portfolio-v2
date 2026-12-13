@@ -131,7 +131,7 @@ export default function AnalyticsShell({ theme, now }: AnalyticsShellProps) {
     <div className="analytics-dash space-y-6">
       <TabHeader
         theme={theme}
-        title="Analytics"
+        title="Money report"
         subtitle="Money in and out over the range you choose."
         customAction={
           <RefreshControl

@@ -7,15 +7,69 @@ const getInvoices = vi.fn();
 const getPayments = vi.fn();
 const getBookings = vi.fn();
 const quoteAdmin = vi.fn();
+const getTraffic = vi.fn();
 
 vi.mock("@/services/api/invoices", () => ({ getInvoices: () => getInvoices() }));
 vi.mock("@/services/api/payments", () => ({ getPayments: () => getPayments() }));
 vi.mock("@/services/api/bookings", () => ({ getBookings: () => getBookings() }));
+vi.mock("@/services/api/insights", () => ({
+  getTraffic: (from: string, to: string) => getTraffic(from, to),
+}));
 vi.mock("@/services/api/quotes", () => ({
   quoteAdmin: (action: string) => quoteAdmin(action),
 }));
 
 import { OverviewToday } from "./OverviewToday";
+import { clearTrafficCache } from "../Traffic/useTraffic";
+import type { Traffic } from "@/types/traffic";
+
+const point = (date: string, visitors: number) => ({
+  date,
+  visitors,
+  pageviews: visitors * 2,
+  sessions: visitors,
+});
+const TRAFFIC: Traffic = {
+  range: { from: "2026-11-14", to: "2026-12-13", bucket: "day" },
+  firstDataDay: "2026-10-01",
+  partialToday: true,
+  totals: {
+    pageviews: 300,
+    visitors: 120,
+    sessions: 140,
+    bounceRate: 0.4,
+    avgDurationMs: 76000,
+    pagesPerSession: 2.1,
+  },
+  compareTotals: {
+    pageviews: 200,
+    visitors: 100,
+    sessions: 110,
+    bounceRate: 0.5,
+    avgDurationMs: 60000,
+    pagesPerSession: 1.8,
+  },
+  series: [point("2026-12-12", 5), point("2026-12-13", 3)],
+  compareSeries: null,
+  breakdowns: {
+    pages: [
+      { key: "/", pageviews: 90, sessions: 70 },
+      { key: "/projects", pageviews: 40, sessions: 30 },
+    ],
+    entry: [],
+    referrers: [],
+    channels: [
+      { key: "social", sessions: 60 },
+      { key: "direct", sessions: 50 },
+    ],
+    devices: [],
+    browsers: [],
+    os: [],
+    countries: [],
+  },
+  events: [],
+  truncated: false,
+};
 
 const NOW = new Date("2026-12-13T18:30:00Z");
 
@@ -52,6 +106,8 @@ function renderOverview(isReadOnly = false, siteViews: number | null = 42) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearTrafficCache();
+  getTraffic.mockResolvedValue(TRAFFIC);
   quoteAdmin.mockResolvedValue({
     quotes: [
       {
@@ -189,21 +245,45 @@ describe("OverviewToday, signed in", () => {
     expect(within(recent).getByText("A visitor")).toBeInTheDocument();
   });
 
-  it("shows the site and its visits on her Overview too", async () => {
+  it("shows real traffic for the last 30 days, with the site's counts beneath", async () => {
     renderOverview();
-    const site = screen.getByRole("region", { name: "On the site" });
-    expect(within(site).getByText("Sessions").closest(".ov-step-box")).toHaveTextContent(
-      "Sessions42all time, one per browser visit",
+    const site = screen.getByRole("region", { name: "Your site" });
+    expect(await within(site).findByText("120")).toBeInTheDocument();
+    expect(site).toHaveTextContent("visitors in the last 30 days");
+    expect(site).toHaveTextContent("Up 20% on the 30 days before");
+    expect(
+      within(site).getByRole("slider", { name: /Visitors per day, last 30 days/ }),
+    ).toBeInTheDocument();
+    expect(within(site).getByText("Home")).toBeInTheDocument();
+    expect(within(site).getByText("Social media")).toBeInTheDocument();
+    expect(within(site).getByRole("link", { name: /Traffic/ })).toHaveAttribute(
+      "href",
+      "/admin/dashboard?tab=traffic",
     );
-    expect(within(site).getByRole("link", { name: /Posts\s*1/ })).toBeInTheDocument();
+    const counts = within(site).getByRole("list", { name: "On the site" });
+    expect(counts).toHaveTextContent("42Sessions, all time");
+    expect(within(counts).getByRole("link", { name: /1\s*Posts published/ })).toBeInTheDocument();
   });
 
-  it("says the visit count couldn't load instead of showing 0", () => {
+  it("says the all-time count couldn't load instead of showing 0", async () => {
     renderOverview(false, null);
-    const site = screen.getByRole("region", { name: "On the site" });
-    const box = within(site).getByText("Sessions").closest(".ov-step-box") as HTMLElement;
-    expect(box).toHaveTextContent("Couldn't load");
-    expect(box).not.toHaveTextContent("0");
+    const counts = screen.getByRole("list", { name: "On the site" });
+    expect(counts).toHaveTextContent("couldn't load");
+    expect(
+      within(counts)
+        .getByText(/Sessions, all time/)
+        .closest("li"),
+    ).not.toHaveTextContent("0");
+  });
+
+  it("says when traffic couldn't load, and tries again", async () => {
+    getTraffic.mockRejectedValueOnce(new Error("Traffic data is unavailable right now."));
+    renderOverview();
+    const site = screen.getByRole("region", { name: "Your site" });
+    const alert = await within(site).findByRole("alert");
+    expect(alert).toHaveTextContent("Traffic couldn't load.");
+    fireEvent.click(within(alert).getByRole("button", { name: /Try again/ }));
+    expect(await within(site).findByText("120")).toBeInTheDocument();
   });
 
   it("says which source failed, keeps the rest, and tries again", async () => {

@@ -737,6 +737,6 @@ describe("invoiceIsTop", () => {
 describe("AnalyticsTab", () => {
   it("loads the shell lazily", async () => {
     render(<AnalyticsTab theme="light" />);
-    expect(await screen.findByRole("heading", { name: "Analytics" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Money report" })).toBeInTheDocument();
   });
 });

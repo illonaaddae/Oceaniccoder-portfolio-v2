@@ -5,9 +5,9 @@ import { PRIVATE_TABS } from "./nav";
 const admin = buildCommands({ isReadOnly: false, theme: "light", canSignOut: true });
 
 describe("buildCommands", () => {
-  it("lists all 24 tabs, then the theme switch and Sign out", () => {
+  it("lists all 25 tabs, then the theme switch and Sign out", () => {
     const tabs = admin.filter((c) => c.kind === "tab");
-    expect(tabs).toHaveLength(24);
+    expect(tabs).toHaveLength(25);
     expect(admin.slice(-2).map((c) => c.label)).toEqual(["Switch to dark theme", "Sign out"]);
   });
 

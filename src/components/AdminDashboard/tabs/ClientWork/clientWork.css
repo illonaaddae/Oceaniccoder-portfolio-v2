@@ -141,49 +141,6 @@
 }
 
 /* ---------- filters: one row of pills with counts ---------- */
-.rd .cw-filters {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin-inline: -2px;
-  padding: 2px;
-}
-.rd .cw-filter {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--tap);
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--raised);
-  color: var(--text-2);
-  font: 500 14px / 1 var(--font-body);
-  cursor: pointer;
-}
-.rd .cw-filter:hover {
-  color: var(--text);
-  border-color: var(--control-line);
-}
-.rd .cw-filter[aria-pressed="true"] {
-  border-color: var(--btn);
-  background: var(--btn);
-  color: var(--btn-text);
-}
-.rd .cw-filter-n {
-  min-width: 20px;
-  padding: 3px 6px;
-  border-radius: 999px;
-  background: var(--cw-soft);
-  color: inherit;
-  font: 600 13px / 1 var(--font-body);
-  text-align: center;
-}
-.rd .cw-filter[aria-pressed="true"] .cw-filter-n {
-  background: color-mix(in srgb, var(--btn-text) 18%, transparent);
-}
 
 /* ---------- the list ---------- */
 .rd .cw-list {

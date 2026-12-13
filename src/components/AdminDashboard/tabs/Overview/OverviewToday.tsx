@@ -49,6 +49,7 @@ import {
   type PaidTrend,
 } from "./pipeline";
 import { useOverviewData, type Slot } from "./useOverviewData";
+import { SitePanel } from "./SitePanel";
 import "./overview.css";
 
 interface Props {
@@ -284,6 +285,8 @@ function AdminOverview({
         </section>
       </div>
 
+      <SitePanel {...{ projects, blogPosts, certifications, siteViews, loading, now }} />
+
       <div className="ov-grid ov-grid-even">
         <section className="ov-panel" aria-labelledby="ov-book-h">
           <PanelHead
@@ -333,8 +336,6 @@ function AdminOverview({
 
         <RecentActivity items={recent} loading={loading} />
       </div>
-
-      <SiteFlow {...{ projects, blogPosts, certifications, siteViews, loading }} />
     </>
   );
 }
@@ -398,7 +399,11 @@ function SiteFlow({
           icon={LuEye}
           label="Sessions"
           value={
-            loading ? null : siteViews === null ? UNAVAILABLE : siteViews.toLocaleString("en-GB")
+            loading
+              ? null
+              : typeof siteViews !== "number"
+                ? UNAVAILABLE
+                : siteViews.toLocaleString("en-GB")
           }
           sub="all time, one per browser visit"
         />

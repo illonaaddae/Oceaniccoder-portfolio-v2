@@ -87,6 +87,7 @@ describe("DashShell", () => {
       "Payments",
       "Maintenance",
       "Emails",
+      "Money report",
     ]);
     expect(within(col).getByRole("link", { name: "Quotes" })).toHaveAttribute(
       "aria-current",

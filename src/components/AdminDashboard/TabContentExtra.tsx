@@ -3,6 +3,7 @@ import ClientWorkTab from "./tabs/ClientWorkTab";
 import InvoicesTab from "./tabs/InvoicesTab";
 import PaymentsTab from "./tabs/PaymentsTab";
 import AnalyticsTab from "./tabs/AnalyticsTab";
+import TrafficTab from "./tabs/Traffic/TrafficTab";
 import FinanceTab from "./tabs/Finance/FinanceTab";
 import CvTab from "./tabs/Cv/CvTab";
 import { BookingsTab } from "./tabs/BookingsTab";
@@ -147,6 +148,7 @@ export const TabContentExtra: React.FC<TabContentProps> = (props) => {
         />
       )}
       {activeTab === "analytics" && !isReadOnly && <AnalyticsTab theme={theme} />}
+      {activeTab === "traffic" && !isReadOnly && <TrafficTab />}
       {activeTab === "finance" && !isReadOnly && <FinanceTab theme={theme} />}
       {activeTab === "cv" && !isReadOnly && <CvTab theme={theme} />}
       {activeTab === "settings" && !isReadOnly && <SettingsTab theme={theme} />}
