@@ -4,6 +4,7 @@ import JourneyBar from "./JourneyBar";
 import { OptionalExtras } from "./ProposalSections";
 import StagePlan from "./StagePlan";
 import QuoteRail from "./QuoteRail";
+import QuoteStamp from "./QuoteStamp";
 import { formatMinor } from "@/utils/quoteMath";
 import type { ClientQuote } from "@/types/quote";
 
@@ -34,19 +35,22 @@ export default function QuoteView({
   const company = quote.clientCompany ? `, ${quote.clientCompany}` : "";
   return (
     <>
-      <div className="pay-intro qt-intro">
-        <p className="mono muted pay-kicker">
-          Quote {quote.quoteNumber}
-          {quote.revision > 1 ? ` · revision ${quote.revision}` : ""}
-        </p>
-        <h1 className="pay-h1">{quote.title}</h1>
-        <p className="pay-lede">
-          Prepared for {quote.clientName}
-          {company}.
-          {quote.status === "sent" &&
-            !admin &&
-            " Have a read, then accept it at the end when you’re ready."}
-        </p>
+      <div className="qt-head">
+        <div className="pay-intro qt-intro">
+          <p className="mono muted pay-kicker">
+            Quote {quote.quoteNumber}
+            {quote.revision > 1 ? ` · revision ${quote.revision}` : ""}
+          </p>
+          <h1 className="pay-h1">{quote.title}</h1>
+          <p className="pay-lede">
+            Prepared for {quote.clientName}
+            {company}.
+            {quote.status === "sent" &&
+              !admin &&
+              " Have a read, then accept it at the end when you’re ready."}
+          </p>
+        </div>
+        <QuoteStamp quote={quote} preview={preview} />
       </div>
 
       <JourneyBar quote={quote} />

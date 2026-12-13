@@ -2,8 +2,24 @@
    QuotePage; it reuses the pay page's header, intro and receipt paper.
    Scoped under .rd.code.pay.qt. */
 
+.rd.code.pay.qt .qt-head {
+  display: grid;
+  gap: 24px;
+  margin-bottom: 28px;
+}
 .rd.code.pay.qt .qt-intro {
-  margin-bottom: 24px;
+  margin-bottom: 0;
+}
+@media (min-width: 900px) {
+  .rd.code.pay.qt .qt-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 48px;
+  }
+  .rd.code.pay.qt .qt-paid {
+    justify-items: end;
+    text-align: right;
+  }
 }
 
 /* ---------- progress ---------- */
@@ -118,43 +134,76 @@
 }
 
 /* ---------- the summary ---------- */
-/* Paid in full: a note pinned on top of the receipt when they come back. */
+/* Paid in full: a stamp in the space beside the title, with a thank-you
+   under it. Below the intro on phones, right of it from 900px. */
 .rd.code.pay.qt .qt-paid {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  justify-items: start;
   gap: 14px;
-  margin-bottom: 14px;
-  padding: 16px 18px;
-  border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line));
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--ok) 8%, var(--bg));
+  max-width: 320px;
+}
+.rd.code.pay.qt .qt-paid-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 18px 12px 14px;
+  border: 2px solid var(--ok);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ok) 6%, var(--bg));
+  /* A second, thinner rule inside the first: the inked-stamp edge. */
+  box-shadow:
+    inset 0 0 0 3px var(--bg),
+    inset 0 0 0 4px color-mix(in srgb, var(--ok) 45%, var(--bg));
+  color: var(--ok);
+  transform: rotate(-3deg);
+}
+/* Overdue: the same stamp in red ink until the payment lands. */
+.rd.code.pay.qt .qt-paid[data-tone="overdue"] .qt-paid-stamp {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 6%, var(--bg));
+  box-shadow:
+    inset 0 0 0 3px var(--bg),
+    inset 0 0 0 4px color-mix(in srgb, var(--danger) 45%, var(--bg));
+  color: var(--danger);
+}
+.rd.code.pay.qt .qt-paid[data-tone="overdue"] .qt-paid-mark {
+  background: var(--danger);
+}
+.rd.code.pay.qt .qt-paid-lines {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+.rd.code.pay.qt .qt-paid-title {
+  font: 700 17px / 1.1 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.rd.code.pay.qt .qt-paid-date {
+  font: 600 13px / 1.2 var(--font-mono);
+  letter-spacing: 0.02em;
 }
 .rd.code.pay.qt .qt-paid-mark {
   display: grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--ok);
   color: var(--bg);
-  font: 700 16px / 1 var(--font-body);
+  font: 700 13px / 1 var(--font-body);
+  letter-spacing: 0;
 }
-.rd.code.pay.qt .qt-paid-text {
-  display: grid;
-  gap: 2px;
+.rd.code.pay.qt .qt-paid-thanks {
+  max-width: 34ch;
+  margin: 0;
   color: var(--text-2);
   font-size: 14px;
   line-height: 1.5;
 }
-.rd.code.pay.qt .qt-paid-text p {
-  margin: 0;
-}
-.rd.code.pay.qt .qt-paid-title {
-  color: var(--text);
-  font: 600 17px / 1.3 var(--font-body);
-}
-.rd.code.pay.qt .qt-paid-text a {
+.rd.code.pay.qt .qt-paid-thanks a {
   color: var(--accent);
   font-weight: 500;
   text-decoration: underline;
@@ -171,7 +220,9 @@
 .rd.code.pay.qt .qt-signed {
   position: relative;
   display: grid;
-  gap: 2px;
+  /* The stamp keeps its own column, so a long name wraps instead of running under it. */
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
   margin-top: 18px;
   padding-top: 16px;
   border-top: 1px dashed var(--control-line);
@@ -189,14 +240,18 @@
   color: var(--text-2);
   font-size: 13px;
 }
-.rd.code.pay.qt .qt-signed .pay-stamp {
-  top: 22px;
-  right: 4px;
+.rd.code.pay.qt .qt-signed > :not(.pay-stamp) {
+  grid-column: 1;
 }
-.rd.code.pay.qt .qt-signed .pay-stamp[data-lines="2"] {
-  top: 14px;
-  line-height: 1.15;
-  text-align: center;
+.rd.code.pay.qt .qt-signed .pay-stamp {
+  position: static;
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  margin-right: 4px;
+  padding: 6px 12px;
+  font-size: 14px;
+  white-space: nowrap;
 }
 .rd.code.pay.qt .pay-bill[data-state="declined"] .pay-stamp {
   border-style: dashed;
