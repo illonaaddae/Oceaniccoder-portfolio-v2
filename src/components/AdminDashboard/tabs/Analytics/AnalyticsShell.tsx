@@ -1,7 +1,9 @@
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
-import { TabHeader } from "@/components/ui/TabHeader";
-import { ErrorBanner, RefreshControl, SelectField } from "../shared/controls";
+import type { IconType } from "react-icons";
+import { LuBookOpen, LuReceipt, LuTrendingUp } from "react-icons/lu";
+import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Alert, RefreshButton, clockTime } from "../shared/listKit";
 import { BlogReadershipSection } from "./BlogReadershipSection";
 import { InfoTip } from "./KpiExtras";
 import { RangePicker } from "./RangePicker";
@@ -26,9 +28,7 @@ import {
 import { SummarySection } from "./sections/SummarySection";
 import { OWED_CARD_ID, RevenueSection } from "./sections/RevenueSection";
 import { ExpensesSection } from "./sections/ExpensesSection";
-
-const muted: React.CSSProperties = { color: "var(--text-secondary)" };
-const strong: React.CSSProperties = { color: "var(--text-primary)" };
+import "./moneyReport.css";
 
 const APPROX_OPTION = "approx";
 
@@ -51,19 +51,24 @@ const storage = () => (typeof window === "undefined" ? undefined : window.localS
 function Section({
   id,
   title,
+  icon: Icon,
   info,
   children,
 }: {
   id: string;
   title: string;
+  icon: IconType;
   /** A how-it's-counted note behind an ⓘ next to the heading. */
   info?: { label: string; text: string };
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} className="space-y-3">
-      <div className="flex items-center gap-1.5" style={muted}>
-        <h2 id={`${id}-heading`} className="text-lg font-extrabold" style={strong}>
+    <section id={id} aria-labelledby={`${id}-heading`} className="mr-section">
+      <div className="mr-section-head">
+        <span className="ov-chip" aria-hidden="true">
+          <Icon />
+        </span>
+        <h2 id={`${id}-heading`} className="mr-h2">
           {title}
         </h2>
         {info && <InfoTip label={info.label}>{info.text}</InfoTip>}
@@ -128,30 +133,27 @@ export default function AnalyticsShell({ theme, now }: AnalyticsShellProps) {
     .join(" ");
 
   return (
-    <div className="analytics-dash space-y-6">
-      <TabHeader
-        theme={theme}
-        title="Money report"
-        subtitle="Money in and out over the range you choose."
-        customAction={
-          <RefreshControl
-            updatedAt={updatedAt}
-            stale={Boolean(errorText)}
-            loading={loading}
-            onRefresh={() => void refresh()}
-          />
-        }
-      />
+    <div className="cw lp mr analytics-dash">
+      <header className="cw-head">
+        <div className="cw-head-text">
+          <h1>Money report</h1>
+          <p className="cw-lede">Money in and out over the range you choose.</p>
+          {updatedAt && (
+            <p className="cw-meta lp-updated">
+              {errorText
+                ? `Couldn't refresh everything. Last updated ${clockTime(updatedAt)}`
+                : `Updated ${clockTime(updatedAt)}`}
+            </p>
+          )}
+        </div>
+        <div className="cw-head-actions">
+          <RefreshButton loading={loading} onRefresh={() => void refresh()} />
+        </div>
+      </header>
 
-      {errorText && !dismissed && (
-        <ErrorBanner message={errorText} onDismiss={() => setDismissed(true)} />
-      )}
+      {errorText && !dismissed && <Alert onDismiss={() => setDismissed(true)}>{errorText}</Alert>}
 
-      <div
-        role="region"
-        aria-label="Range and currency"
-        className="analytics-filters flex flex-wrap items-center gap-x-3.5 gap-y-2"
-      >
+      <div role="region" aria-label="Range and currency" className="analytics-filters mr-filters">
         <RangePicker
           key={`${choice.preset}-${choice.from ?? ""}-${choice.to ?? ""}`}
           choice={choice}
@@ -160,31 +162,32 @@ export default function AnalyticsShell({ theme, now }: AnalyticsShellProps) {
           onChange={setChoice}
           now={now}
         />
-        <div className="flex items-center gap-1" style={muted}>
-          <SelectField
-            label="Show in"
+        <div className="mr-unit">
+          <span id="mr-unit-label" className="mr-unit-label">
+            Show in
+          </span>
+          <CustomSelect
             value={unitValue}
+            onChange={(v) => setUnitPick(v)}
             options={[
               ...currencies.map((c) => ({ value: c, label: c })),
               { value: APPROX_OPTION, label: "All, approx. GHS" },
             ]}
-            onChange={setUnitPick}
             theme={theme}
+            labelId="mr-unit-label"
+            className="mr-unit-select"
           />
           <InfoTip label="About days and currencies">
             Days are UTC (Ghana time). Totals are shown in each currency. Combined GHS figures are
             approx., at reference exchange rates as of {formatDay(FX_RATES.asOf)}.
           </InfoTip>
         </div>
-        <nav aria-label="Analytics sections" className="md:ml-auto">
-          <ul className="-ml-2 flex flex-wrap gap-1 text-[13px] md:ml-0">
+        <nav aria-label="Analytics sections" className="mr-jump">
+          {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+          <ul role="list">
             {SECTIONS.map((s) => (
               <li key={s.id}>
-                <a
-                  href={`#${s.id}`}
-                  className="rounded-lg px-2 py-1 font-semibold hover:bg-[var(--analytics-line-soft)]"
-                  style={{ color: "var(--text-secondary)" }}
-                >
+                <a href={`#${s.id}`} className="mr-jump-link">
                   {s.label}
                 </a>
               </li>
@@ -214,6 +217,7 @@ export default function AnalyticsShell({ theme, now }: AnalyticsShellProps) {
       <Section
         id="analytics-revenue"
         title="Revenue and payments"
+        icon={LuTrendingUp}
         info={{
           label: "How revenue is counted",
           text: "Successful payments on invoices and quotes, dated when the money arrived. Failed, pending, abandoned, duplicate and refunded attempts don't count.",
@@ -231,7 +235,7 @@ export default function AnalyticsShell({ theme, now }: AnalyticsShellProps) {
         />
       </Section>
 
-      <Section id="analytics-expenses" title="Expenses">
+      <Section id="analytics-expenses" title="Expenses" icon={LuReceipt}>
         <ExpensesSection
           expenses={data.expenses}
           setExpenses={setExpenses}
@@ -245,7 +249,7 @@ export default function AnalyticsShell({ theme, now }: AnalyticsShellProps) {
         />
       </Section>
 
-      <Section id="analytics-content" title="Content">
+      <Section id="analytics-content" title="Content" icon={LuBookOpen}>
         <BlogReadershipSection theme={theme} />
       </Section>
     </div>

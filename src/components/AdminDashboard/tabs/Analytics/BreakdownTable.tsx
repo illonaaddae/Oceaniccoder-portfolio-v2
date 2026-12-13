@@ -113,85 +113,88 @@ export function MethodBreakdown({
   const gap = rows.length > 1 ? DONUT_GAP : 0;
   let offset = 0;
   return (
-    <div className="grid grid-cols-1 items-center gap-4 min-[400px]:grid-cols-[120px_minmax(0,1fr)]">
-      <svg viewBox="0 0 120 120" className="mx-auto h-[120px] w-[120px]" focusable="false">
-        {rows.map((r) => {
-          const length = share(r.amount, total) * (circumference / 100);
-          const arc = (
-            <circle
-              key={r.key}
-              cx="60"
-              cy="60"
-              r={DONUT_R}
-              fill="none"
-              stroke={methodColor(r.key)}
-              strokeWidth="16"
-              strokeDasharray={`${Math.max(length - gap, 0)} ${circumference}`}
-              strokeDashoffset={-offset}
-              transform="rotate(-90 60 60)"
-            />
-          );
-          offset += length;
-          return arc;
-        })}
-        <text
-          x="60"
-          y="60"
-          textAnchor="middle"
-          fontSize="20"
-          fontWeight="800"
-          fill="var(--text-primary)"
-          className="tabular-nums"
-        >
-          {count}
-        </text>
-        <text x="60" y="76" textAnchor="middle" fontSize="11" fill="var(--text-secondary)">
-          {count === 1 ? "payment" : "payments"}
-        </text>
-      </svg>
-      <ul className="grid gap-3">
-        {rows.map((r) => {
-          const Icon = METHOD_ICONS[methodTone(r.key)];
-          return (
-            <li
-              key={r.key}
-              className="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-2.5"
-              data-method={methodTone(r.key)}
-            >
-              <span
-                className="grid h-[34px] w-[34px] place-items-center rounded-[10px] text-white"
-                style={{ background: methodColor(r.key) }}
+    // Sized by its card, not the window: the card is narrow beside the chart on desktop.
+    <div className="mr-method">
+      <div className="mr-method-grid grid grid-cols-1 items-center gap-4">
+        <svg viewBox="0 0 120 120" className="mx-auto h-[120px] w-[120px]" focusable="false">
+          {rows.map((r) => {
+            const length = share(r.amount, total) * (circumference / 100);
+            const arc = (
+              <circle
+                key={r.key}
+                cx="60"
+                cy="60"
+                r={DONUT_R}
+                fill="none"
+                stroke={methodColor(r.key)}
+                strokeWidth="16"
+                strokeDasharray={`${Math.max(length - gap, 0)} ${circumference}`}
+                strokeDashoffset={-offset}
+                transform="rotate(-90 60 60)"
+              />
+            );
+            offset += length;
+            return arc;
+          })}
+          <text
+            x="60"
+            y="60"
+            textAnchor="middle"
+            fontSize="20"
+            fontWeight="800"
+            fill="var(--text-primary)"
+            className="tabular-nums"
+          >
+            {count}
+          </text>
+          <text x="60" y="76" textAnchor="middle" fontSize="11" fill="var(--text-secondary)">
+            {count === 1 ? "payment" : "payments"}
+          </text>
+        </svg>
+        <ul className="grid gap-3">
+          {rows.map((r) => {
+            const Icon = METHOD_ICONS[methodTone(r.key)];
+            return (
+              <li
+                key={r.key}
+                className="grid grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-2.5"
+                data-method={methodTone(r.key)}
               >
-                <Icon />
-              </span>
-              <span className="min-w-0">
-                <span className="flex justify-between gap-2 text-sm font-bold" style={strong}>
-                  <span className="min-w-0 [overflow-wrap:anywhere] sm:truncate">{r.label}</span>
-                  <span className="text-xs font-medium tabular-nums" style={muted}>
-                    {r.count}
+                <span
+                  className="grid h-[34px] w-[34px] place-items-center rounded-[10px] text-white"
+                  style={{ background: methodColor(r.key) }}
+                >
+                  <Icon />
+                </span>
+                <span className="min-w-0">
+                  <span className="flex justify-between gap-2 text-sm font-bold" style={strong}>
+                    <span className="min-w-0 [overflow-wrap:anywhere] sm:truncate">{r.label}</span>
+                    <span className="text-xs font-medium tabular-nums" style={muted}>
+                      {r.count}
+                    </span>
+                  </span>
+                  <span
+                    className="mt-1 block h-1.5 overflow-hidden rounded-full"
+                    style={{ background: "var(--analytics-line-soft)" }}
+                  >
+                    <span
+                      className="block h-full rounded-full"
+                      style={{ width: `${share(r.amount, max)}%`, background: methodColor(r.key) }}
+                    />
                   </span>
                 </span>
-                <span
-                  className="mt-1 block h-1.5 overflow-hidden rounded-full"
-                  style={{ background: "var(--analytics-line-soft)" }}
-                >
-                  <span
-                    className="block h-full rounded-full"
-                    style={{ width: `${share(r.amount, max)}%`, background: methodColor(r.key) }}
-                  />
+                <span className="text-right text-sm font-bold tabular-nums" style={strong}>
+                  {Math.round(share(r.amount, total))}%
+                  <span className="block text-xs font-medium" style={muted}>
+                    {approx ? "≈ " : ""}
+                    {formatMoney(r.amount, currency)}
+                  </span>
                 </span>
-              </span>
-              <span className="text-right text-sm font-bold tabular-nums" style={strong}>
-                {Math.round(share(r.amount, total))}%
-                <span className="block text-xs font-medium" style={muted}>
-                  {approx ? "≈ " : ""}
-                  {formatMoney(r.amount, currency)}
-                </span>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </div>
   );
 }

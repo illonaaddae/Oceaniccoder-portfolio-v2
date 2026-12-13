@@ -10,7 +10,6 @@ import {
 } from "./metrics/range";
 import { formatDay, formatSpan } from "./metrics/format";
 
-const muted: React.CSSProperties = { color: "var(--text-secondary)" };
 const PRESETS: Preset[] = ["7d", "30d", "90d", "12m", "custom"];
 const SHORT_LABELS: Record<Preset, string> = {
   "7d": "7D",
@@ -18,12 +17,6 @@ const SHORT_LABELS: Record<Preset, string> = {
   "90d": "90D",
   "12m": "12M",
   custom: "Custom",
-};
-
-const inputStyle: React.CSSProperties = {
-  borderColor: "var(--border-subtle)",
-  color: "var(--text-primary)",
-  background: "var(--bg-primary)",
 };
 
 interface RangePickerProps {
@@ -72,28 +65,14 @@ export function RangePicker({ choice, range, previous, onChange, now }: RangePic
       <span id={groupId} className="sr-only">
         Range
       </span>
-      <div
-        role="group"
-        aria-labelledby={groupId}
-        className="inline-flex flex-wrap gap-0.5 rounded-[10px] p-[3px]"
-        style={{ background: "var(--analytics-line-soft)" }}
-      >
+      <div role="group" aria-labelledby={groupId} className="dash-pills mr-range">
         {PRESETS.map((p) => (
           <button
             key={p}
             type="button"
             aria-pressed={selected === p}
             onClick={() => pick(p)}
-            className="rounded-lg px-3 py-1.5 text-[13px] font-bold transition"
-            style={
-              selected === p
-                ? {
-                    background: "var(--analytics-card)",
-                    color: "var(--text-primary)",
-                    boxShadow: "0 1px 2px rgba(15, 23, 36, 0.12)",
-                  }
-                : { color: "var(--text-secondary)" }
-            }
+            className="dash-pill"
           >
             {SHORT_LABELS[p]}
             {p !== "custom" && <span className="sr-only">{` (${PRESET_LABELS[p]})`}</span>}
@@ -101,7 +80,7 @@ export function RangePicker({ choice, range, previous, onChange, now }: RangePic
         ))}
       </div>
 
-      <p className="text-[12.5px] tabular-nums" style={muted}>
+      <p className="cw-meta mr-span-text">
         <span aria-hidden="true">
           {formatSpan(range, max.slice(0, 4))} · vs {formatSpan(previous, max.slice(0, 4))}
         </span>
@@ -112,13 +91,9 @@ export function RangePicker({ choice, range, previous, onChange, now }: RangePic
       </p>
 
       {editing && (
-        <form
-          onSubmit={apply}
-          className="order-last flex basis-full flex-wrap items-end gap-2"
-          noValidate
-        >
-          <label className="flex flex-col text-xs" style={muted}>
-            From
+        <form onSubmit={apply} className="mr-custom" noValidate>
+          <label className="lp-form-field mr-date">
+            <span className="lp-label">From</span>
             <input
               type="date"
               value={from}
@@ -126,12 +101,11 @@ export function RangePicker({ choice, range, previous, onChange, now }: RangePic
               onChange={(e) => setFrom(e.target.value)}
               aria-invalid={Boolean(error)}
               aria-describedby={error ? errorId : undefined}
-              className="mt-1 rounded-lg border px-2 py-1.5 text-sm"
-              style={inputStyle}
+              className="dash-field"
             />
           </label>
-          <label className="flex flex-col text-xs" style={muted}>
-            To
+          <label className="lp-form-field mr-date">
+            <span className="lp-label">To</span>
             <input
               type="date"
               value={to}
@@ -139,24 +113,14 @@ export function RangePicker({ choice, range, previous, onChange, now }: RangePic
               onChange={(e) => setTo(e.target.value)}
               aria-invalid={Boolean(error)}
               aria-describedby={error ? errorId : undefined}
-              className="mt-1 rounded-lg border px-2 py-1.5 text-sm"
-              style={inputStyle}
+              className="dash-field"
             />
           </label>
-          <button
-            type="submit"
-            className="rounded-lg border px-3 py-1.5 text-sm font-semibold transition hover:bg-[var(--accent-teal-subtle)]"
-            style={{ borderColor: "var(--accent-teal)", color: "var(--text-primary)" }}
-          >
+          <button type="submit" className="rd-btn rd-btn-secondary cw-btn">
             Apply
           </button>
           {error && (
-            <p
-              id={errorId}
-              role="alert"
-              className="w-full text-xs"
-              style={{ color: "var(--status-failed-text)" }}
-            >
+            <p id={errorId} role="alert" className="lp-field-error mr-custom-error">
               {error}
             </p>
           )}
