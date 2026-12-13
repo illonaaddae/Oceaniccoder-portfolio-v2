@@ -1,8 +1,11 @@
-import React, { useEffect } from "react";
-import { FaCheckCircle, FaExclamationCircle, FaInfoCircle, FaTimes } from "react-icons/fa";
+import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { LuCircleAlert, LuCircleCheck, LuInfo, LuX } from "react-icons/lu";
 export type { ToastType, ToastMessage } from "./useToastHook";
 export { useToast } from "./useToastHook";
 import type { ToastMessage } from "./useToastHook";
+import "@/redesign/redesign.css";
+import "./toast.css";
 
 interface ToastProps {
   toasts: ToastMessage[];
@@ -10,66 +13,76 @@ interface ToastProps {
   theme: "light" | "dark";
 }
 
-const TOAST_COLORS = {
-  success: {
-    dark: "bg-green-500/20 border-green-400/50 text-green-300",
-    light: "bg-green-50 border-green-200 text-green-700",
-    icon: "text-green-400",
-  },
-  error: {
-    dark: "bg-red-500/20 border-red-400/50 text-red-300",
-    light: "bg-red-50 border-red-200 text-red-700",
-    icon: "text-red-400",
-  },
-  info: {
-    dark: "bg-oceanic-500/20 border-oceanic-500/50 text-oceanic-300",
-    light: "bg-oceanic-50 border-oceanic-200 text-oceanic-700",
-    icon: "text-oceanic-400",
-  },
-} as const;
+const ICON = { success: LuCircleCheck, error: LuCircleAlert, info: LuInfo } as const;
+const SHOWN_MS = 5000;
 
-const TOAST_ICONS = {
-  success: FaCheckCircle,
-  error: FaExclamationCircle,
-  info: FaInfoCircle,
-} as const;
+const ToastItem: React.FC<{ toast: ToastMessage; onRemove: (id: string) => void }> = ({
+  toast,
+  onRemove,
+}) => {
+  // Errors stay until dismissed: a keyboard user inside a drawer can't reach
+  // the toast to hold it (WCAG 2.2.1). Others go after 5s, paused while the
+  // pointer or focus is on them, with a fresh 5s once it leaves.
+  const sticky = toast.type === "error";
+  const timer = useRef<number | undefined>(undefined);
+  const start = () => {
+    if (sticky) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => onRemove(toast.id), SHOWN_MS);
+  };
+  const pause = () => window.clearTimeout(timer.current);
 
-const ToastItem: React.FC<{
-  toast: ToastMessage;
-  onRemove: (id: string) => void;
-  theme: "light" | "dark";
-}> = ({ toast, onRemove, theme }) => {
   useEffect(() => {
-    const timer = setTimeout(() => onRemove(toast.id), 4000);
-    return () => clearTimeout(timer);
-  }, [toast.id, onRemove]);
+    start();
+    return pause;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per toast
+  }, [toast.id]);
 
-  const Icon = TOAST_ICONS[toast.type];
+  const Icon = ICON[toast.type];
   return (
     <div
-      className={`flex items-center gap-3 px-4 py-3 rounded-xl border backdrop-blur-xl shadow-lg animate-slide-in ${TOAST_COLORS[toast.type][theme]}`}
+      className="tt"
+      data-type={toast.type}
+      onMouseEnter={pause}
+      onMouseLeave={start}
+      onFocus={pause}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) start();
+      }}
     >
-      <Icon className={`text-lg flex-shrink-0 ${TOAST_COLORS[toast.type].icon}`} />
-      <p className="flex-1 text-sm font-medium">{toast.message}</p>
+      <Icon className="tt-icon" aria-hidden="true" />
+      <p className="tt-text">{toast.message}</p>
       <button
-        onClick={() => onRemove(toast.id)}
-        className="p-1 rounded-lg hover:bg-black/10 transition-colors"
-        title="Dismiss"
+        type="button"
+        className="tt-x"
         aria-label="Dismiss notification"
+        onClick={() => onRemove(toast.id)}
       >
-        <FaTimes className="text-xs" />
+        <LuX aria-hidden="true" />
       </button>
     </div>
   );
 };
 
-export const ToastContainer: React.FC<ToastProps> = ({ toasts, onRemove, theme }) => {
-  if (toasts.length === 0) return null;
-  return (
-    <div className="fixed top-4 right-4 z-[200] flex flex-col gap-2 max-w-sm">
-      {toasts.map((t) => (
-        <ToastItem key={t.id} toast={t} onRemove={onRemove} theme={theme} />
-      ))}
-    </div>
+/**
+ * The dashboard's toasts. A body child of its own, always there, and marked
+ * data-live-root so a drawer or confirm doesn't make it inert. The words are
+ * announced from a text-only status region, so the Dismiss button isn't read
+ * out with every message.
+ */
+export const ToastContainer: React.FC<ToastProps> = ({ toasts, onRemove, theme }) =>
+  createPortal(
+    <div className="rd code tt-root" data-niche="code" data-mode={theme} data-live-root="">
+      <div className="sr-only" role="status">
+        {toasts.map((t) => (
+          <p key={t.id}>{t.message}</p>
+        ))}
+      </div>
+      <div className="tt-stack">
+        {toasts.map((t) => (
+          <ToastItem key={t.id} toast={t} onRemove={onRemove} />
+        ))}
+      </div>
+    </div>,
+    document.body,
   );
-};

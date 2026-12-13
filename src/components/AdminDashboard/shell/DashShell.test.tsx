@@ -117,7 +117,20 @@ describe("DashShell", () => {
 
   it("shows the About page's five tabs above the page, and names the open one", () => {
     renderShell("/admin/dashboard?tab=skills");
-    expect(screen.getByRole("banner")).toHaveTextContent("About page/Skills");
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(
+      within(crumbs)
+        .getAllByRole("listitem")
+        .map((l) => l.textContent),
+    ).toEqual(["About page", "Skills"]);
+    expect(within(crumbs).getByRole("link", { name: "About page" })).toHaveAttribute(
+      "href",
+      "/admin/dashboard?tab=about",
+    );
+    expect(within(crumbs).getByText("Skills").closest("[aria-current]")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     const sub = screen.getByRole("navigation", { name: "About page tabs" });
     expect(
       within(sub)
@@ -125,6 +138,19 @@ describe("DashShell", () => {
         .map((l) => l.textContent),
     ).toEqual(["About", "Skills", "Certifications", "Education", "Journey"]);
     expect(within(sub).getByRole("link", { name: "Skills" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("shows where she is as a breadcrumb: the group, then the page", () => {
+    renderShell("/admin/dashboard?tab=quotes");
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByRole("link", { name: "Clients and money" })).toHaveAttribute(
+      "href",
+      "/admin/dashboard?tab=client-work",
+    );
+    expect(within(crumbs).getByText("Quotes").closest("[aria-current]")).toHaveAttribute(
       "aria-current",
       "page",
     );

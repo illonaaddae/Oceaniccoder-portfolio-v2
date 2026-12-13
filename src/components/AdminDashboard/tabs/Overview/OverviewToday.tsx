@@ -60,7 +60,8 @@ interface Props {
   projects: Project[];
   blogPosts: BlogPost[];
   certifications: Certification[];
-  siteViews: number;
+  /** Null when the counter couldn't be read. */
+  siteViews: number | null;
   activity: ActivitySources;
   /** For tests. */
   now?: Date;
@@ -130,7 +131,16 @@ export function OverviewToday(props: Props) {
   );
 }
 
-function AdminOverview({ waiting, activity, loading, now }: Props & { now: Date }) {
+function AdminOverview({
+  waiting,
+  activity,
+  loading,
+  now,
+  projects,
+  blogPosts,
+  certifications,
+  siteViews,
+}: Props & { now: Date }) {
   const data = useOverviewData(true);
   const quotes = useMemo(() => data.quotes.data ?? [], [data.quotes.data]);
   const inv = useMemo(
@@ -323,6 +333,8 @@ function AdminOverview({ waiting, activity, loading, now }: Props & { now: Date 
 
         <RecentActivity items={recent} loading={loading} />
       </div>
+
+      <SiteFlow {...{ projects, blogPosts, certifications, siteViews, loading }} />
     </>
   );
 }
@@ -337,46 +349,61 @@ function SiteOverview({
 }: Props) {
   // Messages hold visitors' details: never on the public dashboard.
   const recent = buildRecentActivity({ ...activity, messages: [] }, 6);
-  const published = blogPosts.filter((b) => b.published).length;
   return (
     <>
-      <section className="ov-flow ov-flow-plain" aria-labelledby="ov-site-h">
-        <h2 id="ov-site-h" className="ov-kicker">
-          On the site
-        </h2>
-        {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
-        <ol role="list">
-          <Step
-            icon={LuFolderGit2}
-            tab="projects"
-            label="Projects"
-            value={loading ? null : projects.length}
-          />
-          <Step
-            icon={LuNewspaper}
-            tab="blog"
-            label="Posts"
-            value={loading ? null : published}
-            sub="published"
-          />
-          <Step
-            icon={LuAward}
-            tab="certifications"
-            label="Certifications"
-            value={loading ? null : certifications.length}
-          />
-          <Step
-            icon={LuEye}
-            label="Sessions"
-            value={loading ? null : siteViews}
-            sub="one per browser visit"
-          />
-        </ol>
-      </section>
+      <SiteFlow {...{ projects, blogPosts, certifications, siteViews, loading }} />
       <div className="ov-grid ov-grid-one">
         <RecentActivity items={recent} loading={loading} />
       </div>
     </>
+  );
+}
+
+/** What's live on the site, and how many visits it's had. */
+function SiteFlow({
+  projects,
+  blogPosts,
+  certifications,
+  siteViews,
+  loading,
+}: Pick<Props, "projects" | "blogPosts" | "certifications" | "siteViews" | "loading">) {
+  const published = blogPosts.filter((b) => b.published).length;
+  return (
+    <section className="ov-flow ov-flow-plain" aria-labelledby="ov-site-h">
+      <h2 id="ov-site-h" className="ov-kicker">
+        On the site
+      </h2>
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+      <ol role="list">
+        <Step
+          icon={LuFolderGit2}
+          tab="projects"
+          label="Projects"
+          value={loading ? null : projects.length}
+        />
+        <Step
+          icon={LuNewspaper}
+          tab="blog"
+          label="Posts"
+          value={loading ? null : published}
+          sub="published"
+        />
+        <Step
+          icon={LuAward}
+          tab="certifications"
+          label="Certifications"
+          value={loading ? null : certifications.length}
+        />
+        <Step
+          icon={LuEye}
+          label="Sessions"
+          value={
+            loading ? null : siteViews === null ? UNAVAILABLE : siteViews.toLocaleString("en-GB")
+          }
+          sub="all time, one per browser visit"
+        />
+      </ol>
+    </section>
   );
 }
 

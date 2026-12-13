@@ -30,7 +30,11 @@ export function useDashboardCore() {
 
   const newMessages = messages.filter((m) => !m.status || m.status === "new").length;
 
-  const { items: notifications, count: notificationCount } = useNotifications(messages);
+  const {
+    items: notifications,
+    count: notificationCount,
+    reload: reloadNotifications,
+  } = useNotifications(messages);
 
   const [pendingBookings, setPendingBookings] = useState(0);
   const prevPendingRef = useRef<number | null>(null);
@@ -73,6 +77,7 @@ export function useDashboardCore() {
     newMessages,
     notifications,
     notificationCount,
+    reloadNotifications,
     pendingBookings,
   };
 }

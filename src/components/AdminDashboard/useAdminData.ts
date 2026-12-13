@@ -38,7 +38,7 @@ export const useAdminData = () => {
   const [about, setAbout] = useState<About | null>(null);
   const [blogPosts, setBlogPosts] = useState<BlogPost[]>([]);
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
-  const [siteViews, setSiteViews] = useState<number>(0);
+  const [siteViews, setSiteViews] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 

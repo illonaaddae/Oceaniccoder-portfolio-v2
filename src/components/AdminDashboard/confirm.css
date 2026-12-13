@@ -1,0 +1,157 @@
+/* The dashboard's confirm (ConfirmContext.tsx). Tokens from
+   src/redesign/redesign.css only. */
+
+.rd.cf-root {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 16px;
+  background: color-mix(in srgb, var(--code-bg) 50%, transparent);
+  backdrop-filter: blur(3px);
+  font-family: var(--font-body);
+  font-size: 15px;
+  animation: cf-fade 160ms var(--ease-out) both;
+}
+@media (min-width: 1024px) {
+  /* Centred on the content, beside the sidebar. */
+  .rd.cf-root {
+    padding-left: calc(var(--admin-sidebar-w, 0px) + 16px);
+  }
+}
+
+.rd .cf-card {
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 24px 64px -24px color-mix(in srgb, var(--code-bg) 60%, transparent);
+  animation: cf-in 220ms var(--ease-out) both;
+}
+@keyframes cf-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@keyframes cf-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.rd .cf-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 22px;
+}
+.rd .cf-card[data-tone="danger"] .cf-icon {
+  background: color-mix(in srgb, var(--danger) 12%, var(--bg));
+  color: var(--danger);
+}
+.rd .cf-card[data-tone="success"] .cf-icon {
+  background: color-mix(in srgb, var(--ok) 12%, var(--bg));
+  color: var(--ok);
+}
+.rd .cf-title {
+  font: 600 19px / 1.3 var(--font-body);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.rd .cf-desc {
+  margin-top: 8px;
+  color: var(--text-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.rd .cf-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+.rd .cf-legend {
+  margin-bottom: 8px;
+  color: var(--text-2);
+  font: 600 13px / 1.2 var(--font-body);
+}
+.rd .cf-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.rd .cf-choice:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+.rd .cf-choice input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.rd .cf-actions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 10px;
+  margin-top: 24px;
+}
+.rd .cf-btn {
+  min-height: var(--tap);
+  padding: 0 20px;
+  font-size: 15px;
+  box-shadow: none;
+}
+.rd .cf-go {
+  background: var(--btn);
+  color: var(--btn-text);
+}
+.rd .cf-go:hover {
+  background: color-mix(in srgb, var(--btn) 86%, var(--bg));
+}
+.rd .cf-card[data-tone="danger"] .cf-go {
+  background: var(--danger);
+  color: var(--bg);
+}
+.rd .cf-card[data-tone="success"] .cf-go {
+  background: var(--ok);
+  color: var(--bg);
+}
+.rd .cf-card:is([data-tone="danger"], [data-tone="success"]) .cf-go:hover {
+  filter: brightness(1.08);
+}
+@media (min-width: 480px) {
+  .rd .cf-actions {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd.cf-root,
+  .rd .cf-card {
+    animation: none;
+  }
+}

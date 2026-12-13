@@ -233,22 +233,94 @@ html:has(.rd > .dash) {
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(12px);
 }
-.rd .dash-crumb {
+/* Breadcrumb: the group as a quiet link, a chevron, then the page in a
+   tinted icon chip. Phones show the page alone. */
+.rd .dash-crumbs {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  color: var(--text);
+}
+.rd .dash-crumbs ol {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .dash-crumbs li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.rd .dash-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--text-2);
   font: 500 15px / 1.2 var(--font-body);
+  text-decoration: none;
   white-space: nowrap;
 }
-.rd .dash-crumb > span {
+.rd .dash-crumb svg {
+  flex: none;
+  font-size: 17px;
+}
+.rd a.dash-crumb {
+  transition:
+    color var(--dur) var(--ease-emph),
+    background-color var(--dur) var(--ease-emph);
+}
+.rd a.dash-crumb:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+.rd .dash-crumb-text {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.rd .dash-crumb-group,
 .rd .dash-crumb-sep {
+  flex: none;
   color: var(--text-2);
+  font-size: 16px;
+}
+.rd .dash-crumb-now .dash-crumb {
+  padding-left: 6px;
+  white-space: normal;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 16px;
+}
+.rd .dash-crumb-chip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.rd .dash-crumb-chip svg {
+  font-size: 16px;
+}
+/* Phones: the page alone; the group is in the More drawer. */
+@media (max-width: 639px) {
+  .rd .dash-crumb-up {
+    display: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd a.dash-crumb {
+    transition: none;
+  }
 }
 .rd .dash-top-end {
   display: flex;

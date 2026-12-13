@@ -8,7 +8,10 @@ import React, {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { FaTrash, FaCheckCircle } from "react-icons/fa";
+import type { IconType } from "react-icons";
+import { LuCircleCheck, LuInfo, LuTrash2 } from "react-icons/lu";
+import "@/redesign/redesign.css";
+import "./confirm.css";
 
 export interface ConfirmChoice {
   value: string;
@@ -22,7 +25,10 @@ interface ConfirmOptions {
   /** The button that closes without acting (default "Cancel"). */
   cancelLabel?: string;
   confirmClass?: string;
-  variant?: "danger" | "success";
+  /** Leave out for a delete (red). "neutral" for an ordinary change. */
+  variant?: "danger" | "success" | "neutral";
+  /** The icon at the top; each variant has its own default. */
+  icon?: IconType;
   // Optional radio group shown above the buttons, for confirmations that need
   // to capture a value rather than a plain yes/no. When present, confirming
   // resolves the selected `value` instead of `true`.
@@ -53,7 +59,8 @@ interface State {
   description?: string;
   confirmLabel?: string;
   cancelLabel?: string;
-  variant?: "danger" | "success";
+  variant?: "danger" | "success" | "neutral";
+  icon?: IconType;
   choices?: ConfirmChoice[];
   choiceLabel?: string;
   defaultChoice?: string;
@@ -124,7 +131,11 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isOpen) return;
     const background = Array.from(document.body.children).filter(
-      (el) => el !== overlayRef.current && !el.hasAttribute("inert"),
+      (el) =>
+        el !== overlayRef.current &&
+        !el.hasAttribute("inert") &&
+        // Toasts stay live: a change made in here is announced.
+        !el.hasAttribute("data-live-root"),
     );
     background.forEach((el) => el.setAttribute("inert", ""));
     // A class of its own, not body.style.overflow: Modal writes that too, and
@@ -160,103 +171,17 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       {children}
       {state &&
         createPortal(
-          <div
-            ref={overlayRef}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4 lg:pl-[calc(var(--admin-sidebar-w,0px)+1rem)]"
-            style={{ background: "rgba(0,0,0,0.6)", backdropFilter: "blur(4px)" }}
-          >
-            <div
-              role="alertdialog"
-              aria-modal="true"
-              aria-labelledby={titleId}
-              aria-describedby={descriptionId}
-              className="w-full max-w-sm rounded-2xl p-6 shadow-2xl"
-              style={{
-                background: "var(--bg-secondary)",
-                border: "1px solid var(--border-subtle)",
-              }}
-            >
-              <div className="flex items-center gap-3 mb-3">
-                <div
-                  className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
-                    state.variant === "success" ? "bg-green-500/15" : "bg-red-500/15"
-                  }`}
-                >
-                  {state.variant === "success" ? (
-                    <FaCheckCircle aria-hidden="true" className="text-green-400 text-sm" />
-                  ) : (
-                    <FaTrash aria-hidden="true" className="text-red-400 text-sm" />
-                  )}
-                </div>
-                <h2 id={titleId} className="text-base font-bold text-[var(--text-primary)]">
-                  {state.message}
-                </h2>
-              </div>
-              <p
-                id={descriptionId}
-                className="text-sm mb-6 pl-[52px]"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                {state.description ?? "This action cannot be undone."}
-              </p>
-              {state.choices && state.choices.length > 0 && (
-                <fieldset className="mb-6 pl-[52px]">
-                  {state.choiceLabel && (
-                    <legend
-                      className="text-xs font-semibold mb-2"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
-                      {state.choiceLabel}
-                    </legend>
-                  )}
-                  <div className="flex flex-col gap-2">
-                    {state.choices.map((option) => (
-                      <label
-                        key={option.value}
-                        className="flex items-center gap-2 text-sm cursor-pointer text-[var(--text-primary)]"
-                      >
-                        <input
-                          type="radio"
-                          name="confirm-choice"
-                          value={option.value}
-                          checked={choice === option.value}
-                          onChange={() => setChoice(option.value)}
-                          className="accent-green-600"
-                        />
-                        {option.label}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              )}
-              <div className="flex gap-3 justify-end">
-                <button
-                  ref={cancelRef}
-                  type="button"
-                  onClick={() => close(false)}
-                  className="px-4 py-2 rounded-lg text-sm font-medium transition"
-                  style={{
-                    background: "var(--bg-primary)",
-                    border: "1px solid var(--border-subtle)",
-                    color: "var(--text-secondary)",
-                  }}
-                >
-                  {state.cancelLabel ?? "Cancel"}
-                </button>
-                <button
-                  type="button"
-                  onClick={accept}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium text-white transition ${
-                    state.variant === "success"
-                      ? "bg-success-700 hover:bg-success-800"
-                      : "bg-error-700 hover:bg-error-800"
-                  }`}
-                >
-                  {state.confirmLabel ?? (state.variant === "success" ? "Confirm" : "Delete")}
-                </button>
-              </div>
-            </div>
-          </div>,
+          <ConfirmView
+            overlayRef={overlayRef}
+            cancelRef={cancelRef}
+            state={state}
+            titleId={titleId}
+            descriptionId={descriptionId}
+            choice={choice}
+            onChoice={setChoice}
+            onCancel={() => close(false)}
+            onAccept={accept}
+          />,
           document.body,
         )}
     </ConfirmContext.Provider>
@@ -276,4 +201,93 @@ function restoreFocus(target: HTMLElement | null) {
   // caller acts on the answer, so it does not cover a row that a confirmed
   // delete removes later.
   document.getElementById("main-content")?.focus();
+}
+
+const DEFAULT_ICON: Record<"danger" | "success" | "neutral", IconType> = {
+  danger: LuTrash2,
+  success: LuCircleCheck,
+  neutral: LuInfo,
+};
+
+/** The dashboard's theme, read from its own root, so the dialog matches it. */
+function dashboardMode(): "light" | "dark" {
+  const root = document.querySelector<HTMLElement>(".rd[data-niche][data-mode]");
+  return root?.dataset.mode === "dark" ? "dark" : "light";
+}
+
+function ConfirmView({
+  overlayRef,
+  cancelRef,
+  state,
+  titleId,
+  descriptionId,
+  choice,
+  onChoice,
+  onCancel,
+  onAccept,
+}: {
+  overlayRef: React.RefObject<HTMLDivElement | null>;
+  cancelRef: React.RefObject<HTMLButtonElement | null>;
+  state: State;
+  titleId: string;
+  descriptionId: string;
+  choice: string;
+  onChoice: (v: string) => void;
+  onCancel: () => void;
+  onAccept: () => void;
+}) {
+  const tone = state.variant ?? "danger";
+  const Icon = state.icon ?? DEFAULT_ICON[tone];
+  return (
+    <div ref={overlayRef} className="rd code cf-root" data-niche="code" data-mode={dashboardMode()}>
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        className="cf-card"
+        data-tone={tone}
+      >
+        <span className="cf-icon" aria-hidden="true">
+          <Icon />
+        </span>
+        <h2 id={titleId} className="cf-title">
+          {state.message}
+        </h2>
+        <p id={descriptionId} className="cf-desc">
+          {state.description ?? "This action cannot be undone."}
+        </p>
+        {state.choices && state.choices.length > 0 && (
+          <fieldset className="cf-choices">
+            {state.choiceLabel && <legend className="cf-legend">{state.choiceLabel}</legend>}
+            {state.choices.map((option) => (
+              <label key={option.value} className="cf-choice">
+                <input
+                  type="radio"
+                  name="confirm-choice"
+                  value={option.value}
+                  checked={choice === option.value}
+                  onChange={() => onChoice(option.value)}
+                />
+                {option.label}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <div className="cf-actions">
+          <button
+            ref={cancelRef}
+            type="button"
+            onClick={onCancel}
+            className="rd-btn rd-btn-secondary cf-btn"
+          >
+            {state.cancelLabel ?? "Cancel"}
+          </button>
+          <button type="button" onClick={onAccept} className="rd-btn cf-btn cf-go">
+            {state.confirmLabel ?? (tone === "danger" ? "Delete" : "Confirm")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }

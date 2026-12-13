@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 export type ToastType = "success" | "error" | "info";
 
@@ -8,23 +8,29 @@ export interface ToastMessage {
   message: string;
 }
 
+let nextId = 0;
+
 export const useToast = () => {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const addToast = (type: ToastType, message: string) => {
-    const id = Date.now().toString();
+  // Stable, so a toast's own timer isn't restarted by every render.
+  const addToast = useCallback((type: ToastType, message: string) => {
+    const id = `t${++nextId}`;
     setToasts((prev) => [...prev, { id, type, message }]);
-  };
+  }, []);
 
-  const removeToast = (id: string) => {
+  const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  }, []);
 
-  return {
-    toasts,
-    removeToast,
-    success: (m: string) => addToast("success", m),
-    error: (m: string) => addToast("error", m),
-    info: (m: string) => addToast("info", m),
-  };
+  const actions = useMemo(
+    () => ({
+      success: (m: string) => addToast("success", m),
+      error: (m: string) => addToast("error", m),
+      info: (m: string) => addToast("info", m),
+    }),
+    [addToast],
+  );
+
+  return { toasts, removeToast, ...actions };
 };

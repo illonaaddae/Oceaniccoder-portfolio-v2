@@ -19,7 +19,7 @@ import { OverviewToday } from "./OverviewToday";
 
 const NOW = new Date("2026-12-13T18:30:00Z");
 
-function renderOverview(isReadOnly = false) {
+function renderOverview(isReadOnly = false, siteViews: number | null = 42) {
   render(
     <MemoryRouter initialEntries={["/admin/dashboard"]}>
       <OverviewToday
@@ -32,7 +32,7 @@ function renderOverview(isReadOnly = false) {
           { $id: "b2", title: "Draft", published: false } as BlogPost,
         ]}
         certifications={[]}
-        siteViews={42}
+        siteViews={siteViews}
         activity={{
           projects: [{ $id: "p1", title: "Shop", $createdAt: "2026-12-12T10:00:00Z" } as Project],
           messages: [
@@ -187,6 +187,23 @@ describe("OverviewToday, signed in", () => {
     expect(within(coming).getByText("To confirm")).toBeInTheDocument();
     const recent = screen.getByRole("region", { name: "Recent activity" });
     expect(within(recent).getByText("A visitor")).toBeInTheDocument();
+  });
+
+  it("shows the site and its visits on her Overview too", async () => {
+    renderOverview();
+    const site = screen.getByRole("region", { name: "On the site" });
+    expect(within(site).getByText("Sessions").closest(".ov-step-box")).toHaveTextContent(
+      "Sessions42all time, one per browser visit",
+    );
+    expect(within(site).getByRole("link", { name: /Posts\s*1/ })).toBeInTheDocument();
+  });
+
+  it("says the visit count couldn't load instead of showing 0", () => {
+    renderOverview(false, null);
+    const site = screen.getByRole("region", { name: "On the site" });
+    const box = within(site).getByText("Sessions").closest(".ov-step-box") as HTMLElement;
+    expect(box).toHaveTextContent("Couldn't load");
+    expect(box).not.toHaveTextContent("0");
   });
 
   it("says which source failed, keeps the rest, and tries again", async () => {

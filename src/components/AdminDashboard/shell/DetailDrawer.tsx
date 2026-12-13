@@ -1,0 +1,136 @@
+import { useEffect, useId, useRef } from "react";
+import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { LuX } from "react-icons/lu";
+import "@/redesign/redesign.css";
+import "./drawer.css";
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  theme: "light" | "dark";
+  /** The drawer's heading (an h2). */
+  title: ReactNode;
+  /** A line under the title: a date, a reference. */
+  subtitle?: ReactNode;
+  /** Shown before the title: an avatar or an icon. */
+  lead?: ReactNode;
+  /** Pinned to the bottom: the drawer's own actions. */
+  footer?: ReactNode;
+  children: ReactNode;
+}
+
+/**
+ * The details of one record, in a panel that slides in from the right.
+ *
+ * Not a native <dialog>: showModal puts it in the top layer, and the
+ * dashboard's confirm and the older modals (portals at z-100) opened from
+ * inside it would sit underneath, unreachable. Instead it is a portal like
+ * them: the rest of the page goes inert while it is open, Escape and the
+ * backdrop close it, and focus goes back to whatever opened it.
+ */
+export function DetailDrawer({
+  open,
+  onClose,
+  theme,
+  title,
+  subtitle,
+  lead,
+  footer,
+  children,
+}: Props) {
+  const titleId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const background = Array.from(document.body.children).filter(
+      (el) =>
+        el !== rootRef.current &&
+        !el.hasAttribute("inert") &&
+        // Toasts stay live: a change made in here is announced.
+        !el.hasAttribute("data-live-root"),
+    );
+    background.forEach((el) => el.setAttribute("inert", ""));
+    document.documentElement.classList.add("drawer-open");
+    panelRef.current?.focus();
+
+    // Bubble phase: a confirm opened from inside the drawer catches Escape
+    // first (capture) and stops it, so one press closes only the confirm.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) closeRef.current();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      background.forEach((el) => el.removeAttribute("inert"));
+      document.documentElement.classList.remove("drawer-open");
+      if (opener?.isConnected) opener.focus();
+      if (document.activeElement !== opener) document.getElementById("dash-main")?.focus();
+    };
+  }, [open]);
+
+  if (!open) return null;
+  return createPortal(
+    <div ref={rootRef} className="rd code dd-root" data-niche="code" data-mode={theme}>
+      {/* The backdrop is a mouse convenience; Escape and Close do the same. */}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events */}
+      <div className="dd-scrim" onClick={() => closeRef.current()} />
+      <div
+        ref={panelRef}
+        className="dd-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <header className="dd-head">
+          {lead}
+          <div className="dd-head-text">
+            <h2 id={titleId} className="dd-title">
+              {title}
+            </h2>
+            {subtitle && <p className="dd-sub">{subtitle}</p>}
+          </div>
+          <button
+            type="button"
+            className="dd-x"
+            aria-label="Close"
+            onClick={() => closeRef.current()}
+          >
+            <LuX aria-hidden="true" />
+          </button>
+        </header>
+        <div className="dd-body">{children}</div>
+        {footer && <footer className="dd-foot">{footer}</footer>}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** A titled block inside the drawer, with an icon. */
+export function DrawerSection({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: React.ComponentType<{ "aria-hidden"?: boolean | "true" }>;
+  title: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section className="dd-sec" aria-labelledby={id}>
+      <h3 id={id} className="dd-sec-title">
+        <Icon aria-hidden="true" />
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}

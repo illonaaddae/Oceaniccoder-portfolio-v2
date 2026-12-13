@@ -1,0 +1,141 @@
+/* DetailDrawer: a record's details, sliding in from the right. Tokens from
+   src/redesign/redesign.css only. */
+
+html.drawer-open {
+  overflow: hidden;
+}
+
+.rd.dd-root {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  /* .rd paints a full page; this root is only a frame for the panel. */
+  min-height: 0;
+  background: none;
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--text);
+}
+.rd .dd-scrim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--code-bg) 45%, transparent);
+  backdrop-filter: blur(2px);
+  animation: dd-fade 200ms var(--ease-out) both;
+}
+.rd .dd-panel {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100vw);
+  border-left: 1px solid var(--line);
+  background: var(--bg);
+  box-shadow: -24px 0 48px -24px color-mix(in srgb, var(--code-bg) 45%, transparent);
+  outline: none;
+  animation: dd-in 300ms var(--ease-out) both;
+}
+@keyframes dd-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes dd-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.rd .dd-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: max(16px, env(safe-area-inset-top)) 16px 16px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.rd .dd-head-text {
+  flex: 1;
+  min-width: 0;
+}
+.rd .dd-title {
+  overflow-wrap: anywhere;
+  font: 600 20px / 1.2 var(--font-body);
+  letter-spacing: -0.015em;
+}
+.rd .dd-sub {
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd .dd-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 20px;
+  cursor: pointer;
+}
+.rd .dd-x:hover {
+  background: var(--sunken);
+}
+
+.rd .dd-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 20px 24px 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.rd .dd-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 24px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.rd .dd-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rd .dd-sec-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font: 600 13px / 1.2 var(--font-body);
+  letter-spacing: 0;
+}
+.rd .dd-sec-title svg {
+  color: var(--accent);
+  font-size: 15px;
+}
+
+@media (max-width: 599px) {
+  .rd .dd-head {
+    padding-left: 16px;
+  }
+  .rd .dd-body {
+    padding: 16px 16px 24px;
+  }
+  .rd .dd-foot {
+    padding-inline: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd .dd-panel,
+  .rd .dd-scrim {
+    animation: none;
+  }
+}

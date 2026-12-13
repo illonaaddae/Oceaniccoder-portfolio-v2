@@ -1,0 +1,196 @@
+/* The top bar's notification bell (NotificationBell.tsx). Tokens only. */
+
+.rd .nb {
+  position: relative;
+}
+.rd .nb-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-2);
+  font-size: 20px;
+  cursor: pointer;
+  transition:
+    color var(--dur) var(--ease-emph),
+    background-color var(--dur) var(--ease-emph);
+}
+.rd .nb-btn:hover,
+.rd .nb-btn[aria-expanded="true"] {
+  color: var(--text);
+  background: var(--surface);
+}
+/* A small count on the bell's shoulder, ringed in the page colour. */
+.rd .nb-count {
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 2px solid var(--bg);
+  background: var(--danger);
+  color: var(--bg);
+  font: 700 13px / 1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.rd .nb-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: min(380px, calc(100vw - 24px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--raised);
+  box-shadow: 0 24px 48px -24px color-mix(in srgb, var(--code-bg) 45%, transparent);
+  font-family: var(--font-body);
+  animation: nb-in 180ms var(--ease-out) both;
+}
+.rd .nb-panel[hidden] {
+  display: none;
+}
+@keyframes nb-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+/* Phones: the bell sits near the middle, so the panel spans the screen. */
+@media (max-width: 1023px) {
+  .rd .nb-panel {
+    position: fixed;
+    top: 64px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+}
+
+.rd .nb-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.rd .nb-title {
+  margin: 0;
+  color: var(--text);
+  font: 600 16px / 1.2 var(--font-body);
+}
+.rd .nb-sub {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd .nb-list {
+  max-height: min(420px, 60dvh);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+.rd .nb-item {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto 14px;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap);
+  padding: 10px 10px 10px 8px;
+  border-radius: 10px;
+  color: var(--text);
+  text-decoration: none;
+}
+.rd .nb-item:hover {
+  background: var(--surface);
+}
+.rd .nb-item:hover .nb-go {
+  color: var(--text);
+  transform: translateX(2px);
+}
+.rd .nb-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 17px;
+}
+.rd .nb-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.rd .nb-kind {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd .nb-label {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd .nb-sublabel {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd .nb-time {
+  align-self: start;
+  padding-top: 2px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rd .nb-go {
+  color: var(--text-2);
+  transition: transform var(--dur) var(--ease-emph);
+}
+.rd .nb-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 28px 24px 32px;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+}
+.rd .nb-empty svg {
+  font-size: 22px;
+}
+.rd .nb-more {
+  margin: 0;
+  padding: 10px 18px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd .nb-btn,
+  .rd .nb-go {
+    transition: none;
+  }
+  .rd .nb-panel {
+    animation: none;
+  }
+}

@@ -1,25 +1,32 @@
-import React, { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
+import type { IconType } from "react-icons";
 import {
-  FaBriefcase,
-  FaSync,
-  FaEnvelope,
-  FaPhone,
-  FaExternalLinkAlt,
-  FaTrash,
-  FaFileInvoiceDollar,
-  FaCheck,
-  FaClock,
-  FaMoneyBillWave,
-  FaLayerGroup,
-  FaStickyNote,
-  FaCalendarAlt,
-  FaEye,
-  FaFileAlt,
-  FaCheckCircle,
-  FaTimesCircle,
-  FaInbox,
-  FaFileSignature,
-} from "react-icons/fa";
+  LuBan,
+  LuBanknote,
+  LuCheck,
+  LuChevronRight,
+  LuClock,
+  LuCopy,
+  LuExternalLink,
+  LuEye,
+  LuFilePen,
+  LuFileText,
+  LuInbox,
+  LuLayers,
+  LuListChecks,
+  LuMail,
+  LuMessageCircle,
+  LuPhone,
+  LuReceipt,
+  LuRefreshCw,
+  LuRotateCcw,
+  LuStickyNote,
+  LuTrash2,
+  LuTriangleAlert,
+  LuTrophy,
+  LuUser,
+  LuX,
+} from "react-icons/lu";
 import { getInquiries, updateInquiry, deleteInquiry } from "@/services/api/inquiries";
 import { getInvoices } from "@/services/api/invoices";
 import { isArchivedInvoice } from "./invoiceArchive";
@@ -28,16 +35,20 @@ import InvoiceModal from "./ClientWork/InvoiceModal";
 import QuoteEditor from "./Quotes/QuoteEditor";
 import { draftFromInquiry } from "./Quotes/draftFromInquiry";
 import { useConfirm } from "../ConfirmContext";
+import { useDash } from "../shell/DashContext";
 import { apiUrl } from "@/utils/apiUrl";
 import { adminHeaders } from "@/services/api/adminHeaders";
 import { Pagination } from "@/components/common/Pagination";
 import { usePagination } from "@/hooks/usePagination";
-import { FilterPills } from "@/components/ui/FilterPills";
-import { CustomSelect } from "@/components/ui/CustomSelect";
+import { DetailDrawer, DrawerSection } from "../shell/DetailDrawer";
+import { StatusStepper } from "./ClientWork/StatusStepper";
+import "./ClientWork/clientWork.css";
 
 const PAGE_SIZE = 10;
+const BRIEF_URL = "https://oceaniccoder.dev/brief";
 
-type StatusFilter = "all" | "new" | "reviewed" | "quoted" | "declined" | "won";
+type Status = ProjectInquiry["status"];
+type StatusFilter = "all" | Status;
 
 interface ClientWorkTabProps {
   theme: "light" | "dark";
@@ -45,79 +56,67 @@ interface ClientWorkTabProps {
   onCreateQuote?: (inquiry: ProjectInquiry) => void;
 }
 
-const STATUS_CONFIG: Record<
-  string,
-  { label: string; pill: string; borderLeft: string; dot: string }
-> = {
-  new: {
-    label: "New",
-    pill: "bg-info-400/10 text-info-400 border-info-400/30",
-    borderLeft: "#0C8599",
-    dot: "bg-info-400",
-  },
-  reviewed: {
-    label: "Reviewed",
-    pill: "bg-warning-400/10 text-warning-400 border-warning-400/30",
-    borderLeft: "#eab308",
-    dot: "bg-warning-400",
-  },
-  quoted: {
-    label: "Quoted",
-    pill: "bg-success-400/10 text-success-400 border-success-400/30",
-    borderLeft: "#22c55e",
-    dot: "bg-success-400",
-  },
-  won: {
-    label: "Won",
-    pill: "bg-success-500/10 text-success-500 border-success-500/30",
-    borderLeft: "#10b981",
-    dot: "bg-success-500",
-  },
-  declined: {
-    label: "Declined",
-    pill: "bg-error-400/10 text-error-400 border-error-400/30",
-    borderLeft: "#ef4444",
-    dot: "bg-error-400",
-  },
+/** The word carries the status; the dot's colour only helps. */
+const STATUS: Record<Status, { label: string; tone: "info" | "plain" | "ok" | "danger" }> = {
+  new: { label: "New", tone: "info" },
+  reviewed: { label: "Reviewed", tone: "plain" },
+  quoted: { label: "Quoted", tone: "info" },
+  won: { label: "Won", tone: "ok" },
+  declined: { label: "Declined", tone: "danger" },
 };
+/** The confirm's icon for each move, matching the stepper. */
+const STATUS_ICON: Record<Status, IconType> = {
+  new: LuRotateCcw,
+  reviewed: LuEye,
+  quoted: LuFilePen,
+  won: LuTrophy,
+  declined: LuBan,
+};
+const STATUS_ORDER: Status[] = ["new", "reviewed", "quoted", "won", "declined"];
 
-const STATUS_OPTIONS = ["new", "reviewed", "quoted", "won", "declined"] as const;
-
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .slice(0, 2)
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase();
+function initials(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase() || "?"
+  );
 }
 
-function formatDate(dateStr?: string) {
+const dayFmt = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+function received(dateStr?: string) {
   if (!dateStr) return "Recently";
-  return new Date(dateStr).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  const d = new Date(dateStr);
+  return Number.isNaN(d.getTime()) ? "Recently" : dayFmt.format(d);
 }
 
 export default function ClientWorkTab({ theme, onCreateQuote }: ClientWorkTabProps) {
   const confirm = useConfirm();
+  const { toast, refreshWaiting } = useDash();
   const [inquiries, setInquiries] = useState<ProjectInquiry[]>([]);
   const [invoicesByInquiry, setInvoicesByInquiry] = useState<Record<string, Invoice[]>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [invoiceTarget, setInvoiceTarget] = useState<{
     inquiry: ProjectInquiry;
     existing?: Invoice;
   } | null>(null);
   const [quoteFor, setQuoteFor] = useState<ProjectInquiry | null>(null);
-  const [quoteSaved, setQuoteSaved] = useState<string | null>(null);
-  const [selectedInquiry, setSelectedInquiry] = useState<ProjectInquiry | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [activeStatus, setActiveStatus] = useState<StatusFilter>("all");
   const [statusEmailError, setStatusEmailError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [inqs, invs] = await Promise.all([getInquiries(), getInvoices()]);
       setInquiries(inqs);
@@ -129,6 +128,9 @@ export default function ClientWorkTab({ theme, onCreateQuote }: ClientWorkTabPro
         }
       }
       setInvoicesByInquiry(map);
+    } catch (err) {
+      console.error("Client work failed to load:", err);
+      setLoadError("Couldn't load the briefs. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -139,14 +141,27 @@ export default function ClientWorkTab({ theme, onCreateQuote }: ClientWorkTabPro
   }, [load]);
 
   const handleStatusChange = async (id: string, status: ProjectInquiry["status"]) => {
+    const inq = inquiries.find((i) => i.$id === id);
+    const before = inq?.status;
     setInquiries((prev) => prev.map((i) => (i.$id === id ? { ...i, status } : i)));
-    await updateInquiry(id, { status });
+    try {
+      await updateInquiry(id, { status });
+    } catch (err) {
+      // Put it back: the list showed the new status before the save.
+      console.error("Status change failed:", err);
+      if (before) {
+        setInquiries((prev) => prev.map((i) => (i.$id === id ? { ...i, status: before } : i)));
+      }
+      toast.error("Couldn't save that change. Check your connection and try again.");
+      return;
+    }
+    refreshWaiting();
+    const label = STATUS[status].label.toLowerCase();
 
     // Only manual changes here email the client. When the quote flow moves an
     // inquiry itself (sending a quote → quoted, the client accepting → won),
     // the quote and quote-accepted emails already tell them, so nothing more goes.
     if (status === "reviewed" || status === "quoted" || status === "won" || status === "declined") {
-      const inq = inquiries.find((i) => i.$id === id);
       if (inq) {
         // Was `void fetch(...)` — the response was discarded, so a failed status
         // email left no trace anywhere. The status still flipped in the UI, so it
@@ -177,6 +192,8 @@ export default function ClientWorkTab({ theme, onCreateQuote }: ClientWorkTabPro
               setStatusEmailError(
                 `No email template exists for status "${status}". ${inq.email} was not notified.`,
               );
+            } else {
+              toast.success(`Marked ${label}. ${inq.name} was emailed.`);
             }
           }
         } catch (err) {
@@ -187,6 +204,8 @@ export default function ClientWorkTab({ theme, onCreateQuote }: ClientWorkTabPro
           );
         }
       }
+    } else {
+      toast.success(status === "new" ? `Reopened. Back to new.` : `Marked ${label}.`);
     }
   };
 
@@ -197,66 +216,71 @@ export default function ClientWorkTab({ theme, onCreateQuote }: ClientWorkTabPro
     });
     if (!ok) return;
     await deleteInquiry(id);
+    setOpenId(null);
     setInquiries((prev) => prev.filter((i) => i.$id !== id));
   };
 
-  const countBy = (s: string) => inquiries.filter((i) => i.status === s).length;
-  const newCount = countBy("new");
-  const reviewedCount = countBy("reviewed");
-  const quotedCount = countBy("quoted");
-  const wonCount = countBy("won");
-  const declinedCount = countBy("declined");
+  /** Each step asks first: every change but a reopen emails the client. */
+  const askStatus = async (inq: ProjectInquiry, next: Status) => {
+    if (next === inq.status) return;
+    const label = STATUS[next].label;
+    const reopen = next === "new";
+    const ok = await confirm({
+      message: reopen
+        ? `Reopen ${inq.name}'s brief?`
+        : `Mark ${inq.name}'s brief as ${label.toLowerCase()}?`,
+      description: reopen
+        ? "It goes back to New. Nothing is sent."
+        : `${inq.name} gets an email at ${inq.email} saying so.`,
+      confirmLabel: reopen ? "Reopen" : `Mark ${label.toLowerCase()}`,
+      variant: next === "declined" ? "danger" : "neutral",
+      icon: STATUS_ICON[next],
+    });
+    if (ok) await handleStatusChange(inq.$id, next);
+  };
 
-  const statCards = [
-    {
-      key: "all" as const,
-      label: "Total Inquiries",
-      count: inquiries.length,
-      sub: "All project briefs",
-      icon: FaBriefcase,
-      grad: "from-oceanic-500 to-oceanic-700",
-    },
-    {
-      key: "new" as const,
-      label: "New",
-      count: newCount,
-      sub: "Awaiting review",
-      icon: FaInbox,
-      grad: "from-info-500 to-info-700",
-    },
-    {
-      key: "quoted" as const,
-      label: "Quoted",
-      count: quotedCount,
-      sub: "Quote sent",
-      icon: FaCheckCircle,
-      grad: "from-success-500 to-success-700",
-    },
-    {
-      key: "declined" as const,
-      label: "Declined",
-      count: declinedCount,
-      sub: "Not proceeding",
-      icon: FaTimesCircle,
-      grad: "from-error-500 to-error-700",
-    },
-  ];
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(BRIEF_URL);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // No clipboard (an old browser, or permission refused): the link is on screen to copy by hand.
+    }
+  };
 
-  // Only surface pills for statuses that actually exist in the data.
-  const tabs: { key: StatusFilter; label: string; count: number }[] = [
-    { key: "all" as const, label: "All", count: inquiries.length },
-    { key: "new" as const, label: "New", count: newCount },
-    { key: "reviewed" as const, label: "Reviewed", count: reviewedCount },
-    { key: "quoted" as const, label: "Quoted", count: quotedCount },
-    { key: "won" as const, label: "Won", count: wonCount },
-    { key: "declined" as const, label: "Declined", count: declinedCount },
-  ].filter((t) => t.key === "all" || t.count > 0);
+  const countBy = (st: Status) => inquiries.filter((i) => i.status === st).length;
+  const filters: { key: StatusFilter; label: string; count: number }[] = [
+    { key: "all" as StatusFilter, label: "All", count: inquiries.length },
+    ...STATUS_ORDER.map((st) => ({
+      key: st as StatusFilter,
+      label: STATUS[st].label,
+      count: countBy(st),
+    })),
+  ].filter((f) => f.key === "all" || f.count > 0 || f.key === activeStatus);
 
   const filtered =
     activeStatus === "all" ? inquiries : inquiries.filter((i) => i.status === activeStatus);
   const { page, setPage, pageItems, totalItems } = usePagination(filtered, PAGE_SIZE);
+  const open = inquiries.find((i) => i.$id === openId) ?? null;
+  const newCount = countBy("new");
 
-  const subText = theme === "dark" ? "text-slate-400" : "text-slate-500";
+  // While the drawer is open the page behind it is inert, so the alert shows
+  // in the drawer, where it is announced and its button can be reached.
+  const emailAlert = statusEmailError && (
+    <div className="cw-alert" role="alert">
+      <LuTriangleAlert className="cw-alert-icon" aria-hidden="true" />
+      <p>{statusEmailError}</p>
+      <button
+        type="button"
+        className="cw-alert-x"
+        aria-label="Dismiss"
+        onClick={() => setStatusEmailError(null)}
+      >
+        <LuX aria-hidden="true" />
+      </button>
+    </div>
+  );
 
   // Without a tab switcher (tests, embeds), the editor takes over this tab.
   if (quoteFor)
@@ -267,381 +291,192 @@ export default function ClientWorkTab({ theme, onCreateQuote }: ClientWorkTabPro
         onClose={() => setQuoteFor(null)}
         onSaved={() => {
           setQuoteFor(null);
-          setQuoteSaved("Quote saved as a draft. Open the Quotes tab to preview and send it.");
+          toast.success("Quote saved as a draft. Open Quotes to preview and send it.");
         }}
       />
     );
 
   return (
-    <div className="space-y-6">
-      {statusEmailError && (
-        <div
-          className="rounded-xl px-4 py-3 text-sm font-medium flex items-start justify-between gap-3"
-          style={{
-            background: "rgba(239,68,68,0.1)",
-            border: "1px solid rgba(239,68,68,0.4)",
-            color: "#f87171",
-          }}
-        >
-          <span>{statusEmailError}</span>
-          <button
-            type="button"
-            onClick={() => setStatusEmailError(null)}
-            className="text-xs opacity-70 hover:opacity-100 flex-shrink-0"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-      {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h2 className="text-2xl font-bold text-[var(--text-primary)] flex items-center gap-2">
-            <FaBriefcase className="text-brand-link dark:text-oceanic-400" /> Client Work
-          </h2>
-          <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-            {inquiries.length} {inquiries.length === 1 ? "inquiry" : "inquiries"}
-            {newCount > 0 && (
-              <span className="ml-2 px-2 py-0.5 rounded-full text-xs font-semibold bg-info-500/20 text-info-400">
-                {newCount} new
-              </span>
-            )}
+    <div className="cw">
+      <header className="cw-head">
+        <div className="cw-head-text">
+          <h1>Client work</h1>
+          <p className="cw-lede" role="status">
+            {loading
+              ? "Loading briefs…"
+              : `${inquiries.length} ${inquiries.length === 1 ? "brief" : "briefs"}${
+                  newCount ? `, ${newCount} new` : ""
+                }`}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="cw-head-actions">
           <a
+            className="rd-btn rd-btn-secondary cw-btn"
             href="/brief"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition hover:text-[var(--text-primary)]"
-            style={{
-              background: "var(--bg-secondary)",
-              border: "1px solid var(--border-subtle)",
-              color: "var(--text-secondary)",
-            }}
           >
-            <FaExternalLinkAlt className="text-xs" /> View Form
+            <LuExternalLink aria-hidden="true" /> View form
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
           <button
-            onClick={load}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white"
-            style={{ background: "linear-gradient(135deg, var(--accent-teal) 0%, #0d7a6e 100%)" }}
+            type="button"
+            className="rd-btn rd-btn-secondary cw-btn cw-icon-btn"
+            onClick={() => void load()}
+            aria-label="Refresh"
+            disabled={loading}
           >
-            <FaSync className={loading ? "animate-spin" : ""} /> Refresh
+            <LuRefreshCw aria-hidden="true" className={loading ? "cw-spin" : undefined} />
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Share link banner */}
-      <div
-        className="rounded-xl p-4 flex items-center justify-between gap-4 flex-wrap"
-        style={{ background: "var(--accent-teal-subtle)", border: "1px solid var(--accent-teal)" }}
-      >
-        <div>
-          <p className="text-sm font-semibold" style={{ color: "var(--accent-teal)" }}>
-            Client inquiry link
-          </p>
-          <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-            Share with potential clients to receive project briefs
-          </p>
+      <div className="cw-share">
+        <span className="cw-share-icon" aria-hidden="true">
+          <LuInbox />
+        </span>
+        <div className="cw-share-text">
+          <p className="cw-share-title">Your brief link</p>
+          <p className="cw-meta">Send it to anyone who wants to work with you.</p>
         </div>
-        <code
-          className="text-sm px-3 py-1.5 rounded-lg select-all font-mono"
-          style={{ background: "var(--bg-secondary)", color: "var(--text-primary)" }}
+        <code className="cw-share-url">oceaniccoder.dev/brief</code>
+        <button
+          type="button"
+          className="rd-btn rd-btn-secondary cw-btn"
+          onClick={() => void copyLink()}
         >
-          oceaniccoder.dev/brief
-        </code>
+          {copied ? <LuCheck aria-hidden="true" /> : <LuCopy aria-hidden="true" />}
+          {copied ? "Copied" : "Copy"}
+        </button>
+        <span className="sr-only" aria-live="polite">
+          {copied ? "Link copied" : ""}
+        </span>
       </div>
 
-      {!loading && inquiries.length > 0 && (
-        <>
-          {/* Summary stat cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {statCards.map((s) => {
-              const Icon = s.icon;
-              return (
-                <div key={s.key} className="glass-card p-4 flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p
-                      className={`text-[11px] font-bold uppercase tracking-wider truncate ${subText}`}
-                    >
-                      {s.label}
-                    </p>
-                    <p className="text-2xl font-bold mt-1 text-[var(--text-primary)]">{s.count}</p>
-                    <p className={`text-xs mt-0.5 truncate ${subText}`}>{s.sub}</p>
-                  </div>
-                  <div
-                    className={`p-2.5 rounded-xl bg-gradient-to-br ${s.grad} shadow-lg flex-shrink-0`}
-                  >
-                    <Icon className="text-white text-lg" />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      {statusEmailError && !open && emailAlert}
 
-          {/* Status tabs */}
-          <FilterPills
-            tabs={tabs}
-            active={activeStatus}
-            onChange={(k) => setActiveStatus(k as StatusFilter)}
-            theme={theme}
-          />
-        </>
+      {loadError && (
+        <div className="cw-alert" role="alert">
+          <LuTriangleAlert className="cw-alert-icon" aria-hidden="true" />
+          <p>{loadError}</p>
+          <button
+            type="button"
+            className="rd-btn rd-btn-secondary cw-btn"
+            onClick={() => void load()}
+          >
+            <LuRefreshCw aria-hidden="true" /> Try again
+          </button>
+        </div>
       )}
 
-      {/* Inquiries */}
-      {loading ? (
-        <div className="text-center py-16" style={{ color: "var(--text-secondary)" }}>
-          Loading...
+      {!loading && inquiries.length > 0 && (
+        <div className="cw-filters" role="group" aria-label="Show briefs">
+          {filters.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              className="cw-filter"
+              aria-pressed={activeStatus === f.key}
+              onClick={() => {
+                setActiveStatus(f.key);
+                setPage(1);
+              }}
+            >
+              {f.label}
+              <span className="cw-filter-n">{f.count}</span>
+            </button>
+          ))}
         </div>
-      ) : inquiries.length === 0 ? (
-        <div className="text-center py-16">
-          <FaBriefcase
-            className="text-5xl mx-auto mb-4"
-            style={{ color: "var(--text-secondary)" }}
-          />
-          <p className="font-semibold text-[var(--text-primary)] mb-1">No inquiries yet</p>
-          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-            Share your inquiry link to get started.
-          </p>
+      )}
+
+      {loading ? (
+        <div className="cw-list" aria-hidden="true" data-busy>
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className="cw-skel" />
+          ))}
+        </div>
+      ) : inquiries.length === 0 && !loadError ? (
+        <div className="cw-empty">
+          <span className="cw-empty-icon" aria-hidden="true">
+            <LuInbox />
+          </span>
+          <p className="cw-empty-title">No briefs yet</p>
+          <p className="cw-meta">Share your brief link and new projects land here.</p>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="glass-card text-center py-12">
-          <p className={subText}>No inquiries in this view.</p>
+        <div className="cw-empty">
+          <p className="cw-empty-title">No briefs in this view</p>
+          <button
+            type="button"
+            className="rd-btn rd-btn-secondary cw-btn"
+            onClick={() => setActiveStatus("all")}
+          >
+            Show all
+          </button>
         </div>
       ) : (
-        <div className="space-y-4">
-          {pageItems.map((inq) => {
-            const sc = STATUS_CONFIG[inq.status] ?? STATUS_CONFIG.new;
-
-            return (
-              <div
-                key={inq.$id}
-                className="glass-card overflow-hidden"
-                style={{ borderLeft: `4px solid ${sc.borderLeft}` }}
-              >
-                {/* Card Header */}
-                <div className="p-5 pb-4">
-                  <div className="flex items-start gap-4">
-                    {/* Avatar */}
-                    <div
-                      className="w-11 h-11 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
-                      style={{
-                        background: "linear-gradient(135deg, var(--accent-teal) 0%, #0d7a6e 100%)",
-                      }}
+        <>
+          <div className="cw-list">
+            <div className="cw-cols" aria-hidden="true">
+              <span>Client</span>
+              <span>Project</span>
+              <span>Budget</span>
+              <span>Timeline</span>
+              <span>Status</span>
+              <span>Received</span>
+            </div>
+            {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+            <ul role="list">
+              {pageItems.map((inq) => {
+                const st = STATUS[inq.status] ?? STATUS.new;
+                return (
+                  <li key={inq.$id}>
+                    <button
+                      type="button"
+                      className="cw-row"
+                      aria-haspopup="dialog"
+                      data-new={inq.status === "new" || undefined}
+                      onClick={() => setOpenId(inq.$id)}
                     >
-                      {getInitials(inq.name)}
-                    </div>
-
-                    {/* Name + contact */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-3 flex-wrap">
-                        <h3 className="text-base font-bold text-[var(--text-primary)]">
-                          {inq.name}
-                        </h3>
-                        <div className="flex items-center gap-2">
-                          {/* Status pill */}
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border flex items-center gap-1.5 ${sc.pill}`}
-                          >
-                            <span className={`w-1.5 h-1.5 rounded-full ${sc.dot}`} />
-                            {sc.label}
-                          </span>
-                          {/* Status changer */}
-                          <CustomSelect
-                            value={inq.status}
-                            onChange={(value) =>
-                              handleStatusChange(inq.$id, value as ProjectInquiry["status"])
-                            }
-                            options={STATUS_OPTIONS.map((s) => ({
-                              value: s,
-                              label: s.charAt(0).toUpperCase() + s.slice(1),
-                            }))}
-                            theme={theme}
-                            ariaLabel="Change status"
-                            className="w-36"
-                          />
-                        </div>
-                      </div>
-                      <div
-                        className="flex items-center gap-4 mt-1 text-xs flex-wrap"
-                        style={{ color: "var(--text-secondary)" }}
-                      >
-                        <a
-                          href={`mailto:${inq.email}`}
-                          className="flex items-center gap-1 hover:text-[var(--accent-teal)] transition"
-                        >
-                          <FaEnvelope className="text-brand-link dark:text-oceanic-400" />{" "}
-                          {inq.email}
-                        </a>
-                        {inq.phone && (
-                          <span className="flex items-center gap-1">
-                            <FaPhone className="text-brand-link dark:text-oceanic-400" />{" "}
-                            {inq.phone}
-                          </span>
-                        )}
-                        <span className="flex items-center gap-1">
-                          <FaCalendarAlt className="text-brand-link dark:text-oceanic-400" />{" "}
-                          {formatDate(inq.$createdAt)}
+                      <span className="cw-who">
+                        <span className="cw-avatar" aria-hidden="true">
+                          {initials(inq.name)}
                         </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Divider */}
-                <div style={{ borderTop: "1px solid var(--border-subtle)" }} />
-
-                {/* Metadata grid */}
-                <div className="px-5 py-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-2.5"
-                    style={{ background: "var(--bg-primary)" }}
-                  >
-                    <FaLayerGroup className="text-brand-link dark:text-oceanic-400 flex-shrink-0" />
-                    <div className="min-w-0">
-                      <p
-                        className="text-xs font-medium mb-0.5"
-                        style={{ color: "var(--text-secondary)" }}
-                      >
-                        Project Type
-                      </p>
-                      <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                        <span className="cw-who-text">
+                          <span className="cw-name">{inq.name}</span>
+                          <span className="cw-meta cw-sub">
+                            {inq.projectType}
+                            {inq.budgetRange ? ` · ${inq.budgetRange}` : ""}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="cw-cell cw-c-project" title={inq.projectType}>
+                        <span className="sr-only">, </span>
                         {inq.projectType}
-                      </p>
-                    </div>
-                  </div>
-                  {inq.timeline && (
-                    <div
-                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5"
-                      style={{ background: "var(--bg-primary)" }}
-                    >
-                      <FaClock className="text-brand-link dark:text-oceanic-400 flex-shrink-0" />
-                      <div className="min-w-0">
-                        <p
-                          className="text-xs font-medium mb-0.5"
-                          style={{ color: "var(--text-secondary)" }}
-                        >
-                          Timeline
-                        </p>
-                        <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                          {inq.timeline}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  {inq.budgetRange && (
-                    <div
-                      className="flex items-center gap-2.5 rounded-xl px-3 py-2.5"
-                      style={{ background: "var(--bg-primary)" }}
-                    >
-                      <FaMoneyBillWave className="text-brand-link dark:text-oceanic-400 flex-shrink-0" />
-                      <div className="min-w-0">
-                        <p
-                          className="text-xs font-medium mb-0.5"
-                          style={{ color: "var(--text-secondary)" }}
-                        >
-                          Budget
-                        </p>
-                        <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                          {inq.budgetRange}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Divider */}
-                <div style={{ borderTop: "1px solid var(--border-subtle)" }} />
-
-                {/* Actions */}
-                <div className="px-5 py-3 flex items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => (onCreateQuote ? onCreateQuote(inq) : setQuoteFor(inq))}
-                    className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white transition hover:opacity-90"
-                    style={{
-                      background: "linear-gradient(135deg, var(--accent-teal) 0%, #0d7a6e 100%)",
-                    }}
-                  >
-                    <FaFileSignature /> Create quote
-                  </button>
-                  {/* New work is quoted, not invoiced. Inquiries billed before quotes
-                      keep their invoice and Edit & Resend, the only resend path. */}
-                  {(() => {
-                    const latest = (invoicesByInquiry[inq.$id] ?? [])[0];
-                    if (latest) {
-                      return (
-                        <>
-                          <div
-                            className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold"
-                            style={{
-                              background: "var(--bg-primary)",
-                              border: "1px solid var(--border-subtle)",
-                              color: "var(--text-secondary)",
-                            }}
-                          >
-                            <FaFileInvoiceDollar className="text-brand-link dark:text-oceanic-400" />
-                            <span>{latest.invoiceNumber}</span>
-                            <span
-                              className={`px-1.5 py-0.5 rounded-full text-xs font-bold ${latest.status === "paid" ? "bg-success-500/20 text-success-400" : "bg-warning-500/20 text-warning-400"}`}
-                            >
-                              {latest.status}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setInvoiceTarget({ inquiry: inq, existing: latest })}
-                            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition hover:text-[var(--text-primary)]"
-                            style={{
-                              background: "var(--bg-primary)",
-                              border: "1px solid var(--border-subtle)",
-                              color: "var(--text-secondary)",
-                            }}
-                          >
-                            <FaFileInvoiceDollar /> Edit & Resend
-                          </button>
-                        </>
-                      );
-                    }
-                    return null;
-                  })()}
-                  <a
-                    href={`mailto:${inq.email}`}
-                    className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition hover:text-[var(--text-primary)]"
-                    style={{
-                      background: "var(--bg-primary)",
-                      border: "1px solid var(--border-subtle)",
-                      color: "var(--text-secondary)",
-                    }}
-                  >
-                    <FaEnvelope /> Reply
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedInquiry(inq)}
-                    className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition hover:text-[var(--text-primary)]"
-                    style={{
-                      background: "var(--bg-primary)",
-                      border: "1px solid var(--border-subtle)",
-                      color: "var(--text-secondary)",
-                    }}
-                  >
-                    <FaEye /> Details
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(inq.$id)}
-                    className="ml-auto p-2 rounded-lg text-error-400 hover:bg-error-500/10 transition"
-                    title="Delete inquiry"
-                  >
-                    <FaTrash />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+                      </span>
+                      <span className="cw-cell cw-c-budget" title={inq.budgetRange}>
+                        <span className="sr-only">, budget </span>
+                        {inq.budgetRange || <NotGiven />}
+                      </span>
+                      <span className="cw-cell cw-c-time" title={inq.timeline}>
+                        <span className="sr-only">, timeline </span>
+                        {inq.timeline || <NotGiven />}
+                      </span>
+                      <span className="cw-status" data-tone={st.tone}>
+                        <span className="sr-only">, </span>
+                        {st.label}
+                      </span>
+                      <span className="cw-cell cw-date">
+                        <span className="sr-only">, received </span>
+                        {received(inq.$createdAt)}
+                      </span>
+                      <LuChevronRight className="cw-go" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
           <Pagination
             page={page}
             totalItems={totalItems}
@@ -649,8 +484,60 @@ export default function ClientWorkTab({ theme, onCreateQuote }: ClientWorkTabPro
             onPageChange={setPage}
             theme={theme}
           />
-        </div>
+        </>
       )}
+
+      <DetailDrawer
+        open={!!open}
+        onClose={() => setOpenId(null)}
+        theme={theme}
+        lead={
+          open && (
+            <span className="cw-avatar cw-avatar-lg" aria-hidden="true">
+              {initials(open.name)}
+            </span>
+          )
+        }
+        title={open?.name}
+        subtitle={open && `Brief received ${received(open.$createdAt)}`}
+        footer={
+          open && (
+            <>
+              <button
+                type="button"
+                className="rd-btn rd-btn-primary cw-btn"
+                onClick={() => {
+                  setOpenId(null);
+                  if (onCreateQuote) onCreateQuote(open);
+                  else setQuoteFor(open);
+                }}
+              >
+                <LuFilePen aria-hidden="true" /> Create quote
+              </button>
+              <a className="rd-btn rd-btn-secondary cw-btn" href={`mailto:${open.email}`}>
+                <LuMail aria-hidden="true" /> Reply
+              </a>
+              <button
+                type="button"
+                className="cw-delete"
+                onClick={() => void handleDelete(open.$id)}
+              >
+                <LuTrash2 aria-hidden="true" /> Delete
+              </button>
+            </>
+          )
+        }
+      >
+        {statusEmailError && emailAlert}
+        {open && (
+          <BriefDetails
+            inquiry={open}
+            invoice={(invoicesByInquiry[open.$id] ?? [])[0]}
+            onStatus={(st) => void askStatus(open, st)}
+            onEditInvoice={(existing) => setInvoiceTarget({ inquiry: open, existing })}
+          />
+        )}
+      </DetailDrawer>
 
       {invoiceTarget && (
         <InvoiceModal
@@ -663,248 +550,147 @@ export default function ClientWorkTab({ theme, onCreateQuote }: ClientWorkTabPro
           theme={theme}
         />
       )}
-
-      {quoteSaved && (
-        <div
-          role="status"
-          className="fixed bottom-6 right-6 z-[110] rounded-xl px-4 py-3 text-sm shadow-lg"
-          style={{ background: "var(--status-success-bg)", color: "var(--status-success-text)" }}
-        >
-          {quoteSaved}
-          <button type="button" className="ml-3 underline" onClick={() => setQuoteSaved(null)}>
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {selectedInquiry && (
-        <div
-          // z-[100] matches the shared Modal component. At z-50 this sat BELOW
-          // the mobile sidebar toggle (z-[60]) and level with the Chatbot button
-          // (z-50, later in the tree), so on a phone the hamburger covered the
-          // modal header and the chat button covered its content.
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4"
-          style={{ background: "rgba(0,0,0,0.6)", backdropFilter: "blur(4px)" }}
-          onClick={(e) => e.target === e.currentTarget && setSelectedInquiry(null)}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl overflow-hidden overflow-y-auto min-w-0"
-            style={{
-              background: "var(--bg-secondary)",
-              border: "1px solid var(--border-subtle)",
-              // dvh, not vh: on iOS Safari vh includes the URL bar, so 90vh can
-              // exceed the visible viewport and push the action buttons off screen.
-              maxHeight: "90dvh",
-            }}
-          >
-            {/* Modal header */}
-            <div
-              className="px-4 sm:px-6 py-4 flex items-center justify-between"
-              style={{
-                background: "linear-gradient(135deg, var(--accent-teal) 0%, #0d7a6e 100%)",
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
-                  style={{ background: "rgba(255,255,255,0.2)" }}
-                >
-                  {getInitials(selectedInquiry.name)}
-                </div>
-                <div>
-                  <p className="text-base font-bold text-white">{selectedInquiry.name}</p>
-                  <p className="text-xs" style={{ color: "rgba(255,255,255,0.75)" }}>
-                    {formatDate(selectedInquiry.$createdAt)}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedInquiry(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-white transition hover:bg-white/20"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="p-4 sm:p-6 space-y-4">
-              {/* Contact */}
-              <div
-                className="flex flex-wrap gap-3 text-xs"
-                style={{ color: "var(--text-secondary)" }}
-              >
-                <a
-                  href={`mailto:${selectedInquiry.email}`}
-                  className="flex items-center gap-1.5 hover:text-[var(--accent-teal)] transition"
-                >
-                  <FaEnvelope className="text-brand-link dark:text-oceanic-400" />{" "}
-                  {selectedInquiry.email}
-                </a>
-                {selectedInquiry.phone && (
-                  <span className="flex items-center gap-1.5">
-                    <FaPhone className="text-brand-link dark:text-oceanic-400" />{" "}
-                    {selectedInquiry.phone}
-                  </span>
-                )}
-              </div>
-
-              {/* Meta */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <div className="rounded-xl px-3 py-2.5" style={{ background: "var(--bg-primary)" }}>
-                  <p
-                    className="text-xs font-medium mb-0.5"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    Project Type
-                  </p>
-                  <p className="text-sm font-semibold text-[var(--text-primary)]">
-                    {selectedInquiry.projectType}
-                  </p>
-                </div>
-                {selectedInquiry.timeline && (
-                  <div
-                    className="rounded-xl px-3 py-2.5"
-                    style={{ background: "var(--bg-primary)" }}
-                  >
-                    <p
-                      className="text-xs font-medium mb-0.5"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
-                      Timeline
-                    </p>
-                    <p className="text-sm font-semibold text-[var(--text-primary)]">
-                      {selectedInquiry.timeline}
-                    </p>
-                  </div>
-                )}
-                {selectedInquiry.budgetRange && (
-                  <div
-                    className="rounded-xl px-3 py-2.5"
-                    style={{ background: "var(--bg-primary)" }}
-                  >
-                    <p
-                      className="text-xs font-medium mb-0.5"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
-                      Budget
-                    </p>
-                    <p className="text-sm font-semibold text-[var(--text-primary)]">
-                      {selectedInquiry.budgetRange}
-                    </p>
-                  </div>
-                )}
-                {selectedInquiry.preferredContact && (
-                  <div
-                    className="rounded-xl px-3 py-2.5"
-                    style={{ background: "var(--bg-primary)" }}
-                  >
-                    <p
-                      className="text-xs font-medium mb-0.5"
-                      style={{ color: "var(--text-secondary)" }}
-                    >
-                      Preferred contact
-                    </p>
-                    <p className="text-sm font-semibold text-[var(--text-primary)]">
-                      {selectedInquiry.preferredContact}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Description */}
-              <div>
-                <p
-                  className="text-xs font-semibold uppercase tracking-wide mb-2 flex items-center gap-1.5"
-                  style={{ color: "var(--text-secondary)" }}
-                >
-                  <FaFileAlt className="text-brand-link dark:text-oceanic-400" /> Project
-                  Description
-                </p>
-                <div
-                  className="rounded-xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words"
-                  style={{
-                    background: "var(--bg-primary)",
-                    color: "var(--text-primary)",
-                    border: "1px solid var(--border-subtle)",
-                  }}
-                >
-                  {selectedInquiry.description}
-                </div>
-              </div>
-
-              {/* Features */}
-              {selectedInquiry.features && selectedInquiry.features.length > 0 && (
-                <div>
-                  <p
-                    className="text-xs font-semibold uppercase tracking-wide mb-2"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    Required Features
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {selectedInquiry.features.map((f) => (
-                      <span
-                        key={f}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium"
-                        style={{
-                          background: "var(--accent-teal-subtle)",
-                          color: "var(--accent-teal)",
-                        }}
-                      >
-                        <FaCheck className="text-[9px]" /> {f}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Notes */}
-              {selectedInquiry.notes && (
-                <div
-                  className="rounded-xl px-4 py-3 flex gap-2.5"
-                  style={{
-                    background: "rgba(234,179,8,0.08)",
-                    border: "1px solid rgba(234,179,8,0.25)",
-                  }}
-                >
-                  <FaStickyNote className="text-warning-400 flex-shrink-0 mt-0.5 text-sm" />
-                  <p
-                    className="text-sm italic leading-relaxed"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    {selectedInquiry.notes}
-                  </p>
-                </div>
-              )}
-
-              {/* Footer actions */}
-              <div className="flex gap-2 pt-1">
-                <a
-                  href={`mailto:${selectedInquiry.email}`}
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white transition hover:opacity-90"
-                  style={{
-                    background: "linear-gradient(135deg, var(--accent-teal) 0%, #0d7a6e 100%)",
-                  }}
-                >
-                  <FaEnvelope /> Reply
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setSelectedInquiry(null)}
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition hover:text-[var(--text-primary)]"
-                  style={{
-                    background: "var(--bg-primary)",
-                    border: "1px solid var(--border-subtle)",
-                    color: "var(--text-secondary)",
-                  }}
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
+  );
+}
+
+/** An empty cell: a dash to see, words to hear. */
+function NotGiven() {
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">not given</span>
+    </>
+  );
+}
+
+function BriefDetails({
+  inquiry: q,
+  invoice,
+  onStatus,
+  onEditInvoice,
+}: {
+  inquiry: ProjectInquiry;
+  invoice?: Invoice;
+  onStatus: (s: Status) => void;
+  onEditInvoice: (inv: Invoice) => void;
+}) {
+  const yesNo = (v?: boolean) => (v === undefined ? null : v ? "Yes" : "No");
+  const facts: { icon: typeof LuLayers; label: string; value: string | null | undefined }[] = [
+    { icon: LuLayers, label: "Project", value: q.projectType },
+    { icon: LuClock, label: "Timeline", value: q.timeline },
+    { icon: LuBanknote, label: "Budget", value: q.budgetRange },
+    { icon: LuMessageCircle, label: "Prefers", value: q.preferredContact },
+  ];
+  const extras: { label: string; value: string | null }[] = [
+    { label: "Has a logo", value: yesNo(q.hasLogo) },
+    {
+      label: "Needs a domain",
+      value:
+        q.needsDomain === undefined
+          ? null
+          : q.needsDomain
+            ? `Yes${q.domainExtension ? `, ${q.domainExtension}` : ""}`
+            : "No",
+    },
+    { label: "Needs hosting", value: yesNo(q.needsHosting) },
+  ].filter((e) => e.value !== null);
+
+  return (
+    <>
+      <StatusStepper
+        status={q.status}
+        received={q.$createdAt ? received(q.$createdAt) : undefined}
+        onChange={onStatus}
+      />
+
+      <dl className="cw-facts">
+        {facts
+          .filter((f) => f.value)
+          .map((f) => {
+            const Icon = f.icon;
+            return (
+              <div key={f.label} className="cw-fact">
+                <dt>
+                  <Icon aria-hidden="true" /> {f.label}
+                </dt>
+                <dd>{f.value}</dd>
+              </div>
+            );
+          })}
+      </dl>
+
+      <DrawerSection icon={LuFileText} title="What they need">
+        <p className="cw-desc">{q.description || "No description given."}</p>
+      </DrawerSection>
+
+      {q.features && q.features.length > 0 && (
+        <DrawerSection icon={LuListChecks} title="Features">
+          {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+          <ul className="cw-chips" role="list">
+            {q.features.map((f) => (
+              <li key={f} className="cw-chip">
+                <LuCheck aria-hidden="true" /> {f}
+              </li>
+            ))}
+          </ul>
+        </DrawerSection>
+      )}
+
+      {extras.length > 0 && (
+        <DrawerSection icon={LuLayers} title="Setup">
+          <dl className="cw-extras">
+            {extras.map((e) => (
+              <div key={e.label}>
+                <dt>{e.label}</dt>
+                <dd>{e.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </DrawerSection>
+      )}
+
+      {q.notes && (
+        <DrawerSection icon={LuStickyNote} title="Notes">
+          <p className="cw-note">{q.notes}</p>
+        </DrawerSection>
+      )}
+
+      <DrawerSection icon={LuUser} title="Contact">
+        {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+        <ul className="cw-contact" role="list">
+          <li>
+            <a href={`mailto:${q.email}`} className="cw-contact-link">
+              <LuMail aria-hidden="true" /> {q.email}
+            </a>
+          </li>
+          {q.phone && (
+            <li>
+              <a href={`tel:${q.phone.replace(/[^\d+]/g, "")}`} className="cw-contact-link">
+                <LuPhone aria-hidden="true" /> {q.phone}
+              </a>
+            </li>
+          )}
+        </ul>
+      </DrawerSection>
+
+      {invoice && (
+        <DrawerSection icon={LuReceipt} title="Invoice">
+          <div className="cw-invoice">
+            <span className="cw-invoice-no">{invoice.invoiceNumber}</span>
+            <span className="cw-status" data-tone={invoice.status === "paid" ? "ok" : "warn"}>
+              {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
+            </span>
+            <button
+              type="button"
+              className="rd-btn rd-btn-secondary cw-btn cw-invoice-btn"
+              onClick={() => onEditInvoice(invoice)}
+            >
+              Edit & resend
+            </button>
+          </div>
+        </DrawerSection>
+      )}
+    </>
   );
 }

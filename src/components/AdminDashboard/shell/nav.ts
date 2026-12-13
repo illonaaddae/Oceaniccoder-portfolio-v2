@@ -19,7 +19,7 @@ import {
   LuQuote,
   LuReceipt,
   LuSettings,
-  LuSun,
+  LuHouse,
   LuUser,
   LuWallet,
   LuWrench,
@@ -82,7 +82,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "today",
     label: "Today",
-    icon: LuSun,
+    icon: LuHouse,
     items: [
       one("overview", "Overview", LuLayoutDashboard, "What needs you now"),
       one("messages", "Messages", LuInbox, "Notes from Say hello"),

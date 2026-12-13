@@ -11,6 +11,7 @@ import { ToastContainer } from "./Toast";
 import type { AdminDashboardProps } from "./types";
 import { waitingCounts } from "./useNotifications";
 import { ConfirmProvider } from "./ConfirmContext";
+import { DashContext, type DashActions } from "./shell/DashContext";
 import { setAdminReads } from "@/services/api/dataApi";
 
 // The provider has to sit above DashboardLayout, not inside it:
@@ -35,35 +36,49 @@ const DashboardLayout: React.FC<AdminDashboardProps> = ({ onLogout, isReadOnly =
   // bookings, comments to approve.
   const counts = React.useMemo(() => waitingCounts(s.notifications), [s.notifications]);
 
+  // What a tab can reach without prop drilling: toasts, and a nudge to
+  // recount what's waiting after it changes something.
+  const { showSuccess, showError, reloadNotifications } = s;
+  const actions = React.useMemo<DashActions>(
+    () => ({
+      toast: { success: showSuccess, error: showError },
+      refreshWaiting: reloadNotifications,
+    }),
+    [showSuccess, showError, reloadNotifications],
+  );
+
   // Each tab starts unfiltered.
   React.useEffect(() => setSearchQuery(""), [tab, setSearchQuery]);
 
   return (
     // The redesign's tokens and fonts: white in light mode, navy in dark.
-    <div className="rd code" data-niche="code" data-mode={s.theme}>
-      <DashShell
-        tab={tab}
-        onTab={setTab}
-        isReadOnly={isReadOnly}
-        theme={s.theme}
-        onToggleTheme={s.toggleTheme}
-        onSignOut={isReadOnly ? undefined : onLogout}
-        counts={counts}
-        filter={
-          FILTER_TABS.includes(tab) ? { value: s.searchQuery, onChange: setSearchQuery } : null
-        }
-      >
-        <TabContent {...buildTabContentProps(s, isReadOnly, counts)} />
-      </DashShell>
-      <DashboardModals {...buildModalsProps(s)} />
-      <DeleteConfirmModal
-        deleteConfirm={s.deleteConfirmHook.deleteConfirm}
-        theme={s.theme}
-        onConfirm={s.deleteConfirmHook.confirmDelete}
-        onCancel={s.deleteConfirmHook.cancelDelete}
-      />
-      <ToastContainer toasts={s.toasts} onRemove={s.removeToast} theme={s.theme} />
-    </div>
+    <DashContext.Provider value={actions}>
+      <div className="rd code" data-niche="code" data-mode={s.theme}>
+        <DashShell
+          tab={tab}
+          onTab={setTab}
+          isReadOnly={isReadOnly}
+          theme={s.theme}
+          onToggleTheme={s.toggleTheme}
+          onSignOut={isReadOnly ? undefined : onLogout}
+          counts={counts}
+          notifications={isReadOnly ? undefined : s.notifications}
+          filter={
+            FILTER_TABS.includes(tab) ? { value: s.searchQuery, onChange: setSearchQuery } : null
+          }
+        >
+          <TabContent {...buildTabContentProps(s, isReadOnly, counts)} />
+        </DashShell>
+        <DashboardModals {...buildModalsProps(s)} />
+        <DeleteConfirmModal
+          deleteConfirm={s.deleteConfirmHook.deleteConfirm}
+          theme={s.theme}
+          onConfirm={s.deleteConfirmHook.confirmDelete}
+          onCancel={s.deleteConfirmHook.cancelDelete}
+        />
+        <ToastContainer toasts={s.toasts} onRemove={s.removeToast} theme={s.theme} />
+      </div>
+    </DashContext.Provider>
   );
 };
 

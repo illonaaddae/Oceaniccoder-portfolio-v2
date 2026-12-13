@@ -33,7 +33,8 @@ export interface TabContentProps {
   totalProjects: number;
   totalCertifications: number;
   totalGallery: number;
-  siteViews: number;
+  /** Null when the counter couldn't be read. */
+  siteViews: number | null;
   onSearchChange: (q: string) => void;
   onTabChange: (tab: TabType) => void;
   openNewProject: () => void;

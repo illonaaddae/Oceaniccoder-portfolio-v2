@@ -25,7 +25,7 @@ export interface DataSetters {
   setAbout: Dispatch<SetStateAction<About | null>>;
   setBlogPosts: Dispatch<SetStateAction<BlogPost[]>>;
   setTestimonials: Dispatch<SetStateAction<Testimonial[]>>;
-  setSiteViews: Dispatch<SetStateAction<number>>;
+  setSiteViews: Dispatch<SetStateAction<number | null>>;
   setLoading: Dispatch<SetStateAction<boolean>>;
   setError: Dispatch<SetStateAction<string | null>>;
 }

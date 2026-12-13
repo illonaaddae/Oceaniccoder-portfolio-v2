@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   LuCalendar,
+  LuChevronRight,
   LuEllipsis,
   LuInbox,
   LuLayoutDashboard,
@@ -19,6 +20,9 @@ import { ABOUT_TAB_LABELS, groupOf, itemFor, titleFor, visibleGroups, type NavGr
 import type { GroupId, NavItem } from "./nav";
 import { tabSearch } from "./useTabParam";
 import { CommandMenu } from "./CommandMenu";
+import { NotificationBell } from "./NotificationBell";
+import type { NotificationItem } from "../useNotifications";
+import "./bell.css";
 import "@/redesign/redesign.css";
 import "./dash.css";
 
@@ -33,6 +37,8 @@ interface Props {
   onSignOut?: () => void;
   /** Shown as a count beside a tab: new messages, pending bookings. */
   counts?: Partial<Record<TabType, number>>;
+  /** What's waiting, for the bell. Left out on the read-only dashboard. */
+  notifications?: NotificationItem[];
   /** The old per-tab filter, for the tabs that still read it. */
   filter?: { value: string; onChange: (value: string) => void } | null;
   children: ReactNode;
@@ -54,6 +60,7 @@ export function DashShell({
   onToggleTheme,
   onSignOut,
   counts = {},
+  notifications,
   filter,
   children,
 }: Props) {
@@ -92,6 +99,14 @@ export function DashShell({
     g.id === group.id ? tab : (lastInGroup[g.id] ?? g.items[0].tabs[0]);
 
   const href = (t: TabType) => ({ search: tabSearch(params, t) });
+
+  // Where she is: the group, then the page (About page's tabs add a level).
+  const crumbs: { label: string; icon: NavItem["icon"]; to?: TabType }[] = [
+    { label: group.label, icon: group.icon, to: group.items[0].tabs[0] },
+  ];
+  if (item.label !== group.label)
+    crumbs.push({ label: item.label, icon: item.icon, to: item.tabs[0] });
+  if (title !== item.label) crumbs.push({ label: title, icon: item.icon });
 
   const [cmdOpen, setCmdOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -213,18 +228,42 @@ export function DashShell({
 
       <div className="dash-body">
         <header className="dash-top">
-          <p className="dash-crumb">
+          <nav className="dash-crumbs" aria-label="Breadcrumb">
             <span className="dash-mark dash-mark-phone" aria-hidden="true" />
-            <span className="dash-crumb-group">{group.label}</span>
-            {title !== group.label && (
-              <>
-                <span className="dash-crumb-sep" aria-hidden="true">
-                  /
-                </span>
-                <span>{title}</span>
-              </>
-            )}
-          </p>
+            <ol>
+              {crumbs.map((c, i) => {
+                const Icon = c.icon;
+                const last = i === crumbs.length - 1;
+                return (
+                  <li key={c.label} className={last ? "dash-crumb-now" : "dash-crumb-up"}>
+                    {last ? (
+                      <span className="dash-crumb" aria-current="page">
+                        <span className="dash-crumb-chip" aria-hidden="true">
+                          <Icon />
+                        </span>
+                        <span className="dash-crumb-text">{c.label}</span>
+                      </span>
+                    ) : (
+                      <>
+                        {c.to && c.to !== tab ? (
+                          <Link to={href(c.to)} className="dash-crumb">
+                            <Icon aria-hidden="true" />
+                            <span className="dash-crumb-text">{c.label}</span>
+                          </Link>
+                        ) : (
+                          <span className="dash-crumb">
+                            <Icon aria-hidden="true" />
+                            <span className="dash-crumb-text">{c.label}</span>
+                          </span>
+                        )}
+                        <LuChevronRight className="dash-crumb-sep" aria-hidden="true" />
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
           <div className="dash-top-end">
             {filter && (
               <label className="dash-filter">
@@ -251,6 +290,7 @@ export function DashShell({
                 {shortcut}
               </kbd>
             </button>
+            {notifications && <NotificationBell items={notifications} />}
             <ThemeButton resolved={theme} choose={onToggleTheme} />
           </div>
         </header>
