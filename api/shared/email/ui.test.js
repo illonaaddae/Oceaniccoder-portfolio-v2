@@ -277,8 +277,11 @@ describe("heading font", () => {
     expect(h1).toContain("Taking payments in Ghana with Paystack");
   });
 
-  it("leaves the label above the title in the mono face", () => {
-    const html = ui.heading({ eyebrow: "New post", title: "x" });
-    expect(html.slice(0, html.indexOf("<h1"))).not.toContain("Ysabeau");
+  it("sets the label next to the icon in Ysabeau Office too", () => {
+    const html = ui.heading({ eyebrow: "Booking confirmed", title: "x" });
+    const label = html.slice(0, html.indexOf("<h1"));
+    expect(label).toContain("font-family:'Ysabeau Office',");
+    expect(label).not.toContain("Geist Mono");
+    expect(label).toContain("Booking confirmed");
   });
 });

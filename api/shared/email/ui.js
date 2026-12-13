@@ -38,7 +38,8 @@ const BODY =
 const DISPLAY =
   "Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const MONO = "'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace";
-// Email titles keep the old emails' face, which she preferred for headings.
+// Email titles, and the label beside each title's icon, keep the old
+// emails' face, which she preferred for headings.
 const HEADING =
   "'Ysabeau Office',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const FONT_LINK =
@@ -240,7 +241,7 @@ function heading({ eyebrow, title, intro, tone = "info", topic }) {
   return (
     `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px"><tr>
 <td style="vertical-align:middle;padding-right:10px">${chipImg(`${IMG}/topic-${chip}@3x.png`, "oc-light", "block")}${chipImg(`${IMG}/topic-${chip}-dark@3x.png`, "oc-dark", "none")}</td>
-${eyebrow ? `<td style="vertical-align:middle;font-family:${MONO};font-size:13px;line-height:1.4;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${eyebrowColour}">${esc(eyebrow)}</td>` : ""}
+${eyebrow ? `<td style="vertical-align:middle;font-family:${HEADING};font-size:14px;line-height:1.4;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${eyebrowColour}">${esc(eyebrow)}</td>` : ""}
 </tr></table>` +
     `<h1 class="oc-h1" style="font-family:${HEADING};font-size:28px;line-height:1.15;color:${C.ink};margin:0 0 ${intro ? 12 : 24}px;font-weight:700;letter-spacing:-.025em">${esc(title)}</h1>` +
     (intro
