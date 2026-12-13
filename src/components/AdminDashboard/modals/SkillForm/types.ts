@@ -13,4 +13,6 @@ export interface SkillFormModalProps {
   onSubmit: (skill: Omit<Skill, "$id" | "$createdAt">) => Promise<void>;
   theme: "light" | "dark";
   editingSkill?: Skill | null;
+  /** Deletes the skill; the drawer asks first. */
+  onDelete?: (id: string) => Promise<void>;
 }

@@ -26,6 +26,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitSkill}
       theme={p.theme}
       editingSkill={p.editingSkill}
+      onDelete={p.onDeleteSkill}
     />
     <CertificationFormModal
       isOpen={p.showCertModal}

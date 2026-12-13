@@ -18,6 +18,7 @@ export function buildModalsProps(s: DashboardState): DashboardModalsProps {
     onCloseCert: s.modals.closeCertModal,
     onSubmitCert: s.submitHandlers.handleCertSubmit,
     onDeleteCert: s.adminData.handleDeleteCertification,
+    onDeleteSkill: s.adminData.handleDeleteSkill,
     showEducationModal: s.modals.showEducationModal,
     editingEducation: s.modals.editingEducation,
     onCloseEducation: s.modals.closeEducationModal,
