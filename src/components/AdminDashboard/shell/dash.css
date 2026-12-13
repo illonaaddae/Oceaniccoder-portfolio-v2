@@ -1,0 +1,656 @@
+/* The dashboard frame (DashShell.tsx). Tokens from src/redesign/redesign.css
+   only. Desktop from 1024px: rail + column + top bar. Below: top bar and a
+   bottom bar, with everything else in the More sheet. */
+
+.rd .dash {
+  --rail: 72px;
+  --col: 248px;
+  --top: 64px;
+  --bar: 64px;
+  min-height: 100dvh;
+  font-size: 15px;
+}
+
+/* The old modals centre themselves beside the sidebar with this. They render
+   next to the frame, not in it, so it's set on the page wrapper. */
+.rd:has(> .dash) {
+  --admin-sidebar-w: 0px;
+}
+@media (min-width: 1024px) {
+  .rd:has(> .dash) {
+    --admin-sidebar-w: calc(var(--rail) + var(--col));
+  }
+  .rd:has(> .dash[data-col="hidden"]) {
+    --admin-sidebar-w: var(--rail);
+  }
+}
+
+/* Focus is never hidden under the sticky top bar or the phone's bottom bar
+   (WCAG 2.4.11): scrolling to a focused control leaves room for both. */
+html:has(.rd > .dash) {
+  scroll-padding-top: 72px;
+  scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  html:has(.rd > .dash) {
+    scroll-padding-bottom: 0;
+  }
+}
+/* ---------- the logo mark: the wave from her logo, in the accent ---------- */
+.rd .dash-mark {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.rd .dash-mark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  mask: url("/images/pay/oc-mark.png") center / 142% no-repeat;
+}
+
+/* ---------- desktop side: rail and column ---------- */
+.rd .dash-side {
+  display: none;
+}
+.rd .dash ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (min-width: 1024px) {
+  .rd .dash {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .rd .dash-side {
+    display: flex;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    z-index: 25;
+  }
+}
+
+.rd .dash-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  width: var(--rail);
+  padding: 16px 0;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+.rd .dash-rail ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rd .dash-rail-foot {
+  margin-top: auto;
+}
+.rd .dash-rail-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-2);
+  font-size: 20px;
+  cursor: pointer;
+  transition:
+    color var(--dur) var(--ease-emph),
+    background-color var(--dur) var(--ease-emph);
+}
+.rd .dash-rail-btn:hover {
+  color: var(--text);
+  background: var(--sunken);
+}
+.rd .dash-rail-btn[aria-current] {
+  color: var(--accent);
+  background: var(--accent-tint);
+}
+.rd .dash-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.rd .dash-col {
+  display: flex;
+  flex-direction: column;
+  width: var(--col);
+  padding: 16px 12px;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+  overflow-y: auto;
+}
+.rd .dash-col[hidden] {
+  display: none;
+}
+.rd .dash-col-h {
+  padding: 10px 12px 12px;
+  color: var(--text-2);
+  font: 600 13px / 1.2 var(--font-body);
+}
+.rd .dash-col ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rd .dash-col-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+/* A row in the column, the sheet's foot and Sign out */
+.rd .dash-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-2);
+  font: 500 15px / 1.2 var(--font-body);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color var(--dur) var(--ease-emph),
+    background-color var(--dur) var(--ease-emph);
+}
+.rd .dash-item svg {
+  flex: none;
+  font-size: 18px;
+}
+.rd .dash-item:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+.rd .dash-item[aria-current="page"] {
+  color: var(--text);
+  background: var(--accent-tint);
+  font-weight: 600;
+}
+.rd .dash-item[aria-current="page"] svg {
+  color: var(--accent);
+}
+.rd .dash-count {
+  margin-left: auto;
+  min-width: 24px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font: 600 13px / 1 var(--font-mono);
+  text-align: center;
+}
+
+/* ---------- top bar ---------- */
+.rd .dash-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rd .dash-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--top);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(12px);
+}
+.rd .dash-crumb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--text);
+  font: 500 15px / 1.2 var(--font-body);
+  white-space: nowrap;
+}
+.rd .dash-crumb > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rd .dash-crumb-group,
+.rd .dash-crumb-sep {
+  color: var(--text-2);
+}
+.rd .dash-top-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.rd .dash-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text-2);
+}
+.rd .dash-filter:focus-within {
+  outline: 2px solid var(--accent-deco);
+  outline-offset: 2px;
+}
+.rd .dash-filter input {
+  width: 100%;
+  min-width: 0;
+  max-width: 200px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 400 15px / 1 var(--font-body);
+}
+.rd .dash-filter input::placeholder {
+  color: var(--text-2);
+}
+.rd .dash-filter input:focus {
+  outline: none;
+}
+.rd .dash-cmd-btn {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  padding: 0 8px 0 14px;
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text-2);
+  font: 500 15px / 1 var(--font-body);
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease-emph);
+}
+.rd .dash-cmd-btn:hover {
+  border-color: var(--text);
+  color: var(--text);
+}
+.rd .dash-cmd-btn:focus-visible {
+  border-radius: 999px;
+}
+.rd .dash-kbd {
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: 500 13px / 1 var(--font-mono);
+}
+
+@media (min-width: 1024px) {
+  .rd .dash-top {
+    padding: 0 32px;
+  }
+  .rd .dash-mark-phone {
+    display: none;
+  }
+  .rd .dash-cmd-btn {
+    display: inline-flex;
+  }
+}
+
+/* ---------- page ---------- */
+.rd .dash-main {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  .rd .dash-main {
+    padding-bottom: 0;
+  }
+}
+.rd .dash-subtabs {
+  padding: 16px 16px 0;
+}
+.rd .dash-subtabs ul {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rd .dash-subtab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-2);
+  font: 500 15px / 1 var(--font-body);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.rd .dash-subtab:hover {
+  color: var(--text);
+  border-color: var(--control-line);
+}
+.rd .dash-subtab:focus-visible {
+  border-radius: 999px;
+}
+.rd .dash-subtab[aria-current="page"] {
+  border-color: transparent;
+  background: var(--btn);
+  color: var(--btn-text);
+}
+@media (min-width: 640px) {
+  .rd .dash-subtabs {
+    padding: 24px 24px 0;
+  }
+}
+@media (min-width: 1024px) {
+  .rd .dash-subtabs {
+    padding: 32px 32px 0;
+  }
+}
+
+/* ---------- phone bottom bar ---------- */
+.rd .dash-bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 30;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.rd .dash-bar ul {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+.rd .dash-bar-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: var(--bar);
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: 500 13px / 1 var(--font-body);
+  text-decoration: none;
+  cursor: pointer;
+}
+.rd .dash-bar-btn[aria-current="page"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.rd .dash-bar-icon {
+  position: relative;
+  font-size: 22px;
+  line-height: 0;
+}
+.rd .dash-badge {
+  position: absolute;
+  top: -6px;
+  left: 14px;
+  min-width: 18px;
+  padding: 3px 5px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font: 600 13px / 1 var(--font-mono);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+@media (min-width: 1024px) {
+  .rd .dash-bar {
+    display: none;
+  }
+}
+
+/* ---------- dialogs: ⌘K and the More sheet ---------- */
+.rd .dash-cmd::backdrop,
+.rd .dash-sheet::backdrop {
+  background: color-mix(in srgb, var(--code-bg) 55%, transparent);
+  backdrop-filter: blur(3px);
+}
+
+.rd .dash-cmd {
+  width: min(640px, calc(100vw - 24px));
+  max-height: min(560px, 76dvh);
+  margin: 10dvh auto auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--raised-shadow);
+  overflow: hidden;
+  flex-direction: column;
+}
+.rd .dash-cmd[open] {
+  display: flex;
+}
+.rd .dash-cmd-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: 18px;
+}
+.rd .dash-cmd-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 400 17px / 1 var(--font-body);
+}
+.rd .dash-cmd-field input::placeholder {
+  color: var(--text-2);
+}
+.rd .dash-cmd-field input:focus {
+  outline: none;
+}
+.rd .dash-cmd-field:focus-within {
+  box-shadow: inset 0 -2px 0 var(--accent-deco);
+}
+.rd .dash-cmd-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  overscroll-behavior: contain;
+}
+.rd .dash-cmd-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--text);
+  cursor: pointer;
+}
+.rd .dash-cmd-row[data-first]:not(:first-child) {
+  margin-top: 6px;
+}
+.rd .dash-cmd-row svg {
+  flex: none;
+  color: var(--text-2);
+  font-size: 18px;
+}
+.rd .dash-cmd-row[aria-selected="true"] {
+  background: var(--accent-tint);
+}
+.rd .dash-cmd-row[aria-selected="true"] svg {
+  color: var(--accent);
+}
+.rd .dash-cmd-label {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+.rd .dash-cmd-group {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd .dash-cmd-empty {
+  padding: 24px 20px;
+  color: var(--text-2);
+}
+
+.rd .dash-sheet {
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 88dvh;
+  margin: 0;
+  padding: 0 16px max(16px, env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.rd .dash-sheet[open] {
+  animation: dash-rise 280ms var(--ease-out) both;
+}
+@keyframes dash-rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.rd .dash-sheet-top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 8px 8px;
+  background: var(--bg);
+}
+.rd .dash-sheet-top h2 {
+  font-size: 22px;
+}
+.rd .dash-sheet-x {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 20px;
+  cursor: pointer;
+}
+.rd .dash-sheet-group h3 {
+  padding: 16px 8px 6px;
+  color: var(--text-2);
+  font: 600 13px / 1.2 var(--font-body);
+  letter-spacing: 0;
+}
+.rd .dash-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px;
+  border-radius: 10px;
+  color: var(--text);
+  text-decoration: none;
+}
+.rd .dash-sheet-item > svg {
+  flex: none;
+  color: var(--text-2);
+  font-size: 20px;
+}
+.rd .dash-sheet-item[aria-current="page"] {
+  background: var(--accent-tint);
+}
+.rd .dash-sheet-item[aria-current="page"] > svg {
+  color: var(--accent);
+}
+.rd .dash-sheet-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rd .dash-sheet-label {
+  font: 500 16px / 1.25 var(--font-body);
+}
+.rd .dash-sheet-hint {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.rd .dash-sheet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.rd .dash-sheet-foot .dash-item {
+  width: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd .dash-rail-btn,
+  .rd .dash-item,
+  .rd .dash-cmd-btn {
+    transition: none;
+  }
+  .rd .dash-sheet[open] {
+    animation: none;
+  }
+}
+
+/* Short windows (a phone on its side, 400% zoom): the bars scroll away with
+   the page instead of taking half the height (WCAG 1.4.10). */
+@media (max-height: 520px) {
+  .rd .dash-top,
+  .rd .dash-bar {
+    position: static;
+  }
+  .rd .dash-main {
+    padding-bottom: 0;
+  }
+  html:has(.rd > .dash) {
+    scroll-padding: 0;
+  }
+}

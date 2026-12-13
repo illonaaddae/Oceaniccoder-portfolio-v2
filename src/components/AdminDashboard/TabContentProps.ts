@@ -27,6 +27,8 @@ export interface TabContentProps {
   filteredJourney: Journey[];
   filteredBlogPosts: BlogPost[];
   newMessages: number;
+  /** What waits in each tab: new messages and briefs, bookings, comments. */
+  waiting: Partial<Record<TabType, number>>;
   totalMessages: number;
   totalProjects: number;
   totalCertifications: number;

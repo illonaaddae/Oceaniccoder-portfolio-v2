@@ -5,10 +5,8 @@ import { useFilteredData } from "./useFilteredData";
 import { useNotifications } from "./useNotifications";
 import { useToast } from "./Toast";
 import { getBookings } from "@/services/api/bookings";
-import type { TabType } from "./types";
 
 export function useDashboardCore() {
-  const [activeTab, setActiveTab] = useState<TabType>("overview");
   const [searchQuery, setSearchQuery] = useState("");
   const { toasts, removeToast, success: showSuccess, error: showError } = useToast();
   const { theme: rawTheme, toggleTheme } = useTheme();
@@ -57,8 +55,6 @@ export function useDashboardCore() {
   }, []);
 
   return {
-    activeTab,
-    setActiveTab,
     searchQuery,
     setSearchQuery,
     toasts,

@@ -1,44 +1,36 @@
 import React from "react";
-import { OverviewTab } from "./tabs/OverviewTab";
+import { OverviewToday } from "./tabs/Overview/OverviewToday";
 import { MessagesTab } from "./tabs/MessagesTab";
 import { CommentsTab } from "./tabs/CommentsTab";
 import { SkillsTab } from "./tabs/SkillsTab";
 import { ProjectsTab } from "./tabs/ProjectsTab";
 import { CertificationsTab } from "./tabs/CertificationsTab";
-import type { TabType } from "./types";
 import type { TabContentProps } from "./TabContentProps";
 
 export const TabContentMain: React.FC<TabContentProps> = (props) => {
-  const { activeTab, theme, loading, isReadOnly, searchQuery } = props;
+  const { activeTab, theme, loading, isReadOnly } = props;
   return (
     <>
       {activeTab === "overview" && (
-        <OverviewTab
-          theme={theme}
-          totalProjects={searchQuery ? props.filteredProjects.length : props.totalProjects}
-          filteredSkills={props.filteredSkills}
-          totalCertifications={
-            searchQuery ? props.filteredCertifications.length : props.totalCertifications
-          }
-          totalGallery={searchQuery ? props.filteredGallery.length : props.totalGallery}
-          newMessages={props.newMessages}
-          totalMessages={searchQuery ? props.filteredMessages.length : props.totalMessages}
-          activityProjects={props.filteredProjects}
-          activityMessages={props.filteredMessages}
-          activityCertifications={props.filteredCertifications}
-          activityGallery={props.filteredGallery}
-          activityEducation={props.filteredEducation}
-          activityJourney={props.filteredJourney}
-          activityBlogPosts={props.filteredBlogPosts}
-          activityTestimonials={props.testimonials}
-          searchQuery={searchQuery}
-          onSearchChange={props.onSearchChange}
-          onNewProject={props.openNewProject}
-          onAddCertification={props.openNewCertification}
-          onNavigateToTab={(tab) => props.onTabChange(tab as TabType)}
+        <OverviewToday
           isReadOnly={isReadOnly}
           loading={loading}
+          waiting={props.waiting}
+          projects={props.filteredProjects}
+          blogPosts={props.filteredBlogPosts}
+          certifications={props.filteredCertifications}
           siteViews={props.siteViews}
+          activity={{
+            projects: props.filteredProjects,
+            messages: props.filteredMessages,
+            certifications: props.filteredCertifications,
+            skills: props.filteredSkills,
+            gallery: props.filteredGallery,
+            education: props.filteredEducation,
+            journey: props.filteredJourney,
+            blogPosts: props.filteredBlogPosts,
+            testimonials: props.testimonials,
+          }}
         />
       )}
       {activeTab === "messages" && (

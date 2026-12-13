@@ -1,0 +1,337 @@
+/* Overview (OverviewToday.tsx). Tokens from src/redesign/redesign.css only. */
+
+.rd .ov {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 1200px;
+  color: var(--text);
+}
+.rd .ov ul,
+.rd .ov ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ---------- heading ---------- */
+.rd .ov-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rd .ov-date {
+  color: var(--text-2);
+  font: 500 13px / 1.2 var(--font-mono);
+}
+.rd .ov-head h1 {
+  font-size: clamp(32px, 5vw, 48px);
+  line-height: 1.05;
+}
+.rd .ov-lede {
+  margin-top: -16px;
+  color: var(--text-2);
+  font-size: 17px;
+}
+.rd .ov-h {
+  margin-bottom: 14px;
+  font: 600 13px / 1.2 var(--font-body);
+  letter-spacing: 0;
+  color: var(--text-2);
+}
+
+/* ---------- the pipeline: four steps, an arrow between each ---------- */
+.rd .ov-flow ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.rd .ov-step {
+  position: relative;
+  min-width: 0;
+}
+.rd .ov-step-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  min-height: 132px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--raised-shadow);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color var(--dur) var(--ease-emph),
+    box-shadow var(--dur) var(--ease-emph);
+}
+.rd a.ov-step-box:hover {
+  border-color: var(--control-line);
+  box-shadow: var(--raised-shadow-hover);
+}
+.rd .ov-step-label {
+  color: var(--text-2);
+  font: 600 13px / 1.2 var(--font-body);
+}
+.rd .ov-step-value {
+  font: 600 40px / 1 var(--font-display);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.rd .ov-step-value[data-money] {
+  font-size: 20px;
+  line-height: 1.25;
+  padding-top: 8px;
+}
+.rd .ov-step-sub {
+  margin-top: auto;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+@media (min-width: 1024px) {
+  .rd .ov-flow ol {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 28px;
+  }
+  .rd .ov-flow-plain ol {
+    gap: 16px;
+  }
+  /* The arrow sits in the gap between two steps. */
+  .rd .ov-flow:not(.ov-flow-plain) .ov-step + .ov-step::before {
+    content: "→" / "";
+    position: absolute;
+    top: 50%;
+    left: -21px;
+    transform: translateY(-50%);
+    color: var(--text-2);
+    font: 500 15px / 1 var(--font-mono);
+  }
+}
+
+/* ---------- cards ---------- */
+.rd .ov-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+@media (min-width: 900px) {
+  .rd .ov-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rd .ov-pair-one {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 640px;
+  }
+}
+.rd .ov-card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.rd .ov-list {
+  display: flex;
+  flex-direction: column;
+}
+.rd .ov-list > li + li {
+  border-top: 1px solid var(--line);
+}
+.rd .ov-empty {
+  color: var(--text-2);
+}
+.rd .ov-note {
+  margin-top: 14px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+/* A row that opens a tab */
+.rd .ov-need,
+.rd .ov-book {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 8px;
+  margin-inline: -8px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.rd a.ov-need:hover,
+.rd a.ov-book:hover {
+  background: var(--surface);
+}
+.rd .ov-need-text {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+.rd .ov-go {
+  flex: none;
+  color: var(--text-2);
+  transition: transform var(--dur) var(--ease-emph);
+}
+.rd a.ov-need:hover .ov-go {
+  transform: translateX(3px);
+  color: var(--text);
+}
+
+/* A status word: the colour helps, the word carries the meaning. */
+.rd .ov-tone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--accent);
+  font: 600 13px / 1 var(--font-body);
+  white-space: nowrap;
+}
+.rd .ov-tone::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.rd .ov-tone[data-tone="danger"] {
+  color: var(--danger);
+}
+.rd .ov-tone[data-tone="warn"] {
+  color: var(--warn);
+}
+.rd .ov-tone[data-tone="ok"] {
+  color: var(--ok);
+}
+.rd .ov-need .ov-tone {
+  min-width: 76px;
+}
+
+.rd .ov-book-day {
+  flex: none;
+  width: 92px;
+  color: var(--text-2);
+  font: 500 13px / 1.2 var(--font-mono);
+}
+.rd .ov-book-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rd .ov-book-name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd .ov-meta {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.rd .ov-recent-status {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- money ---------- */
+.rd .ov-money {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.rd .ov-money-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 12px 0;
+}
+.rd .ov-money-row + .ov-money-row {
+  border-top: 1px solid var(--line);
+}
+.rd .ov-money dt {
+  color: var(--text-2);
+  font-weight: 500;
+}
+.rd .ov-money dd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin: 0;
+  font: 600 17px / 1.2 var(--font-mono);
+  text-align: right;
+}
+.rd .ov-money dd[data-tone="danger"] {
+  color: var(--danger);
+}
+.rd .ov-money dd[data-tone="ok"] {
+  color: var(--ok);
+}
+.rd .ov-money-none {
+  color: var(--text-2);
+  font: 500 15px / 1.2 var(--font-body);
+}
+
+/* ---------- errors and loading ---------- */
+.rd .ov-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  color: var(--text);
+}
+.rd .ov-retry {
+  min-height: var(--tap);
+  padding: 0 18px;
+}
+.rd .ov-skel {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface), var(--sunken), var(--surface));
+  background-size: 200% 100%;
+  animation: ov-shimmer 1.4s linear infinite;
+}
+.rd .ov-skel-num {
+  width: 64px;
+  height: 40px;
+}
+.rd .ov-skel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rd .ov-skel-row {
+  height: 40px;
+}
+@keyframes ov-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd .ov-skel {
+    animation: none;
+  }
+  .rd .ov-step-box,
+  .rd .ov-go {
+    transition: none;
+  }
+}

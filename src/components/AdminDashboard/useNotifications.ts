@@ -103,3 +103,10 @@ export function useNotifications(messages: Message[]): {
 
   return { items, count: items.length };
 }
+
+/** How many items wait in each tab, from the notification feed. */
+export function waitingCounts(items: NotificationItem[]): Partial<Record<TabType, number>> {
+  const counts: Partial<Record<TabType, number>> = {};
+  for (const n of items) counts[n.tab] = (counts[n.tab] ?? 0) + 1;
+  return counts;
+}

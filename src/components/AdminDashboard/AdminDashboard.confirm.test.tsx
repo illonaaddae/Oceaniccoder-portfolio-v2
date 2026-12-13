@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import type { Certification, Project } from "@/types";
 
 const project = { $id: "p1", title: "Shop", $createdAt: "2026-10-01T00:00:00.000Z" } as Project;
@@ -33,6 +34,14 @@ vi.mock("@/services/api/bookings", () => ({ getBookings: vi.fn(async () => []) }
 
 import { AdminDashboard } from "./index";
 
+// The open tab lives in the address, so each test starts on its tab.
+const renderOn = (tab: string) =>
+  render(
+    <MemoryRouter initialEntries={[`/admin/dashboard?tab=${tab}`]}>
+      <AdminDashboard onLogout={() => {}} />
+    </MemoryRouter>,
+  );
+
 // Regression: useAdminData calls useConfirm() from inside AdminDashboard, so
 // the provider has to sit above that component. When it sat below, the hook got
 // the context default and every Projects delete was cancelled with no dialog.
@@ -43,9 +52,7 @@ describe("AdminDashboard delete confirmation", () => {
   });
 
   it("asks before deleting a project, and deletes it once confirmed", async () => {
-    render(<AdminDashboard onLogout={() => {}} />);
-
-    fireEvent.click(screen.getByTitle("Projects"));
+    renderOn("projects");
     const [trash] = await screen.findAllByTitle("Delete project");
     fireEvent.click(trash);
 
@@ -55,9 +62,7 @@ describe("AdminDashboard delete confirmation", () => {
   });
 
   it("asks before deleting a certification, and deletes it once confirmed", async () => {
-    render(<AdminDashboard onLogout={() => {}} />);
-
-    fireEvent.click(screen.getByTitle("Certifications"));
+    renderOn("certifications");
     const [trash] = await screen.findAllByTitle("Delete certification");
     fireEvent.click(trash);
 
@@ -74,9 +79,7 @@ describe("AdminDashboard delete confirmation", () => {
       throw new Error("network down");
     });
     try {
-      render(<AdminDashboard onLogout={() => {}} />);
-
-      fireEvent.click(screen.getByTitle("Certifications"));
+      renderOn("certifications");
       const [trash] = await screen.findAllByTitle("Delete certification");
       fireEvent.click(trash);
 
@@ -97,9 +100,7 @@ describe("AdminDashboard delete confirmation", () => {
   });
 
   it("deletes nothing when the dialog is cancelled", async () => {
-    render(<AdminDashboard onLogout={() => {}} />);
-
-    fireEvent.click(screen.getByTitle("Projects"));
+    renderOn("projects");
     const [trash] = await screen.findAllByTitle("Delete project");
     fireEvent.click(trash);
 
