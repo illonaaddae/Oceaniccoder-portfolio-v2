@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ComponentType } from "react";
 import { render, screen } from "@testing-library/react";
@@ -121,5 +123,41 @@ describe("RedesignApp at the site root", () => {
   it.each(TRACKED_ROUTES)("opens a page, not the 404, at the tracked route %s", async (route) => {
     await openAt(route.replace(":slug", "a-slug"));
     expect(await screen.findByRole("heading")).not.toHaveTextContent("Not found");
+  });
+});
+
+// Where Azure sends old addresses (public/staticwebapp.config.json) and what
+// the sitemap tells search engines: each must land on a page, never the 404.
+const publicFile = (name: string) => readFileSync(resolve(process.cwd(), "public", name), "utf8");
+const swaRoutes = (
+  JSON.parse(publicFile("staticwebapp.config.json")) as {
+    routes: { route: string; redirect?: string }[];
+  }
+).routes;
+const redirectTargets = [
+  ...new Set(
+    swaRoutes.flatMap((r) => (r.redirect && r.redirect.startsWith("/") ? [r.redirect] : [])),
+  ),
+];
+const sitemapPaths = [...publicFile("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+  (m) => new URL(m[1]).pathname,
+);
+
+describe("RedesignApp at the addresses Azure and the sitemap point to", () => {
+  it("has redirect targets and sitemap paths to check", () => {
+    expect(redirectTargets.length).toBeGreaterThan(0);
+    expect(sitemapPaths.length).toBeGreaterThan(0);
+  });
+
+  it.each(redirectTargets)("opens a page, not the 404, at the redirect target %s", async (path) => {
+    await openAt(path);
+    expect(await screen.findByRole("heading")).not.toHaveTextContent("Not found");
+    expect(screen.getByTestId("where").textContent).toBe(path);
+  });
+
+  it.each(sitemapPaths)("opens a page, not the 404, at the sitemap path %s", async (path) => {
+    await openAt(path);
+    expect(await screen.findByRole("heading")).not.toHaveTextContent("Not found");
+    expect(screen.getByTestId("where").textContent).toBe(path);
   });
 });

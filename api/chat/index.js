@@ -1,5 +1,7 @@
 // POST /api/chat — the site's chat assistant, answered by CHAT_MODEL (default
-// gpt-4o-mini) under the owner's OPENAI_API_KEY. Answers are grounded: the
+// gpt-4o-mini, and only a model on ALLOWED_MODELS) under the owner's
+// OPENAI_API_KEY. CHAT=off (any case) pauses it: 503 code "down" before any
+// rate limit, Turnstile, Cosmos or OpenAI work. Answers are grounded: the
 // system prompt (prompt.js) carries api/chat/knowledge.json, and the model
 // returns JSON { answer, sources } where sources are page ids from that file;
 // answer.js keeps only ids that exist (max 3) and returns them as page
@@ -19,6 +21,7 @@
 //      instances, one atomic Cosmos counter patch per request
 //      (shared/dailyCeiling.js). If the counter can't be reached the request
 //      is refused: an unbounded bill is worse than a chat outage.
+// A body with more than 50 messages is refused (400) before any of that work.
 // The conversation sent on is cut to the last 12 messages, 1,000 characters
 // each and 6,000 in total. A hard monthly budget on the OpenAI project is the
 // backstop for everything here.
@@ -45,9 +48,13 @@ const OPENAI_TIMEOUT_MS = 20_000;
 
 const PER_CLIENT_LIMIT = 10;
 const DEFAULT_MODEL = "gpt-4o-mini";
+// CHAT_MODEL is read from settings, but only these models may be billed: a
+// typo or a pricier model falls back to the default (logged once).
+const ALLOWED_MODELS = new Set(["gpt-4o-mini", "gpt-4.1-mini", "gpt-4.1-nano"]);
 const DEFAULT_DAILY_LIMIT = 500;
 const CHAT_TOKEN_TTL_MS = 30 * 60 * 1000;
 const MAX_MESSAGES = 12;
+const MAX_BODY_MESSAGES = 50;
 const MAX_MESSAGE_CHARS = 1000;
 const MAX_TOTAL_CHARS = 6000;
 const DEFAULT_ORIGINS = ["https://oceaniccoder.dev", "https://www.oceaniccoder.dev"];
@@ -134,6 +141,23 @@ function trimConversation(messages) {
     out.unshift({ role: m.role === "assistant" ? "assistant" : "user", content });
   }
   return out;
+}
+
+/** CHAT=off (any case, surrounding spaces ignored) pauses the assistant. */
+function chatPaused(env) {
+  return (
+    String(env.CHAT ?? "")
+      .trim()
+      .toLowerCase() === "off"
+  );
+}
+
+/** The model to bill: CHAT_MODEL when it is on ALLOWED_MODELS, else the default. */
+function chatModel(env) {
+  const wanted = String(env.CHAT_MODEL ?? "").trim();
+  if (!wanted) return { model: DEFAULT_MODEL, rejected: null };
+  if (ALLOWED_MODELS.has(wanted)) return { model: wanted, rejected: null };
+  return { model: DEFAULT_MODEL, rejected: wanted };
 }
 
 function dailyLimit(env) {
@@ -231,6 +255,7 @@ function createHandler(deps = {}) {
   const allowClient = createRateLimiter({ limit: PER_CLIENT_LIMIT });
   let ceiling;
   let ceilingLimit;
+  let modelWarned = false;
 
   return async function (context, req) {
     const headers = req.headers || {};
@@ -241,6 +266,13 @@ function createHandler(deps = {}) {
 
     if (!originAllowed(headers, env)) return reply(403, { error: "Origin not allowed" });
     if (req.method === "OPTIONS") return reply(204);
+
+    if (chatPaused(env)) {
+      return reply(503, {
+        error: "The assistant is paused. You can still reach Illona through Say hello.",
+        code: "down",
+      });
+    }
 
     const nowMs = now();
     const ip = clientIp(req);
@@ -257,6 +289,7 @@ function createHandler(deps = {}) {
     if (!Array.isArray(messages) || messages.length === 0) {
       return reply(400, { error: "messages required" });
     }
+    if (messages.length > MAX_BODY_MESSAGES) return reply(400, { error: "Too many messages" });
     const conversation = trimConversation(messages);
     if (conversation.length === 0) return reply(400, { error: "messages required" });
 
@@ -295,9 +328,17 @@ function createHandler(deps = {}) {
       return reply(503, { error: "AI service unavailable" });
     }
 
+    const { model, rejected } = chatModel(env);
+    if (rejected && !modelWarned) {
+      modelWarned = true;
+      (context.log.warn || context.log)(
+        `CHAT_MODEL "${rejected.slice(0, 60)}" is not allowed; using ${DEFAULT_MODEL}`,
+      );
+    }
+
     try {
       const result = await callOpenAI(apiKey, conversation, {
-        model: env.CHAT_MODEL || DEFAULT_MODEL,
+        model,
         schemaIds: PAGE_IDS,
       });
 
@@ -330,4 +371,5 @@ function createHandler(deps = {}) {
 module.exports = createHandler();
 module.exports.createHandler = createHandler;
 module.exports.trimConversation = trimConversation;
+module.exports.ALLOWED_MODELS = ALLOWED_MODELS;
 module.exports.httpsPost = httpsPost;
