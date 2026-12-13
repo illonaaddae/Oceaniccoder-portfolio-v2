@@ -173,7 +173,6 @@ export const PRIVATE_TABS: TabType[] = [
 
 /** Tabs whose lists still read the top bar's filter field. */
 export const FILTER_TABS: TabType[] = [
-  "messages",
   "skills",
   "certifications",
   "gallery",

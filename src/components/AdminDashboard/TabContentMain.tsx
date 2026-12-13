@@ -39,7 +39,7 @@ export const TabContentMain: React.FC<TabContentProps> = (props) => {
           loading={loading}
           filteredMessages={props.filteredMessages}
           onStatusChange={props.handleMessageStatusChange}
-          onDelete={props.requestDeleteMessage}
+          deleteMessage={props.handleDeleteMessage}
           isReadOnly={isReadOnly}
         />
       )}

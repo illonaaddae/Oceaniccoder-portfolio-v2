@@ -44,6 +44,7 @@ export function buildTabContentProps(
     openEditGalleryImage: s.modals.openEditGalleryImage,
     handleMessageStatusChange: s.deleteConfirmHook.handleMessageStatusChange,
     requestDeleteMessage: s.deleteConfirmHook.requestDeleteMessage,
+    handleDeleteMessage: s.adminData.handleDeleteMessage,
     requestDeleteSkill: s.deleteConfirmHook.requestDeleteSkill,
     handleDeleteProject: s.adminData.handleDeleteProject,
     handleDeleteCertification: s.adminData.handleDeleteCertification,

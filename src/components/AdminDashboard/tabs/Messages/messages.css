@@ -1,0 +1,96 @@
+/* Messages (MessagesTab.tsx, MessageDrawer.tsx): an inbox. The page, cards,
+   tools and rows come from listPage.css and clientWork.css. Tokens only. */
+
+/* ---------- the list ---------- */
+.rd .ms-row .cw-who {
+  align-items: flex-start;
+}
+.rd .ms-row .cw-avatar {
+  position: relative;
+}
+/* Unread: a dot on the picture, as well as the bold name. */
+.rd .ms-row[data-new] .cw-avatar::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--raised);
+  border-radius: 50%;
+  background: var(--accent);
+}
+.rd .ms-row .ms-subject {
+  color: var(--text);
+}
+.rd .ms-row[data-new] .ms-subject {
+  font-weight: 600;
+}
+.rd .ms-row .ms-snippet {
+  color: var(--text-2);
+}
+@media (min-width: 900px) {
+  .rd .ms-cols,
+  .rd .ms-row {
+    grid-template-columns: minmax(0, 1fr) 120px 104px 18px;
+  }
+  .rd .ms-row {
+    min-height: 76px;
+  }
+  .rd .ms-row .cw-who {
+    align-items: center;
+  }
+}
+
+/* The public dashboard's note. */
+.rd .ms-private {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--text-2);
+  font: 400 15px / 1.5 var(--font-body);
+}
+.rd .ms-private svg {
+  flex: none;
+  color: var(--accent);
+}
+
+/* ---------- the drawer ---------- */
+.rd .ms-mail {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.rd .ms-body {
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 16px / 1.65 var(--font-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rd .ms-reply {
+  display: grid;
+  gap: 16px;
+}
+.rd .ms-reply .lp-label {
+  display: block;
+  margin-bottom: 6px;
+}
+.rd .ms-reply .lp-hint {
+  margin-top: 6px;
+}
+/* Received and Status share a row; the address gets the full width. */
+.rd .ms-facts .cw-fact:last-child {
+  grid-column: 1 / -1;
+}

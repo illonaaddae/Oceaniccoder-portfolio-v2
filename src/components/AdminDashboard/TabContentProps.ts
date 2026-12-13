@@ -49,7 +49,13 @@ export interface TabContentProps {
   openEditJourney: (j: Journey) => void;
   openNewGalleryImage: () => void;
   openEditGalleryImage: (img: GalleryImage) => void;
-  handleMessageStatusChange: (id: string, status: "new" | "read" | "replied") => void;
+  handleMessageStatusChange: (
+    id: string,
+    status: "new" | "read" | "replied",
+    opts?: { quiet?: boolean },
+  ) => Promise<void> | void;
+  /** Deletes a message without asking (the Messages tab asks). */
+  handleDeleteMessage: (id: string) => Promise<void>;
   requestDeleteMessage: (id: string) => void;
   requestDeleteSkill: (id: string, name?: string) => void;
   handleDeleteProject: (id: string) => Promise<void>;
