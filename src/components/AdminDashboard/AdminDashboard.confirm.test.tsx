@@ -49,6 +49,13 @@ const openProjectDelete = async () => {
   fireEvent.click(within(drawer).getByRole("button", { name: "Delete project" }));
 };
 
+// Same for a certification.
+const openCertDelete = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: /^Cloud Practitioner/ }));
+  const drawer = await screen.findByRole("dialog", { name: "Edit certification" });
+  fireEvent.click(within(drawer).getByRole("button", { name: "Delete certification" }));
+};
+
 // Regression: useAdminData calls useConfirm() from inside AdminDashboard, so
 // the provider has to sit above that component. When it sat below, the hook got
 // the context default and every Projects delete was cancelled with no dialog.
@@ -73,12 +80,14 @@ describe("AdminDashboard delete confirmation", () => {
 
   it("asks before deleting a certification, and deletes it once confirmed", async () => {
     renderOn("certifications");
-    const [trash] = await screen.findAllByTitle("Delete certification");
-    fireEvent.click(trash);
+    await openCertDelete();
 
     const dialog = await screen.findByRole("alertdialog", { name: 'Delete "Cloud Practitioner"?' });
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete certification" }));
     await waitFor(() => expect(deleteCertification).toHaveBeenCalledWith("c1"));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Edit certification" })).not.toBeInTheDocument(),
+    );
   });
 
   it("shows an error when a confirmed certification delete fails", async () => {
@@ -90,17 +99,19 @@ describe("AdminDashboard delete confirmation", () => {
     });
     try {
       renderOn("certifications");
-      const [trash] = await screen.findAllByTitle("Delete certification");
-      fireEvent.click(trash);
+      await openCertDelete();
 
       const dialog = await screen.findByRole("alertdialog", {
         name: 'Delete "Cloud Practitioner"?',
       });
       fireEvent.click(within(dialog).getByRole("button", { name: "Delete certification" }));
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Failed to delete certification. Please try again.",
-      );
+      // The toast, and its announcement for screen readers.
+      expect(
+        (await screen.findAllByText("Couldn't delete the certification. Try again.")).length,
+      ).toBeGreaterThan(0);
+      // The drawer stays open, so she can try again.
+      expect(screen.getByRole("dialog", { name: "Edit certification" })).toBeInTheDocument();
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(unhandled).not.toHaveBeenCalled();
     } finally {

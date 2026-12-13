@@ -16,6 +16,7 @@ export interface DashboardModalsProps {
   onSubmitProject: (data: Omit<Project, "$id">) => Promise<void>;
   /** Deletes a project after asking; throws "cancelled" when she says no. */
   onDeleteProject?: (id: string) => Promise<void>;
+  onDeleteCert?: (id: string) => Promise<void>;
   showSkillModal: boolean;
   editingSkill: Skill | null;
   onCloseSkill: () => void;

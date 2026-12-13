@@ -33,6 +33,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitCert}
       theme={p.theme}
       editingCertification={p.editingCertification}
+      onDelete={p.onDeleteCert}
     />
     <EducationFormModal
       isOpen={p.showEducationModal}

@@ -39,7 +39,8 @@ export function createCertificationHandlers(
       confirmLabel: "Delete certification",
       description: "This will permanently remove the certification.",
     });
-    if (!ok) return;
+    // The drawer tells a cancel from a failure by this.
+    if (!ok) throw new Error("cancelled");
     try {
       await deleteCertification(certId);
       await loadData(false);
