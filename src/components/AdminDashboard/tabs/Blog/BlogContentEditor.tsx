@@ -2,7 +2,8 @@ import React, { useCallback, useState } from "react";
 import { LuEye, LuImage, LuPencil } from "react-icons/lu";
 import { BlogPost } from "@/types";
 import { ImageUpload } from "../../ImageUpload";
-import { MarkdownRenderer } from "@/components/BlogPost/MarkdownRenderer";
+import { ArticleBody } from "@/redesign/code/blog/ArticleBody";
+import { AutoTextarea } from "../shared/AutoTextarea";
 import { MarkdownToolbar } from "./MarkdownToolbar";
 import { applyMarkdown, tabIndentsHere, ToolbarAction, TOOLBAR_SHORTCUTS } from "./markdownActions";
 import { looksLikeUrl } from "../../../../utils/linkHref";
@@ -37,7 +38,6 @@ export const BlogContentEditor: React.FC<BlogContentEditorProps> = ({
   const [ownMode, setOwnMode] = useState<"write" | "preview">("write");
   const mode = modeProp ?? ownMode;
   const setMode = onModeChange ?? setOwnMode;
-  const isDark = theme === "dark";
   const content = formData.content || "";
 
   const runAction = useCallback(
@@ -104,42 +104,47 @@ export const BlogContentEditor: React.FC<BlogContentEditorProps> = ({
   };
 
   return (
-    <div className="lp-form-field bl-span">
-      <div className="bl-editor-head">
-        <label htmlFor="bl-content" className="lp-label">
-          Content <span className="cw-meta">(Markdown)</span>
-        </label>
-        <div className="dash-pills" role="group" aria-label="Editor">
-          <button
-            type="button"
-            className="dash-pill"
-            aria-pressed={mode === "write"}
-            onClick={() => setMode("write")}
-          >
-            <LuPencil aria-hidden="true" /> Write
-          </button>
-          <button
-            type="button"
-            className="dash-pill"
-            aria-pressed={mode === "preview"}
-            onClick={() => setMode("preview")}
-          >
-            <LuEye aria-hidden="true" /> Preview
-          </button>
-          <button
-            type="button"
-            className="dash-pill"
-            aria-expanded={showContentImageUpload}
-            aria-controls="bl-insert-image"
-            onClick={() => {
-              // An image goes in at the caret, so it needs the text in view.
-              if (!showContentImageUpload) setMode("write");
-              setShowContentImageUpload(!showContentImageUpload);
-            }}
-          >
-            <LuImage aria-hidden="true" /> Insert image
-          </button>
+    <div className="lp-form-field bl-span bl-editor">
+      {/* Pinned to the top of the drawer while the post scrolls under it, so
+        the formatting buttons are always in reach in a long post. */}
+      <div className="bl-editor-bar">
+        <div className="bl-editor-head">
+          <label htmlFor="bl-content" className="lp-label">
+            Content <span className="cw-meta">(Markdown)</span>
+          </label>
+          <div className="dash-pills" role="group" aria-label="Editor">
+            <button
+              type="button"
+              className="dash-pill"
+              aria-pressed={mode === "write"}
+              onClick={() => setMode("write")}
+            >
+              <LuPencil aria-hidden="true" /> Write
+            </button>
+            <button
+              type="button"
+              className="dash-pill"
+              aria-pressed={mode === "preview"}
+              onClick={() => setMode("preview")}
+            >
+              <LuEye aria-hidden="true" /> Preview
+            </button>
+            <button
+              type="button"
+              className="dash-pill"
+              aria-expanded={showContentImageUpload}
+              aria-controls="bl-insert-image"
+              onClick={() => {
+                // An image goes in at the caret, so it needs the text in view.
+                if (!showContentImageUpload) setMode("write");
+                setShowContentImageUpload(!showContentImageUpload);
+              }}
+            >
+              <LuImage aria-hidden="true" /> Insert image
+            </button>
+          </div>
         </div>
+        {mode === "write" && <MarkdownToolbar onAction={runAction} theme={theme} />}
       </div>
 
       {showContentImageUpload && (
@@ -160,24 +165,25 @@ export const BlogContentEditor: React.FC<BlogContentEditorProps> = ({
       )}
 
       {/* The textarea stays mounted while previewing: it is the required
-        field, and images are inserted at its caret. */}
+        field, and images are inserted at its caret. It grows with the post,
+        so the drawer is the only thing that scrolls. */}
       <div className="bl-write" hidden={mode !== "write"}>
-        <MarkdownToolbar onAction={runAction} theme={theme} />
-        <textarea
+        <AutoTextarea
           id="bl-content"
           ref={contentTextareaRef}
           required={mode === "write"}
           value={content}
           onChange={(e) => setFormData({ ...formData, content: e.target.value })}
           onKeyDown={handleKeyDown}
-          rows={16}
+          rows={14}
           className="dash-field bl-content"
           placeholder={"Start writing. Select text and use the buttons above to format it."}
           aria-invalid={contentError ? true : undefined}
           aria-describedby={contentError ? "bl-content-error bl-content-hint" : "bl-content-hint"}
         />
         <p id="bl-content-hint" className="cw-meta">
-          Tab nests a list item when the caret is just after its bullet; elsewhere it moves on.
+          {wordCount(content)} · Tab nests a list item when the caret is just after its bullet;
+          elsewhere it moves on.
         </p>
       </div>
       {contentError && (
@@ -186,16 +192,29 @@ export const BlogContentEditor: React.FC<BlogContentEditorProps> = ({
         </p>
       )}
       {mode === "preview" && (
-        <div className="bl-preview">
+        <article className="bl-preview" aria-label="Preview of the post">
+          {formData.image && (
+            <img className="bl-preview-cover" src={formData.image} alt="" loading="lazy" />
+          )}
+          <header className="bl-preview-head">
+            {formData.category && <p className="bl-preview-kicker">{formData.category}</p>}
+            <h2 className="bl-preview-title">{formData.title?.trim() || "Untitled post"}</h2>
+            {formData.excerpt && <p className="bl-preview-excerpt">{formData.excerpt}</p>}
+          </header>
           {content.trim() ? (
-            // The public post page renders through this exact component, so
-            // what shows here is what readers get — not an approximation.
-            <MarkdownRenderer content={content} isDark={isDark} />
+            // The live post page renders its body through this same component
+            // and styles, so this is what readers get.
+            <ArticleBody content={content} />
           ) : (
             <p className="cw-meta bl-preview-empty">Nothing to preview yet.</p>
           )}
-        </div>
+        </article>
       )}
     </div>
   );
 };
+
+function wordCount(text: string): string {
+  const n = text.trim() ? text.trim().split(/\s+/).length : 0;
+  return `${n.toLocaleString()} ${n === 1 ? "word" : "words"}`;
+}

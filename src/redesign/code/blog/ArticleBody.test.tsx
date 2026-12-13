@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ArticleBody } from "../CodeBlogPost";
+import { ArticleBody } from "./ArticleBody";
 
 const CNBC = "https://www.cnbc.com/2026/08/27/nvidia-hugging-face-acquisition.html";
 

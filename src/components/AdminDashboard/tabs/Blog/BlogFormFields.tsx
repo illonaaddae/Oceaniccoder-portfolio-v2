@@ -112,11 +112,11 @@ export const BlogFormFields: React.FC<BlogFormFieldsProps> = ({ formData, setFor
         </p>
       </div>
       <div className="lp-form-field bl-span">
-        <label htmlFor="bl-excerpt" className="lp-label">
+        <label htmlFor="blt-excerpt" className="lp-label">
           Excerpt
         </label>
         <textarea
-          id="bl-excerpt"
+          id="blt-excerpt"
           required
           value={formData.excerpt}
           onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}

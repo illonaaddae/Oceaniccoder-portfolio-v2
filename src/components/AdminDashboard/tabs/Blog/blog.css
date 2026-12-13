@@ -2,7 +2,7 @@
    cards, tools and drawer come from listPage.css. Tokens only. */
 
 /* ---------- the list ---------- */
-.rd .bl-thumb {
+.rd .blt-thumb {
   flex: none;
   width: 38px;
   height: 38px;
@@ -29,28 +29,28 @@
 /* Phones lead with the date and readers; the excerpt and the Readers column
    wait for the wider list. A published post is the norm there, so only a
    draft gets a chip. */
-.rd .bl-excerpt {
+.rd .blt-excerpt {
   display: none;
 }
 @media (max-width: 899px) {
   .rd .bl-readers,
-  .rd .bl-row .cw-status[data-tone="ok"] {
+  .rd .blt-row .cw-status[data-tone="ok"] {
     display: none;
   }
 }
 
 @media (min-width: 900px) {
   .rd .bl-cols,
-  .rd .bl-row {
+  .rd .blt-row {
     grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr) 96px 112px 96px 18px;
   }
-  .rd .bl-excerpt {
+  .rd .blt-excerpt {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .rd .bl-thumb {
+  .rd .blt-thumb {
     width: 48px;
     height: 48px;
   }
@@ -163,19 +163,73 @@
   background: var(--line);
 }
 .rd .bl-write .bl-content {
-  height: auto;
-  min-height: 380px;
-  padding-block: 12px;
-  border-radius: 0 0 12px 12px;
-  font: 400 14px / 1.6 var(--font-mono);
-  resize: vertical;
+  min-height: 420px;
+  padding: 16px 18px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  background: var(--bg);
+  font: 400 16px / 1.7 var(--font-body);
 }
+/* The head and toolbar stay at the top of the drawer while a long post
+   scrolls under them (sticky to the drawer body, its scroll box). */
+/* It sticks into the drawer body's top padding (20px, 16px on phones), so
+   nothing scrolling under it shows above it. */
+.rd .bl-editor-bar {
+  position: sticky;
+  top: -20px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: -12px;
+  padding-top: 20px;
+  background: var(--bg);
+}
+@media (max-width: 599px) {
+  .rd .bl-editor-bar {
+    top: -16px;
+    padding-top: 16px;
+  }
+}
+/* Preview: the post as it will read, in a reading column. No box of its own
+   scrolls; the drawer does. */
 .rd .bl-preview {
-  max-height: 32rem;
-  overflow: auto;
+  padding: clamp(20px, 4vw, 40px) clamp(18px, 5vw, 56px);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--raised);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.rd .bl-preview > * {
+  max-width: 680px;
+  margin-inline: auto;
+}
+.rd .bl-preview-cover {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  margin-bottom: 28px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.rd .bl-preview-head {
+  margin-bottom: 28px;
+}
+.rd .bl-preview-kicker {
+  margin-bottom: 10px;
+  color: var(--accent);
+  font: 600 13px / 1.3 var(--font-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rd .bl-preview-title {
+  color: var(--text);
+  font: 600 clamp(26px, 3.4vw, 34px) / 1.2 var(--font-body);
+  letter-spacing: -0.02em;
+}
+.rd .bl-preview-excerpt {
+  margin-top: 12px;
+  color: var(--text-2);
+  font: 400 18px / 1.55 var(--font-body);
 }
 .rd .bl-preview-empty {
   padding: 32px;
@@ -237,7 +291,7 @@
   color: var(--warn);
   fill: currentColor;
 }
-.rd .ql-icon.bl-thumb {
+.rd .ql-icon.blt-thumb {
   background: var(--accent-tint);
 }
 

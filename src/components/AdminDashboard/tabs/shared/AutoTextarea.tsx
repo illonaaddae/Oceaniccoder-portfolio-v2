@@ -4,6 +4,8 @@ type Props = React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
   value: string;
   /** A one-line answer that wraps when long: Enter doesn't add a line. */
   singleLine?: boolean;
+  /** React 19 passes ref as a prop; the caller's ref and ours both get the node. */
+  ref?: React.Ref<HTMLTextAreaElement>;
 };
 
 /**
@@ -18,17 +20,29 @@ export function AutoTextarea({
   onChange,
   onKeyDown,
   singleLine = false,
+  ref: outerRef,
   ...rest
 }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const setRef = (node: HTMLTextAreaElement | null) => {
+    ref.current = node;
+    if (typeof outerRef === "function") outerRef(node);
+    else if (outerRef)
+      (outerRef as React.MutableRefObject<HTMLTextAreaElement | null>).current = node;
+  };
 
   const fit = () => {
     const el = ref.current;
     if (!el) return;
+    // Collapsing to measure can clamp the drawer's scroll for a moment, which
+    // jumps the page while typing in a long post: hold it where it was.
+    const scroller = el.closest<HTMLElement>(".dd-body");
+    const top = scroller?.scrollTop;
     el.style.height = "auto";
     // scrollHeight leaves out the border; add it back so no scrollbar shows.
     const border = el.offsetHeight - el.clientHeight;
     el.style.height = `${el.scrollHeight + border}px`;
+    if (scroller && top !== undefined) scroller.scrollTop = top;
   };
 
   useLayoutEffect(fit, [value]);
@@ -49,7 +63,7 @@ export function AutoTextarea({
 
   return (
     <textarea
-      ref={ref}
+      ref={setRef}
       rows={rows ?? (singleLine ? 1 : 2)}
       value={value}
       onChange={onChange}

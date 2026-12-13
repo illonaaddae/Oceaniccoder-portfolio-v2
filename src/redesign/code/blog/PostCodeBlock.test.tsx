@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ArticleBody } from "../CodeBlogPost";
+import { ArticleBody } from "./ArticleBody";
 import { readFence } from "./codeFence";
 
 const JS = 'const answer = 42;\nconsole.log("hi", answer); // say it';

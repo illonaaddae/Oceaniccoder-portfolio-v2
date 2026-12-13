@@ -61,14 +61,14 @@ const FALLBACK_IMAGE = IMAGES.blogPlaceholder1;
 function Thumb({ post }: { post: BlogPost }) {
   if (!post.image) {
     return (
-      <span className="ql-icon bl-thumb" aria-hidden="true">
+      <span className="ql-icon blt-thumb" aria-hidden="true">
         <LuNewspaper />
       </span>
     );
   }
   return (
     <img
-      className="bl-thumb"
+      className="blt-thumb"
       src={post.image}
       alt=""
       loading="lazy"
@@ -206,7 +206,7 @@ const BlogTab: React.FC<BlogTabProps> = ({
                 .filter(Boolean)
                 .join(" · ")}
             </span>
-            <span className="bl-excerpt">
+            <span className="blt-excerpt">
               <span className="sr-only">, </span>
               {p.excerpt}
             </span>
@@ -348,7 +348,7 @@ const BlogTab: React.FC<BlogTabProps> = ({
                     // The public dashboard only reads: a row opens the post on the site.
                     p.slug ? (
                       <a
-                        className="cw-row lp-row bl-row"
+                        className="cw-row lp-row blt-row"
                         href={`/blog/${p.slug}`}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -358,12 +358,12 @@ const BlogTab: React.FC<BlogTabProps> = ({
                         <span className="sr-only"> (opens in a new tab)</span>
                       </a>
                     ) : (
-                      <div className="cw-row lp-row bl-row">{rowBody(p)}</div>
+                      <div className="cw-row lp-row blt-row">{rowBody(p)}</div>
                     )
                   ) : (
                     <button
                       type="button"
-                      className="cw-row lp-row bl-row"
+                      className="cw-row lp-row blt-row"
                       aria-haspopup="dialog"
                       onClick={() => openEdit(p)}
                     >
