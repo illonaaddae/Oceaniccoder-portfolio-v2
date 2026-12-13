@@ -12,7 +12,8 @@ import "./menu.css";
  * the hamburger, the page names rise in one by one with a short line under
  * each, and a slow wave runs along the bottom. White in light mode, the site's
  * navy in dark. The native <dialog> gives the focus trap, Esc, and focus back
- * to the hamburger on close.
+ * to the hamburger on close; after a link in it changes the page, focus goes
+ * to the new page's main instead, as on any other page change.
  */
 
 export interface MenuLink {
@@ -54,6 +55,8 @@ export function CodeMenu({ open, onClose, items, book, email, socials, themeCont
   const ref = useRef<HTMLDialogElement>(null);
   const { pathname } = useLocation();
   const [closing, setClosing] = useState(false);
+  /** The menu is closing because a link in it changed the page. */
+  const leftByLink = useRef(false);
 
   useEffect(() => {
     const d = ref.current;
@@ -69,11 +72,22 @@ export function CodeMenu({ open, onClose, items, book, email, socials, themeCont
       setClosing(false);
       d.showModal();
     }
-    if (!open && d.open) d.close();
+    if (!open && d.open) {
+      d.close();
+      // The page change already moved focus to main, but the open dialog made
+      // main inert then, and closing hands focus back to the hamburger.
+      if (leftByLink.current) {
+        leftByLink.current = false;
+        requestAnimationFrame(() =>
+          document.getElementById("rd-main")?.focus({ preventScroll: true }),
+        );
+      }
+    }
   }, [open]);
 
   // Navigating closes the menu.
   useEffect(() => {
+    if (ref.current?.open) leftByLink.current = true;
     onClose();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on route change
   }, [pathname]);

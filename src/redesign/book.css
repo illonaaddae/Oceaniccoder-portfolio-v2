@@ -144,8 +144,10 @@
   padding: 0;
   border-radius: 50%;
 }
+/* Days from the next or last month: the quieter text colour, not opacity,
+   so the numbers keep AA contrast. */
 .rd.code .bk-calendar-grid button[data-outside] {
-  opacity: 0.58;
+  color: var(--text-2);
 }
 .rd.code .bk-calendar-grid button:disabled {
   opacity: 0.28;
@@ -406,7 +408,7 @@
   margin-top: 20px;
 }
 .rd.code .bk-continue:disabled,
-.rd.code .bk-confirm:disabled {
+.rd.code .bk-confirm[aria-disabled="true"] {
   opacity: 0.5;
   cursor: not-allowed;
   box-shadow: none;
@@ -416,13 +418,11 @@
   gap: 17px;
   margin-top: 25px;
 }
-.rd.code .bk-fields > label {
+.rd.code .bk-fields > .bk-field {
   display: grid;
   align-content: start;
   gap: 7px;
   min-width: 0;
-  color: var(--text);
-  font: 500 14px/1.4 var(--font-body);
 }
 .rd.code .bk-fields .hl-input {
   width: 100%;
@@ -434,6 +434,8 @@
   resize: vertical;
 }
 .rd.code .bk-label-row {
+  color: var(--text);
+  font: 500 14px/1.4 var(--font-body);
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -729,7 +731,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px 16px;
   }
-  .rd.code .bk-fields > label:nth-child(n + 3),
+  .rd.code .bk-fields > .bk-field:nth-child(n + 3),
   .rd.code .bk-platforms {
     grid-column: 1 / -1;
   }

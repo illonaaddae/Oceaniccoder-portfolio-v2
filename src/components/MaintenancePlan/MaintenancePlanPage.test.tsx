@@ -259,7 +259,11 @@ describe("MaintenancePlanPage", () => {
     svc.checkPlanPayment.mockReturnValue(new Promise(() => undefined));
     open("?s=sig&reference=R1");
     await expectSaid("Checking your payment…");
-    expect(screen.getByRole("button", { name: "Pay GHS 400.00 now" })).toBeDisabled();
+    // aria-disabled, not disabled, so focus stays on it: a press does nothing.
+    const pay = screen.getByRole("button", { name: "Pay GHS 400.00 now" });
+    expect(pay).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(pay);
+    expect(svc.payPlan).not.toHaveBeenCalled();
   });
 
   it("stops checking after 5 minutes and says the payment hasn't shown yet", async () => {
@@ -330,7 +334,11 @@ describe("MaintenancePlanPage", () => {
     open();
     expect(await screen.findByText(/is overdue/)).toHaveTextContent("27 Feb 2027");
     await userEvent.click(screen.getByRole("radio", { name: /^Mobile Money/ }));
-    expect(screen.getByRole("button", { name: "Pay GHS 400.00" })).toBeDisabled();
+    // No network chosen yet: Pay is aria-disabled and a press does nothing.
+    const pay = screen.getByRole("button", { name: "Pay GHS 400.00" });
+    expect(pay).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(pay);
+    expect(svc.payPlan).not.toHaveBeenCalled();
   });
 
   it("asks an invoice plan to pay its next period once it is due", async () => {

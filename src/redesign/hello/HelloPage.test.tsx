@@ -127,7 +127,10 @@ describe("HelloPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /send message/i }));
 
     expect(within(form).getByRole("status")).toHaveTextContent(/sending your message/i);
-    expect(screen.getByRole("button", { name: /sending/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /sending/i })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
 
     finishSave({});
 
@@ -149,6 +152,39 @@ describe("HelloPage", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/^name/i)).toHaveValue("");
     expect(screen.getByLabelText(/^message/i)).toHaveValue("");
+  });
+
+  it("while sending, the button and fields keep focus (aria-disabled, read-only) and a second press sends nothing", async () => {
+    createMessage.mockReturnValue(new Promise(() => {}));
+    renderHello();
+    fillValidFields();
+    const message = screen.getByLabelText(/^message/i);
+    message.focus();
+    fireEvent.submit(screen.getByRole("form", { name: /send a message/i }));
+
+    const sending = screen.getByRole("button", { name: /sending/i });
+    expect(sending).not.toBeDisabled();
+    expect(sending).toHaveAttribute("aria-disabled", "true");
+    expect(message).not.toBeDisabled();
+    expect(message).toHaveAttribute("readonly");
+    expect(message).toHaveFocus();
+    for (const radio of screen.getAllByRole("radio")) {
+      expect(radio).not.toBeDisabled();
+      expect(radio).toHaveAttribute("aria-disabled", "true");
+    }
+    fireEvent.click(screen.getByRole("radio", { name: "Collaboration" }));
+    expect(screen.getByRole("radio", { name: "Role or hiring" })).toBeChecked();
+
+    fireEvent.click(sending);
+    await waitFor(() => expect(createMessage).toHaveBeenCalledTimes(1));
+  });
+
+  it("links the privacy notice inside the site", () => {
+    renderHello();
+    expect(screen.getByRole("link", { name: "Privacy notice" })).toHaveAttribute(
+      "href",
+      "/privacy",
+    );
   });
 
   it("combines the chosen topic with an optional custom subject", async () => {

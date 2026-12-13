@@ -37,6 +37,7 @@ const MAX_QUESTION = 1000;
 const HELLO = "Say hello";
 const CHIPS = ["What's your stack?", "Walk me through a project", "How do I reach you?"];
 const INFO = "Ask about my projects, stack or experience. Answers can be wrong.";
+const THINKING = "Thinking…";
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
 
@@ -160,6 +161,31 @@ function ErrorLine({
   );
 }
 
+/** Whether an icon button's tooltip is showing: keyboard focus, or a pointer over it. */
+function tipShown(button: Element): boolean {
+  try {
+    return button.matches(":focus-visible") || button.matches(":hover");
+  } catch {
+    // A browser that can't match :focus-visible: focus alone shows it.
+    return button === document.activeElement;
+  }
+}
+
+/**
+ * Escape hides a showing tooltip first, and only that (WCAG 1.4.13): true
+ * when it did. The tooltip comes back once focus or the pointer leaves.
+ */
+function dismissTip(dialog: HTMLElement | null): boolean {
+  const buttons = Array.from(dialog?.querySelectorAll<HTMLElement>(".c-chat-icon") ?? []);
+  const shown = buttons.find((b) => !b.hasAttribute("data-tip-off") && tipShown(b));
+  if (!shown) return false;
+  shown.setAttribute("data-tip-off", "");
+  return true;
+}
+
+const showTipAgain = (e: { currentTarget: HTMLElement }) =>
+  e.currentTarget.removeAttribute("data-tip-off");
+
 /** An icon button with a visible tooltip on hover and keyboard focus. */
 function IconButton({
   label,
@@ -171,7 +197,14 @@ function IconButton({
   children: ReactNode;
 }) {
   return (
-    <button type="button" className="c-chat-icon" aria-label={label} onClick={onClick}>
+    <button
+      type="button"
+      className="c-chat-icon"
+      aria-label={label}
+      onClick={onClick}
+      onBlur={showTipAgain}
+      onPointerLeave={showTipAgain}
+    >
       {children}
       <span className="c-chat-tip" aria-hidden="true">
         {label}
@@ -223,6 +256,7 @@ export default function ChatDrawer() {
   const open = phase === "open";
   const [everOpened, setEverOpened] = useState(false);
   const [draft, setDraft] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -241,7 +275,14 @@ export default function ChatDrawer() {
     setFreshId(turns.length > seen && last ? last.id : null);
   }
   const fresh = turns.find((t) => t.id === freshId);
-  const announce = open && fresh ? (fresh.answer ?? fresh.error?.message ?? "") : "";
+  // While a question waits the live region says so; then the answer replaces it.
+  const announce = !open
+    ? ""
+    : thinking
+      ? THINKING
+      : fresh
+        ? (fresh.answer ?? fresh.error?.message ?? "")
+        : "";
 
   useEffect(() => {
     if (phase === "open") {
@@ -267,6 +308,18 @@ export default function ChatDrawer() {
     return () => window.clearTimeout(timer);
   }, [phase]);
 
+  // Open, the page (.rd) is marked so it makes room beside the drawer above
+  // 1024px (chat.css): nothing that takes focus sits under it (WCAG 2.4.11).
+  // Cleared as the drawer starts to leave, so both slide at once.
+  useEffect(() => {
+    const page = rootRef.current?.closest<HTMLElement>(".rd");
+    if (!open || !page) return undefined;
+    page.dataset.chat = "open";
+    return () => {
+      delete page.dataset.chat;
+    };
+  }, [open]);
+
   // Modal: the page behind doesn't scroll, and keeps its scrollbar's room so
   // nothing shifts sideways.
   useEffect(() => {
@@ -288,6 +341,7 @@ export default function ChatDrawer() {
     if (!open) return undefined;
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (dismissTip(dialogRef.current)) return;
       const inside = !!dialogRef.current?.contains(document.activeElement);
       returnFocus.current = inside;
       setFreshId(null);
@@ -414,7 +468,7 @@ export default function ChatDrawer() {
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") {
       e.stopPropagation();
-      close();
+      if (!dismissTip(dialogRef.current)) close();
       return;
     }
     // While modal, Tab and Shift+Tab wrap inside the drawer.
@@ -436,7 +490,7 @@ export default function ChatDrawer() {
   const chips = thinking ? [] : CHIPS.filter((c) => !asked.has(c));
 
   return (
-    <div className="c-chat">
+    <div ref={rootRef} className="c-chat">
       {phase !== "open" && (
         <button
           ref={launcherRef}

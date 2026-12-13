@@ -80,6 +80,14 @@
 }
 
 /* ---------- base ---------- */
+/* Focus is never hidden (WCAG 2.4.11): scrolling to a control reached with
+   Tab keeps it clear of the sticky header (61px, plus 16px of air) and of
+   the fixed "Ask about Illona" launcher (48px tall, 24px off the bottom,
+   plus 24px of air). */
+html[data-theme="redesign"] {
+  scroll-padding-block: 77px 96px;
+}
+
 .rd {
   min-height: 100dvh;
   background: var(--bg);
@@ -166,7 +174,9 @@
 .rd .skip:focus {
   top: 12px;
 }
-.rd main {
+.rd main,
+.rd .rd-crash-panel h1 {
+  /* given focus by script (a new page, the crash panel), not a control */
   outline: none;
 }
 

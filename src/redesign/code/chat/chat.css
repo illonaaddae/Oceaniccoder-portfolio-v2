@@ -2,6 +2,11 @@
    and the portrait. The look Illona approved from the throwaway mock
    (2026-12-12). Tokens only. */
 
+/* The drawer's width, shared with the room the page makes beside it. */
+.rd {
+  --c-chat-w: 460px;
+}
+
 /* ---------- launcher ---------- */
 
 .rd .c-chat-launch {
@@ -64,7 +69,7 @@
   right: 0;
   bottom: 0;
   z-index: 60;
-  width: 460px;
+  width: var(--c-chat-w);
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -172,6 +177,28 @@
     opacity: 1;
     visibility: visible;
     transition-delay: 300ms;
+  }
+}
+/* Escape hid it (SC 1.4.13); it shows again once focus or the pointer leaves */
+.rd .c-chat-icon[data-tip-off] .c-chat-tip {
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
+}
+
+/* ---------- room beside the drawer ---------- */
+
+/* Above 1024px the drawer is non-modal beside the page. The page (header,
+   main and footer) makes room for it rather than sitting under it, so no
+   control that takes focus is hidden (WCAG 2.4.11). The room opens and
+   closes with the drawer's own slide. */
+@media (min-width: 1025px) {
+  .rd.code {
+    transition: padding-right 240ms cubic-bezier(0.4, 0, 0.9, 0.6);
+  }
+  .rd.code[data-chat="open"] {
+    padding-right: var(--c-chat-w);
+    transition: padding-right 320ms cubic-bezier(0.32, 0.72, 0, 1);
   }
 }
 
@@ -461,6 +488,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .rd.code,
+  .rd.code[data-chat="open"] {
+    transition: none;
+  }
   /* no slide: a short fade in and out */
   .rd .c-chat-drawer {
     animation: c-chat-fade 150ms linear;

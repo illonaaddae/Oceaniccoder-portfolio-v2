@@ -87,6 +87,8 @@ export default function SkillsRail() {
         id="hs-skills-panel"
         role="tabpanel"
         aria-labelledby={`hs-tab-${current}`}
+        // No control inside, so the panel itself is the Tab stop after the tabs.
+        tabIndex={0}
         className="hs-skills-panel"
         key={group.category}
       >

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ComponentRef } from "react";
-import { FaApple } from "react-icons/fa";
+import { FaApple } from "react-icons/fa6";
 import {
   LuArrowRight,
   LuCheck,

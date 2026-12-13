@@ -73,4 +73,29 @@ describe("SiteErrorBoundary", () => {
     );
     expect(screen.getByText("Page content")).toBeInTheDocument();
   });
+
+  it("moves focus to the panel's heading, so the failure is announced", () => {
+    render(
+      <SiteErrorBoundary resetKey="/">
+        <Boom fail />
+      </SiteErrorBoundary>,
+    );
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toHaveAttribute("tabindex", "-1");
+    expect(heading).toHaveFocus();
+  });
+
+  it("moves focus to the heading when a page that was working fails", () => {
+    const { rerender } = render(
+      <SiteErrorBoundary resetKey="/">
+        <Boom fail={false} />
+      </SiteErrorBoundary>,
+    );
+    rerender(
+      <SiteErrorBoundary resetKey="/">
+        <Boom fail />
+      </SiteErrorBoundary>,
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
 });

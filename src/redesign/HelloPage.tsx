@@ -324,8 +324,10 @@ export default function HelloPage() {
                           name="topic"
                           value={item.id}
                           checked={checked}
-                          onChange={() => setTopic(item.id)}
-                          disabled={isSending}
+                          onChange={() => {
+                            if (!isSending) setTopic(item.id);
+                          }}
+                          aria-disabled={isSending || undefined}
                           className="sr-only"
                         />
                         <span>{item.label}</span>
@@ -354,7 +356,7 @@ export default function HelloPage() {
                     value={values.name}
                     onChange={handleFieldChange("name")}
                     onBlur={handleFieldBlur("name")}
-                    disabled={isSending}
+                    readOnly={isSending}
                     aria-invalid={fieldErrors.name ? true : undefined}
                     aria-describedby={fieldErrors.name ? ids.nameError : undefined}
                     placeholder="Your name"
@@ -386,7 +388,7 @@ export default function HelloPage() {
                     value={values.email}
                     onChange={handleFieldChange("email")}
                     onBlur={handleFieldBlur("email")}
-                    disabled={isSending}
+                    readOnly={isSending}
                     aria-invalid={fieldErrors.email ? true : undefined}
                     aria-describedby={fieldErrors.email ? ids.emailError : undefined}
                     placeholder="you@company.com"
@@ -419,7 +421,7 @@ export default function HelloPage() {
                   value={values.subject}
                   onChange={handleFieldChange("subject")}
                   onBlur={handleFieldBlur("subject")}
-                  disabled={isSending}
+                  readOnly={isSending}
                   aria-invalid={fieldErrors.subject ? true : undefined}
                   aria-describedby={subjectDescribedBy}
                   placeholder={activeTopic.subjectPlaceholder}
@@ -456,7 +458,7 @@ export default function HelloPage() {
                   value={values.message}
                   onChange={handleFieldChange("message")}
                   onBlur={handleFieldBlur("message")}
-                  disabled={isSending}
+                  readOnly={isSending}
                   aria-invalid={fieldErrors.message ? true : undefined}
                   aria-describedby={messageDescribedBy}
                   placeholder={activeTopic.messagePlaceholder}
@@ -516,10 +518,13 @@ export default function HelloPage() {
               )}
 
               <div className="hl-submit-row">
+                {/* While it sends, the button and the fields keep focus:
+                    aria-disabled and read-only, not disabled. handleSubmit
+                    turns the extra presses away. */}
                 <button
                   type="submit"
                   className="rd-btn rd-btn-primary hl-submit"
-                  disabled={isSending}
+                  aria-disabled={isSending || undefined}
                   aria-busy={isSending || undefined}
                 >
                   {isSending ? (
@@ -536,9 +541,9 @@ export default function HelloPage() {
                 </button>
                 <p className="hl-privacy">
                   <span>Only used to reply to your message.</span>
-                  <a href="/privacy" className="link">
+                  <Link to={sitePath("privacy")} className="link">
                     Privacy notice
-                  </a>
+                  </Link>
                 </p>
               </div>
             </form>

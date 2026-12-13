@@ -109,9 +109,9 @@
 }
 .rd.code .kw-consent input {
   flex: none;
-  width: 22px;
-  height: 22px;
-  margin: 1px 0 0;
+  width: 24px;
+  height: 24px;
+  margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
 }

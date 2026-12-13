@@ -380,7 +380,7 @@ export default function CodeBlogPost() {
             <img
               src={post.image}
               {...mediaImageProps(post.image, "min(100vw, 900px)")}
-              alt={post.title}
+              alt=""
               fetchPriority="high"
               decoding="async"
             />

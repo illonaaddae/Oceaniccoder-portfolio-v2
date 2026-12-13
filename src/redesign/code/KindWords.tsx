@@ -479,10 +479,12 @@ export function KindWordsPage() {
                   )}
 
                   <div className="hl-submit-row">
+                    {/* aria-disabled, not disabled: pressed, it keeps focus while
+                        it sends. submit() turns the extra presses away. */}
                     <button
                       type="submit"
                       className="rd-btn rd-btn-primary hl-submit"
-                      disabled={sending}
+                      aria-disabled={sending || undefined}
                       aria-busy={sending || undefined}
                     >
                       {sending ? (

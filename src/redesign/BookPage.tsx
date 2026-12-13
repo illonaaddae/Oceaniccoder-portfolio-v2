@@ -13,7 +13,6 @@ import {
 import PageMeta from "./PageMeta";
 import { PAGES } from "./seo";
 import { PERSON } from "./data";
-import { FaVideo } from "react-icons/fa";
 import {
   LuArrowLeft,
   LuArrowRight,
@@ -21,6 +20,7 @@ import {
   LuCheck,
   LuCircleAlert,
   LuGlobe,
+  LuVideo,
 } from "react-icons/lu";
 import { useTurnstile } from "@/hooks/useTurnstile";
 import TurnstileSlot from "../components/TurnstileSlot";
@@ -243,6 +243,8 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
   const [bookingRef, setBookingRef] = useState("");
   const turnstile = useTurnstile();
   const heading = useRef<HTMLHeadingElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
   const [focusedDay, setFocusedDay] = useState<string | null>(null);
   const selectedType = MEETING_TYPES.find((type) => type.id === form.meetingType);
   const [zoneCity, zoneOffset] = timezoneLabel(form.timezone).split(" · ");
@@ -323,6 +325,9 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
       nextFieldErrors.email = "Enter a valid email address.";
     }
     setFieldErrors(nextFieldErrors);
+    // The first field to fix takes focus, so its error is read with it.
+    if (nextFieldErrors.name) nameRef.current?.focus();
+    else if (nextFieldErrors.email) emailRef.current?.focus();
     if (Object.keys(nextFieldErrors).length) return;
     if (!isValidContact(form.name, form.email)) {
       return;
@@ -653,7 +658,11 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
           </p>
         </header>
 
-        <div className="bk-progress" aria-label={`Step ${current + 1} of ${steps.length}`}>
+        <div
+          className="bk-progress"
+          role="group"
+          aria-label={`Step ${current + 1} of ${steps.length}`}
+        >
           {steps.map(({ label, to }, index) => (
             <button
               type="button"
@@ -736,11 +745,15 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
                 <h2 className="bk-question">A few details.</h2>
                 <p className="bk-hint">Where should the call invitation go?</p>
                 <div className="bk-fields">
-                  <label htmlFor={`${id}-name`}>
-                    <span className="bk-label-row">
+                  {/* Each error sits under its field, outside the label, so the
+                      field's name stays its label alone; aria-describedby
+                      reads the error with it. */}
+                  <div className="bk-field">
+                    <label htmlFor={`${id}-name`} className="bk-label-row">
                       <span>Name</span>
-                    </span>
+                    </label>
                     <input
+                      ref={nameRef}
                       id={`${id}-name`}
                       className="hl-input"
                       autoComplete="name"
@@ -758,12 +771,13 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
                         {fieldErrors.name}
                       </span>
                     )}
-                  </label>
-                  <label htmlFor={`${id}-email`}>
-                    <span className="bk-label-row">
+                  </div>
+                  <div className="bk-field">
+                    <label htmlFor={`${id}-email`} className="bk-label-row">
                       <span>Email</span>
-                    </span>
+                    </label>
                     <input
+                      ref={emailRef}
                       id={`${id}-email`}
                       className="hl-input"
                       type="email"
@@ -782,12 +796,14 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
                         {fieldErrors.email}
                       </span>
                     )}
-                  </label>
-                  <label htmlFor={`${id}-phone`} aria-label="Phone, optional">
-                    <span className="bk-label-row">
-                      <span>Phone</span>
+                  </div>
+                  <div className="bk-field">
+                    <label htmlFor={`${id}-phone`} className="bk-label-row">
+                      <span>
+                        Phone<span className="sr-only">,</span>
+                      </span>{" "}
                       <span className="bk-optional">Optional</span>
-                    </span>
+                    </label>
                     <input
                       id={`${id}-phone`}
                       className="hl-input"
@@ -796,7 +812,7 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
                       value={form.phone}
                       onChange={(event) => change("phone", event.target.value)}
                     />
-                  </label>
+                  </div>
                   <fieldset className="bk-platforms">
                     <legend>Meeting platform</legend>
                     <div className="bk-platform-options">
@@ -815,7 +831,7 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
                               aria-describedby={selected ? `${id}-platform-note` : undefined}
                               onChange={() => change("preferredPlatform", platform.id)}
                             />
-                            <FaVideo aria-hidden="true" />
+                            <LuVideo aria-hidden="true" />
                             {platform.label}
                           </label>
                         );
@@ -825,14 +841,11 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
                       {PLATFORMS.find((platform) => platform.id === form.preferredPlatform)?.note}
                     </p>
                   </fieldset>
-                  <label
-                    htmlFor={`${id}-message`}
-                    aria-label="Anything you would like to add, optional"
-                  >
-                    <span className="bk-label-row">
-                      <span>Anything you&rsquo;d like to add?</span>
+                  <div className="bk-field">
+                    <label htmlFor={`${id}-message`} className="bk-label-row">
+                      <span>Anything you&rsquo;d like to add?</span>{" "}
                       <span className="bk-optional">Optional</span>
-                    </span>
+                    </label>
                     <textarea
                       id={`${id}-message`}
                       className="hl-input"
@@ -840,7 +853,7 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
                       value={form.message}
                       onChange={(event) => change("message", event.target.value)}
                     />
-                  </label>
+                  </div>
                 </div>
                 <TurnstileSlot turnstile={turnstile} />
                 <p className="bk-status" role="status" aria-live="polite">
@@ -878,10 +891,13 @@ export default function BookPage({ niche = "code" }: { niche?: string }) {
                     </div>
                   </div>
                 )}
+                {/* aria-disabled, not disabled: pressed, it keeps focus while
+                    it saves. submit() turns the extra presses away. */}
                 <button
                   className="rd-btn rd-btn-primary bk-confirm"
                   type="submit"
-                  disabled={saving || !turnstile.token}
+                  aria-disabled={saving || !turnstile.token || undefined}
+                  aria-busy={saving || undefined}
                 >
                   {saving ? "Saving your booking…" : "Confirm booking"}
                   <LuArrowRight aria-hidden="true" />

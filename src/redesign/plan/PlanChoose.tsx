@@ -54,6 +54,8 @@ export default function PlanChoose({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    // aria-disabled, not disabled (it may hold focus): presses stop here.
+    if (busy || disabled) return;
     if (method === "card" && !consent) {
       setConsentError(true);
       boxRef.current?.focus();
@@ -208,7 +210,7 @@ export default function PlanChoose({
 
           <button
             type="submit"
-            disabled={busy || disabled}
+            aria-disabled={busy || disabled || undefined}
             className="rd-btn rd-btn-primary pay-btn pl-go"
             aria-busy={busy || undefined}
           >

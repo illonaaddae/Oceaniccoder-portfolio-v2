@@ -9,6 +9,7 @@ import { RdModeContext, useRdTheme, useRouteFocus } from "../shared";
 import ChatDrawer from "./chat/ChatDrawer";
 import { CodeMenu } from "./CodeMenu";
 import Header, { ThemeButton } from "./Header";
+import { usePageEdges } from "./usePageEdges";
 import { sitePath } from "../base";
 
 const NAV = [
@@ -41,13 +42,14 @@ const SCRIMBA = "https://scrimba.com/?via=u01ap3s";
 
 export default function CodeLayout() {
   const { resolved, choose } = useRdTheme();
+  const pageRef = usePageEdges(resolved);
   const [menuOpen, setMenuOpen] = useState(false);
   useRouteFocus();
   const { pathname } = useLocation();
 
   return (
     <RdModeContext.Provider value={resolved}>
-      <div className="rd code" data-niche="code" data-mode={resolved}>
+      <div ref={pageRef} className="rd code" data-niche="code" data-mode={resolved}>
         <a className="skip" href="#rd-main">
           Skip to content
         </a>

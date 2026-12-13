@@ -1,4 +1,5 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
+/* global HTMLHeadingElement */
+import { Component, createRef, type ErrorInfo, type ReactNode } from "react";
 import { logger } from "@/utils/logger";
 // The panel must look right even when the page's own chunk (and its CSS)
 // failed to load, so the tokens come with this file.
@@ -33,6 +34,7 @@ interface State {
  */
 export default class SiteErrorBoundary extends Component<Props, State> {
   state: State = { failed: false, resetKey: this.props.resetKey };
+  private heading = createRef<HTMLHeadingElement>();
 
   static getDerivedStateFromError(): Partial<State> {
     return { failed: true };
@@ -41,6 +43,16 @@ export default class SiteErrorBoundary extends Component<Props, State> {
   static getDerivedStateFromProps(props: Props, state: State): Partial<State> | null {
     if (props.resetKey === state.resetKey) return null;
     return { failed: false, resetKey: props.resetKey };
+  }
+
+  /* The panel replaces the page: focus goes to its heading, so screen readers
+     announce the failure instead of going quiet on a removed element. */
+  componentDidMount(): void {
+    if (this.state.failed) this.heading.current?.focus();
+  }
+
+  componentDidUpdate(_props: Props, before: State): void {
+    if (this.state.failed && !before.failed) this.heading.current?.focus();
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
@@ -57,7 +69,9 @@ export default class SiteErrorBoundary extends Component<Props, State> {
       <div className="rd code rd-crash" data-niche="code" data-mode={savedMode()}>
         <main id="rd-main" tabIndex={-1} className="wrap">
           <div className="rd-crash-panel">
-            <h1>Something went wrong</h1>
+            <h1 ref={this.heading} tabIndex={-1}>
+              Something went wrong
+            </h1>
             <p>This page didn&rsquo;t load. Reloading usually fixes it.</p>
             <button
               type="button"

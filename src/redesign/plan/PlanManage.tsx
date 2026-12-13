@@ -102,6 +102,16 @@ export default function PlanManage({
   const id = useId();
   const [email, setEmail] = useState(page.clientEmail);
   const [editingEmail, setEditingEmail] = useState(!EMAIL_RE.test(page.clientEmail));
+  const emailRef = useRef<HTMLInputElement>(null);
+  const changeRef = useRef<HTMLButtonElement>(null);
+  // Change opens the field and focus goes into it; should the field close,
+  // focus goes back to Change. Not on first load: an empty address opens it.
+  const wasEditing = useRef(editingEmail);
+  useEffect(() => {
+    if (editingEmail && !wasEditing.current) emailRef.current?.focus();
+    else if (!editingEmail && wasEditing.current) changeRef.current?.focus();
+    wasEditing.current = editingEmail;
+  }, [editingEmail]);
   const [channel, setChannel] = useState<"card" | "momo">("card");
   const [network, setNetwork] = useState<MomoNetwork | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -139,7 +149,13 @@ export default function PlanManage({
   if (plan.status === "scheduled") facts.push(["Starts", day(plan.startsOn)]);
   else if (plan.paidThrough) facts.push(["Paid until", day(plan.paidThrough)]);
 
+  // Mobile Money needs a network before Pay can go; the reason shows under it.
+  const needsNetwork = !cardOnly && channel === "momo" && !network;
+  const cantPay = busy || payDisabled || needsNetwork;
+
   const pay = () => {
+    // aria-disabled, not disabled (it may hold focus): presses stop here.
+    if (cantPay) return;
     if (cardOnly) onPay({ email: email.trim() });
     else
       onPay({
@@ -239,6 +255,7 @@ export default function PlanManage({
                     Email for the receipt
                   </label>
                   <input
+                    ref={emailRef}
                     id={`${id}-email`}
                     className="hl-input"
                     type="email"
@@ -251,6 +268,7 @@ export default function PlanManage({
                 <p className="pay-receipt">
                   Receipt goes to <strong>{email}</strong> ·{" "}
                   <button
+                    ref={changeRef}
                     type="button"
                     className="link pay-change"
                     aria-label={`Change receipt email, ${email}`}
@@ -265,7 +283,8 @@ export default function PlanManage({
                 className="rd-btn rd-btn-primary pay-btn"
                 onClick={pay}
                 aria-busy={busy || undefined}
-                disabled={busy || payDisabled || (channel === "momo" && !cardOnly && !network)}
+                aria-disabled={cantPay || undefined}
+                aria-describedby={needsNetwork ? `${id}-net-needed` : undefined}
               >
                 {busy ? (
                   <>
@@ -278,6 +297,11 @@ export default function PlanManage({
                   `Pay ${amount}`
                 )}
               </button>
+              {needsNetwork && (
+                <p id={`${id}-net-needed`} className="pay-hint">
+                  Choose your network to pay with Mobile Money.
+                </p>
+              )}
               {paymentNote && <p className="pay-note pay-swap">{paymentNote}</p>}
               {footer}
               <p className="pay-hint pay-safe">

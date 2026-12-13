@@ -9,6 +9,9 @@
   z-index: 40;
   /* Its own layer in page transitions, kept above the moving page. */
   view-transition-name: rd-head;
+  /* The row's layout follows the header's own width, not the window's: with
+     the chat drawer open beside the page it is 460px narrower. */
+  container: rd-head / inline-size;
   background: var(--bg);
   border-bottom: 1px solid transparent;
   transition: border-color var(--dur) var(--ease-emph);
@@ -66,6 +69,8 @@
 .rd.code .c-head-nav a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
   min-height: var(--tap);
   padding: 0 4px;
   color: var(--text-2);
@@ -102,7 +107,7 @@
   width: 24px;
   height: 24px;
 }
-@media (min-width: 900px) {
+@container rd-head (min-width: 900px) {
   .rd.code .c-head-row {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
@@ -159,6 +164,10 @@
 
 /* hero: the billboard, one still photo behind the name (no reel) */
 .rd.code .c-hero {
+  /* Photo beside the name or above it by the hero's own width, not the
+     window's: with the chat drawer open the page is 460px narrower, and the
+     name must never sit on the photo. */
+  container: c-hero / inline-size;
   position: relative;
   display: grid;
   min-height: min(calc(100dvh - 56px), 900px);
@@ -170,7 +179,7 @@
   padding-top: 52vh;
   padding-bottom: clamp(40px, 7vw, 88px);
 }
-@media (min-width: 900px) {
+@container c-hero (min-width: 900px) {
   .rd.code .c-hero-copy {
     padding-top: 140px;
   }
@@ -252,7 +261,7 @@
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 16%);
 }
-@media (min-width: 900px) {
+@container c-hero (min-width: 900px) {
   .rd.code .c-portrait img {
     width: 62%;
     height: 100%;
@@ -375,7 +384,7 @@
   border-bottom: 1px solid var(--line);
 }
 .rd.code .c-spec dt {
-  font: 12px/1.6 var(--font-mono);
+  font: 13px/1.6 var(--font-mono);
   color: var(--text-2);
 }
 .rd.code .c-spec dd {
@@ -761,6 +770,7 @@
 }
 .rd.code .ct-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 48px;
 }
 @media (min-width: 1024px) {

@@ -278,7 +278,6 @@
 }
 .rd.code .hs-post:has(.hs-writing-title:focus-visible)::before {
   opacity: 1;
-  outline: 2px solid var(--accent-deco);
 }
 .rd.code .hs-post-text {
   min-width: 0;
@@ -292,8 +291,12 @@
   font: 400 14px/1.4 var(--font-body);
   font-variant-numeric: tabular-nums;
 }
+/* The link box itself is a full tap tall (padding the negative margin takes
+   back, so the text doesn't move); its ::after stretches over the row. */
 .rd.code .hs-writing-title {
   display: block;
+  padding-block: 10px;
+  margin-block: -10px;
   color: var(--text);
   font: 550 clamp(20px, 2.2vw, 26px) / 1.22 var(--font-display);
   letter-spacing: -0.03em;
@@ -309,6 +312,11 @@
 }
 .rd.code .hs-writing-title:focus-visible {
   outline: none;
+}
+/* The keyboard ring goes round the whole row, on the layer that is the target. */
+.rd.code .hs-writing-title:focus-visible::after {
+  outline: 2px solid var(--accent-deco);
+  outline-offset: 0;
 }
 .rd.code .hs-post:hover .hs-writing-title {
   color: var(--accent);

@@ -1,5 +1,6 @@
 /* global HTMLDialogElement */
 import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { FaGithub } from "react-icons/fa6";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -79,5 +80,55 @@ describe("CodeMenu", () => {
     vi.advanceTimersByTime(400);
     expect(onClose).toHaveBeenCalled();
     vi.useRealTimers();
+  });
+
+  it("after a link in it changes the page, focus goes to the new page's main, not the hamburger", () => {
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      cb(0);
+      return 0;
+    });
+    function Site() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" className="c-head-menu" onClick={() => setOpen(true)}>
+            Menu
+          </button>
+          <CodeMenu
+            open={open}
+            onClose={() => setOpen(false)}
+            items={[
+              { to: "/", label: "Home", hint: "Software engineer, Accra" },
+              { to: "/projects", label: "Projects", hint: "Case studies and live sites" },
+            ]}
+            book={{ to: "/book", label: "Book a call", hint: "30 to 60 min" }}
+            email="hello@oceaniccoder.dev"
+            socials={[]}
+            themeControl={null}
+          />
+          <main id="rd-main" tabIndex={-1} />
+        </>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Site />
+      </MemoryRouter>,
+    );
+    const hamburger = screen.getByRole("button", { name: "Menu" });
+    fireEvent.click(hamburger);
+    // As the native dialog does on close: focus goes back to what opened it.
+    const plainClose = HTMLDialogElement.prototype.close;
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+      this.removeAttribute("open");
+      hamburger.focus();
+    };
+    try {
+      fireEvent.click(screen.getByRole("link", { name: /Projects/ }));
+      expect(document.getElementById("rd-main")).toHaveFocus();
+    } finally {
+      HTMLDialogElement.prototype.close = plainClose;
+      vi.restoreAllMocks();
+    }
   });
 });

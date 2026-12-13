@@ -106,7 +106,8 @@ export default function CodeHome() {
 
         <div className="wrap c-hero-copy">
           <div className="c-hero-text">
-            <p className="c-readout mono" aria-label="Page load details" data-box="p.readout">
+            <p className="c-readout mono" data-box="p.readout">
+              <span className="sr-only">Page load details: </span>
               <span>GET /</span>
               <span className="c-ok">200</span>
               {domReady !== null && showReady && (

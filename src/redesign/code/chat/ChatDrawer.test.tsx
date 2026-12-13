@@ -498,6 +498,55 @@ describe("ChatDrawer outside taps and page changes", () => {
   });
 });
 
+describe("ChatDrawer, room beside the page and announcements", () => {
+  function inPage() {
+    return render(
+      <MemoryRouter initialEntries={["/"]}>
+        <div className="rd code" data-testid="page">
+          <a href="/blog">Read the blog</a>
+          <ChatDrawer />
+        </div>
+      </MemoryRouter>,
+    );
+  }
+
+  it("marks the page while the drawer is open, so the page can make room beside it", () => {
+    inPage();
+    const page = screen.getByTestId("page");
+    expect(page).not.toHaveAttribute("data-chat");
+    fireEvent.click(screen.getByRole("button", { name: "Ask about Illona" }));
+    expect(page).toHaveAttribute("data-chat", "open");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(page).not.toHaveAttribute("data-chat");
+  });
+
+  it("says Thinking… in the dialog's live region while a question waits", () => {
+    setChat({ thinking: true, pending: "What's your stack?" });
+    openDrawer();
+    expect(within(dialog()).getByRole("status")).toHaveTextContent("Thinking…");
+  });
+
+  it("Escape while an icon button's tooltip shows hides only the tooltip; the next Escape closes", () => {
+    openDrawer();
+    const closeBtn = screen.getByRole("button", { name: "Close" });
+    closeBtn.focus();
+    fireEvent.keyDown(closeBtn, { key: "Escape" });
+    expect(dialog()).toBeInTheDocument();
+    expect(closeBtn).toHaveAttribute("data-tip-off");
+    fireEvent.keyDown(closeBtn, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("a hidden tooltip shows again once focus leaves its button", () => {
+    openDrawer();
+    const closeBtn = screen.getByRole("button", { name: "Close" });
+    closeBtn.focus();
+    fireEvent.keyDown(closeBtn, { key: "Escape" });
+    fireEvent.blur(closeBtn);
+    expect(closeBtn).not.toHaveAttribute("data-tip-off");
+  });
+});
+
 describe("ChatDrawer log scrolling", () => {
   // jsdom has no layout: the log sits at 100px, the first question line at
   // 500px and any later one at 900px, so the newest question's top is 800px down.
