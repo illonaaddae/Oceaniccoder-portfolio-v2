@@ -367,18 +367,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--text-2);
 }
-.rd.code .bl-more {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 20px;
-  margin-top: 32px;
-}
-.rd.code .bl-more-count {
-  font: 400 14px/1.4 var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-2);
-}
 .rd.code .bl-lead-skeleton {
   display: grid;
   gap: 16px;

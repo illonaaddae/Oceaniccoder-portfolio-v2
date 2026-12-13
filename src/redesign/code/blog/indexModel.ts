@@ -1,6 +1,6 @@
 import type { BlogPost } from "@/types";
 
-/** How many archive rows show before "Show more". */
+/** How many archive rows each page of the Writing index shows. */
 export const PAGE_SIZE = 10;
 
 export type Topic = { name: string; count: number };

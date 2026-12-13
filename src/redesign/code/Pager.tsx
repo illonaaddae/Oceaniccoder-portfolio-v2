@@ -3,10 +3,10 @@ import { LuArrowLeft, LuArrowRight } from "react-icons/lu";
 
 /*
  * A list shown a page at a time: Previous · Page 2 of 4 · Next under it.
- * Kind words and Certificates use it. On a page change the new items fade
- * in one after another (pager.css), the page glides back to the list's top
- * if you'd scrolled past it, and focus goes to the first new item so
- * keyboard and screen reader users carry on from there.
+ * Kind words, Certificates and the Writing index use it. On a page change
+ * the new items fade in one after another (pager.css), the page glides back
+ * to the list's top if you'd scrolled past it, and focus goes to the first
+ * new item so keyboard and screen reader users carry on from there.
  */
 
 const reducedMotion = () =>
@@ -14,6 +14,21 @@ const reducedMotion = () =>
 
 /** Room left above the list for the sticky header when it glides into view. */
 const HEAD_ROOM = 96;
+
+/**
+ * After a page change: focus the page's first item, and glide back to the
+ * list's top if it's scrolled out of view above.
+ */
+export function revealPage(list: HTMLElement, itemSelector: string) {
+  list.querySelector<HTMLElement>(itemSelector)?.focus({ preventScroll: true });
+  const top = list.getBoundingClientRect().top;
+  if (top < HEAD_ROOM) {
+    window.scrollTo({
+      top: window.scrollY + top - HEAD_ROOM,
+      behavior: reducedMotion() ? "instant" : "smooth",
+    });
+  }
+}
 
 export function usePager<T>(items: T[], perPage: number, itemSelector: string) {
   const [page, setPage] = useState(0);
@@ -28,16 +43,7 @@ export function usePager<T>(items: T[], perPage: number, itemSelector: string) {
   useEffect(() => {
     if (!moved.current) return;
     moved.current = false;
-    const list = box.current;
-    if (!list) return;
-    list.querySelector<HTMLElement>(itemSelector)?.focus({ preventScroll: true });
-    const top = list.getBoundingClientRect().top;
-    if (top < HEAD_ROOM) {
-      window.scrollTo({
-        top: window.scrollY + top - HEAD_ROOM,
-        behavior: reducedMotion() ? "instant" : "smooth",
-      });
-    }
+    if (box.current) revealPage(box.current, itemSelector);
   }, [current, itemSelector]);
 
   return {

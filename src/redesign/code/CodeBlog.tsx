@@ -1,4 +1,12 @@
-import { useDeferredValue, useEffect, useId, useMemo, useState } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import PageMeta from "../PageMeta";
 import { PAGES } from "../seo";
 import { Link, useSearchParams } from "react-router-dom";
@@ -9,6 +17,8 @@ import { mediaImageProps } from "@/utils/imageOptimizer";
 import { PAGE_SIZE, filterPosts, groupByYear, readTimeOf, topicsOf } from "./blog/indexModel";
 import { savedPostRows } from "./blog/savedPosts";
 import { sitePath } from "../base";
+import { Pager, revealPage } from "./Pager";
+import "./pager.css";
 
 const dateLabel = (value?: string, month: "short" | "long" = "short") => {
   if (!value) return "Undated";
@@ -55,10 +65,17 @@ function usePosts() {
   return { posts, loading, error };
 }
 
+/** The page number in ?page=, counted from 1; anything else is page 1. */
+const pageFromUrl = (value: string | null) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 1 ? n : 1;
+};
+
 /**
  * Writing index. The newest post leads with its cover, then topics and a
- * search narrow the archive, which is grouped by year and shown ten at a time,
- * so a hundred posts never become one long scroll.
+ * search narrow the archive, which is grouped by year and shown ten rows a
+ * page, so a hundred posts never become one long scroll. The page is in the
+ * address (?page=2; page 1 has none), so Back and shared links keep it.
  */
 export default function CodeBlog() {
   const id = useId();
@@ -67,46 +84,71 @@ export default function CodeBlog() {
   const topic = params.get("topic");
   const [query, setQuery] = useState(params.get("q") ?? "");
   const deferredQuery = useDeferredValue(query);
-  const [page, setPage] = useState({ key: "", shown: PAGE_SIZE, focusAt: -1 });
+  const box = useRef<HTMLDivElement>(null);
+  // Set by a Previous/Next click: then focus and scroll follow the new page.
+  const moved = useRef(false);
+  const [paged, setPaged] = useState(false);
 
   const topics = useMemo(() => topicsOf(posts), [posts]);
   const q = deferredQuery.trim();
   const filtering = Boolean(topic || q);
   const results = useMemo(() => filterPosts(posts, topic, q), [posts, topic, q]);
 
-  // A new topic or search starts again from the first page.
-  const filterKey = `${topic ?? ""}|${q}`;
-  const shown = page.key === filterKey ? page.shown : PAGE_SIZE;
-  const focusAt = page.key === filterKey ? page.focusAt : -1;
+  // The lead story is the newest post, shown only on the unfiltered first page.
+  const leadPost = !filtering ? results[0] : undefined;
+  const archive = leadPost ? results.slice(1) : results;
+  const pages = Math.max(1, Math.ceil(archive.length / PAGE_SIZE));
+  // A page past the end shows the last one.
+  const current = Math.min(pageFromUrl(params.get("page")), pages) - 1;
+  const lead = current === 0 ? leadPost : undefined;
+  const groups = groupByYear(archive.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE));
 
-  // The lead story is the newest post, shown only on the unfiltered page.
-  const lead = !filtering ? results[0] : undefined;
-  const archive = lead ? results.slice(1) : results;
-  const groups = groupByYear(archive.slice(0, shown));
-
-  // Keep the URL in step so a filtered view can be shared or reloaded.
+  // Keep the URL in step so a filtered view can be shared or reloaded. A new
+  // search starts again from the first page.
   useEffect(() => {
     const next = new URLSearchParams(params);
     if (q) next.set("q", q);
     else next.delete("q");
+    if ((params.get("q") ?? "") !== q) next.delete("page");
     if (next.toString() !== params.toString()) setParams(next, { replace: true });
   }, [q, params, setParams]);
 
-  // After "Show more", move focus to the first new row.
+  // A page number past the end (or not a number) is rewritten to the page shown.
+  const asked = params.get("page");
   useEffect(() => {
-    if (focusAt < 0) return;
-    document.querySelector<HTMLElement>(`[data-row="${focusAt}"]`)?.focus();
-  }, [focusAt]);
+    if (loading || asked === null) return;
+    const want = current === 0 ? null : String(current + 1);
+    if (asked === want) return;
+    const next = new URLSearchParams(params);
+    if (want) next.set("page", want);
+    else next.delete("page");
+    setParams(next, { replace: true });
+  }, [loading, asked, current, params, setParams]);
+
+  // After Previous or Next, focus the page's first row and bring the list into view.
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    if (box.current) revealPage(box.current, ".bl-row-link");
+  }, [current]);
 
   function pickTopic(name: string | null) {
     const next = new URLSearchParams(params);
     if (name) next.set("topic", name);
     else next.delete("topic");
+    next.delete("page");
     setParams(next, { replace: true });
   }
 
-  function showMore() {
-    setPage({ key: filterKey, shown: shown + PAGE_SIZE, focusAt: shown });
+  // A page change is a new history entry, so Back returns to the page before.
+  function go(to: number) {
+    if (to < 0 || to >= pages || to === current) return;
+    const next = new URLSearchParams(params);
+    if (to === 0) next.delete("page");
+    else next.set("page", String(to + 1));
+    moved.current = true;
+    setPaged(true);
+    setParams(next);
   }
 
   const count = (n: number) => `${n} ${n === 1 ? "post" : "posts"}`;
@@ -117,8 +159,6 @@ export default function CodeBlog() {
     : results.length === 0
       ? "No posts match."
       : `${count(results.length)}${topic ? ` in ${topic}` : ""}${q ? ` matching “${q}”` : ""}.`;
-
-  let rowIndex = -1;
 
   return (
     <section className="wrap p-top bl-index">
@@ -220,24 +260,19 @@ export default function CodeBlog() {
             )}
           </div>
 
-          {groups.map((g) => (
-            <section key={g.year} className="bl-year" aria-labelledby={`${id}-y${g.year}`}>
-              <h2 id={`${id}-y${g.year}`} className="bl-year-title">
-                {g.year}
-              </h2>
-              <ol className="bl-list">
-                {g.posts.map((post) => {
-                  rowIndex += 1;
-                  return (
-                    <li className="bl-row" key={post.$id}>
+          <div ref={box} key={current}>
+            {groups.map((g) => (
+              <section key={g.year} className="bl-year" aria-labelledby={`${id}-y${g.year}`}>
+                <h2 id={`${id}-y${g.year}`} className="bl-year-title">
+                  {g.year}
+                </h2>
+                <ol className="bl-list" data-paged={paged || undefined}>
+                  {g.posts.map((post, n) => (
+                    <li className="bl-row" key={post.$id} style={{ "--n": n } as CSSProperties}>
                       <time className="bl-date" dateTime={post.publishedAt || undefined}>
                         {dateLabel(post.publishedAt)}
                       </time>
-                      <Link
-                        data-row={rowIndex}
-                        className="bl-row-link"
-                        to={sitePath(`blog/${post.slug}`)}
-                      >
+                      <Link className="bl-row-link" to={sitePath(`blog/${post.slug}`)}>
                         <span className="bl-row-title">{post.title}</span>
                         {post.excerpt && (
                           <span className="bl-excerpt">{plainText(post.excerpt)}</span>
@@ -259,22 +294,13 @@ export default function CodeBlog() {
                         <span className="bl-thumb" aria-hidden="true" />
                       )}
                     </li>
-                  );
-                })}
-              </ol>
-            </section>
-          ))}
+                  ))}
+                </ol>
+              </section>
+            ))}
+          </div>
 
-          {archive.length > shown && (
-            <div className="bl-more">
-              <button type="button" className="rd-btn rd-btn-secondary" onClick={showMore}>
-                Show {Math.min(PAGE_SIZE, archive.length - shown)} more
-              </button>
-              <span className="bl-more-count">
-                {shown} of {archive.length}
-              </span>
-            </div>
-          )}
+          <Pager label="Writing pages" current={current} pages={pages} go={go} />
         </>
       )}
     </section>
