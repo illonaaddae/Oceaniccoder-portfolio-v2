@@ -24,3 +24,18 @@ export function sumByCurrency<T>(
     .map(([currency, amount]) => ({ currency, amount }))
     .sort((a, b) => b.amount - a.amount || a.currency.localeCompare(b.currency));
 }
+
+/**
+ * Totals for display: cedis first at full size, any other currency after it as
+ * a smaller line. With no cedis, every line stays full size.
+ */
+export function cedisFirst(
+  totals: CurrencyTotals,
+): (CurrencyTotals[number] & { minor: boolean })[] {
+  const hasCedis = totals.some((t) => t.currency === "GHS");
+  if (!hasCedis) return totals.map((t) => ({ ...t, minor: false }));
+  return [
+    ...totals.filter((t) => t.currency === "GHS").map((t) => ({ ...t, minor: false })),
+    ...totals.filter((t) => t.currency !== "GHS").map((t) => ({ ...t, minor: true })),
+  ];
+}

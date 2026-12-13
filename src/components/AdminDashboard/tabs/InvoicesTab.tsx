@@ -32,7 +32,7 @@ import { useConfirm } from "../ConfirmContext";
 import { DetailDrawer } from "../shell/DetailDrawer";
 import { SortBar } from "../shell/SortBar";
 import { useDash } from "../shell/DashContext";
-import { formatMoney, type CurrencyTotals } from "./shared/money";
+import { cedisFirst, formatMoney, type CurrencyTotals } from "./shared/money";
 import { invoiceBalance } from "./Analytics/metrics/revenue";
 import {
   AccessSection,
@@ -146,8 +146,8 @@ function MoneyLines({ totals }: { totals: CurrencyTotals }) {
   if (totals.length === 0) return <span className="il-kpi-line">0.00</span>;
   return (
     <>
-      {totals.map((t) => (
-        <span key={t.currency} className="il-kpi-line">
+      {cedisFirst(totals).map((t) => (
+        <span key={t.currency} className="il-kpi-line" data-minor={t.minor || undefined}>
           {formatMoney(t.amount, t.currency)}
         </span>
       ))}

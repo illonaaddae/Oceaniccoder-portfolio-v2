@@ -441,6 +441,32 @@
 .rd .ov-money dd[data-tone="ok"] {
   color: var(--ok);
 }
+.rd .ov-step-line {
+  display: block;
+  white-space: nowrap;
+}
+.rd .ov-step-line[data-minor] {
+  font-size: 16px;
+  font-weight: 500;
+}
+/* Two cards a row on phones: a smaller figure keeps each amount on one line. */
+@media (max-width: 639px) {
+  .rd .ov-step-value[data-money] {
+    font-size: 18px;
+  }
+  .rd .ov-step-line[data-minor] {
+    font-size: 14px;
+  }
+}
+/* Cedis lead; a dollar total under them is smaller. */
+.rd .ov-money-amount[data-minor] {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.rd .ov-money-row[data-hero] .ov-money-amount[data-minor] {
+  font-size: 18px;
+}
 .rd .ov-money-none {
   color: var(--text-2);
   font: 500 15px / 1.2 var(--font-body);

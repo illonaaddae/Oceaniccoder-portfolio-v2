@@ -33,7 +33,7 @@ import { formatRelativeTime } from "@/utils/formatters";
 import type { TabType } from "../../types";
 import { TabLink } from "../../shell/TabLink";
 import { isTabType } from "../../shell/nav";
-import { formatMoney, type CurrencyTotals } from "../shared/money";
+import { cedisFirst, formatMoney, type CurrencyTotals } from "../shared/money";
 import { buildRecentActivity, type ActivitySources } from "./buildActivity";
 import {
   expiringQuotes,
@@ -220,6 +220,7 @@ function AdminOverview({
             value={slotValue(data.payments, data.loading, paid.length ? moneyText(paid) : "None")}
             sub="this month"
             money
+            totals={paid}
           />
         </ol>
       </section>
@@ -573,7 +574,9 @@ function PaidChart({ trend }: { trend: PaidTrend }) {
 const UNAVAILABLE = "—";
 
 const moneyText = (totals: CurrencyTotals) =>
-  totals.map((t) => formatMoney(t.amount, t.currency)).join(" · ");
+  cedisFirst(totals)
+    .map((t) => formatMoney(t.amount, t.currency))
+    .join(" · ");
 
 /** A number once its source loaded; null while loading; a dash if it failed. */
 function slotValue<T>(
@@ -592,6 +595,7 @@ function Step({
   value,
   sub,
   money,
+  totals,
 }: {
   icon: IconType;
   tab?: TabType;
@@ -599,7 +603,10 @@ function Step({
   value: number | string | null;
   sub?: string;
   money?: boolean;
+  /** Money per currency: one line each, cedis first and any dollars smaller. */
+  totals?: CurrencyTotals;
 }) {
+  const lines = value !== null && value !== UNAVAILABLE && totals?.length ? totals : null;
   const body: ReactNode = (
     <>
       <span className="ov-step-top">
@@ -616,7 +623,13 @@ function Step({
           data-money={money || undefined}
           aria-hidden={value === UNAVAILABLE || undefined}
         >
-          {value}
+          {lines
+            ? cedisFirst(lines).map((t) => (
+                <span key={t.currency} className="ov-step-line" data-minor={t.minor || undefined}>
+                  {formatMoney(t.amount, t.currency)}
+                </span>
+              ))
+            : value}
         </span>
       )}
       {value === null && <span className="sr-only">Loading</span>}
@@ -660,8 +673,8 @@ function MoneyRow({
         {totals.length === 0 ? (
           <span className="ov-money-none">None</span>
         ) : (
-          totals.map((t) => (
-            <span key={t.currency} className="ov-money-amount">
+          cedisFirst(totals).map((t) => (
+            <span key={t.currency} className="ov-money-amount" data-minor={t.minor || undefined}>
               {formatMoney(t.amount, t.currency)}
             </span>
           ))

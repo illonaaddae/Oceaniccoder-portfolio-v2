@@ -32,6 +32,16 @@
   display: block;
   white-space: nowrap;
 }
+/* Cedis lead; a dollar total under them is smaller. The sub line is already small. */
+.rd .lp-kpi-value .lp-kpi-line[data-minor] {
+  font-size: 16px;
+  font-weight: 500;
+}
+@media (max-width: 639px) {
+  .rd .lp-kpi-value .lp-kpi-line[data-minor] {
+    font-size: 14px;
+  }
+}
 /* Two cards a row on phones: a smaller figure keeps each amount on one line. */
 @media (max-width: 639px) {
   .rd .lp .lp-kpi-value[data-money] {

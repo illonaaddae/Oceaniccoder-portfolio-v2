@@ -308,4 +308,13 @@ describe("PaymentsTab", () => {
     expect(within(allTime).getByText("USD 20.00")).toBeInTheDocument();
     expect(within(allTime).queryByText(/170/)).toBeNull();
   });
+
+  it("leads with cedis and shows the dollar total smaller", async () => {
+    await renderTab([pay({ amount: 10, currency: "GHS" }), pay({ amount: 500, currency: "USD" })]);
+    const allTime = screen.getByRole("group", { name: "Received all time" });
+    const lines = [...allTime.querySelectorAll(".lp-kpi-line")];
+    expect(lines.map((l) => l.textContent)).toEqual(["GHS 10.00", "USD 500.00"]);
+    expect(lines[0]).not.toHaveAttribute("data-minor");
+    expect(lines[1]).toHaveAttribute("data-minor");
+  });
 });

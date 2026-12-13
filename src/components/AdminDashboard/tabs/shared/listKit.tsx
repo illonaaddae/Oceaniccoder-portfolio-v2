@@ -16,7 +16,7 @@ import {
   LuX,
 } from "react-icons/lu";
 import { SortBar, type SortChoice, type SortDir } from "../../shell/SortBar";
-import { formatMoney, type CurrencyTotals } from "./money";
+import { cedisFirst, formatMoney, type CurrencyTotals } from "./money";
 import "../Overview/overview.css";
 import "../ClientWork/clientWork.css";
 import "../Quotes/quotes.css";
@@ -70,8 +70,8 @@ export function MoneyLines({ totals }: { totals: CurrencyTotals }) {
   if (totals.length === 0) return <span className="lp-kpi-line">0.00</span>;
   return (
     <>
-      {totals.map((t) => (
-        <span key={t.currency} className="lp-kpi-line">
+      {cedisFirst(totals).map((t) => (
+        <span key={t.currency} className="lp-kpi-line" data-minor={t.minor || undefined}>
           {formatMoney(t.amount, t.currency)}
         </span>
       ))}
