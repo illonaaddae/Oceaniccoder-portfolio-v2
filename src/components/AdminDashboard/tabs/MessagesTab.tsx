@@ -22,7 +22,6 @@ import {
   inFilter,
   matchesSearch,
   needsReply,
-  snippet,
   statusOf,
   type MessageFilter,
   type MessageStatus,
@@ -31,6 +30,7 @@ import {
 import {
   Kpi,
   initials,
+  snippet,
   KpiRow,
   Pills,
   SearchBox,

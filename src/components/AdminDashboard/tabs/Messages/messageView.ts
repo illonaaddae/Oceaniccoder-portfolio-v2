@@ -52,9 +52,3 @@ export function compareMessages(a: Message, b: Message, key: SortKey): number {
     return STATUS_ORDER.indexOf(statusOf(a)) - STATUS_ORDER.indexOf(statusOf(b));
   return time(a) - time(b);
 }
-
-/** The first line or so of a message, for the list. */
-export function snippet(text: string | undefined, max = 120): string {
-  const flat = (text ?? "").replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
-}

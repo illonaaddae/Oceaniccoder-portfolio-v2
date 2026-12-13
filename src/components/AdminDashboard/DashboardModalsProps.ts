@@ -40,4 +40,6 @@ export interface DashboardModalsProps {
   editingTestimonial: Testimonial | null;
   onCloseTestimonial: () => void;
   onSubmitTestimonial: (data: Omit<Testimonial, "$id">) => Promise<void>;
+  onApproveTestimonial?: (id: string) => Promise<void>;
+  onDeleteTestimonial?: (id: string) => Promise<void>;
 }

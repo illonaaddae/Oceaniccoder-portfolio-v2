@@ -492,3 +492,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.rd .lp-optional {
+  color: var(--text-2);
+  font-weight: 400;
+}

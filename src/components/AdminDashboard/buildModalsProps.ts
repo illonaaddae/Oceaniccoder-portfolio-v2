@@ -33,5 +33,7 @@ export function buildModalsProps(s: DashboardState): DashboardModalsProps {
     editingTestimonial: s.modals.editingTestimonial,
     onCloseTestimonial: s.modals.closeTestimonialModal,
     onSubmitTestimonial: s.handleTestimonialSubmit,
+    onApproveTestimonial: (id) => s.adminData.handleUpdateTestimonial(id, { approved: true }),
+    onDeleteTestimonial: s.adminData.handleDeleteTestimonial,
   };
 }

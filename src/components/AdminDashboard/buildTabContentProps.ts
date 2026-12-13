@@ -63,12 +63,8 @@ export function buildTabContentProps(
     handleDeleteTestimonial: s.adminData.handleDeleteTestimonial,
     handleUpdateTestimonial: s.adminData.handleUpdateTestimonial,
     handleAddTestimonial: s.adminData.handleAddTestimonial,
-    setEditingTestimonial: (t: Testimonial | null) => {
-      if (t) s.modals.openEditTestimonial(t);
-    },
-    setShowTestimonialModal: (show: boolean) => {
-      if (show) s.modals.openNewTestimonial();
-    },
+    openNewTestimonial: s.modals.openNewTestimonial,
+    openEditTestimonial: s.modals.openEditTestimonial,
     showSuccess: s.showSuccess,
     showError: s.showError,
   };

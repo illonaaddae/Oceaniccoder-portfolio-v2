@@ -75,8 +75,8 @@ export interface TabContentProps {
   handleDeleteTestimonial: (id: string) => Promise<void>;
   handleUpdateTestimonial: (id: string, data: Partial<Omit<Testimonial, "$id">>) => Promise<void>;
   handleAddTestimonial: (data: Omit<Testimonial, "$id">) => Promise<void>;
-  setEditingTestimonial: (t: Testimonial | null) => void;
-  setShowTestimonialModal: (show: boolean) => void;
+  openNewTestimonial: () => void;
+  openEditTestimonial: (t: Testimonial) => void;
   showSuccess: (msg: string) => void;
   showError: (msg: string) => void;
 }

@@ -1,10 +1,6 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { Testimonial } from "@/types";
 import type { TestimonialFormState, TestimonialFormModalProps } from "./types";
-
-type UseTestimonialFormArgs = Pick<
-  TestimonialFormModalProps,
-  "isOpen" | "onClose" | "onSubmit" | "theme" | "editingTestimonial"
->;
 
 const DEFAULT_FORM: TestimonialFormState = {
   name: "",
@@ -17,55 +13,54 @@ const DEFAULT_FORM: TestimonialFormState = {
   order: 0,
 };
 
+const fromTestimonial = (t?: Testimonial | null): TestimonialFormState =>
+  t
+    ? {
+        name: t.name || "",
+        role: t.role || "",
+        company: t.company || "",
+        content: t.content || "",
+        image: t.image || "",
+        rating: t.rating || 5,
+        featured: t.featured || false,
+        order: t.order || 0,
+      }
+    : DEFAULT_FORM;
+
+/** The testimonial drawer's form: what was opened, what changed, and saving. */
 export function useTestimonialForm({
   isOpen,
   onClose,
   onSubmit,
-  theme,
   editingTestimonial,
-}: UseTestimonialFormArgs) {
+}: Pick<TestimonialFormModalProps, "isOpen" | "onClose" | "onSubmit" | "editingTestimonial">) {
   const [form, setForm] = useState<TestimonialFormState>(DEFAULT_FORM);
   const [loading, setLoading] = useState(false);
+  const opened = useRef<TestimonialFormState>(DEFAULT_FORM);
 
   useEffect(() => {
-    if (editingTestimonial) {
-      setForm({
-        name: editingTestimonial.name || "",
-        role: editingTestimonial.role || "",
-        company: editingTestimonial.company || "",
-        content: editingTestimonial.content || "",
-        image: editingTestimonial.image || "",
-        rating: editingTestimonial.rating || 5,
-        featured: editingTestimonial.featured || false,
-        order: editingTestimonial.order || 0,
-      });
-    } else {
-      setForm(DEFAULT_FORM);
-    }
+    if (!isOpen) return;
+    const start = fromTestimonial(editingTestimonial);
+    opened.current = start;
+    setForm(start);
   }, [editingTestimonial, isOpen]);
+
+  const isDirty = () => JSON.stringify(form) !== JSON.stringify(opened.current);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     try {
-      await onSubmit(form);
+      await onSubmit({ ...form, name: form.name.trim(), role: form.role.trim() });
+      opened.current = form;
       onClose();
-    } catch (err) {
-      console.error("Error submitting testimonial:", err);
+    } catch {
+      // The save said why in a toast; the drawer keeps what was typed.
     } finally {
       setLoading(false);
     }
   };
 
-  const inputClass = `w-full px-4 py-3 rounded-xl border transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-oceanic-500/50 ${
-    theme === "dark"
-      ? "bg-gray-800/80 border-gray-700 text-white placeholder-gray-500 focus:border-oceanic-500/60"
-      : "bg-white/50 border-oceanic-200/50 text-slate-900 placeholder-slate-500"
-  }`;
-
-  const labelClass = `block text-sm font-semibold mb-2 ${
-    theme === "dark" ? "text-slate-200" : "text-slate-700"
-  }`;
-
-  return { form, setForm, loading, handleSubmit, inputClass, labelClass };
+  return { form, setForm, loading, handleSubmit, isDirty };
 }

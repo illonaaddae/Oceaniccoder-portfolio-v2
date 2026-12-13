@@ -61,6 +61,8 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitTestimonial}
       theme={p.theme}
       editingTestimonial={p.editingTestimonial}
+      onApprove={p.onApproveTestimonial}
+      onDelete={p.onDeleteTestimonial}
     />
   </>
 );

@@ -57,14 +57,16 @@ export function useDashboardHandlers(
     try {
       if (modals.editingTestimonial) {
         await adminData.handleUpdateTestimonial(modals.editingTestimonial.$id, data);
-        showSuccess("Testimonial updated successfully");
+        showSuccess(`Saved ${data.name}'s testimonial.`);
       } else {
         await adminData.handleAddTestimonial(data);
-        showSuccess("Testimonial added successfully");
+        showSuccess(`Added ${data.name}'s testimonial.`);
       }
       modals.closeTestimonialModal();
-    } catch {
-      showError("Failed to save testimonial");
+    } catch (err) {
+      showError("Couldn't save the testimonial. Nothing you typed was lost.");
+      // The drawer stays open with what was typed.
+      throw err;
     }
   };
 

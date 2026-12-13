@@ -32,6 +32,12 @@ export function useDebounced<T>(value: T, ms: number): T {
   return settled;
 }
 
+/** The first line or so of a long text, for a list row. */
+export function snippet(text: string | undefined, max = 120): string {
+  const flat = (text ?? "").replace(/\s+/g, " ").trim();
+  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
+}
+
 /** "Ama Mensah" → "AM"; "?" when there is no name. For avatars. */
 export function initials(name: string | undefined): string {
   return (
