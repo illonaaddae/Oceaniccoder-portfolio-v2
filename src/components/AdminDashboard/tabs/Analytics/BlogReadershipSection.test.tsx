@@ -5,7 +5,9 @@ const getBlogPosts = vi.fn();
 const getAllBlogViewStats = vi.fn();
 
 vi.mock("@/services/api/blog", () => ({ getBlogPosts: () => getBlogPosts() }));
-vi.mock("@/services/api/blogViews", () => ({ getAllBlogViewStats: () => getAllBlogViewStats() }));
+vi.mock("@/services/api/blogViews", () => ({
+  fetchAllBlogViewStats: () => getAllBlogViewStats(),
+}));
 
 const { BlogReadershipSection } = await import("./BlogReadershipSection");
 
@@ -56,5 +58,14 @@ describe("BlogReadershipSection", () => {
     render(<BlogReadershipSection theme="dark" />);
 
     await waitFor(() => expect(screen.getByText(/No reads recorded yet/)).toBeInTheDocument());
+  });
+
+  it("says readership couldn't load instead of showing zeros", async () => {
+    getAllBlogViewStats.mockRejectedValue(new Error("down"));
+
+    render(<BlogReadershipSection theme="dark" />);
+
+    expect(await screen.findByText(/Readership couldn.t load/)).toBeInTheDocument();
+    expect(screen.queryByText("Unique readers")).toBeNull();
   });
 });

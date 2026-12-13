@@ -155,7 +155,6 @@ export default function AnalyticsShell({ theme, now }: AnalyticsShellProps) {
 
       <div role="region" aria-label="Range and currency" className="analytics-filters mr-filters">
         <RangePicker
-          key={`${choice.preset}-${choice.from ?? ""}-${choice.to ?? ""}`}
           choice={choice}
           range={range}
           previous={previous}

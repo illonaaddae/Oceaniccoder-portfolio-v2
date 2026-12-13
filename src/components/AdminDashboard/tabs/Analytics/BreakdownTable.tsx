@@ -41,13 +41,13 @@ export function BreakdownTable({
       <caption className="sr-only">{caption}</caption>
       <thead>
         <tr className="border-b text-left" style={{ borderColor: "var(--analytics-line)" }}>
-          <th scope="col" className="py-2 pr-3 text-xs font-semibold uppercase">
+          <th scope="col" className="py-2 pr-3 text-[13px] font-semibold uppercase">
             {keyHeader}
           </th>
-          <th scope="col" className="py-2 pr-3 text-right text-xs font-semibold uppercase">
+          <th scope="col" className="py-2 pr-3 text-right text-[13px] font-semibold uppercase">
             Count
           </th>
-          <th scope="col" className="py-2 text-right text-xs font-semibold uppercase">
+          <th scope="col" className="py-2 text-right text-[13px] font-semibold uppercase">
             {approx ? "Amount (approx.)" : "Amount"}
           </th>
         </tr>
@@ -116,7 +116,12 @@ export function MethodBreakdown({
     // Sized by its card, not the window: the card is narrow beside the chart on desktop.
     <div className="mr-method">
       <div className="mr-method-grid grid grid-cols-1 items-center gap-4">
-        <svg viewBox="0 0 120 120" className="mx-auto h-[120px] w-[120px]" focusable="false">
+        <svg
+          viewBox="0 0 120 120"
+          className="mx-auto h-[120px] w-[120px]"
+          focusable="false"
+          aria-hidden="true"
+        >
           {rows.map((r) => {
             const length = share(r.amount, total) * (circumference / 100);
             const arc = (
@@ -147,11 +152,12 @@ export function MethodBreakdown({
           >
             {count}
           </text>
-          <text x="60" y="76" textAnchor="middle" fontSize="11" fill="var(--text-secondary)">
+          <text x="60" y="78" textAnchor="middle" fontSize="13" fill="var(--text-secondary)">
             {count === 1 ? "payment" : "payments"}
           </text>
         </svg>
-        <ul className="grid gap-3">
+        {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+        <ul role="list" className="grid gap-3">
           {rows.map((r) => {
             const Icon = METHOD_ICONS[methodTone(r.key)];
             return (
@@ -169,7 +175,7 @@ export function MethodBreakdown({
                 <span className="min-w-0">
                   <span className="flex justify-between gap-2 text-sm font-bold" style={strong}>
                     <span className="min-w-0 [overflow-wrap:anywhere] sm:truncate">{r.label}</span>
-                    <span className="text-xs font-medium tabular-nums" style={muted}>
+                    <span className="text-[13px] font-medium tabular-nums" style={muted}>
                       {r.count}
                     </span>
                   </span>
@@ -185,7 +191,7 @@ export function MethodBreakdown({
                 </span>
                 <span className="text-right text-sm font-bold tabular-nums" style={strong}>
                   {Math.round(share(r.amount, total))}%
-                  <span className="block text-xs font-medium" style={muted}>
+                  <span className="block text-[13px] font-medium" style={muted}>
                     {approx ? "≈ " : ""}
                     {formatMoney(r.amount, currency)}
                   </span>
@@ -246,7 +252,8 @@ export function ShareList({
     );
   const max = Math.max(...rows.map((r) => r.amount), 0);
   return (
-    <ul className="grid gap-3">
+    // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none
+    <ul role="list" className="grid gap-3">
       {rows.map((r) => (
         <li
           key={r.key}
@@ -256,7 +263,10 @@ export function ShareList({
           <span className="min-w-0">
             <span className="flex justify-between gap-2 text-sm font-bold" style={strong}>
               <span className="min-w-0 [overflow-wrap:anywhere] sm:truncate">{r.label}</span>
-              <span className="whitespace-nowrap text-xs font-medium tabular-nums" style={muted}>
+              <span
+                className="whitespace-nowrap text-[13px] font-medium tabular-nums"
+                style={muted}
+              >
                 {r.count} {r.count === 1 ? noun[0] : noun[1]}
               </span>
             </span>

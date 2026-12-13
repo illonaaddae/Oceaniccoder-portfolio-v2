@@ -150,3 +150,28 @@ describe("BlogContentEditor preview", () => {
     expect(textarea().value).toBe("draft copy");
   });
 });
+
+describe("BlogContentEditor Tab key", () => {
+  const tab = (shiftKey = false) => fireEvent.keyDown(textarea(), { key: "Tab", shiftKey });
+
+  it("nests a list item when the caret is just after its bullet", () => {
+    render(<Harness initial={"- one\n- "} />);
+    select(8, 8);
+    tab();
+    expect(textarea().value).toBe("- one\n  - ");
+  });
+
+  it("lets Tab move on from the middle of a list item, so it is never a trap", () => {
+    render(<Harness initial={"- one item"} />);
+    select(6, 6);
+    tab();
+    expect(textarea().value).toBe("- one item");
+  });
+
+  it("lets Shift+Tab move back when there is nothing to outdent", () => {
+    render(<Harness initial={"- top level"} />);
+    select(2, 2);
+    tab(true);
+    expect(textarea().value).toBe("- top level");
+  });
+});

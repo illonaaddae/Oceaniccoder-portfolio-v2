@@ -41,6 +41,18 @@ export function RangePicker({ choice, range, previous, onChange, now }: RangePic
   const [editing, setEditing] = useState(choice.preset === "custom");
   const max = todayUTC(now);
 
+  // A new choice from outside (a preset, Apply, storage) resets the form here
+  // rather than remounting the picker, which would drop keyboard focus.
+  const choiceKey = `${choice.preset}|${choice.from ?? ""}|${choice.to ?? ""}`;
+  const [seen, setSeen] = useState(choiceKey);
+  if (seen !== choiceKey) {
+    setSeen(choiceKey);
+    setFrom(choice.from ?? range.from);
+    setTo(choice.to ?? range.to);
+    setEditing(choice.preset === "custom");
+    setError(null);
+  }
+
   const pick = (preset: Preset) => {
     setError(null);
     if (preset === "custom") {
@@ -80,7 +92,8 @@ export function RangePicker({ choice, range, previous, onChange, now }: RangePic
         ))}
       </div>
 
-      <p className="cw-meta mr-span-text">
+      {/* A live region: a new range reads out once, as the figures redraw. */}
+      <p className="cw-meta mr-span-text" role="status">
         <span aria-hidden="true">
           {formatSpan(range, max.slice(0, 4))} · vs {formatSpan(previous, max.slice(0, 4))}
         </span>

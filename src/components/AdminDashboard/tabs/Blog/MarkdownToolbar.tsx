@@ -23,6 +23,13 @@ interface MarkdownToolbarProps {
   disabled?: boolean;
 }
 
+/** Shortcuts the textarea answers to, for screen readers (title is not reliably read). */
+const KEYS: Partial<Record<ToolbarAction, string>> = {
+  bold: "Meta+B Control+B",
+  italic: "Meta+I Control+I",
+  link: "Meta+K Control+K",
+};
+
 /** Groups are separated by a divider so related controls read together. */
 const GROUPS: { action: ToolbarAction; icon: React.ReactNode; hint?: string }[][] = [
   [
@@ -53,7 +60,8 @@ const GROUPS: { action: ToolbarAction; icon: React.ReactNode; hint?: string }[][
 
 export const MarkdownToolbar: React.FC<MarkdownToolbarProps> = ({ onAction, disabled = false }) => {
   return (
-    <div className="bl-toolbar" role="toolbar" aria-label="Formatting" aria-disabled={disabled}>
+    // A group, not a toolbar: role=toolbar promises arrow-key movement between buttons.
+    <div className="bl-toolbar" role="group" aria-label="Formatting">
       {GROUPS.map((group, groupIndex) => (
         <React.Fragment key={group[0].action}>
           {groupIndex > 0 && <span aria-hidden="true" className="bl-tool-sep" />}
@@ -70,6 +78,7 @@ export const MarkdownToolbar: React.FC<MarkdownToolbarProps> = ({ onAction, disa
               onClick={() => onAction(action)}
               title={hint ? `${TOOLBAR_LABELS[action]} (${hint})` : TOOLBAR_LABELS[action]}
               aria-label={TOOLBAR_LABELS[action]}
+              aria-keyshortcuts={KEYS[action]}
               className="bl-tool"
             >
               {icon}

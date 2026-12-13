@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { LuBookOpen } from "react-icons/lu";
-import { getAllBlogViewStats } from "@/services/api/blogViews";
+import { fetchAllBlogViewStats } from "@/services/api/blogViews";
 import { getBlogPosts } from "@/services/api/blog";
 import { formatCount, pluralize } from "@/utils/formatCount";
 import type { BlogPost, BlogViewStats } from "@/types";
@@ -28,16 +28,20 @@ export const BlogReadershipSection: React.FC<Props> = () => {
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [stats, setStats] = useState<Record<string, BlogViewStats>>({});
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getBlogPosts(), getAllBlogViewStats()])
+    Promise.all([getBlogPosts(), fetchAllBlogViewStats()])
       .then(([allPosts, viewStats]) => {
         if (!active) return;
         setPosts(allPosts);
         setStats(viewStats);
       })
-      .catch(() => {})
+      // A failed load says so, instead of passing for a blog nobody reads.
+      .catch(() => {
+        if (active) setFailed(true);
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -83,11 +87,16 @@ export const BlogReadershipSection: React.FC<Props> = () => {
       </div>
 
       {loading ? (
-        <div className="mr-read-skel" aria-hidden="true">
-          <span className="ov-skel" />
-          <span className="ov-skel" />
-          <span className="ov-skel" />
-        </div>
+        <>
+          <p className="sr-only">Loading readership…</p>
+          <div className="mr-read-skel" aria-hidden="true">
+            <span className="ov-skel" />
+            <span className="ov-skel" />
+            <span className="ov-skel" />
+          </div>
+        </>
+      ) : failed ? (
+        <p className="cw-meta">Readership couldn&apos;t load. Refresh to try again.</p>
       ) : (
         <>
           <dl className="mr-stats">

@@ -233,4 +233,18 @@ describe("BlogTab post drawer", () => {
     await user.click(within(drawer).getByRole("combobox", { name: /Category/ }));
     expect(screen.getByRole("option", { name: "Opportunities" })).toBeInTheDocument();
   });
+
+  it("won't save an empty post from Preview: it goes back to Write and says why", async () => {
+    const user = userEvent;
+    renderTab();
+    await user.click(screen.getByRole("button", { name: "New post" }));
+    const drawer = screen.getByRole("dialog", { name: "New post" });
+    await user.type(within(drawer).getByLabelText("Title"), "Empty");
+    await user.type(within(drawer).getByLabelText("Excerpt"), "Nothing yet");
+    await user.click(within(drawer).getByRole("button", { name: /Preview/ }));
+    await user.click(within(drawer).getByRole("button", { name: "Create post" }));
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(within(drawer).getByText("Write the post before saving it.")).toBeInTheDocument();
+    expect(within(drawer).getByLabelText(/Content/)).toHaveAttribute("aria-invalid", "true");
+  });
 });

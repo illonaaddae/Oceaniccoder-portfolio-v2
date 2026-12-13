@@ -95,6 +95,8 @@ const BlogTab: React.FC<BlogTabProps> = ({
   const formId = `${useId()}-post`;
   const [filter, setFilter] = useState<PostFilter>("all");
   const [search, setSearch] = useState("");
+  const [editorMode, setEditorMode] = useState<"write" | "preview">("write");
+  const [contentError, setContentError] = useState<string | null>(null);
 
   const searched = useMemo(
     () => blogPosts.filter((p) => matchesSearch(p, search)),
@@ -141,6 +143,33 @@ const BlogTab: React.FC<BlogTabProps> = ({
   const readersOf = (p: BlogPost) => views.stats[p.$id]?.readers ?? 0;
 
   const editing = blog.editingPost;
+  const openNew = () => {
+    setEditorMode("write");
+    setContentError(null);
+    blog.openNewPostModal();
+  };
+  const openEdit = (p: BlogPost) => {
+    setEditorMode("write");
+    setContentError(null);
+    blog.openEditModal(p);
+  };
+  // The content field can be out of sight in Preview, where the browser can't
+  // point at it, so an empty body is caught here and shown in Write.
+  const submit = (e: React.FormEvent) => {
+    if (blog.submitting) {
+      e.preventDefault();
+      return;
+    }
+    if (!blog.formData.content?.trim()) {
+      e.preventDefault();
+      setEditorMode("write");
+      setContentError("Write the post before saving it.");
+      requestAnimationFrame(() => blog.contentTextareaRef.current?.focus());
+      return;
+    }
+    setContentError(null);
+    blog.handleSubmit(e);
+  };
   const closeDrawer = async () => {
     if (blog.isDirty() && !(await confirm(DISCARD))) return;
     blog.closeModal();
@@ -220,7 +249,7 @@ const BlogTab: React.FC<BlogTabProps> = ({
               type="button"
               className="rd-btn rd-btn-primary cw-btn"
               aria-haspopup="dialog"
-              onClick={blog.openNewPostModal}
+              onClick={openNew}
             >
               <LuPlus aria-hidden="true" /> New post
             </button>
@@ -295,7 +324,7 @@ const BlogTab: React.FC<BlogTabProps> = ({
               type="button"
               className="rd-btn rd-btn-secondary cw-btn"
               aria-haspopup="dialog"
-              onClick={blog.openNewPostModal}
+              onClick={openNew}
             >
               <LuPlus aria-hidden="true" /> Write your first post
             </button>
@@ -336,7 +365,7 @@ const BlogTab: React.FC<BlogTabProps> = ({
                       type="button"
                       className="cw-row lp-row bl-row"
                       aria-haspopup="dialog"
-                      onClick={() => blog.openEditModal(p)}
+                      onClick={() => openEdit(p)}
                     >
                       {rowBody(p)}
                       <LuChevronRight className="cw-go" aria-hidden="true" />
@@ -381,7 +410,7 @@ const BlogTab: React.FC<BlogTabProps> = ({
             />
           }
         >
-          <form id={formId} onSubmit={blog.handleSubmit} className="bl-form">
+          <form id={formId} onSubmit={submit} className="bl-form">
             <BlogFormFields formData={blog.formData} setFormData={blog.setFormData} theme={theme} />
             <BlogContentEditor
               formData={blog.formData}
@@ -391,6 +420,9 @@ const BlogTab: React.FC<BlogTabProps> = ({
               setShowContentImageUpload={blog.setShowContentImageUpload}
               insertImageToContent={blog.insertImageToContent}
               contentTextareaRef={blog.contentTextareaRef}
+              mode={editorMode}
+              onModeChange={setEditorMode}
+              contentError={contentError}
             />
             <BlogTagsInput
               tags={blog.formData.tags || []}

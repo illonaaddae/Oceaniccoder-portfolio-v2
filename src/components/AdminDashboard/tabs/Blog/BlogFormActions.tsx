@@ -30,6 +30,8 @@ export const BlogFormActions: React.FC<BlogFormActionsProps> = ({
   const [testing, setTesting] = React.useState(false);
 
   const handleTest = async () => {
+    // aria-disabled, not disabled: a disabled button drops keyboard focus.
+    if (testing || submitting) return;
     setTesting(true);
     try {
       await onSendTest();
@@ -44,8 +46,11 @@ export const BlogFormActions: React.FC<BlogFormActionsProps> = ({
         type="submit"
         form={formId}
         className="rd-btn rd-btn-primary cw-btn"
-        disabled={submitting}
+        aria-disabled={submitting || undefined}
         aria-busy={submitting || undefined}
+        onClick={(e) => {
+          if (submitting) e.preventDefault();
+        }}
       >
         <LuSave aria-hidden="true" />
         {submitting ? "Saving…" : isEditing ? "Save changes" : "Create post"}
@@ -55,7 +60,7 @@ export const BlogFormActions: React.FC<BlogFormActionsProps> = ({
       <button
         type="button"
         onClick={handleTest}
-        disabled={testing || submitting}
+        aria-disabled={testing || submitting || undefined}
         className="rd-btn rd-btn-secondary cw-btn bl-squeeze"
       >
         <LuSend aria-hidden="true" />

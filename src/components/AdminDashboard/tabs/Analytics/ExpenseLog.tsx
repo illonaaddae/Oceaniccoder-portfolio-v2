@@ -134,7 +134,11 @@ export function ExpenseLog({
         <button
           ref={addBtn}
           type="button"
-          onClick={() => setShowForm(true)}
+          onClick={() => {
+            // An old delete error belongs to the list, not to the new form.
+            setError(null);
+            setShowForm(true);
+          }}
           aria-haspopup="dialog"
           className="rd-btn rd-btn-secondary cw-btn"
         >

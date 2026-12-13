@@ -81,9 +81,14 @@ function Figure({
 /** The chosen currency large, any others smaller under it, biggest first. */
 function Totals({ totals, lead }: { totals: CurrencyTotals; lead: string }) {
   if (totals.length === 0)
-    return <p className="text-[28px] font-extrabold leading-tight tabular-nums">0.00</p>;
+    return (
+      <p className="text-[28px] font-extrabold leading-tight tabular-nums">
+        {formatMoney(0, lead)}
+      </p>
+    );
   return (
-    <ul className="min-w-0">
+    // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none
+    <ul role="list" className="min-w-0">
       {orderTotals(totals, lead).map((t, i) => (
         <li
           key={t.currency}
@@ -129,7 +134,7 @@ function Pending() {
 
 function Note({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-xs tabular-nums" style={sub}>
+    <p className="text-[13px] tabular-nums" style={sub}>
       {children}
     </p>
   );
