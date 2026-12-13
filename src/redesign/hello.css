@@ -153,12 +153,21 @@
   outline-offset: 3px;
 }
 
-/* While sending, the fields stay focusable (read-only, aria-disabled) but
-   look paused. */
-.rd.code .hl-topic:has(input:disabled),
-.rd.code .hl-topic:has(input[aria-disabled="true"]) {
+.rd.code .hl-topic:has(input:disabled) {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* While sending, the fields stay focusable (read-only, aria-disabled), so
+   they look paused without fading: the sunken surface, full-contrast text
+   and an undimmed focus ring (WCAG 1.4.3, 1.4.11). */
+.rd.code .hl-topic:has(input[aria-disabled="true"]):not([data-selected]) {
+  background: var(--sunken);
+}
+
+.rd.code .hl-topic:has(input[aria-disabled="true"]) {
+  cursor: progress;
+  box-shadow: none;
 }
 
 /* ---------- form fields ---------- */
@@ -250,10 +259,14 @@
   box-shadow: none;
 }
 
-.rd.code .hl-input:disabled,
-.rd.code .hl-input[readonly] {
+.rd.code .hl-input:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.rd.code .hl-input[readonly] {
+  background: var(--sunken);
+  cursor: progress;
 }
 
 .rd.code .hl-textarea {
