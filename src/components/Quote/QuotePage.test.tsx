@@ -160,8 +160,10 @@ describe("QuotePage", () => {
       },
     });
     renderAt();
-    const line = await screen.findByText(/Paid in full on 2 Nov 2026/);
-    expect(line.closest("p")).toHaveTextContent(/Thank you, .+, for working with OceanicCoder/);
+    const note = (await screen.findByText("Paid on 2 Nov 2026")).closest(".qt-paid")!;
+    // On top of the receipt, in the summary column.
+    expect(note.parentElement).toHaveClass("qt-rail");
+    expect(note).toHaveTextContent(/Thank you, .+, for working with OceanicCoder/);
     expect(screen.getByRole("link", { name: "See your receipts" })).toHaveAttribute("href", "#pay");
     expect(screen.getByText("Total paid")).toBeInTheDocument();
     expect(screen.queryByText("Still to pay")).toBeNull();
@@ -181,7 +183,7 @@ describe("QuotePage", () => {
     });
     renderAt();
     expect(await screen.findByText("Still to pay")).toBeInTheDocument();
-    expect(screen.queryByText(/Paid in full/)).toBeNull();
+    expect(screen.queryByText(/^Paid on/)).toBeNull();
   });
 
   it("shows the full quote document", async () => {

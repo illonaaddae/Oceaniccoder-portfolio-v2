@@ -74,9 +74,38 @@ export default function QuoteRail({
   const count = quote.items.length;
   const paidSome = quote.summary.paidMinor > 0;
   const paidInFull = status === "accepted" && quote.summary.complete;
+  // The day the last payment landed.
+  const paidOn = paidInFull
+    ? formatDate(
+        quote.stages.reduce<string | null>(
+          (last, s) => (s.paidAt && (!last || s.paidAt > last) ? s.paidAt : last),
+          null,
+        ),
+      )
+    : "";
+  const firstName = quote.clientName.trim().split(/\s+/)[0];
 
   return (
     <aside className="qt-rail" aria-labelledby={labelId}>
+      {/* Coming back after the last payment: said first, on top of the receipt. */}
+      {paidInFull && (
+        <div className="qt-paid">
+          <span className="qt-paid-mark" aria-hidden="true">
+            ✓
+          </span>
+          <div className="qt-paid-text">
+            <p className="qt-paid-title">Paid{paidOn ? ` on ${paidOn}` : ""}</p>
+            <p>
+              Thank you{firstName ? `, ${firstName}` : ""}, for working with OceanicCoder.{" "}
+              {preview ? (
+                <span>Receipts are under How you pay.</span>
+              ) : (
+                <a href="#pay">See your receipts</a>
+              )}
+            </p>
+          </div>
+        </div>
+      )}
       <div className="pay-bill" data-state={answered ? status : undefined}>
         <div className="pay-feed">
           <div className="pay-paper">
