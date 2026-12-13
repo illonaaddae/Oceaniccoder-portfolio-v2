@@ -46,6 +46,7 @@ const withSignal = (nav: Record<string, unknown>) =>
 
 describe.each([
   ["Do Not Track", { doNotTrack: "1" }],
+  ["Do Not Track (older Firefox)", { doNotTrack: "yes" }],
   ["Global Privacy Control", { globalPrivacyControl: true }],
 ])("with %s", (_label, nav) => {
   beforeEach(() => withSignal(nav));

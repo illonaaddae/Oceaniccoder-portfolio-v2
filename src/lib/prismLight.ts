@@ -2,7 +2,7 @@
  * Prism (light build) with only the languages a developer blog needs, shared
  * by the admin preview (components/BlogPost/CodeBlock.jsx) and the public
  * post page (redesign/code/blog/PostCodeBlock.tsx). Registering only these
- * keeps the highlighter chunk ~15-30 kB instead of ~650 kB.
+ * keeps the highlighter chunk ~30 kB gzipped (~105 kB raw) instead of ~650 kB.
  *
  * It carries no theme: each caller brings its own look.
  */

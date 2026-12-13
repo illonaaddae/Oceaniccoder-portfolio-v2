@@ -153,7 +153,10 @@
   outline-offset: 3px;
 }
 
-.rd.code .hl-topic:has(input:disabled) {
+/* While sending, the fields stay focusable (read-only, aria-disabled) but
+   look paused. */
+.rd.code .hl-topic:has(input:disabled),
+.rd.code .hl-topic:has(input[aria-disabled="true"]) {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -247,7 +250,8 @@
   box-shadow: none;
 }
 
-.rd.code .hl-input:disabled {
+.rd.code .hl-input:disabled,
+.rd.code .hl-input[readonly] {
   opacity: 0.6;
   cursor: not-allowed;
 }

@@ -635,7 +635,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 6px 4px clamp(16px, 3vw, 28px);
+  /* 6px keeps the Copy button's focus ring inside the block's rounded edge. */
+  padding: 6px 6px 6px clamp(16px, 3vw, 28px);
   border-bottom: 1px solid color-mix(in srgb, var(--syn-text) 12%, var(--syn-bg));
 }
 .rd.code .bl-prose .bl-codelang {
@@ -654,7 +655,8 @@
   padding: 0 16px;
   background: transparent;
   color: var(--syn-text);
-  border-color: color-mix(in srgb, var(--syn-text) 40%, var(--syn-bg));
+  /* 3:1 or more against --syn-bg in both themes (WCAG 1.4.11). */
+  border-color: color-mix(in srgb, var(--syn-text) 58%, var(--syn-bg));
   font-size: 14px;
 }
 .rd.code .bl-prose .bl-copy:hover {
@@ -671,9 +673,10 @@
 .rd.code .bl-prose .bl-codescroll:focus-visible {
   outline-offset: -3px;
 }
+/* Long lines wrap inside the block, so the page never scrolls sideways on a
+   phone. Copy still gives the code exactly as written. */
 .rd.code .bl-prose .bl-code {
-  width: max-content;
-  min-width: 100%;
+  width: auto;
   margin: 0;
   padding: clamp(16px, 3vw, 24px) clamp(16px, 3vw, 28px);
   background: none;
@@ -681,8 +684,19 @@
   font: 400 14px/1.7 var(--font-mono);
   tab-size: 2;
 }
+.rd.code .bl-prose .bl-code,
+.rd.code .bl-prose .bl-code code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .rd.code .bl-prose .bl-code code {
   font: inherit;
+}
+/* Phones: the site's 13px floor, so fewer lines wrap. */
+@media (max-width: 480px) {
+  .rd.code .bl-prose .bl-code {
+    font-size: 13px;
+  }
 }
 /* Prism token classes, mapped as the a11y themes map them. */
 .rd.code .bl-code .token.comment,

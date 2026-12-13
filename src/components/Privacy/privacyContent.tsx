@@ -10,8 +10,8 @@ import type { LegalSection, LegalUi } from "../legal/legalUi";
  * browser for 30 days and sent with forms), describe it under "Forms".
  */
 
-export const PRIVACY_LAST_UPDATED = "12 December 2026";
-export const PRIVACY_LAST_UPDATED_ISO = "2026-12-12";
+export const PRIVACY_LAST_UPDATED = "13 December 2026";
+export const PRIVACY_LAST_UPDATED_ISO = "2026-12-13";
 export const PRIVACY_TITLE = "Privacy notice";
 export const PRIVACY_LEAD =
   "This page explains what oceaniccoder.dev collects, why, who helps us handle it and what you can ask us to do with it. The short version: we set a sign-in cookie for each quote, invoice or receipt you open, and a visitor cookie when you read the blog so each reader is counted once; Paystack sets its own cookies only when you open its checkout to pay; there are no tracking or advertising cookies, and we only keep what we need to answer you and run the business.";
@@ -297,8 +297,10 @@ export function PrivacyBody({ ui }: { ui: LegalUi }) {
             <Strong>OpenAI</Strong> writes the chat assistant&apos;s replies.
           </li>
           <li>
-            <Strong>Google</Strong> provides Calendar and Meet for bookings. The site&apos;s fonts
-            are served from our own host, so your browser doesn&apos;t load them from Google.
+            <Strong>Google</Strong> provides Calendar and Meet for bookings. The site&apos;s pages
+            use fonts served from our own host. The dashboard and our emails load their fonts from
+            Google Fonts, so an email app that shows web fonts contacts Google when you open one of
+            our emails.
           </li>
           <li>
             <Strong>Zoom</Strong> hosts the call if you pick Zoom when booking.

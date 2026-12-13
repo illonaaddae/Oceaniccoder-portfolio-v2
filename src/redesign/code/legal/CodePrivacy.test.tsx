@@ -68,8 +68,8 @@ describe("CodePrivacy", () => {
       expect(within(processors).getByText(name)).toBeInTheDocument();
     }
     expect(within(processors).queryByText("Appwrite")).not.toBeInTheDocument();
-    expect(screen.getByText("12 December 2026").closest("p")).toHaveTextContent(
-      "Last updated 12 December 2026",
+    expect(screen.getByText("13 December 2026").closest("p")).toHaveTextContent(
+      "Last updated 13 December 2026",
     );
   });
 
@@ -308,13 +308,16 @@ describe("CodePrivacy", () => {
     expect(email.textContent).toMatch(/unsubscribe link at the bottom of each newsletter/);
   });
 
-  // index.html loads no Google Fonts; only the admin dashboard does (AppShell).
+  // index.html loads no Google Fonts; only the admin dashboard (AppShell) and the emails do.
   it("doesn't say visitors load fonts from Google", () => {
     renderPage();
     const processors = screen.getByRole("region", {
       name: "Where your data is stored and who processes it",
     });
-    expect(processors.textContent).toMatch(/fonts\s+are served from our own host/);
+    expect(processors.textContent).toMatch(/pages use fonts served from our own host/);
+    expect(processors.textContent).toMatch(
+      /dashboard and our emails load their fonts from Google Fonts/,
+    );
     expect(processors.textContent).not.toMatch(/which your browser loads from Google/);
   });
 

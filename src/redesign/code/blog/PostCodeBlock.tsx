@@ -60,8 +60,9 @@ function useOverflows<T extends HTMLElement>() {
 /**
  * A fenced code block in a post: a bar with the language and a Copy button,
  * then the code, coloured by Prism's token classes (blog.css styles them
- * with the code tokens). Long lines scroll inside the block; when they do,
- * the block takes keyboard focus so it can be scrolled without a mouse.
+ * with the --syn-* tokens). Long lines wrap (blog.css); if anything still
+ * overflows, the block takes keyboard focus so it can be scrolled without a
+ * mouse.
  */
 export default function PostCodeBlock({
   code,
@@ -117,6 +118,7 @@ export default function PostCodeBlock({
         <SyntaxHighlighter
           language={prism ?? "text"}
           useInlineStyles={false}
+          wrapLongLines
           className="bl-code"
           codeTagProps={{ className: prism && prism !== "text" ? `language-${prism}` : undefined }}
         >
