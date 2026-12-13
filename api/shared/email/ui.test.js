@@ -264,3 +264,21 @@ describe("figure wrapping", () => {
     expect(html).not.toContain('<span style="white-space:nowrap">Thursday');
   });
 });
+
+describe("heading font", () => {
+  it("sets email titles in Ysabeau Office bold, as the old emails had", () => {
+    const html = ui.heading({
+      eyebrow: "New post",
+      title: "Taking payments in Ghana with Paystack",
+    });
+    const h1 = html.slice(html.indexOf("<h1"), html.indexOf("</h1>"));
+    expect(h1).toContain("font-family:'Ysabeau Office',");
+    expect(h1).toContain("font-weight:700");
+    expect(h1).toContain("Taking payments in Ghana with Paystack");
+  });
+
+  it("leaves the label above the title in the mono face", () => {
+    const html = ui.heading({ eyebrow: "New post", title: "x" });
+    expect(html.slice(0, html.indexOf("<h1"))).not.toContain("Ysabeau");
+  });
+});

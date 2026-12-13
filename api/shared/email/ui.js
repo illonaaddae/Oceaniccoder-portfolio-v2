@@ -38,8 +38,11 @@ const BODY =
 const DISPLAY =
   "Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const MONO = "'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace";
+// Email titles keep the old emails' face, which she preferred for headings.
+const HEADING =
+  "'Ysabeau Office',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const FONT_LINK =
-  '<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Geist:wght@600&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">';
+  '<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Geist:wght@600&family=Geist+Mono:wght@500;600&family=Ysabeau+Office:wght@700&display=swap" rel="stylesheet">';
 
 const SITE = "https://oceaniccoder.dev";
 const CONTACT = "hello@oceaniccoder.dev";
@@ -239,7 +242,7 @@ function heading({ eyebrow, title, intro, tone = "info", topic }) {
 <td style="vertical-align:middle;padding-right:10px">${chipImg(`${IMG}/topic-${chip}@3x.png`, "oc-light", "block")}${chipImg(`${IMG}/topic-${chip}-dark@3x.png`, "oc-dark", "none")}</td>
 ${eyebrow ? `<td style="vertical-align:middle;font-family:${MONO};font-size:13px;line-height:1.4;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${eyebrowColour}">${esc(eyebrow)}</td>` : ""}
 </tr></table>` +
-    `<h1 class="oc-h1" style="font-family:${DISPLAY};font-size:28px;line-height:1.15;color:${C.ink};margin:0 0 ${intro ? 12 : 24}px;font-weight:600;letter-spacing:-.025em">${esc(title)}</h1>` +
+    `<h1 class="oc-h1" style="font-family:${HEADING};font-size:28px;line-height:1.15;color:${C.ink};margin:0 0 ${intro ? 12 : 24}px;font-weight:700;letter-spacing:-.025em">${esc(title)}</h1>` +
     (intro
       ? `<p style="margin:0 0 24px;font-size:17px;line-height:1.55;color:${C.ink2}">${multiline(intro)}</p>`
       : "")
