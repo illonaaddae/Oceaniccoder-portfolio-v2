@@ -1,11 +1,20 @@
-/* Overview (OverviewToday.tsx). Tokens from src/redesign/redesign.css only. */
+/* Overview (OverviewToday.tsx). Tokens from src/redesign/redesign.css only;
+   tints are mixed from them, never new hues. */
 
 .rd .ov {
+  --ov-radius: 16px;
+  --ov-tint-danger: color-mix(in srgb, var(--danger) 12%, var(--raised));
+  --ov-tint-warn: color-mix(in srgb, var(--warn) 14%, var(--raised));
+  --ov-tint-ok: color-mix(in srgb, var(--ok) 12%, var(--raised));
+  /* A soft fill that shows on the panel in both themes (dark --raised is --surface). */
+  --ov-soft: color-mix(in srgb, var(--text) 5%, var(--raised));
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
   max-width: 1200px;
   color: var(--text);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
 }
 .rd .ov ul,
 .rd .ov ol {
@@ -18,29 +27,62 @@
 .rd .ov-head {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 .rd .ov-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--text-2);
-  font: 500 13px / 1.2 var(--font-mono);
+  font: 500 13px / 1 var(--font-body);
+}
+.rd .ov-date svg {
+  color: var(--accent);
+  font-size: 15px;
 }
 .rd .ov-head h1 {
-  font-size: clamp(32px, 5vw, 48px);
-  line-height: 1.05;
+  font: 600 clamp(30px, 4.4vw, 42px) / 1.1 var(--font-body);
+  letter-spacing: -0.025em;
 }
 .rd .ov-lede {
-  margin-top: -16px;
+  margin-top: -14px;
   color: var(--text-2);
   font-size: 17px;
 }
-.rd .ov-h {
-  margin-bottom: 14px;
-  font: 600 13px / 1.2 var(--font-body);
-  letter-spacing: 0;
+.rd .ov-kicker {
+  margin-bottom: 12px;
   color: var(--text-2);
+  font: 600 15px / 1.2 var(--font-body);
 }
 
-/* ---------- the pipeline: four steps, an arrow between each ---------- */
+/* ---------- icon chips ---------- */
+.rd .ov-chip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 18px;
+}
+.rd .ov-chip[data-tone="danger"] {
+  background: var(--ov-tint-danger);
+  color: var(--danger);
+}
+.rd .ov-chip[data-tone="warn"] {
+  background: var(--ov-tint-warn);
+  color: var(--warn);
+}
+
+/* ---------- the pipeline: four steps ---------- */
 .rd .ov-flow ol {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -51,39 +93,48 @@
   min-width: 0;
 }
 .rd .ov-step-box {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   height: 100%;
-  min-height: 132px;
+  min-height: 156px;
   padding: 18px;
+  overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--ov-radius);
   background: var(--raised);
-  box-shadow: var(--raised-shadow);
   color: inherit;
   text-decoration: none;
   transition:
+    transform var(--dur) var(--ease-emph),
     border-color var(--dur) var(--ease-emph),
     box-shadow var(--dur) var(--ease-emph);
 }
 .rd a.ov-step-box:hover {
+  transform: translateY(-2px);
   border-color: var(--control-line);
   box-shadow: var(--raised-shadow-hover);
 }
+.rd .ov-step-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
 .rd .ov-step-label {
-  color: var(--text-2);
-  font: 600 13px / 1.2 var(--font-body);
+  font: 600 15px / 1.2 var(--font-body);
 }
 .rd .ov-step-value {
-  font: 600 40px / 1 var(--font-display);
-  letter-spacing: -0.02em;
+  font: 600 38px / 1 var(--font-body);
+  letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
 .rd .ov-step-value[data-money] {
-  font-size: 20px;
-  line-height: 1.25;
-  padding-top: 8px;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  padding-block: 6px 2px;
 }
 .rd .ov-step-sub {
   margin-top: auto;
@@ -95,146 +146,141 @@
 @media (min-width: 1024px) {
   .rd .ov-flow ol {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 28px;
-  }
-  .rd .ov-flow-plain ol {
     gap: 16px;
-  }
-  /* The arrow sits in the gap between two steps. */
-  .rd .ov-flow:not(.ov-flow-plain) .ov-step + .ov-step::before {
-    content: "→" / "";
-    position: absolute;
-    top: 50%;
-    left: -21px;
-    transform: translateY(-50%);
-    color: var(--text-2);
-    font: 500 15px / 1 var(--font-mono);
   }
 }
 
-/* ---------- cards ---------- */
-.rd .ov-pair {
+/* ---------- panels ---------- */
+.rd .ov-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 @media (min-width: 900px) {
-  .rd .ov-pair {
+  .rd .ov-grid {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+  .rd .ov-grid-even {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .rd .ov-pair-one {
+  .rd .ov-grid-one {
     grid-template-columns: minmax(0, 1fr);
     max-width: 640px;
   }
 }
-.rd .ov-card {
-  min-width: 0;
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bg);
-}
-.rd .ov-list {
+.rd .ov-panel {
   display: flex;
   flex-direction: column;
-}
-.rd .ov-list > li + li {
-  border-top: 1px solid var(--line);
-}
-.rd .ov-empty {
-  color: var(--text-2);
-}
-.rd .ov-note {
-  margin-top: 14px;
-  color: var(--text-2);
-  font-size: 13px;
+  min-width: 0;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--ov-radius);
+  background: var(--raised);
 }
 
-/* A row that opens a tab */
-.rd .ov-need,
-.rd .ov-book {
+/* Panel heading: icon, title, count, a link to the tab. */
+.rd .ov-ph {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 8px 8px;
-  margin-inline: -8px;
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 8px;
+}
+.rd .ov-ph .ov-chip {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  font-size: 16px;
+}
+.rd .ov-ph-title {
+  font: 600 17px / 1.2 var(--font-body);
+  letter-spacing: -0.01em;
+}
+.rd .ov-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--text);
+  font: 600 13px / 1 var(--font-body);
+}
+.rd .ov-ph-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap);
+  margin: 0 -8px 0 auto;
+  padding: 0 8px;
   border-radius: 8px;
-  color: inherit;
+  color: var(--text-2);
+  font: 500 14px / 1 var(--font-body);
   text-decoration: none;
 }
-.rd a.ov-need:hover,
-.rd a.ov-book:hover {
-  background: var(--surface);
-}
-.rd .ov-need-text {
-  flex: 1;
-  min-width: 0;
-  font-weight: 500;
-}
-.rd .ov-go {
-  flex: none;
-  color: var(--text-2);
-  transition: transform var(--dur) var(--ease-emph);
-}
-.rd a.ov-need:hover .ov-go {
-  transform: translateX(3px);
+.rd .ov-ph-link:hover {
+  background: var(--ov-soft);
   color: var(--text);
 }
 
-/* A status word: the colour helps, the word carries the meaning. */
-.rd .ov-tone {
-  display: inline-flex;
+/* ---------- rows that open a tab ---------- */
+.rd .ov-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rd .ov-row {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  flex: none;
-  color: var(--accent);
-  font: 600 13px / 1 var(--font-body);
-  white-space: nowrap;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 10px;
+  margin-inline: -10px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--dur) var(--ease-emph);
 }
-.rd .ov-tone::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
+.rd a.ov-row:hover {
+  background: var(--ov-soft);
 }
-.rd .ov-tone[data-tone="danger"] {
-  color: var(--danger);
+.rd .ov-need[data-tone="danger"] {
+  background: color-mix(in srgb, var(--danger) 6%, var(--raised));
 }
-.rd .ov-tone[data-tone="warn"] {
-  color: var(--warn);
+.rd a.ov-need[data-tone="danger"]:hover {
+  background: var(--ov-tint-danger);
 }
-.rd .ov-tone[data-tone="ok"] {
-  color: var(--ok);
-}
-.rd .ov-need .ov-tone {
-  min-width: 76px;
-}
-
-.rd .ov-book-day {
-  flex: none;
-  width: 92px;
-  color: var(--text-2);
-  font: 500 13px / 1.2 var(--font-mono);
-}
-.rd .ov-book-text {
+.rd .ov-row-text {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
-.rd .ov-book-name {
+.rd .ov-need-text,
+.rd .ov-row-name {
   overflow: hidden;
   font-weight: 500;
   text-overflow: ellipsis;
+}
+.rd .ov-row-name {
   white-space: nowrap;
 }
 .rd .ov-meta {
   color: var(--text-2);
   font-size: 13px;
   line-height: 1.35;
+}
+.rd .ov-go {
+  flex: none;
+  color: var(--text-2);
+  font-size: 18px;
+  transition: transform var(--dur) var(--ease-emph);
+}
+.rd a.ov-row:hover .ov-go {
+  transform: translateX(3px);
+  color: var(--text);
 }
 .rd .ov-recent-status {
   flex: none;
@@ -244,35 +290,150 @@
   white-space: nowrap;
 }
 
+/* A status word above the line: the colour helps, the word carries it. */
+.rd .ov-tone {
+  color: var(--accent);
+  font: 600 13px / 1 var(--font-body);
+}
+.rd .ov-tone[data-tone="danger"] {
+  color: var(--danger);
+}
+.rd .ov-tone[data-tone="warn"] {
+  color: var(--warn);
+}
+
+/* A status pill at the end of a row. */
+.rd .ov-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--ov-soft);
+  color: var(--text);
+  font: 600 13px / 1 var(--font-body);
+  white-space: nowrap;
+}
+.rd .ov-pill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.rd .ov-pill[data-tone="ok"]::before {
+  background: var(--ok);
+}
+.rd .ov-pill[data-tone="warn"]::before {
+  background: var(--warn);
+}
+
+/* A date tile, like a page torn off a desk calendar. */
+.rd .ov-tile {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 52px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.rd .ov-tile-d {
+  font: 600 20px / 1 var(--font-body);
+  letter-spacing: -0.02em;
+}
+.rd .ov-tile-m {
+  margin-top: 3px;
+  color: var(--accent);
+  font: 600 13px / 1 var(--font-body);
+}
+
+/* ---------- recent activity: a thread of small icons ---------- */
+.rd .ov-feed > li {
+  position: relative;
+}
+.rd .ov-feed > li + li::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 17px;
+  width: 1px;
+  height: 24px;
+  background: var(--line);
+}
+.rd .ov-feed-row {
+  min-height: 56px;
+}
+.rd .ov-feed-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 15px;
+}
+
 /* ---------- money ---------- */
 .rd .ov-money {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
   margin: 0;
 }
 .rd .ov-money-row {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 52px;
-  padding: 12px 0;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ov-soft);
 }
-.rd .ov-money-row + .ov-money-row {
-  border-top: 1px solid var(--line);
+.rd .ov-money-row[data-hero] {
+  grid-column: 1 / -1;
+  padding: 4px 0 8px;
+  background: none;
 }
 .rd .ov-money dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--text-2);
-  font-weight: 500;
+  font: 500 13px / 1.2 var(--font-body);
+}
+.rd .ov-money-icon {
+  flex: none;
+  font-size: 15px;
+}
+.rd .ov-money-icon[data-tone="danger"] {
+  color: var(--danger);
+}
+.rd .ov-money-icon[data-tone="ok"] {
+  color: var(--ok);
 }
 .rd .ov-money dd {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+  gap: 2px;
   margin: 0;
-  font: 600 17px / 1.2 var(--font-mono);
-  text-align: right;
+  font: 600 17px / 1.25 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.rd .ov-money-row[data-hero] dd {
+  font: 600 clamp(28px, 4vw, 34px) / 1.1 var(--font-body);
+  letter-spacing: -0.03em;
 }
 .rd .ov-money dd[data-tone="danger"] {
   color: var(--danger);
@@ -284,18 +445,114 @@
   color: var(--text-2);
   font: 500 15px / 1.2 var(--font-body);
 }
+.rd .ov-note {
+  margin-top: 14px;
+  color: var(--text-2);
+  font-size: 13px;
+}
 
-/* ---------- errors and loading ---------- */
+/* Paid each month: six bars with their amounts; this month darker and bold. */
+.rd .ov-trend {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.rd .ov-trend-cap {
+  color: var(--text-2);
+  font: 500 13px / 1.2 var(--font-body);
+}
+.rd .ov-bars {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+  height: 112px;
+  margin-top: 12px;
+}
+.rd .ov-bars > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 100%;
+}
+.rd .ov-bar {
+  width: 100%;
+  max-width: 36px;
+  height: max(4px, calc(var(--h) * 64px));
+  border-radius: 6px 6px 3px 3px;
+  background: var(--accent-deco);
+}
+.rd .ov-bars > li[data-now] .ov-bar {
+  background: var(--accent);
+}
+.rd .ov-bar-v {
+  color: var(--text-2);
+  font: 500 13px / 1 var(--font-body);
+}
+.rd .ov-bars > li[data-now] .ov-bar-v {
+  color: var(--text);
+  font-weight: 600;
+}
+.rd .ov-bar-m {
+  color: var(--text-2);
+  font: 500 13px / 1 var(--font-body);
+}
+.rd .ov-bars > li[data-now] .ov-bar-m {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ---------- empty, errors and loading ---------- */
+.rd .ov-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 20px 12px 12px;
+  text-align: center;
+}
+.rd .ov-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 22px;
+}
+.rd .ov-empty-icon[data-tone="ok"] {
+  background: var(--ov-tint-ok);
+  color: var(--ok);
+}
+.rd .ov-empty-title {
+  font-weight: 600;
+}
+.rd .ov-empty .ov-meta {
+  max-width: 34ch;
+}
 .rd .ov-error {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border: 1px solid var(--danger);
   border-radius: 12px;
+  background: var(--ov-tint-danger);
   color: var(--text);
+}
+.rd .ov-error p {
+  flex: 1;
+  min-width: 12ch;
+}
+.rd .ov-error-icon {
+  flex: none;
+  color: var(--danger);
+  font-size: 20px;
 }
 .rd .ov-retry {
   min-height: var(--tap);
@@ -303,7 +560,7 @@
 }
 .rd .ov-skel {
   display: block;
-  border-radius: 6px;
+  border-radius: 8px;
   background: linear-gradient(90deg, var(--surface), var(--sunken), var(--surface));
   background-size: 200% 100%;
   animation: ov-shimmer 1.4s linear infinite;
@@ -315,10 +572,10 @@
 .rd .ov-skel-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 .rd .ov-skel-row {
-  height: 40px;
+  height: 48px;
 }
 @keyframes ov-shimmer {
   to {
@@ -331,7 +588,11 @@
     animation: none;
   }
   .rd .ov-step-box,
+  .rd .ov-row,
   .rd .ov-go {
     transition: none;
+  }
+  .rd a.ov-step-box:hover {
+    transform: none;
   }
 }

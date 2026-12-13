@@ -8,6 +8,7 @@ import {
   greeting,
   invoiceSummary,
   needsYou,
+  paidByMonth,
   paidThisMonth,
   quotesWaiting,
   upcomingBookings,
@@ -220,3 +221,45 @@ function sampleExpiring() {
     NOW,
   );
 }
+
+describe("paidByMonth", () => {
+  it("gives the last six months, oldest first, for the currency paid most often", () => {
+    const trend = paidByMonth(
+      [
+        payment({ $id: "a", amount: 200 }),
+        payment({ $id: "b", amount: 50, paidAt: "2026-12-10T10:00:00Z" }),
+        payment({ $id: "c", amount: 300, paidAt: "2026-10-05T10:00:00Z" }),
+        payment({ $id: "d", amount: 400, paidAt: "2026-06-30T10:00:00Z" }),
+        payment({ $id: "e", amount: 999, currency: "USD" }),
+        payment({ $id: "f", amount: 999, status: "failed" }),
+      ],
+      NOW,
+    );
+    expect(trend).toEqual({
+      currency: "GHS",
+      months: [
+        { month: "2026-07", amount: 0 },
+        { month: "2026-08", amount: 0 },
+        { month: "2026-09", amount: 0 },
+        { month: "2026-10", amount: 300 },
+        { month: "2026-11", amount: 0 },
+        { month: "2026-12", amount: 250 },
+      ],
+    });
+  });
+
+  it("crosses the year back to January", () => {
+    const trend = paidByMonth(
+      [payment({ paidAt: "2027-01-03T10:00:00Z" })],
+      new Date("2027-01-04T09:00:00Z"),
+      3,
+    );
+    expect(trend?.months.map((m) => m.month)).toEqual(["2026-11", "2026-12", "2027-01"]);
+    expect(trend?.months[2].amount).toBe(200);
+  });
+
+  it("is null when nothing was ever paid", () => {
+    expect(paidByMonth([payment({ status: "failed" })], NOW)).toBeNull();
+    expect(paidByMonth([], NOW)).toBeNull();
+  });
+});

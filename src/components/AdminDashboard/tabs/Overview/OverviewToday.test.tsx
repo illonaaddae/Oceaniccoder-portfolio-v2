@@ -166,11 +166,24 @@ describe("OverviewToday, signed in", () => {
     expect(value("Paid this month")).toBe("USD 250.00");
   });
 
+  it("charts what came in each month for the main currency", async () => {
+    renderOverview();
+    const money = screen.getByRole("region", { name: "Money" });
+    const chart = await within(money).findByRole("figure", { name: "Paid each month, USD" });
+    const bars = within(chart).getAllByRole("listitem");
+    expect(bars).toHaveLength(6);
+    expect(bars[5]).toHaveTextContent("December 2026 (this month): USD 250.00");
+    expect(bars[0]).toHaveTextContent("July 2026: USD 0.00");
+  });
+
   it("shows the next bookings and recent activity", async () => {
     renderOverview();
     const coming = screen.getByRole("region", { name: "Coming up" });
     expect(await within(coming).findByText("Yaw")).toBeInTheDocument();
-    expect(within(coming).getByText("Tue 15 Dec")).toBeInTheDocument();
+    const day = coming.querySelector("time");
+    expect(day).toHaveAttribute("datetime", "2026-12-15");
+    expect(day).toHaveTextContent("15 Dec");
+    expect(within(coming).getByText(/^Tue · 10:00 · Discovery call$/)).toBeInTheDocument();
     expect(within(coming).getByText("To confirm")).toBeInTheDocument();
     const recent = screen.getByRole("region", { name: "Recent activity" });
     expect(within(recent).getByText("A visitor")).toBeInTheDocument();

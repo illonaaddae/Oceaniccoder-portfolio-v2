@@ -11,6 +11,13 @@
   font-size: 15px;
 }
 
+/* Headings in the dashboard, its modals included, use the body font,
+   Figtree (her pick, 2026-12-13), not the site's display font. */
+.rd:has(> .dash) :is(h1, h2, h3, h4) {
+  font-family: var(--font-body);
+  letter-spacing: -0.015em;
+}
+
 /* The old modals centre themselves beside the sidebar with this. They render
    next to the frame, not in it, so it's set on the page wrapper. */
 .rd:has(> .dash) {
@@ -527,27 +534,29 @@ html:has(.rd > .dash) {
   color: var(--text-2);
 }
 
+/* The More drawer slides in from the left, where the desktop sidebar lives. */
 .rd .dash-sheet {
-  inset: auto 0 0;
-  width: 100%;
+  inset: 0 auto 0 0;
+  width: min(360px, 88vw);
   max-width: none;
-  max-height: 88dvh;
+  height: 100dvh;
+  max-height: none;
   margin: 0;
-  padding: 0 16px max(16px, env(safe-area-inset-bottom));
+  padding: env(safe-area-inset-top) 16px max(16px, env(safe-area-inset-bottom));
   border: 0;
-  border-radius: 18px 18px 0 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0 18px 18px 0;
   background: var(--bg);
   color: var(--text);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 .rd .dash-sheet[open] {
-  animation: dash-rise 280ms var(--ease-out) both;
+  animation: dash-slide 300ms var(--ease-out) both;
 }
-@keyframes dash-rise {
+@keyframes dash-slide {
   from {
-    transform: translateY(24px);
-    opacity: 0;
+    transform: translateX(-100%);
   }
 }
 .rd .dash-sheet-top {
