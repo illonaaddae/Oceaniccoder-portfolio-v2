@@ -58,16 +58,3 @@ export function snippet(text: string | undefined, max = 120): string {
   const flat = (text ?? "").replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 }
-
-/** "Ama Mensah" → "AM"; "?" when there is no name. */
-export function initials(name: string | undefined): string {
-  return (
-    (name ?? "")
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase() || "?"
-  );
-}

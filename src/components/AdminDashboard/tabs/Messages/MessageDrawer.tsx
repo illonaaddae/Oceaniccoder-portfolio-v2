@@ -15,8 +15,8 @@ import { DetailDrawer, DrawerSection } from "../../shell/DetailDrawer";
 import { useDash } from "../../shell/DashContext";
 import { DISCARD, useConfirmOrNative } from "../../ConfirmContext";
 import { AutoTextarea } from "../shared/AutoTextarea";
-import { Facts, dateTime } from "../shared/listKit";
-import { STATUS_LABEL, STATUS_TONE, initials, statusOf, type MessageStatus } from "./messageView";
+import { Facts, dateTime, initials } from "../shared/listKit";
+import { STATUS_LABEL, STATUS_TONE, statusOf, type MessageStatus } from "./messageView";
 
 type Props = {
   message: Message | null;
@@ -165,7 +165,7 @@ export function MessageDrawer({ message, theme, onClose, onStatus, onDelete }: P
                   icon: LuMail,
                   label: "Email",
                   value: (
-                    <a className="ms-mail" href={`mailto:${message.email}`}>
+                    <a className="lp-mail" href={`mailto:${message.email}`}>
                       {message.email}
                     </a>
                   ),
@@ -175,7 +175,7 @@ export function MessageDrawer({ message, theme, onClose, onStatus, onDelete }: P
           </div>
 
           <DrawerSection icon={LuMessageSquareText} title="Their message">
-            <p className="ms-body">{message.message || "No message text."}</p>
+            <p className="lp-letter">{message.message || "No message text."}</p>
           </DrawerSection>
 
           <DrawerSection icon={LuReply} title={`Reply to ${message.name || message.email}`}>

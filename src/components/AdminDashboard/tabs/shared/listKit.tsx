@@ -32,6 +32,19 @@ export function useDebounced<T>(value: T, ms: number): T {
   return settled;
 }
 
+/** "Ama Mensah" → "AM"; "?" when there is no name. For avatars. */
+export function initials(name: string | undefined): string {
+  return (
+    (name ?? "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase() || "?"
+  );
+}
+
 /** "12 Dec" in Accra, with the year only when it isn't this one. */
 export function shortDate(iso: string | null | undefined): string {
   if (!iso) return "";

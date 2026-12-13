@@ -20,7 +20,6 @@ import {
   STATUS_TONE,
   compareMessages,
   inFilter,
-  initials,
   matchesSearch,
   needsReply,
   snippet,
@@ -31,6 +30,7 @@ import {
 } from "./Messages/messageView";
 import {
   Kpi,
+  initials,
   KpiRow,
   Pills,
   SearchBox,

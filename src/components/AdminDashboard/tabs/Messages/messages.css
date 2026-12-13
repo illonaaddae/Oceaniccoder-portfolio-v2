@@ -61,24 +61,6 @@
 }
 
 /* ---------- the drawer ---------- */
-.rd .ms-mail {
-  color: var(--accent);
-  overflow-wrap: anywhere;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-.rd .ms-body {
-  margin: 0;
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--text);
-  font: 400 16px / 1.65 var(--font-body);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
 .rd .ms-reply {
   display: grid;
   gap: 16px;
