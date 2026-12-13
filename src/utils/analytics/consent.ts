@@ -25,14 +25,29 @@ function readOptOut(): boolean {
   }
 }
 
+/**
+ * True when the browser sends Do Not Track or Global Privacy Control. Then the
+ * site counts nothing: no page views, no site-view count, no blog reads, and
+ * no visitor cookie for them. Separate from trackingAllowed, which is also
+ * false whenever the analytics build flag is off; the counters run regardless
+ * of that flag.
+ */
+export function privacySignalSet(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const nav = navigator as typeof navigator & PrivacyNavigator;
+  const legacyDnt =
+    typeof window === "undefined"
+      ? undefined
+      : (window as typeof window & { doNotTrack?: string }).doNotTrack;
+  if (nav.doNotTrack === "1" || nav.doNotTrack === "yes" || legacyDnt === "1") return true;
+  return nav.globalPrivacyControl === true;
+}
+
 export function trackingAllowed(): boolean {
   if (import.meta.env.VITE_ANALYTICS_ENABLED !== "true") return false;
   if (typeof navigator === "undefined") return false;
-  const nav = navigator as typeof navigator & PrivacyNavigator;
-  const legacyDnt = (window as typeof window & { doNotTrack?: string }).doNotTrack;
-  if (nav.doNotTrack === "1" || nav.doNotTrack === "yes" || legacyDnt === "1") return false;
-  if (nav.globalPrivacyControl === true) return false;
-  if (nav.webdriver === true) return false;
+  if (privacySignalSet()) return false;
+  if ((navigator as typeof navigator & PrivacyNavigator).webdriver === true) return false;
   return !readOptOut();
 }
 

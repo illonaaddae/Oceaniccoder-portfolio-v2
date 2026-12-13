@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type FormEvent } from "react";
-import { QuoteCard, QuoteError, QuoteLoading } from "@/components/Quote/QuoteShell";
+import { LuCircleAlert } from "react-icons/lu";
+import { QuoteError, QuoteLoading } from "@/components/Quote/QuoteShell";
 import type { AccessTarget } from "@/services/api/access";
 import { QuoteApiError } from "@/services/api/quotes";
 import type { DocumentKind } from "@/utils/linkCode";
@@ -130,31 +131,27 @@ function ContactUs({
         ref={ref}
         role={announce ? "alert" : undefined}
         tabIndex={announce ? -1 : undefined}
-        className="mb-6 text-base [overflow-wrap:anywhere] focus:outline-none"
-        style={{ color: "var(--text-secondary)" }}
+        className="pay-lede ag-message"
       >
         {message}
       </p>
-      <a
-        href={`mailto:${CONTACT}?subject=${encodeURIComponent(mailSubject)}`}
-        className="inline-block px-5 py-3 rounded-xl text-base font-semibold text-white"
-        style={{ background: "var(--quote-cta)" }}
-      >
-        Email {CONTACT}
-      </a>
+      <div className="ag-actions">
+        <a
+          href={`mailto:${CONTACT}?subject=${encodeURIComponent(mailSubject)}`}
+          className="rd-btn rd-btn-primary"
+        >
+          Email {CONTACT}
+        </a>
+      </div>
     </>
   );
 }
 
-// Text sizes here are rem (text-base, text-sm): on phones body has a px
-// font-size, and inherited text would not follow the reader's text size.
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-teal)]";
-
 /**
  * target must keep its identity between renders (useMemo it): a new one
- * checks the status again. It renders inside a `.quote-ui` page, which
- * defines the colours it uses.
+ * checks the status again. It renders inside QuoteShell, the new design's
+ * client frame, and uses its pieces: the pay page heading, the form field
+ * and the pill buttons.
  */
 export default function DocumentAccessGate({
   target,
@@ -328,10 +325,8 @@ export default function DocumentAccessGate({
   const resendWaits = sending || waitSeconds > 0;
   const recipient = maskedEmail ?? copy.recipient;
   return (
-    <QuoteCard>
-      <h1 className="text-2xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>
-        {copy.title}
-      </h1>
+    <div className="ag">
+      <h1 className="pay-h1">{copy.title}</h1>
       {screen.kind === "contact" ? (
         <ContactUs
           message={screen.message}
@@ -339,18 +334,9 @@ export default function DocumentAccessGate({
           mailSubject={copy.mailSubject}
         />
       ) : (
-        <form onSubmit={(e) => void submit(e)} className="space-y-4" noValidate>
-          <p
-            className="text-base [overflow-wrap:anywhere]"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            {copy.intro}
-          </p>
-          <p
-            role="status"
-            className="text-sm font-medium [overflow-wrap:anywhere]"
-            style={{ color: "var(--text-primary)" }}
-          >
+        <form onSubmit={(e) => void submit(e)} className="ag-form" noValidate>
+          <p className="pay-lede">{copy.intro}</p>
+          <p role="status" className="ag-status">
             {/* Keyed by the send, so a resend to the same address is announced too. */}
             <span key={sends}>
               {challenge
@@ -362,15 +348,10 @@ export default function DocumentAccessGate({
                     : ""}
             </span>
           </p>
-          <div className="min-w-0">
-            <label
-              htmlFor={inputId}
-              className="block text-sm font-medium mb-1"
-              style={{ color: "var(--text-primary)" }}
-            >
+          <div className="hl-field">
+            <label htmlFor={inputId} className="hl-label">
               6-digit code
             </label>
-            {/* A slate border (3:1 or more in both themes) and the buttons' focus ring. */}
             <input
               ref={inputRef}
               id={inputId}
@@ -388,30 +369,19 @@ export default function DocumentAccessGate({
               }}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? errorId : undefined}
-              className={`glass-input w-full min-w-0 sm:w-56 rounded-xl px-3 sm:px-4 py-3 text-lg tracking-normal sm:text-xl sm:tracking-[0.3em] tabular-nums ${FOCUS_RING}`}
-              style={{ borderColor: "var(--text-secondary)" }}
+              className="hl-input ag-code"
             />
+            {error && (
+              <p key={error.n} id={errorId} role="alert" className="hl-field-error">
+                <LuCircleAlert aria-hidden="true" />
+                <span>{error.text}</span>
+              </p>
+            )}
           </div>
-          {error && (
-            <p
-              key={error.n}
-              id={errorId}
-              role="alert"
-              className="text-sm [overflow-wrap:anywhere]"
-              style={{ color: "var(--status-failed-text)" }}
-            >
-              {error.text}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="ag-actions">
             {/* aria-disabled, not disabled: disabling the focused button would
                 drop keyboard focus to <body> while the request runs. */}
-            <button
-              type="submit"
-              aria-disabled={verifying}
-              className={`min-h-12 px-8 rounded-xl text-base font-semibold text-white transition-opacity aria-disabled:opacity-50 aria-disabled:cursor-not-allowed ${FOCUS_RING}`}
-              style={{ background: "var(--quote-cta)" }}
-            >
+            <button type="submit" aria-disabled={verifying} className="rd-btn rd-btn-primary">
               {verifying ? "Checking…" : copy.submit}
             </button>
             <button
@@ -421,12 +391,15 @@ export default function DocumentAccessGate({
               }}
               aria-disabled={resendWaits}
               aria-describedby={waitSeconds > 0 ? resendHintId : undefined}
-              className={`min-h-12 px-5 rounded-xl border text-base aria-disabled:opacity-60 aria-disabled:cursor-not-allowed ${FOCUS_RING}`}
-              style={{ borderColor: "var(--border-subtle)", color: "var(--text-primary)" }}
+              className="rd-btn rd-btn-secondary"
             >
               {challenge ? "Send a new code" : "Send a code"}
               {/* Visible only: a screen reader would otherwise hear every tick. */}
-              {waitSeconds > 0 && <span aria-hidden="true"> in {clock(waitSeconds)}</span>}
+              {waitSeconds > 0 && (
+                <span aria-hidden="true" className="ag-wait">
+                  in {clock(waitSeconds)}
+                </span>
+              )}
             </button>
             {waitSeconds > 0 && (
               <span id={resendHintId} className="sr-only">
@@ -435,19 +408,13 @@ export default function DocumentAccessGate({
               </span>
             )}
           </div>
-          <p
-            className="text-sm [overflow-wrap:anywhere]"
-            style={{ color: "var(--text-secondary)" }}
-          >
+          <p className="pay-note">
             No email after a few minutes? Check your spam folder, or write to{" "}
-            <a href={`mailto:${CONTACT}`} className="underline">
-              {CONTACT}
-            </a>
-            .
+            <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
           </p>
         </form>
       )}
-    </QuoteCard>
+    </div>
   );
 }
 
@@ -472,15 +439,13 @@ export function LockedDocument({
 }) {
   if (admin)
     return (
-      <QuoteCard>
-        <h1 className="text-2xl font-bold mb-2" style={{ color: "var(--text-primary)" }}>
-          Preview needs your dashboard session
-        </h1>
-        <p className="text-base" style={{ color: "var(--text-secondary)" }}>
+      <div className="ag">
+        <h1 className="pay-h1">Preview needs your dashboard session</h1>
+        <p className="pay-lede">
           Sign in to the dashboard in this browser, then open Preview again. No code was sent to the
           client.
         </p>
-      </QuoteCard>
+      </div>
     );
   if (cookieBlocked)
     return (

@@ -12,7 +12,7 @@ export interface ApplePayPaymentProps {
   };
   // Called after Paystack reports a successful charge. The server-side webhook
   // (/api/paystack-webhook) still owns invoice "paid" status + payments row
-  // creation — same contract as CardPayment.
+  // creation — same contract as the card and Mobile Money payments.
   onSuccess: () => void;
   // Reports whether Apple Pay actually mounted. Apple Pay only exists on Safari
   // and iOS, and Paystack additionally rejects unsupported currencies and
@@ -125,38 +125,14 @@ const ApplePayPayment: React.FC<ApplePayPaymentProps> = ({
   }, [invoice, handleSuccess, onAvailability]);
 
   return (
-    <div className="flex flex-col items-center gap-6">
-      <div id={CONTAINER_ID} className="w-full" />
-
-      <div className="flex flex-col items-center gap-1">
-        <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-          Secure payment powered by
-        </p>
-        <span
-          style={{
-            fontWeight: "700",
-            fontSize: "18px",
-            color: "#00c3f7",
-            letterSpacing: "-0.02em",
-          }}
-        >
-          Paystack
-        </span>
-      </div>
-
+    <>
+      <div id={CONTAINER_ID} className="ivp-applepay" />
       {error && (
-        <div
-          className="w-full rounded-lg px-4 py-3 text-sm text-center"
-          style={{
-            background: "rgba(239,68,68,0.1)",
-            border: "1px solid rgba(239,68,68,0.3)",
-            color: "#f87171",
-          }}
-        >
+        <p className="pay-note" data-tone="error" role="alert">
           {error}
-        </div>
+        </p>
       )}
-    </div>
+    </>
   );
 };
 

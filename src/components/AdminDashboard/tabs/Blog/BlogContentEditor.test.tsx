@@ -10,7 +10,10 @@ vi.mock("../../ImageUpload", () => ({
   ImageUpload: () => <div data-testid="image-upload" />,
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 /**
  * Mirrors how BlogPostFormModal wires the editor: form state lives above it,
@@ -63,13 +66,24 @@ describe("BlogContentEditor toolbar", () => {
     expect(textarea().value).toBe("## My title");
   });
 
-  it("builds a link with the selection as the label", () => {
+  it("asks for the address and links the selection to it", () => {
+    vi.spyOn(window, "prompt").mockReturnValue("docs.example.com");
     render(<Harness initial="read the docs" />);
     select(9, 13);
 
     fireEvent.click(screen.getByRole("button", { name: "Link" }));
 
-    expect(textarea().value).toBe("read the [docs](url)");
+    expect(textarea().value).toBe("read the [docs](https://docs.example.com)");
+  });
+
+  it("leaves the text alone when the address prompt is cancelled", () => {
+    vi.spyOn(window, "prompt").mockReturnValue(null);
+    render(<Harness initial="read the docs" />);
+    select(9, 13);
+
+    fireEvent.click(screen.getByRole("button", { name: "Link" }));
+
+    expect(textarea().value).toBe("read the docs");
   });
 
   it("supports the keyboard shortcut as well as the button", () => {

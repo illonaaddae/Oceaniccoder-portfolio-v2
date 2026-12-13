@@ -1,0 +1,228 @@
+/* ---------- 404: a sonar sweep for the nearest real pages ---------- */
+.rd.code .cn-page {
+  padding-top: clamp(40px, 8vw, 112px);
+  padding-bottom: clamp(64px, 10vw, 136px);
+}
+.rd.code .cn-grid {
+  display: grid;
+  gap: clamp(36px, 6vw, 72px);
+  align-items: center;
+}
+@media (min-width: 960px) {
+  .rd.code .cn-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  }
+}
+
+.rd.code .cn-code {
+  margin: 0 0 14px;
+  color: var(--accent);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+.rd.code .cn-title {
+  max-width: 14ch;
+  margin: 0;
+  color: var(--text);
+  font: 600 clamp(40px, 6.6vw, 84px) / 0.98 var(--font-display);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.rd.code .cn-asked {
+  margin: 20px 0 0;
+  color: var(--text-2);
+  font: 400 17px/1.5 var(--font-body);
+}
+.rd.code .cn-asked code {
+  padding: 0.1em 0.4em;
+  border-radius: 4px;
+  background: var(--sunken);
+  color: var(--text);
+  font-size: 0.92em;
+  text-decoration: line-through;
+  text-decoration-color: var(--accent-deco);
+  text-decoration-thickness: 1.5px;
+  overflow-wrap: anywhere;
+}
+
+.rd.code .cn-list-title {
+  margin: clamp(32px, 5vw, 48px) 0 6px;
+  color: var(--text-2);
+  font: 500 15px/1.4 var(--font-body);
+}
+.rd.code .cn-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.rd.code .cn-list li {
+  border-bottom: 1px solid var(--line);
+}
+.rd.code .cn-list[aria-busy="true"] {
+  opacity: 0.72;
+}
+.rd.code .cn-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 4px;
+  color: var(--text);
+  text-decoration: none;
+  transition: color var(--dur) var(--ease-out);
+}
+.rd.code .cn-kind {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd.code .cn-label {
+  overflow: hidden;
+  font: 500 17px/1.35 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd.code .cn-go {
+  color: var(--accent);
+  transition: transform var(--dur) var(--ease-out);
+}
+.rd.code .cn-row:hover {
+  color: var(--accent);
+}
+.rd.code .cn-row:hover .cn-go {
+  transform: translateX(3px);
+}
+.rd.code .cn-row:focus-visible {
+  outline: 2px solid var(--accent-deco);
+  outline-offset: 2px;
+}
+
+/* The scope: hairline rings, a slow sweep, blips for each match. */
+.rd.code .cn-sonar {
+  position: relative;
+  width: min(100%, 460px);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border-radius: 50%;
+  overflow: visible;
+}
+.rd.code .cn-ring {
+  position: absolute;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.rd.code .cn-axis {
+  position: absolute;
+  background: var(--line);
+}
+.rd.code .cn-axis-x {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.rd.code .cn-axis-y {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.rd.code .cn-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 290deg,
+    color-mix(in srgb, var(--accent) 22%, transparent) 360deg
+  );
+  animation: cn-sweep linear infinite;
+}
+.rd.code .cn-centre {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bg);
+  transform: translate(-50%, -50%);
+}
+.rd.code .cn-blip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  color: var(--text);
+  text-decoration: none;
+  transform: translate(-7px, -50%);
+  animation: cn-ping ease-out infinite both;
+}
+.rd.code .cn-blip-left {
+  flex-direction: row-reverse;
+  transform: translate(calc(-100% + 7px), -50%);
+}
+.rd.code .cn-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-tint);
+}
+.rd.code .cn-blip-label {
+  max-width: 16ch;
+  overflow: hidden;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg);
+  font: 500 13px/1.3 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd.code .cn-blip:hover .cn-blip-label {
+  color: var(--accent);
+}
+
+@keyframes cn-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Each blip is brightest just after the sweep's edge passes it. */
+@keyframes cn-ping {
+  0% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 639px) {
+  .rd.code .cn-sonar {
+    width: min(100%, 320px);
+  }
+  .rd.code .cn-blip-label {
+    max-width: 11ch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd.code .cn-sweep {
+    display: none;
+  }
+  .rd.code .cn-blip {
+    animation: none;
+  }
+  .rd.code .cn-row,
+  .rd.code .cn-go {
+    transition: none;
+  }
+}

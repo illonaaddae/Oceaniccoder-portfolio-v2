@@ -13,7 +13,8 @@ interface CommentCardProps {
   deleteConfirm: string | null;
   setDeleteConfirm: (id: string | null) => void;
   getPostTitle: (postId: string) => string;
-  getPostSlug: (postId: string) => string;
+  /** The post's slug, or null when it has none (then there is no page to link). */
+  getPostSlug: (postId: string) => string | null;
   formatDate: (dateStr?: string) => string;
   onToggleApproval: (id: string, status: boolean | undefined) => void;
   onDelete: (id: string) => void;
@@ -77,14 +78,18 @@ export const CommentCard: React.FC<CommentCardProps> = ({
     <div
       className={`mb-3 p-2 rounded-lg ${theme === "dark" ? "bg-gray-900/50" : "bg-slate-100/50"}`}
     >
-      <Link
-        to={`/blog/${getPostSlug(comment.postId)}`}
-        target="_blank"
-        className="flex items-center gap-2 text-sm text-brand-link dark:text-oceanic-400 hover:text-brand-accent-strong dark:hover:text-oceanic-300 transition-colors"
-      >
-        <FaExternalLinkAlt className="text-xs" />
-        <span className="line-clamp-1">{getPostTitle(comment.postId)}</span>
-      </Link>
+      {getPostSlug(comment.postId) ? (
+        <Link
+          to={`/blog/${getPostSlug(comment.postId)}`}
+          target="_blank"
+          className="flex items-center gap-2 text-sm text-brand-link dark:text-oceanic-400 hover:text-brand-accent-strong dark:hover:text-oceanic-300 transition-colors"
+        >
+          <FaExternalLinkAlt className="text-xs" />
+          <span className="line-clamp-1">{getPostTitle(comment.postId)}</span>
+        </Link>
+      ) : (
+        <p className={`text-sm line-clamp-1 ${textSecondary}`}>{getPostTitle(comment.postId)}</p>
+      )}
     </div>
 
     {comment.parentId && (

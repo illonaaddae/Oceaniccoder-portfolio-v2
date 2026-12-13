@@ -46,8 +46,8 @@ describe("renderInvoiceEmail", () => {
 
   it("uses the branded kit shell with the invoice number in the header", () => {
     const html = renderInvoiceEmail(base, NOW);
-    expect(html).toContain("Ysabeau Office");
-    expect(html).toContain("images/email/logo-dark.png");
+    expect(html).toContain("Geist");
+    expect(html).toContain("images/email/mark@3x.png");
     expect(html).toContain("INV-2026-0042");
     expect(html).not.toContain("#0a0f1a;padding:40px");
   });

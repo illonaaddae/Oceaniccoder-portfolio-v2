@@ -7,9 +7,9 @@ const { verifyTurnstile: realVerifyTurnstile } = await import("../shared/turnsti
 describe("welcome email", () => {
   const html = welcomeEmailHtml();
 
-  it("uses the branded kit: wordmark, Ysabeau, no dark legacy shell", () => {
-    expect(html).toContain("images/email/logo-dark.png");
-    expect(html).toContain("Ysabeau Office");
+  it("uses the branded kit: wave mark, Geist, no dark legacy shell", () => {
+    expect(html).toContain("images/email/mark@3x.png");
+    expect(html).toContain("Geist");
     expect(html).not.toContain("#1e293b");
   });
 
@@ -22,7 +22,7 @@ describe("welcome email", () => {
 
   it("keeps the subscription reason and unsubscribe note in the footer", () => {
     expect(html).toContain("subscribed at oceaniccoder.dev");
-    expect(html).toContain("Unsubscribe anytime.");
+    expect(html).toContain("Every update has an unsubscribe link.");
   });
 });
 

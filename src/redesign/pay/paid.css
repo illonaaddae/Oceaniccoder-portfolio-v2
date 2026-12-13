@@ -1,0 +1,389 @@
+/* ---------- the paid page's other moments ----------
+   Message on the left, the till printer and its slip on the right (below on
+   phones). Waiting: the printer stays, its light pulses and the slip nudges
+   at the slot. Failed, refund and paid: the slip prints, tears off and is
+   stamped, like the paid bill. Paid adds a throw of paper confetti. */
+
+.rd.code.pay .pm {
+  display: grid;
+  gap: 40px;
+  padding-top: 24px;
+}
+@media (min-width: 900px) {
+  .rd.code.pay .pm {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    align-items: start;
+    gap: 72px;
+    padding-top: 40px;
+  }
+}
+.rd.code.pay .pm-copy {
+  max-width: 560px;
+}
+.rd.code.pay .pm-copy .pay-done-actions {
+  justify-content: flex-start;
+  margin-top: 28px;
+}
+.rd.code.pay .pm-ref {
+  overflow-wrap: anywhere;
+}
+.rd.code.pay .pm-till {
+  width: min(100%, 380px);
+  justify-self: center;
+}
+.rd.code.pay .pm-bill {
+  position: relative;
+}
+
+/* The slip: a short receipt in the bill's paper. */
+.rd.code.pay .pm-slip {
+  padding: 24px 24px calc(24px + var(--tooth));
+}
+.rd.code.pay .pm-slip-head {
+  margin: 0 0 14px;
+  color: var(--text-2);
+  font-size: 13px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.rd.code.pay .pm-slip-title {
+  margin: 0 0 16px;
+  padding-right: 96px;
+  color: var(--text);
+  font: 600 22px / 1.2 var(--font-display);
+  letter-spacing: -0.01em;
+}
+.rd.code.pay .pm-rows {
+  margin: 0;
+  border-top: 1px dashed var(--line);
+}
+.rd.code.pay .pm-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 15px;
+}
+.rd.code.pay .pm-rows dt {
+  color: var(--text-2);
+}
+.rd.code.pay .pm-rows dd {
+  margin: 0;
+  color: var(--text);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.rd.code.pay .pm-empty {
+  margin: 40px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* ---------- no reference ----------
+   The printer is dark, the slip under it is blank, and a glass lens with a
+   rounded handle drifts over the slip looking for a payment that isn't
+   there. Shading comes from the theme's own colours, so it suits both. */
+.rd.code.pay .pm-blank {
+  min-height: 200px;
+}
+.rd.code.pay .pm-line {
+  display: block;
+  height: 10px;
+  margin: 0 0 16px;
+  border-radius: 5px;
+  background: var(--sunken);
+}
+.rd.code.pay .pm-line:nth-of-type(1) {
+  width: 62%;
+  height: 16px;
+  margin-bottom: 22px;
+}
+.rd.code.pay .pm-line:nth-of-type(2) {
+  width: 88%;
+}
+.rd.code.pay .pm-line:nth-of-type(3) {
+  width: 74%;
+}
+.rd.code.pay .pm-line:nth-of-type(4) {
+  width: 46%;
+}
+@keyframes pm-search {
+  0%,
+  100% {
+    transform: translate(-46px, 0) rotate(-8deg);
+  }
+  50% {
+    transform: translate(38px, 18px) rotate(6deg);
+  }
+}
+.rd.code.pay .pm-lens {
+  position: absolute;
+  top: 118px;
+  left: calc(50% - 64px);
+  z-index: 2;
+  width: 112px;
+  height: 112px;
+  filter: drop-shadow(0 22px 16px color-mix(in srgb, var(--text) 24%, transparent));
+  animation: pm-search 6s var(--ease-emph) infinite;
+  pointer-events: none;
+}
+.rd.code.pay[data-mode="dark"] .pm-lens {
+  filter: drop-shadow(0 22px 18px color-mix(in srgb, var(--sunken) 90%, transparent));
+}
+.rd.code.pay .pm-lens-glass {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 12px solid transparent;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+        circle at 34% 28%,
+        color-mix(in srgb, var(--bg) 92%, transparent) 0 14%,
+        color-mix(in srgb, var(--accent-tint) 70%, transparent) 46%,
+        color-mix(in srgb, var(--accent-deco) 26%, transparent) 100%
+      )
+      padding-box,
+    linear-gradient(
+        150deg,
+        color-mix(in srgb, var(--accent-deco) 55%, var(--bg)),
+        var(--accent-deco) 30%,
+        var(--accent) 60%,
+        color-mix(in srgb, var(--accent) 55%, var(--text))
+      )
+      border-box;
+  box-shadow:
+    inset 0 -8px 14px color-mix(in srgb, var(--accent) 22%, transparent),
+    inset 0 6px 10px color-mix(in srgb, var(--bg) 70%, transparent);
+}
+.rd.code.pay .pm-lens-q {
+  color: var(--accent);
+  font: 600 44px / 1 var(--font-display);
+  text-shadow: 0 2px 0 color-mix(in srgb, var(--bg) 60%, transparent);
+}
+.rd.code.pay .pm-lens-handle {
+  position: absolute;
+  top: 90px;
+  left: 84px;
+  width: 22px;
+  height: 66px;
+  border-radius: 11px;
+  background: linear-gradient(
+    90deg,
+    var(--btn) 0%,
+    color-mix(in srgb, var(--btn) 55%, var(--bg)) 32%,
+    var(--btn) 64%,
+    color-mix(in srgb, var(--btn) 80%, var(--text)) 100%
+  );
+  transform: rotate(-45deg);
+  transform-origin: 50% 0;
+}
+
+/* ---------- waiting ---------- */
+/* The printer stays put (no lift-away), its light breathes, and the slip
+   nudges at the slot as if about to print. */
+.rd.code.pay .pm-bill:not([data-print]) .pay-printer {
+  animation: pay-printer-in 300ms var(--ease-out) both;
+}
+.rd.code.pay .pm-bill:not([data-print]) .pay-printer-body {
+  animation: none;
+}
+.rd.code.pay .pm[data-kind="waiting"] .pay-printer-led {
+  animation: pay-led 1400ms ease-in-out infinite;
+}
+.rd.code.pay .pm[data-kind="slow"] .pay-printer-led,
+.rd.code.pay .pm[data-kind="missing"] .pay-printer-led {
+  animation: none;
+  opacity: 0.3;
+  box-shadow: none;
+}
+@keyframes pm-nudge {
+  0%,
+  70%,
+  100% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(4px);
+  }
+  90% {
+    transform: translateY(1px);
+  }
+}
+.rd.code.pay .pm[data-kind="waiting"] .pay-feed {
+  animation: pm-nudge 2400ms var(--ease-out) 400ms infinite;
+}
+@keyframes pm-dot {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+.rd.code.pay .pm-dots {
+  display: flex;
+  gap: 8px;
+  margin: -4px 0 16px;
+}
+.rd.code.pay .pm-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pm-dot 1400ms ease-in-out infinite;
+}
+.rd.code.pay .pm-dots i:nth-child(2) {
+  animation-delay: 140ms;
+}
+.rd.code.pay .pm-dots i:nth-child(3) {
+  animation-delay: 280ms;
+}
+.rd.code.pay .pm-dots i:nth-child(4) {
+  animation-delay: 420ms;
+}
+.rd.code.pay .pm-dots i:nth-child(5) {
+  animation-delay: 560ms;
+}
+
+/* ---------- printed: failed, refund, paid ---------- */
+/* The same feed and tear as the paid bill (pay.css), timed the same. */
+.rd.code.pay .pm-bill[data-print] .pay-feed {
+  transform-origin: 50% 0;
+  mask: conic-gradient(from -45deg at bottom, transparent, white 1deg 89deg, transparent 90deg) 50%
+    0 / calc(2 * var(--tooth)) var(--feed) repeat-x;
+  animation:
+    pay-feed 1800ms 300ms both,
+    pay-tear 480ms var(--ease-out) 2100ms;
+}
+.rd.code.pay .pm-bill[data-print] .pay-stamp {
+  top: 22px;
+  animation-delay: 2500ms;
+}
+.rd.code.pay .pm[data-kind="failed"] .pay-stamp {
+  border-style: dashed;
+  border-color: var(--text-2);
+  color: var(--text-2);
+}
+.rd.code.pay .pm[data-kind="duplicate"] .pay-stamp {
+  border-style: dashed;
+}
+
+/* ---------- paper confetti ---------- */
+/* Thrown from where the stamp lands, once, after the printer has lifted. */
+@keyframes pm-fly {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0) scale(0.4);
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) rotate(calc(var(--r) + 360deg)) scale(1);
+  }
+}
+.rd.code.pay .pm-burst {
+  position: absolute;
+  top: 42px;
+  right: 62px;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.rd.code.pay .pm-burst i {
+  position: absolute;
+  top: -5px;
+  left: -3px;
+  width: 6px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0;
+  animation: pm-fly 1100ms var(--ease-out) calc(2620ms + var(--d)) both;
+}
+.rd.code.pay .pm-burst i:nth-child(3n + 1) {
+  background: var(--accent-deco);
+}
+.rd.code.pay .pm-burst i:nth-child(3n + 2) {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.rd.code.pay .pm-burst i:nth-child(4n) {
+  background: var(--code-dim);
+}
+/* The full paid bill throws it too; on phones the bill isn't sticky, so it
+   needs to be the burst's frame. */
+@media (max-width: 899px) {
+  .rd.code.pay .pay-bill.pm-celebrate {
+    position: relative;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Waiting still shows the printer, standing still; printed slips are
+     simply there, stamped (pay.css hides the printer for those). */
+  .rd.code.pay .pm .pm-bill:not([data-print]) .pay-printer {
+    display: block;
+    animation: none;
+  }
+  .rd.code.pay .pm .pay-feed,
+  .rd.code.pay .pm .pay-printer-led,
+  .rd.code.pay .pm-lens,
+  .rd.code.pay .pm-dots i {
+    animation: none;
+  }
+  .rd.code.pay .pm-dots i {
+    opacity: 0.6;
+  }
+  .rd.code.pay .pm-bill[data-print] .pay-feed {
+    mask: none;
+  }
+  .rd.code.pay .pm-burst {
+    display: none;
+  }
+}
+
+/* ---------- design preview bar (/new/paid-preview only) ---------- */
+.rd.code.pay .pv-bar {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  z-index: 50;
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--raised);
+  box-shadow: var(--raised-shadow);
+}
+.rd.code.pay .pv-note {
+  margin: 0 4px 8px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd.code.pay .pv-pills {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px;
+  scrollbar-width: none;
+}
+.rd.code.pay .pv-pill {
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 16px;
+  font-size: 14px;
+}

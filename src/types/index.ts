@@ -1,4 +1,6 @@
 // Project Types
+export type ProjectKind = "client" | "personal";
+
 export interface Project {
   $id: string;
   title: string;
@@ -14,6 +16,12 @@ export interface Project {
   status?: string;
   year?: string;
   slug?: string;
+  /**
+   * Client project or personal (learning) project. Decides which list the
+   * redesigned Projects page puts it in; older rows have none and keep their
+   * place by id.
+   */
+  kind?: ProjectKind;
   // Case Study fields
   challenge?: string;
   solution?: string;

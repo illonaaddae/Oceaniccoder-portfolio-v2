@@ -112,3 +112,50 @@ describe("StageInvoicePage", () => {
     expect(await screen.findByRole("link", { name: "Receipt" })).toHaveAttribute("href", href);
   });
 });
+
+describe("StageInvoicePage document", () => {
+  it("shows the invoice as the paper slip: one h1, the amount due and every fact", async () => {
+    fetchClientQuote.mockResolvedValue({ quote });
+    renderAt("/q/tokD1/invoice/deposit");
+    const h1 = await screen.findByRole("heading", { level: 1 });
+    expect(h1).toHaveTextContent("Invoice");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const slip = screen.getByRole("article", { name: "Amount due" });
+    expect(slip).toHaveAttribute("data-status", "due");
+    for (const text of [
+      "Kofi Mensah",
+      "OceanicCoder",
+      "Deposit (60%) for Store",
+      "Quote Q-2026-0001",
+    ])
+      expect(slip).toHaveTextContent(text);
+    expect(slip).toHaveTextContent("GHS 6,000.00");
+    expect(screen.getByText(/Invoice · Q-2026-0001-INV-1/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /print or save pdf/i })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Receipt" })).toBeNull();
+  });
+
+  it("stamps an overdue invoice and keeps Pay now", async () => {
+    fetchClientQuote.mockResolvedValue({
+      quote: { ...quote, stages: [{ ...quote.stages[0], overdue: true }] },
+    });
+    renderAt("/q/tokD2/invoice/deposit");
+    const slip = await screen.findByRole("article", { name: "Amount due" });
+    expect(slip).toHaveAttribute("data-status", "overdue");
+    expect(screen.getByRole("link", { name: "Pay now" })).toBeInTheDocument();
+  });
+
+  it("a paid invoice says Amount paid and offers no Pay now", async () => {
+    const paid = {
+      ...quote.stages[0],
+      state: "paid",
+      paidAt: "2026-10-05T00:00:00Z",
+      receiptPath: "/receipt/R1?s=x",
+    };
+    fetchClientQuote.mockResolvedValue({ quote: { ...quote, stages: [paid] } });
+    renderAt("/q/tokD3/invoice/deposit");
+    const slip = await screen.findByRole("article", { name: "Amount paid" });
+    expect(slip).toHaveAttribute("data-status", "paid");
+    expect(screen.queryByRole("link", { name: "Pay now" })).toBeNull();
+  });
+});

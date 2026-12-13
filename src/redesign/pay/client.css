@@ -1,0 +1,177 @@
+/* Live client pages (/q/*, /pay/*, /receipt/*, /plan/*) inside QuoteShell.
+   Pages still written with the old colour variables read the new tokens
+   through this map until each one is rebuilt. The new look has no green,
+   amber or red: paid and success use the accent, waiting uses the surface,
+   and errors use the text colour next to an alert role, as on the public
+   forms. */
+.rd.code.pay.qt-shell {
+  --bg-primary: var(--bg);
+  --bg-secondary: var(--surface);
+  --bg-tertiary: var(--sunken);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-2);
+  --border-subtle: var(--line);
+  --accent-teal: var(--accent);
+  --accent-teal-subtle: var(--accent-tint);
+  --quote-cta: var(--btn);
+  --status-success-bg: var(--accent-tint);
+  --status-success-text: var(--accent);
+  --status-pending-bg: var(--surface);
+  --status-pending-text: var(--text);
+  --status-failed-text: var(--text);
+  --pill-bg: var(--surface);
+  --pill-border: var(--line);
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+/* Old buttons put white text on --quote-cta; in dark --btn is pale, so
+   they get the dark teal surface instead until rebuilt. */
+.rd.code.pay.qt-shell[data-mode="dark"] {
+  --quote-cta: var(--accent-tint);
+}
+
+.rd.code.pay.qt-shell .qt-shell-main > * + * {
+  margin-top: 24px;
+}
+.rd.code.pay.qt-shell .qt-shell-main[data-width="narrow"] {
+  max-width: calc(640px + 2 * var(--gutter));
+}
+.rd.code.pay.qt-shell .qt-shell-main[data-width="wide"] {
+  max-width: calc(1080px + 2 * var(--gutter));
+}
+
+@media print {
+  .rd.code.pay.qt-shell {
+    min-height: 0;
+    background: none;
+  }
+  .rd.code.pay.qt-shell .skip,
+  .rd.code.pay.qt-shell .c-theme {
+    display: none;
+  }
+  .rd.code.pay.qt-shell .c-head {
+    position: static;
+    border-bottom: 1px solid var(--line);
+    background: none;
+  }
+}
+
+/* The old dark hero panels (quote header, receipt header) keep light text
+   in both themes. */
+.rd.code.pay.qt-shell .quote-on-dark {
+  --text-primary: var(--code-text);
+  --text-secondary: var(--code-dim);
+  --accent-teal: var(--code-dim);
+  color: var(--code-text);
+}
+
+/* ---------- the real quote page (QuoteView) ---------- */
+/* Section numbers count themselves, so a quote with fewer sections never
+   skips one. The empty alt text keeps the number out of the heading's name;
+   browsers without that syntax fall back to the first declaration. */
+.rd.code.pay.qt .qt-doc {
+  counter-reset: qt-sec;
+}
+.rd.code.pay.qt .qt-h2-num::before {
+  counter-increment: qt-sec;
+  content: counter(qt-sec, decimal-leading-zero);
+  content: counter(qt-sec, decimal-leading-zero) / "";
+  color: var(--accent);
+  font: 500 13px / 1 var(--font-mono);
+  letter-spacing: 0.06em;
+}
+.rd.code.pay.qt .qt-stages li[data-state="paid"] .pay-stage-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--btn-text);
+}
+.rd.code.pay.qt[data-mode="dark"] .qt-stages li[data-state="paid"] .pay-stage-dot {
+  color: var(--bg);
+}
+.rd.code.pay.qt .qt-tag[data-state="paid"] {
+  border-color: transparent;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.rd.code.pay.qt .qt-overdue {
+  color: var(--text);
+  font-weight: 600;
+}
+.rd.code.pay.qt .qt-stage-note {
+  margin: 4px 0 0;
+  color: var(--text-2);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.rd.code.pay.qt .qt-rail-paid {
+  color: var(--accent);
+}
+/* Dashboard preview: buttons look real but do nothing. */
+.rd.code.pay.qt .qt-btn-off {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.rd.code.pay.qt .qt-fold-body {
+  padding-bottom: 4px;
+}
+.rd.code.pay.qt .qt-rows li > span:first-child .qt-fold {
+  margin-top: 2px;
+}
+.rd.code.pay.qt-shell.qt-preview {
+  min-height: 0;
+}
+
+/* ---------- the code screen (DocumentAccessGate) ---------- */
+/* Pay page heading, the public forms' field and the site's pill buttons. */
+.rd.code.pay .ag {
+  padding-top: clamp(24px, 6vw, 56px);
+}
+.rd.code.pay .ag-form {
+  display: grid;
+  gap: 20px;
+}
+.rd.code.pay .ag-status {
+  margin: 0;
+  color: var(--text);
+  font: 500 15px / 1.5 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.rd.code.pay .ag-status:empty,
+.rd.code.pay .ag-status:has(> span:empty) {
+  display: none;
+}
+.rd.code.pay .ag-code {
+  max-width: 15ch;
+  font: 500 22px / 1 var(--font-mono);
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+.rd.code.pay .ag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.rd.code.pay .ag-message {
+  margin-bottom: 28px;
+  overflow-wrap: anywhere;
+}
+.rd.code.pay .ag-message:focus,
+.rd.code.pay .ag-message:focus-visible {
+  outline: none;
+}
+.rd.code.pay .ag .pay-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rd.code.pay .ag .pay-note a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+.rd.code.pay .ag-wait {
+  /* one word space after the label, not the pill's icon gap */
+  margin-inline-start: calc(0.28em - 10px);
+  font-variant-numeric: tabular-nums;
+}

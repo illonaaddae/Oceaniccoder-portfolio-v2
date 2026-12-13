@@ -7,14 +7,12 @@ import PaymentPage from "./PaymentPage";
 import MainLayout, { isClientDocumentPath } from "@/components/MainLayout";
 import { captureLinkCode } from "@/utils/linkCode";
 
-// The site chrome, as stand-ins: only whether MainLayout renders it matters here.
-vi.mock("@/components/Navbar", () => ({ default: () => <nav aria-label="Site" /> }));
-vi.mock("@/components/Footer", () => ({ default: () => <footer>Site footer</footer> }));
-vi.mock("@/components/SupportButton", () => ({
-  default: () => <button type="button">Support</button>,
+// Paystack's window, as a stand-in: each test says how it ends.
+const paystack = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock("./invoicePay", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./invoicePay")>()),
+  openInvoicePaystack: paystack.open,
 }));
-vi.mock("@/components/EventBanner", () => ({ default: () => null }));
-vi.mock("@/components/ScrollToTop", () => ({ default: () => null }));
 
 const invoice = {
   invoiceNumber: "INV-123456",
@@ -119,6 +117,7 @@ function arriveWithLinkCode(path: string, code = "nonce.minted.sig") {
 
 beforeEach(() => {
   sessionStorage.clear();
+  paystack.open.mockReset();
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -127,7 +126,7 @@ afterEach(() => {
 describe("PaymentPage", () => {
   it("sends the pay link's signature with the invoice lookup", async () => {
     const fetchMock = renderWith("/pay/INV-123456?s=abc_DEF-123", { ok: true, body: invoice });
-    expect(await screen.findByText("Ama Owusu", { selector: "p" })).toBeInTheDocument();
+    expect(await screen.findByText("Ama Owusu", { selector: "dd" })).toBeInTheDocument();
     expect(requested(fetchMock).get("number")).toBe("INV-123456");
     expect(requested(fetchMock).get("s")).toBe("abc_DEF-123");
     expect(requested(fetchMock).has("admin")).toBe(false);
@@ -145,7 +144,7 @@ describe("PaymentPage", () => {
         "This payment link is not valid. Ask us for a new one at hello@oceaniccoder.dev.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Invoice Not Found" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Invoice not found" })).toBeInTheDocument();
     expect(requested(fetchMock).has("s")).toBe(false);
     expect(screen.queryByText("Ama Owusu")).toBeNull();
   });
@@ -207,13 +206,13 @@ describe("PaymentPage behind the access code", () => {
     // Nothing from the invoice, not even its number.
     expect(screen.queryByText("Ama Owusu")).toBeNull();
     expect(screen.queryByText(/INV-123456/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Pay by Card" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /^Card/ })).toBeNull();
 
     await userEvent.type(screen.getByLabelText("6-digit code"), "123456");
     await userEvent.click(screen.getByRole("button", { name: "Open invoice" }));
 
-    expect(await screen.findByText("Ama Owusu", { selector: "p" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Pay by Card" })).toBeInTheDocument();
+    expect(await screen.findByText("Ama Owusu", { selector: "dd" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Card/ })).toBeInTheDocument();
     expect(accessCalls(fetchMock)).toEqual([
       { kind: "invoice", number: "INV-123456", s: "sig1", action: "status" },
       { kind: "invoice", number: "INV-123456", s: "sig1", action: "send" },
@@ -237,7 +236,7 @@ describe("PaymentPage behind the access code", () => {
       },
     );
     renderAt("/pay/INV-200001?s=sig2");
-    expect(await screen.findByText("Ama Owusu", { selector: "p" })).toBeInTheDocument();
+    expect(await screen.findByText("Ama Owusu", { selector: "dd" })).toBeInTheDocument();
     expect(accessCalls(fetchMock)).toEqual([
       {
         kind: "invoice",
@@ -271,14 +270,14 @@ describe("PaymentPage behind the access code", () => {
 
       visibility = "visible";
       document.dispatchEvent(new Event("visibilitychange"));
-      expect(await screen.findByText("Ama Owusu", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByText("Ama Owusu", { selector: "dd" })).toBeInTheDocument();
       expect(accessCalls(fetchMock).map((c) => c.action)).toEqual(["claim"]);
     });
 
     it("looks the invoice up at once when there's no link code to claim", async () => {
       const fetchMock = mockApi([{ status: 200, body: invoice }]);
       renderAt("/pay/INV-123456?s=abc");
-      expect(await screen.findByText("Ama Owusu", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByText("Ama Owusu", { selector: "dd" })).toBeInTheDocument();
       expect(accessCalls(fetchMock)).toEqual([]);
     });
   });
@@ -382,12 +381,12 @@ describe("PaymentPage behind the access code", () => {
         { status: 200, body: { ...invoice, status: "sent", preview: true } },
       ]);
       renderAt("/pay/INV-400001?s=sig5&preview=admin");
-      expect(await screen.findByText("Ama Owusu", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByText("Ama Owusu", { selector: "dd" })).toBeInTheDocument();
       expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent(
         /payment options are hidden/,
       );
-      expect(screen.queryByRole("button", { name: "Pay by Card" })).toBeNull();
-      expect(screen.queryByRole("button", { name: "Mobile Money" })).toBeNull();
+      expect(screen.queryByRole("radio", { name: /^Card/ })).toBeNull();
+      expect(screen.queryByRole("radio", { name: /^Mobile Money/ })).toBeNull();
       expect(requested(fetchMock).get("admin")).toBe("1");
       // A preview never spends the client's link code.
       expect(accessCalls(fetchMock)).toEqual([]);
@@ -396,9 +395,9 @@ describe("PaymentPage behind the access code", () => {
     it("hides the payment options whenever the server says it answered a preview", async () => {
       mockApi([{ status: 200, body: { ...invoice, status: "sent", preview: true } }]);
       renderAt("/pay/INV-400003?s=sig7");
-      expect(await screen.findByText("Ama Owusu", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByText("Ama Owusu", { selector: "dd" })).toBeInTheDocument();
       expect(screen.getByRole("region", { name: "Preview" })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Pay by Card" })).toBeNull();
+      expect(screen.queryByRole("radio", { name: /^Card/ })).toBeNull();
     });
 
     it("asks for the dashboard session and sends no code when the admin check fails", async () => {
@@ -413,13 +412,13 @@ describe("PaymentPage behind the access code", () => {
 });
 
 // /pay/ is a client document like /q/ and /receipt/: its own small header
-// (logo home link, email, theme toggle) instead of the site's chrome.
-describe("PaymentPage inside the site layout", () => {
+// (logo home link, email, theme toggle) inside the app frame's one <main>.
+describe("PaymentPage inside the app frame", () => {
   function renderInLayout(path: string) {
     render(
       <HelmetProvider>
         <MemoryRouter initialEntries={[path]}>
-          <MainLayout theme="light" toggleTheme={vi.fn()}>
+          <MainLayout>
             <Routes>
               <Route path="/pay/:invoiceNumber" element={<PaymentPage />} />
               <Route path="/" element={<p>Home</p>} />
@@ -430,22 +429,21 @@ describe("PaymentPage inside the site layout", () => {
     );
   }
   const expectNoSiteChrome = () => {
-    expect(screen.queryByRole("navigation", { name: "Site" })).toBeNull();
-    expect(screen.queryByText("Site footer")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Support" })).toBeNull();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.queryByRole("contentinfo")).toBeNull();
     expect(screen.getAllByRole("main")).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: /^Switch to (dark|light) mode$/ })).toHaveLength(
+    expect(screen.getAllByRole("button", { name: /^Switch to (dark|light) theme$/ })).toHaveLength(
       1,
     );
-    expect(screen.getByRole("link", { name: "Go to homepage" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /go to homepage/i })).toBeInTheDocument();
   };
 
   it("shows no site chrome on the opened invoice, and one h1", async () => {
     mockApi([{ status: 200, body: { ...invoice, status: "sent" } }]);
     renderInLayout("/pay/INV-600001?s=sigL");
-    expect(await screen.findByText("Ama Owusu", { selector: "p" })).toBeInTheDocument();
+    expect(await screen.findByText("Ama Owusu", { selector: "dd" })).toBeInTheDocument();
     expectNoSiteChrome();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Invoice INV-123456");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Pay your invoice, Ama");
   });
 
   it("shows no site chrome on the locked invoice", async () => {
@@ -457,14 +455,6 @@ describe("PaymentPage inside the site layout", () => {
     expectNoSiteChrome();
   });
 
-  it("keeps the site chrome on other pages", () => {
-    renderInLayout("/");
-    expect(screen.getByRole("navigation", { name: "Site" })).toBeInTheDocument();
-    expect(screen.getByText("Site footer")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Support" })).toBeInTheDocument();
-  });
-
-  // App's SiteChatbot hides the chat bubble on the same paths.
   it.each([
     ["/pay/INV-600001", true],
     ["/q/token", true],
@@ -475,5 +465,90 @@ describe("PaymentPage inside the site layout", () => {
     ["/projects", false],
   ])("treats %s as a client document: %s", (path, expected) => {
     expect(isClientDocumentPath(path)).toBe(expected);
+  });
+});
+
+describe("PaymentPage paying", () => {
+  const due = {
+    ...invoice,
+    status: "sent",
+    dueDate: "2027-01-31",
+    estimatedDelivery: "2027-02-14",
+  };
+
+  it("shows the bill on the slip: amount, client and dates", async () => {
+    mockApi([{ status: 200, body: due }]);
+    renderAt("/pay/INV-123456?s=sig");
+    const slip = await screen.findByRole("complementary", { name: "Amount due" });
+    expect(slip).toHaveTextContent("GHS 500.00");
+    expect(slip).toHaveTextContent("Ama Owusu");
+    expect(slip).toHaveTextContent("31 Jan 2027");
+    expect(slip).toHaveTextContent("14 Feb 2027");
+  });
+
+  it("pays by card through Paystack, then prints the slip and says thanks", async () => {
+    mockApi([{ status: 200, body: due }]);
+    paystack.open.mockResolvedValue("paid");
+    renderAt("/pay/INV-123456?s=sig");
+    await userEvent.click(await screen.findByRole("button", { name: "Pay GHS 500.00" }));
+    expect(paystack.open).toHaveBeenCalledWith(
+      expect.objectContaining({ invoiceNumber: "INV-123456", total: 500 }),
+      "card",
+      null,
+    );
+    const h1 = await screen.findByRole("heading", { level: 1, name: "Payment received" });
+    await waitFor(() => expect(h1).toHaveFocus());
+    expect(screen.getByText(/You'll receive a confirmation email shortly/)).toBeInTheDocument();
+    expect(document.querySelector(".pay-bill")).toHaveAttribute("data-state", "paid");
+    expect(screen.queryByRole("button", { name: "Pay GHS 500.00" })).toBeNull();
+  });
+
+  it("asks for a Mobile Money network first, then sends it", async () => {
+    mockApi([{ status: 200, body: due }]);
+    paystack.open.mockResolvedValue("closed");
+    renderAt("/pay/INV-123456?s=sig");
+    await userEvent.click(await screen.findByRole("radio", { name: /^Mobile Money/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Pay GHS 500.00" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Please select a mobile money network.");
+    expect(paystack.open).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("radio", { name: "MTN MoMo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pay GHS 500.00" }));
+    expect(paystack.open).toHaveBeenCalledWith(expect.anything(), "momo", "mtn");
+    // Closing Paystack's window leaves the page as it was.
+    expect(await screen.findByRole("button", { name: "Pay GHS 500.00" })).toBeEnabled();
+    expect(screen.queryByRole("heading", { name: "Payment received" })).toBeNull();
+  });
+
+  it("says so when Paystack won't load", async () => {
+    mockApi([{ status: 200, body: due }]);
+    paystack.open.mockRejectedValue(new Error("Failed to load Paystack"));
+    renderAt("/pay/INV-123456?s=sig");
+    await userEvent.click(await screen.findByRole("button", { name: "Pay GHS 500.00" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Failed to load payment. Please try again.",
+    );
+  });
+
+  it("shows the bank and Mobile Money details for a transfer, with the email subject", async () => {
+    mockApi([{ status: 200, body: due }]);
+    renderAt("/pay/INV-123456?s=sig");
+    await userEvent.click(await screen.findByRole("radio", { name: /^Bank transfer/ }));
+    expect(screen.getByRole("button", { name: "Copy account number" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Email hello@oceaniccoder.dev/ })).toHaveAttribute(
+      "href",
+      "mailto:hello@oceaniccoder.dev?subject=Payment%20for%20INV-123456",
+    );
+    expect(screen.queryByRole("button", { name: /^Pay / })).toBeNull();
+  });
+
+  it("stamps an invoice that's already paid and offers no way to pay", async () => {
+    mockApi([{ status: 200, body: invoice }]);
+    renderAt("/pay/INV-123456?s=sig");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "This invoice is paid" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("This invoice has already been paid. Thank you!")).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Amount paid" })).toHaveTextContent("Paid");
+    expect(screen.queryByRole("radio")).toBeNull();
   });
 });

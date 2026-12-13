@@ -39,7 +39,7 @@ const CORS = {
 
 const CLIENT_REASON = "OceanicCoder · Web and app development";
 const CONTACT = "hello@oceaniccoder.dev";
-const LABEL = "font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase";
+const LABEL = "font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase";
 const NUM = "font-variant-numeric:tabular-nums;white-space:nowrap";
 
 function formatDate(d) {
@@ -47,9 +47,9 @@ function formatDate(d) {
 }
 
 // The kit's button() only allows https links, so the mailto reply button is
-// built here with the same secondary styling.
+// built here as the kit's outlined pill.
 function mailtoButton(label) {
-  return `<a href="mailto:${CONTACT}" style="display:inline-block;background:#ffffff;color:${C.tealDark};border:1px solid ${C.line};border-radius:10px;padding:12px 22px;font-size:15px;font-weight:600;text-decoration:none;margin:0 8px 8px 0">${esc(label)}</a>`;
+  return `<a href="mailto:${CONTACT}" style="display:inline-block;border-radius:999px;font-size:16px;line-height:1.2;font-weight:600;text-decoration:none;margin:0 8px 10px 0;background:${C.bg};color:${C.ink};border:1px solid ${C.control};padding:13px 25px">${esc(label)}</a>`;
 }
 
 function party(title, name, details) {
@@ -59,8 +59,9 @@ function party(title, name, details) {
     .join("")}`;
 }
 
+// From and Billed to side by side, in one card under the kit's head.
 function parties({ clientName, clientEmail, clientPhone }) {
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px"><tr>
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 <td width="50%" style="vertical-align:top;padding:0 12px 0 0">${party("From", "Illona Addae", ["OceanicCoder", "oceaniccoder.dev"])}</td>
 <td width="50%" style="vertical-align:top;padding:0 0 0 12px;border-left:1px solid ${C.line}">${party("Billed to", clientName, [clientEmail, clientPhone])}</td>
 </tr></table>`;
@@ -79,7 +80,7 @@ function itemsTable({ items, money, subtotal, tax, taxRate, total }) {
     .join("");
   const sum = (label, value, strong) =>
     `<tr><td align="right" style="padding:${strong ? "12px" : "8px"} 12px ${strong ? "4px" : "0"} 0;${strong ? `border-top:1px solid ${C.line};font-size:16px;font-weight:700;color:${C.ink}` : `font-size:14px;color:${C.ink3}`}">${esc(label)}</td><td align="right" style="padding:${strong ? "12px" : "8px"} 0 ${strong ? "4px" : "0"} 0;${strong ? `border-top:1px solid ${C.line};font-size:16px;font-weight:700;color:${C.tealDark}` : `font-size:14px;color:${C.ink2}`};${NUM}">${esc(value)}</td></tr>`;
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 24px">
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 8px">
 <tr>${th("Description", "left")}${th("Total", "right")}</tr>
 ${rows}
 ${sum("Subtotal", money(subtotal))}
@@ -89,7 +90,10 @@ ${sum("Total", money(total), true)}
 }
 
 function notesBlock(notes) {
-  return `<div style="border-top:1px solid ${C.line};padding:16px 0 0;margin:0 0 24px"><div style="${LABEL};color:${C.ink3};margin:0 0 8px">Notes</div><div style="font-size:14px;color:${C.ink2}">${multiline(notes)}</div></div>`;
+  return card({
+    title: "Notes",
+    body: `<div style="line-height:1.6;color:${C.ink2}">${multiline(notes)}</div>`,
+  });
 }
 
 const OPENS_NOTE =
@@ -144,8 +148,8 @@ function renderInvoiceEmail(
           ["Estimated delivery", delivery],
         ],
       }) +
-      parties(d) +
-      itemsTable({ ...d, items, money }) +
+      card({ title: "Billing", body: parties(d) }) +
+      card({ title: "Items", body: itemsTable({ ...d, items, money }) }) +
       (d.notes ? notesBlock(d.notes) : "") +
       buttons(button({ href: payLink, label: "Pay now" }), mailtoButton("Reply to this invoice")) +
       small(

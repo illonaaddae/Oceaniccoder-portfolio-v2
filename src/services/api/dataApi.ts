@@ -31,8 +31,37 @@ export interface DocumentList<T> {
   documents: T[];
 }
 
-export async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(apiUrl(path));
+/** How long a read may take before it gives up, so a page never waits on a hung request. */
+export const READ_TIMEOUT_MS = 8000;
+
+/** Aborts after `ms`, where AbortSignal.timeout is missing (Safari before 16). */
+function timeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  const reason = Object.assign(new Error("The read timed out."), { name: "TimeoutError" });
+  setTimeout(() => controller.abort(reason), ms);
+  return controller.signal;
+}
+
+/** One signal that aborts when either does, where AbortSignal.any is missing. */
+function eitherSignal(a: AbortSignal, b: AbortSignal): AbortSignal {
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([a, b]);
+  const controller = new AbortController();
+  for (const s of [a, b]) {
+    if (s.aborted) {
+      controller.abort(s.reason);
+      break;
+    }
+    s.addEventListener("abort", () => controller.abort(s.reason), { once: true });
+  }
+  return controller.signal;
+}
+
+export async function getJson<T>(path: string, { signal }: RequestOptions = {}): Promise<T> {
+  const timeout = timeoutSignal(READ_TIMEOUT_MS);
+  const res = await fetch(apiUrl(path), {
+    signal: signal ? eitherSignal(signal, timeout) : timeout,
+  });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error || `GET ${path} failed (${res.status})`);

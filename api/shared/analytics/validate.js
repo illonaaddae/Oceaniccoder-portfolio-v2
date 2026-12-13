@@ -39,21 +39,20 @@ const FORM_TYPES = new Set([
   "comment",
 ]);
 
-// The public pages in src/routes/publicRoutes.tsx, minus client documents and
-// the catch-all. Must equal TRACKED_ROUTES in src/utils/analytics/routes.ts;
+// The site's pages (src/redesign/RedesignApp.tsx), minus redirects and the
+// catch-all. Must equal TRACKED_ROUTES in src/utils/analytics/routes.ts;
 // src/utils/analytics/analytics.test.ts fails if they drift apart.
 const TRACKED_ROUTES = [
   "/",
   "/about",
-  "/skills",
   "/projects",
   "/projects/:slug",
-  "/services",
   "/blog",
   "/blog/:slug",
-  "/contact",
-  "/booking",
-  "/inquiry",
+  "/book",
+  "/hello",
+  "/brief",
+  "/kind-words",
   "/privacy",
   "/maintenance-terms",
 ];

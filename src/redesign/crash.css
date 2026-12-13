@@ -1,0 +1,23 @@
+/* The panel SiteErrorBoundary shows when a page of the site fails. */
+.rd.rd-crash > main {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding-block: var(--gutter);
+}
+.rd .rd-crash-panel {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  width: min(100%, 520px);
+  padding: clamp(24px, 5vw, 40px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.rd .rd-crash-panel h1 {
+  font-size: clamp(28px, 5vw, 36px);
+}
+.rd .rd-crash-panel p {
+  color: var(--text-2);
+}

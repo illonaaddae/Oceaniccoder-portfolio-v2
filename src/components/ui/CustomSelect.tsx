@@ -6,6 +6,8 @@ export interface SelectOption {
   label: string;
   /** Optional leading visual (e.g. a skill icon). */
   icon?: React.ReactNode;
+  /** Optional trailing detail, such as a zone's local time. */
+  meta?: React.ReactNode;
 }
 
 export interface SelectGroup {
@@ -195,6 +197,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         id={optionId(idx)}
         role="option"
         aria-selected={isSel}
+        data-active={isHi || undefined}
         onMouseEnter={() => setHighlight(idx)}
         onMouseDown={(e) => {
           e.preventDefault();
@@ -218,6 +221,11 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
           )}
           <span className="truncate">{opt.label}</span>
         </span>
+        {opt.meta && (
+          <span className="ml-auto flex-shrink-0" data-meta="">
+            {opt.meta}
+          </span>
+        )}
         {isSel && <FaCheck className="flex-shrink-0 text-xs text-oceanic-400" />}
       </li>
     );
@@ -252,6 +260,11 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
             {selected ? selected.label : placeholder}
           </span>
         </span>
+        {selected?.meta && (
+          <span className="ml-auto flex-shrink-0" data-meta="">
+            {selected.meta}
+          </span>
+        )}
         <FaChevronDown
           className={`flex-shrink-0 text-xs transition-transform duration-200 ${
             open ? "rotate-180" : ""

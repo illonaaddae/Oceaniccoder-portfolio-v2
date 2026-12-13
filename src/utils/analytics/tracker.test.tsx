@@ -158,13 +158,13 @@ describe("trackPageView", () => {
 
   it("doesn't count time on an excluded page toward the next view", async () => {
     const { trackPageView } = await loadTracker();
-    trackPageView("/services");
+    trackPageView("/brief");
     trackPageView("/q/abc");
     vi.setSystemTime(START + 5 * MINUTE);
-    trackPageView("/contact");
+    trackPageView("/hello");
     const payloads = await beaconPayloads();
     expect(payloads).toHaveLength(2);
-    expect(payloads[1].events[0]).toEqual({ t: "pv", path: "/contact" });
+    expect(payloads[1].events[0]).toEqual({ t: "pv", path: "/hello" });
   });
 
   it("keeps the session within 30 idle minutes and starts a new one after", async () => {
@@ -173,13 +173,13 @@ describe("trackPageView", () => {
     vi.setSystemTime(START + 29 * MINUTE);
     trackPageView("/about");
     vi.setSystemTime(START + 29 * MINUTE + 31 * MINUTE);
-    trackPageView("/services");
+    trackPageView("/brief");
 
     const [a, b, c] = await beaconPayloads();
     expect(b.sid).toBe(a.sid);
     expect(b.events[0].entry).toBeUndefined();
     expect(c.sid).not.toBe(a.sid);
-    expect(c.events[0]).toEqual({ t: "pv", path: "/services", entry: true, ch: "direct" });
+    expect(c.events[0]).toEqual({ t: "pv", path: "/brief", entry: true, ch: "direct" });
     expect(sessionStorage.getItem("oc_sid")).toBe(c.sid);
   });
 
@@ -223,13 +223,13 @@ describe("trackPageView", () => {
 describe("leave and events", () => {
   it("sends one leave with the time on the page when it is hidden", async () => {
     const { trackPageView } = await loadTracker();
-    trackPageView("/booking");
+    trackPageView("/book");
     vi.setSystemTime(START + 30_500);
     window.dispatchEvent(new Event("pagehide"));
     window.dispatchEvent(new Event("pagehide"));
     const payloads = await beaconPayloads();
     expect(payloads).toHaveLength(2);
-    expect(payloads[1].events).toEqual([{ t: "leave", path: "/booking", ms: 30_500 }]);
+    expect(payloads[1].events).toEqual([{ t: "leave", path: "/book", ms: 30_500 }]);
   });
 
   it("caps time on page at 30 minutes", async () => {
@@ -243,11 +243,11 @@ describe("leave and events", () => {
 
   it("tags events with the current page", async () => {
     const { trackPageView, trackEvent } = await loadTracker();
-    trackPageView("/booking");
+    trackPageView("/book");
     trackEvent("form_submit", "booking");
     const payloads = await beaconPayloads();
     expect(payloads[1].events).toEqual([
-      { t: "ev", name: "form_submit", prop: "booking", path: "/booking" },
+      { t: "ev", name: "form_submit", prop: "booking", path: "/book" },
     ]);
   });
 });

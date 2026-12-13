@@ -141,7 +141,7 @@ describe("CheckoutPage", () => {
   it("asks for a Mobile Money network before starting the payment", async () => {
     renderAt("/q/tok/pay/deposit");
     await userEvent.click(await screen.findByRole("radio", { name: /mobile money/i }));
-    expect(screen.getByRole("radiogroup", { name: /mobile money network/i })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /your network/i })).toBeInTheDocument();
     await userEvent.click(await payButton());
     expect(await screen.findByText(/choose your mobile money network/i)).toBeInTheDocument();
     expect(startStagePayment).not.toHaveBeenCalled();
@@ -162,12 +162,12 @@ describe("CheckoutPage", () => {
     expect(screen.getByRole("button", { name: /pay ghs/i })).toBeEnabled();
   });
 
-  it("shows the animated card preview only while Card is picked", async () => {
+  it("turns the bill card to match the picked method", async () => {
     renderAt("/q/tok/pay/deposit");
     await screen.findByRole("radio", { name: /^card/i });
-    expect(document.querySelector(".animated-card-inner")).not.toBeNull();
+    expect(document.querySelector(".pay-card")).toHaveAttribute("data-method", "card");
     await userEvent.click(screen.getByRole("radio", { name: /mobile money/i }));
-    expect(document.querySelector(".animated-card-inner")).toBeNull();
+    expect(document.querySelector(".pay-card")).toHaveAttribute("data-method", "momo");
   });
 
   it("shows the receipt email as one line, editable with Change", async () => {
@@ -178,6 +178,20 @@ describe("CheckoutPage", () => {
     const input = screen.getByLabelText(/email for your receipt/i);
     expect(input).toHaveValue("kofi@example.com");
     expect(input).toHaveFocus();
+  });
+
+  it("checks the receipt email before starting the payment", async () => {
+    renderAt("/q/tok/pay/deposit");
+    await payButton();
+    await userEvent.click(screen.getByRole("button", { name: /change/i }));
+    const input = screen.getByLabelText(/email for your receipt/i);
+    await userEvent.clear(input);
+    await userEvent.type(input, "kofi@");
+    await userEvent.click(screen.getByRole("button", { name: /pay ghs/i }));
+    expect(screen.getByText(/enter a valid email for your receipt/i)).toBeInTheDocument();
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveFocus();
+    expect(startStagePayment).not.toHaveBeenCalled();
   });
 
   it("shows the stage position, what comes next and a way back to the quote", async () => {
@@ -226,19 +240,19 @@ describe("CheckoutPage", () => {
     await userEvent.click(await screen.findByRole("radio", { name: /bank transfer/i }));
     await userEvent.click(screen.getByRole("button", { name: /copy reference/i }));
     expect(writeText).toHaveBeenCalledWith("Q-2026-0001-INV-1");
-    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /reference copied/i })).toBeInTheDocument();
   });
 
-  it("arrow keys move the payment method selection", async () => {
+  it("payment methods are one native radio group, so arrow keys move the choice", async () => {
     renderAt("/q/tok/pay/deposit");
     const card = await screen.findByRole("radio", { name: /^card/i });
-    expect(card).toHaveAttribute("aria-checked", "true");
-    expect(card).toHaveAttribute("tabindex", "0");
-    act(() => card.focus());
-    await userEvent.keyboard("{arrowright}");
     const momo = screen.getByRole("radio", { name: /mobile money/i });
-    expect(momo).toHaveAttribute("aria-checked", "true");
-    expect(card).toHaveAttribute("tabindex", "-1");
+    expect(card).toBeChecked();
+    // Same name: the browser moves the choice with the arrow keys.
+    expect(momo).toHaveAttribute("name", card.getAttribute("name"));
+    await userEvent.click(momo);
+    expect(momo).toBeChecked();
+    expect(card).not.toBeChecked();
   });
 
   it("sends the client to Paystack's page when the checkout window never loads", async () => {

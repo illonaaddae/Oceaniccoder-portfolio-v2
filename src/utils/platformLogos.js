@@ -20,7 +20,7 @@ export const platformLogos = {
     color: "#2B283A",
   },
   AWS: {
-    local: IMAGES.awsPlatform,
+    local: IMAGES.aws,
     cdn: "https://cdn.simpleicons.org/amazonwebservices/FF9900",
     fallback: "AWS",
     color: "#FF9900",

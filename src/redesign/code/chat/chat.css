@@ -1,0 +1,513 @@
+/* The site assistant (ChatDrawer.tsx): the launcher pill, the console drawer
+   and the portrait. The look Illona approved from the throwaway mock
+   (2026-12-12). Tokens only. */
+
+/* The drawer's width, shared with the room the page makes beside it. */
+.rd {
+  --c-chat-w: 460px;
+}
+
+/* ---------- launcher ---------- */
+
+.rd .c-chat-launch {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 60;
+  view-transition-name: c-chat-launch;
+}
+.rd .c-chat-launch .mono {
+  font-size: 14px;
+  opacity: 0.8;
+}
+/* after the drawer closes the launcher fades back in rather than popping */
+.rd .c-chat-launch-back {
+  animation: c-chat-fade 240ms var(--ease-out) both;
+}
+/* The launcher must not cover the footer's last links (Privacy, Maintenance
+   terms) when scrolled to the end. Below ~1100px the outlined name under
+   them is too short to clear it, so the legal row gets room underneath. */
+@media (max-width: 1100px) {
+  .rd.code .c-footer .f-base {
+    padding-bottom: 72px;
+  }
+}
+@media (max-width: 600px) {
+  .rd.code .c-footer .f-base {
+    padding-bottom: 88px;
+  }
+}
+
+/* ---------- drawer ---------- */
+
+/* The drawer slides the whole way in from the right edge and back out. */
+@keyframes c-chat-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes c-chat-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes c-chat-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes c-chat-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+.rd .c-chat-drawer {
+  --c-chat-ease-in: cubic-bezier(0.32, 0.72, 0, 1);
+  --c-chat-ease-out: cubic-bezier(0.4, 0, 0.9, 0.6);
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  width: var(--c-chat-w);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-left: 1px solid var(--line);
+  box-shadow: var(--raised-shadow-hover);
+  animation: c-chat-in 320ms var(--c-chat-ease-in);
+  /* its own layer in page transitions, so the moving page never covers it */
+  view-transition-name: c-chat;
+}
+::view-transition-group(c-chat),
+::view-transition-group(c-chat-launch) {
+  z-index: 2;
+  animation: none;
+}
+::view-transition-old(c-chat),
+::view-transition-old(c-chat-launch) {
+  display: none;
+}
+::view-transition-new(c-chat),
+::view-transition-new(c-chat-launch) {
+  animation: none;
+}
+
+.rd .c-chat-drawer[data-closing] {
+  animation: c-chat-out 240ms var(--c-chat-ease-out) forwards;
+}
+
+.rd .c-chat-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 22px 8px 18px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.rd .c-chat-heading {
+  flex: 1;
+  min-width: 0;
+}
+.rd .c-chat-title {
+  margin: 0;
+  font: 600 18px/1.3 var(--font-display);
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.rd .c-chat-sub {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.rd .c-chat-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 18px;
+  cursor: pointer;
+}
+.rd .c-chat-icon {
+  position: relative;
+}
+.rd .c-chat-icon:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+/* a visible name under each icon button, on hover and keyboard focus. It can
+   be hovered itself (SC 1.4.13): it sits inside the button, so moving the
+   pointer onto it keeps the button hovered, and a strip bridges the gap. */
+.rd .c-chat-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+  font: 500 13px/1.3 var(--font-body);
+  white-space: nowrap;
+  cursor: default;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 120ms var(--ease-out),
+    visibility 120ms;
+}
+.rd .c-chat-tip::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 6px;
+}
+.rd .c-chat-icon:focus-visible .c-chat-tip {
+  opacity: 1;
+  visibility: visible;
+}
+@media (hover: hover) {
+  .rd .c-chat-icon:hover .c-chat-tip {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 300ms;
+  }
+}
+/* Escape hid it (SC 1.4.13); it shows again once focus or the pointer leaves */
+.rd .c-chat-icon[data-tip-off] .c-chat-tip {
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
+}
+
+/* ---------- room beside the drawer ---------- */
+
+/* Above 1024px the drawer is non-modal beside the page. The page (header,
+   main and footer) makes room for it rather than sitting under it, so no
+   control that takes focus is hidden (WCAG 2.4.11). The room opens and
+   closes with the drawer's own slide. */
+@media (min-width: 1025px) {
+  .rd.code {
+    transition: padding-right 240ms cubic-bezier(0.4, 0, 0.9, 0.6);
+  }
+  .rd.code[data-chat="open"] {
+    padding-right: var(--c-chat-w);
+    transition: padding-right 320ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+}
+
+/* ---------- the console log ---------- */
+
+.rd .c-chat-log {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .c-chat-log:focus-visible {
+  outline-offset: -2px;
+}
+.rd .c-chat-line {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  padding: 12px 18px 12px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.rd .c-chat-line-info {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+  background: var(--accent-tint);
+}
+.rd .c-chat-line-info > svg {
+  margin-top: 2px;
+  font-size: 16px;
+}
+.rd .c-chat-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.rd .c-chat-retry {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.rd .c-chat-hello {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rd .c-chat-line-in {
+  font-size: 15px;
+  color: var(--text);
+}
+.rd .c-chat-q {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rd .c-chat-chev {
+  color: var(--accent);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.rd .c-chat-line-out .c-chat-chev {
+  color: var(--text-2);
+}
+.rd .c-chat-answer {
+  min-width: 0;
+}
+.rd .c-chat-line-out p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* thinking: three dots that pulse in turn; still under reduced motion */
+.rd .c-chat-line-out p.c-chat-thinking {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.rd .c-chat-dots {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 2px;
+}
+.rd .c-chat-dots span {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: currentColor;
+  animation: c-chat-dot 1s var(--ease-out) infinite;
+}
+.rd .c-chat-dots span:nth-child(2) {
+  animation-delay: 160ms;
+}
+.rd .c-chat-dots span:nth-child(3) {
+  animation-delay: 320ms;
+}
+@keyframes c-chat-dot {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+/* sources: kind in mono, the underlined label, an arrow */
+.rd .c-chat-src {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .c-chat-src a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 15px;
+  text-decoration: none;
+}
+.rd .c-chat-src u {
+  text-underline-offset: 3px;
+}
+.rd .c-chat-src .mono {
+  min-width: 82px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* ---------- chips, spam check, the field ---------- */
+
+.rd .c-chat-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+}
+.rd .c-chat-chip {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.rd .c-chat-turnstile {
+  padding: 0 24px;
+}
+.rd .c-chat-turnstile > div {
+  margin: 0;
+}
+.rd .c-chat-turnstile [role="alert"] {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--control-line);
+  border-left: 3px solid var(--text);
+  background: var(--surface);
+  color: var(--text);
+  font: 500 14px / 1.45 var(--font-body);
+}
+
+/* the field reads as a field (pill box), the console prompt kept inside */
+.rd .c-chat-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 24px 20px;
+  padding: 4px 4px 4px 16px;
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
+  background: var(--raised);
+}
+.rd .c-chat-input:focus-within {
+  border-color: var(--text);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+.rd .c-chat-input .c-chat-chev {
+  color: var(--accent);
+  font-size: 16px;
+}
+.rd .c-chat-input input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  caret-color: var(--accent);
+  font-size: 16px;
+}
+.rd .c-chat-input input::placeholder {
+  color: var(--text-2);
+}
+.rd .c-chat-send {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 18px;
+}
+
+/* ---------- portrait with depth (drawer header) ---------- */
+
+.rd .c-chat-head > .c-chat-p3d {
+  --d: 76px; /* disc */
+  --w: calc(var(--d) * 1.14);
+  --h: calc(var(--w) * 1.2);
+  flex: none;
+  width: var(--w);
+  height: var(--h);
+  margin-top: -10px;
+  perspective: 480px;
+}
+.rd .c-chat-p3d-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 260ms var(--ease-out);
+}
+.rd .c-chat-p3d-disc {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--d);
+  height: var(--d);
+  margin-left: calc(var(--d) / -2);
+  border-radius: 999px;
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.rd .c-chat-p3d-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: translateZ(22px);
+  filter: drop-shadow(0 8px 10px color-mix(in srgb, var(--text) 22%, transparent));
+  /* The head breaks the rim; below the disc's centre only the disc shows.
+     Masks read only alpha, so any opaque token does for the fill. */
+  -webkit-mask:
+    linear-gradient(var(--text) 0 0) top / 100% calc(var(--h) - var(--d) / 2) no-repeat,
+    radial-gradient(
+      circle calc(var(--d) / 2) at 50% calc(var(--h) - var(--d) / 2),
+      var(--text) calc(100% - 0.5px),
+      transparent 100%
+    );
+  mask:
+    linear-gradient(var(--text) 0 0) top / 100% calc(var(--h) - var(--d) / 2) no-repeat,
+    radial-gradient(
+      circle calc(var(--d) / 2) at 50% calc(var(--h) - var(--d) / 2),
+      var(--text) calc(100% - 0.5px),
+      transparent 100%
+    );
+}
+/* dark: the light text token would glow, so the shadow takes the navy page */
+.rd[data-mode="dark"] .c-chat-p3d-img {
+  filter: drop-shadow(0 8px 10px color-mix(in srgb, var(--bg) 45%, transparent));
+}
+
+/* ---------- phones: a full-screen sheet ---------- */
+
+@media (max-width: 600px) {
+  .rd .c-chat-launch {
+    right: 16px;
+    bottom: 16px;
+  }
+  .rd .c-chat-drawer {
+    width: 100%;
+    border-left: 0;
+  }
+  .rd .c-chat-input {
+    margin: 4px 16px 16px;
+  }
+  .rd .c-chat-head > .c-chat-p3d {
+    --d: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd.code,
+  .rd.code[data-chat="open"] {
+    transition: none;
+  }
+  /* no slide: a short fade in and out */
+  .rd .c-chat-drawer {
+    animation: c-chat-fade 150ms linear;
+  }
+  .rd .c-chat-drawer[data-closing] {
+    animation: c-chat-fade-out 150ms linear forwards;
+  }
+  .rd .c-chat-tip {
+    transition: none;
+  }
+  .rd .c-chat-dots span {
+    animation: none;
+    opacity: 0.6;
+  }
+  .rd .c-chat-p3d-stage {
+    transform: none !important;
+    transition: none;
+  }
+}

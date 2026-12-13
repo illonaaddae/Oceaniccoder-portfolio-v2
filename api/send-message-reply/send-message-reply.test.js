@@ -10,8 +10,8 @@ describe("send-message-reply email", () => {
       message: "Thanks for writing.\r\nI can start next week.",
       recipientName: "Kofi",
     });
-    expect(e.html).toContain("images/email/logo-dark.png");
-    expect(e.html).toContain("Ysabeau Office");
+    expect(e.html).toContain("images/email/mark@3x.png");
+    expect(e.html).toContain("Geist");
     expect(e.html).toContain("Re: Your website");
     expect(e.html).toContain("Hi Kofi,");
     expect(e.html).toContain("Thanks for writing.<br>I can start next week.");

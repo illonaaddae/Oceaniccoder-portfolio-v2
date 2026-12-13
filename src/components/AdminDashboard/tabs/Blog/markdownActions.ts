@@ -274,35 +274,20 @@ export function isOnListLine(value: string, caret: number): boolean {
   return /^\s*(?:[-*+]|\d+\.)\s/.test(line);
 }
 
-function applyLink(sel: EditorSelection): EditorSelection {
+export function insertLink(sel: EditorSelection, rawUrl: string): EditorSelection {
   const { value, selectionStart: start, selectionEnd: end } = sel;
   const selected = value.slice(start, end);
-
-  /*
-   * A selected URL belongs in the href, not the label. Getting this backwards
-   * is what shipped `[https://example.com](url)` into published posts: `url`
-   * is a relative path, so the link pointed back at our own site and the
-   * router answered "Page not found".
-   */
-  if (looksLikeUrl(selected)) {
-    const href = normalizeUrl(selected) ?? selected.trim();
-    const label = "link text";
-    const inserted = `[${label}](${href})`;
-    return {
-      value: value.slice(0, start) + inserted + value.slice(end),
-      selectionStart: start + 1,
-      selectionEnd: start + 1 + label.length,
-    };
-  }
-
-  const text = selected || "link text";
-  const inserted = `[${text}](url)`;
-  // Leave "url" selected — that is the part you always have to replace.
-  const urlStart = start + inserted.length - 4;
+  const url = normalizeUrl(rawUrl);
+  if (!url) return sel;
+  const urlSelection = looksLikeUrl(selected);
+  const label = urlSelection ? selected.trim() : selected || url;
+  const href = urlSelection ? (normalizeUrl(selected) ?? url) : url;
+  const inserted = `[${label}](${href})`;
+  const labelStart = start + 1;
   return {
     value: value.slice(0, start) + inserted + value.slice(end),
-    selectionStart: urlStart,
-    selectionEnd: urlStart + 3,
+    selectionStart: labelStart,
+    selectionEnd: labelStart + label.length,
   };
 }
 
@@ -325,7 +310,11 @@ function applyCodeBlock(sel: EditorSelection): EditorSelection {
  * Applies a toolbar action to the current selection.
  * Returns the new value and where the selection should be restored.
  */
-export function applyMarkdown(action: ToolbarAction, sel: EditorSelection): EditorSelection {
+export function applyMarkdown(
+  action: ToolbarAction,
+  sel: EditorSelection,
+  linkUrl?: string,
+): EditorSelection {
   const wrapper = WRAPPERS[action];
   if (wrapper) return applyWrap(sel, wrapper, action);
 
@@ -336,7 +325,7 @@ export function applyMarkdown(action: ToolbarAction, sel: EditorSelection): Edit
   if (action === "tasklist") return applyTaskList(sel);
   if (action === "indent") return applyIndent(sel, 1);
   if (action === "outdent") return applyIndent(sel, -1);
-  if (action === "link") return applyLink(sel);
+  if (action === "link") return linkUrl ? insertLink(sel, linkUrl) : sel;
   if (action === "codeblock") return applyCodeBlock(sel);
 
   return sel;

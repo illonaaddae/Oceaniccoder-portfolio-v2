@@ -83,10 +83,11 @@ export default defineConfig({
             return "markdown";
           }
 
-          // ── Icons ────────────────────────────────────────────────────────
-          if (id.includes("/node_modules/react-icons/")) {
-            return "icons";
-          }
+          // react-icons gets no chunk of its own on purpose. One "icons" chunk
+          // held every icon in the app (the admin's and the skill registry's
+          // brand logos too), 370 KB that every public page preloaded for a
+          // handful of arrows. Left to Rollup, each icon set lands with the
+          // pages that use it.
         },
       },
     },

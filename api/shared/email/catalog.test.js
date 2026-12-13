@@ -79,18 +79,18 @@ describe("email catalog", () => {
     expect(text).not.toMatch(/&[a-z]+;/);
   });
 
-  it.each(CATALOG.map((e) => [e.id, e]))("%s has the ocean header", (_id, e) => {
+  it.each(CATALOG.map((e) => [e.id, e]))("%s has the brand band and footer", (_id, e) => {
     const { html } = e.render();
-    expect(html).toContain('bgcolor="#04333B"');
-    expect(html).toContain("images/email/header-tech.png");
-    expect(html).toContain("The prompt</strong>");
+    expect(html).toMatch(/<td bgcolor="#04333b" style="background:#04333b;[^"]*;padding:0">/);
+    expect(html).toContain("images/email/mark@3x.png");
+    expect(html).toContain(">OceanicCoder</span>");
+    expect(html).toContain('class="oc-foot"');
+    expect(html).not.toContain("header-tech.png");
   });
 
   it("shows the booking's stored date in the header", () => {
     const { html } = findEmail("bookingConfirmation").render();
-    expect(html).toMatch(
-      />Booking<\/span> <span class="oc-ref" aria-hidden="true" style="color:#7dd3e0">&middot;<\/span> <span [^>]*>2026-10-15</,
-    );
+    expect(html).toMatch(/>Booking<\/div><div [^>]*>2026-10-15</);
   });
 
   it.each(CATALOG.map((e) => [e.id, e]))("%s renders a subject, html and text", (_id, e) => {
@@ -129,10 +129,10 @@ describe("email catalog", () => {
   it("stamps receipts Paid and payment requests Due", () => {
     const stamp = (id) => findEmail(id).render().html;
     for (const id of ["invoicePaidConfirmation", "invoicePaidReceipt", "paymentReceipt"]) {
-      expect(stamp(id), id).toContain('stamp-paid@3x.png" width="65" height="26" alt="Paid"');
+      expect(stamp(id), id).toContain('stamp-paid-dark@3x.png" width="61" height="34" alt="Paid"');
     }
     for (const id of ["invoiceSent", "paymentRequest"]) {
-      expect(stamp(id), id).toContain('stamp-due@3x.png" width="47" height="26" alt="Due"');
+      expect(stamp(id), id).toContain('stamp-due-dark@3x.png" width="53" height="32" alt="Due"');
     }
   });
 

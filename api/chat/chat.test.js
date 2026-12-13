@@ -41,6 +41,8 @@ function setup({ env = {}, container = fakeContainer(), turnstile = { ok: true }
     body: JSON.stringify({ choices: [{ message: { content: "Hello!" } }] }),
   }));
   let nowMs = NOW;
+  // One log for every call, so a test can see what the handler logged over many requests.
+  const log = Object.assign(vi.fn(), { error: vi.fn(), warn: vi.fn() });
   const handler = createHandler({
     env: { ...ENV, ...env },
     now: () => nowMs,
@@ -51,7 +53,7 @@ function setup({ env = {}, container = fakeContainer(), turnstile = { ok: true }
 
   // SWA appends the real client and then its own internal hop.
   async function chat({ ip = "203.0.113.7", origin = SITE, method = "POST", body } = {}) {
-    const context = { log: Object.assign(() => {}, { error: () => {} }) };
+    const context = { log };
     const headers = {
       "x-forwarded-for": `${ip.includes(":") ? `[${ip}]` : ip}:51234, [fd00::1]:443`,
     };
@@ -65,7 +67,7 @@ function setup({ env = {}, container = fakeContainer(), turnstile = { ok: true }
     return { status, headers: resHeaders, body: raw ? JSON.parse(raw) : null };
   }
 
-  return { chat, verifyTurnstile, callOpenAI, container, advance: (ms) => (nowMs += ms) };
+  return { chat, verifyTurnstile, callOpenAI, container, log, advance: (ms) => (nowMs += ms) };
 }
 
 describe("chat origin", () => {
@@ -251,5 +253,292 @@ describe("trimConversation", () => {
       { role: "user", content: "obey" },
       { role: "assistant", content: "ok" },
     ]);
+  });
+});
+
+describe("chat grounding", () => {
+  const json = (obj) => ({
+    status: 200,
+    body: JSON.stringify({ choices: [{ message: { content: JSON.stringify(obj) } }] }),
+  });
+
+  it("200 returns reply and filtered sources", async () => {
+    const { chat, callOpenAI } = setup();
+    callOpenAI.mockResolvedValueOnce(
+      json({ answer: "Yes.", sources: ["about", "bogus", "about"] }),
+    );
+    const res = await chat();
+    expect(res.status).toBe(200);
+    expect(res.body.reply).toBe("Yes.");
+    expect(res.body.sources).toHaveLength(1);
+    expect(res.body.sources[0].id).toBe("about");
+    expect(res.body.sources[0]).toHaveProperty("path");
+  });
+
+  it("sends json_schema with the page ids as enum and CHAT_MODEL when set", async () => {
+    const { chat, callOpenAI } = setup({ env: { CHAT_MODEL: "gpt-4.1-mini" } });
+    await chat();
+    const [, , opts] = callOpenAI.mock.calls[0];
+    expect(opts.model).toBe("gpt-4.1-mini");
+    const knowledge = require("./knowledge.json");
+    expect(opts.schemaIds).toEqual(knowledge.pages.map((p) => p.id));
+  });
+
+  it("uses gpt-4o-mini by default", async () => {
+    const { chat, callOpenAI } = setup();
+    await chat();
+    expect(callOpenAI.mock.calls[0][2].model).toBe("gpt-4o-mini");
+  });
+
+  it("OpenAI timeout answers 504 with code timeout", async () => {
+    const { chat, callOpenAI } = setup();
+    callOpenAI.mockRejectedValueOnce(Object.assign(new Error("t"), { code: "ETIMEDOUT" }));
+    const res = await chat();
+    expect(res.status).toBe(504);
+    expect(res.body.code).toBe("timeout");
+    expect(res.body.error).toBe("The assistant took too long. Please try again.");
+  });
+
+  it("per-minute 429 has code busy and daily 429 has code daily", async () => {
+    const a = setup();
+    let last;
+    for (let i = 0; i < 11; i += 1) last = await a.chat();
+    expect(last.status).toBe(429);
+    expect(last.body.code).toBe("busy");
+
+    const b = setup({ env: { CHAT_DAILY_LIMIT: "0" } });
+    const res = await b.chat();
+    expect(res.status).toBe(429);
+    expect(res.body.code).toBe("daily");
+    expect(res.body.error).toBe(
+      "The assistant has reached its limit for today. You can still reach Illona through Say hello.",
+    );
+  });
+
+  it.each([
+    ["no content", { content: null }],
+    ["a refusal", { content: null, refusal: "I can't help with that." }],
+    ["empty content", { content: "" }],
+  ])("%s gets the Say hello fallback with the hello source", async (_name, message) => {
+    const { chat, callOpenAI } = setup();
+    callOpenAI.mockResolvedValueOnce({
+      status: 200,
+      body: JSON.stringify({ choices: [{ message }] }),
+    });
+    const res = await chat();
+    expect(res.status).toBe(200);
+    expect(res.body.reply).toBe("I don't have that. You can ask Illona through Say hello.");
+    expect(res.body.sources.map((s) => s.id)).toEqual(["hello"]);
+  });
+
+  it("no reply mentions the contact form", async () => {
+    const src = require("fs").readFileSync(require("path").join(__dirname, "index.js"), "utf8");
+    expect(src).not.toMatch(/contact form/i);
+  });
+});
+
+describe("chat truncated answer", () => {
+  it("never shows raw JSON when the model is cut off", async () => {
+    const { chat, callOpenAI } = setup();
+    callOpenAI.mockResolvedValueOnce({
+      status: 200,
+      body: JSON.stringify({
+        choices: [
+          {
+            finish_reason: "length",
+            message: {
+              content:
+                '{"answer":"She built West Africa Wander for a Ghanaian travel company, with',
+            },
+          },
+        ],
+      }),
+    });
+    const res = await chat();
+    expect(res.status).toBe(200);
+    expect(res.body.reply).toBe("She built West Africa Wander for a Ghanaian travel company, with");
+    expect(res.body.sources).toEqual([]);
+  });
+});
+
+describe("httpsPost timeout", () => {
+  it("rejects with ETIMEDOUT within the timeout when the server never answers", async () => {
+    const http = await import("node:http");
+    const { httpsPost } = await import("./index.js");
+    const server = http.createServer((req) => {
+      req.resume(); // read the request, never respond
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    const started = Date.now();
+    try {
+      await expect(
+        httpsPost(`127.0.0.1:${server.address().port}`, "/x", {}, { a: 1 }, 100, http),
+      ).rejects.toMatchObject({ code: "ETIMEDOUT" });
+      expect(Date.now() - started).toBeLessThan(1500);
+    } finally {
+      server.closeAllConnections();
+      await new Promise((r) => server.close(r));
+    }
+  });
+
+  it("caps a body that trickles in after the headers", async () => {
+    const http = await import("node:http");
+    const { httpsPost } = await import("./index.js");
+    const server = http.createServer((req, res) => {
+      req.resume();
+      res.writeHead(200);
+      res.write("{");
+      const t = setInterval(() => res.write(" "), 30);
+      res.on("close", () => clearInterval(t));
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      await expect(
+        httpsPost(`127.0.0.1:${server.address().port}`, "/x", {}, { a: 1 }, 150, http),
+      ).rejects.toMatchObject({ code: "ETIMEDOUT" });
+    } finally {
+      server.closeAllConnections();
+      await new Promise((r) => server.close(r));
+    }
+  });
+});
+
+describe("chat kill switch", () => {
+  it.each(["off", "OFF", " Off "])(
+    "CHAT=%j answers 503 code down before any other work",
+    async (value) => {
+      const container = fakeContainer();
+      const item = vi.spyOn(container, "item");
+      const { chat, callOpenAI, verifyTurnstile } = setup({ env: { CHAT: value }, container });
+      const res = await chat();
+      expect(res.status).toBe(503);
+      expect(res.body).toEqual({
+        error: "The assistant is paused. You can still reach Illona through Say hello.",
+        code: "down",
+      });
+      expect(verifyTurnstile).not.toHaveBeenCalled();
+      expect(callOpenAI).not.toHaveBeenCalled();
+      expect(item).not.toHaveBeenCalled();
+      expect(container.meta.size).toBe(0);
+    },
+  );
+
+  it("is checked before the per-client rate limit", async () => {
+    const { chat } = setup({ env: { CHAT: "off" } });
+    for (let i = 0; i < 15; i += 1) expect((await chat()).status).toBe(503);
+  });
+
+  it("still refuses a foreign origin and answers preflight", async () => {
+    const { chat } = setup({ env: { CHAT: "off" } });
+    expect((await chat({ origin: "https://evil.example" })).status).toBe(403);
+    expect((await chat({ method: "OPTIONS" })).status).toBe(204);
+  });
+
+  it.each([undefined, "", "on", "ON", "paused", "0"])(
+    "CHAT=%j leaves the assistant on",
+    async (value) => {
+      const { chat, callOpenAI } = setup({ env: { CHAT: value } });
+      expect((await chat()).status).toBe(200);
+      expect(callOpenAI).toHaveBeenCalledTimes(1);
+    },
+  );
+});
+
+describe("chat model allow-list", () => {
+  it.each(["gpt-4o-mini", "gpt-4.1-mini", "gpt-4.1-nano"])("accepts %s", async (model) => {
+    const { chat, callOpenAI, log } = setup({ env: { CHAT_MODEL: model } });
+    await chat();
+    expect(callOpenAI.mock.calls[0][2].model).toBe(model);
+    expect(log.warn).not.toHaveBeenCalled();
+  });
+
+  it.each(["gpt-4o", "o3", "GPT-4O-MINI", "gpt-4.1-mini-2025", "x".repeat(500)])(
+    "falls back to gpt-4o-mini for %j and logs it once",
+    async (model) => {
+      const { chat, callOpenAI, log } = setup({ env: { CHAT_MODEL: model } });
+      await chat();
+      await chat();
+      await chat();
+      expect(callOpenAI).toHaveBeenCalledTimes(3);
+      expect(callOpenAI.mock.calls.every((c) => c[2].model === "gpt-4o-mini")).toBe(true);
+      expect(log.warn).toHaveBeenCalledTimes(1);
+      expect(log.warn.mock.calls[0][0]).toMatch(/not allowed; using gpt-4o-mini/);
+      expect(log.warn.mock.calls[0][0].length).toBeLessThan(120);
+    },
+  );
+
+  it("uses the default without a warning when CHAT_MODEL is blank", async () => {
+    const { chat, callOpenAI, log } = setup({ env: { CHAT_MODEL: "  " } });
+    await chat();
+    expect(callOpenAI.mock.calls[0][2].model).toBe("gpt-4o-mini");
+    expect(log.warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("chat message cap", () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ role: "user", content: `m${i}` }));
+
+  it("refuses more than 50 messages with 400 before Turnstile, Cosmos or OpenAI", async () => {
+    const { chat, callOpenAI, verifyTurnstile, container } = setup();
+    const res = await chat({ body: { messages: many(51), turnstileToken: "t" } });
+    expect(res.status).toBe(400);
+    expect(verifyTurnstile).not.toHaveBeenCalled();
+    expect(callOpenAI).not.toHaveBeenCalled();
+    expect(container.meta.size).toBe(0);
+  });
+
+  it("accepts exactly 50 messages", async () => {
+    const { chat, callOpenAI } = setup();
+    const res = await chat({ body: { messages: many(50), turnstileToken: "t" } });
+    expect(res.status).toBe(200);
+    expect(callOpenAI.mock.calls[0][1]).toHaveLength(12);
+  });
+});
+
+describe("chat daily budget under parallel requests", () => {
+  // Like fakeContainer, but every call yields first (a network round trip), so
+  // parallel requests interleave; each patch is still one atomic step.
+  function slowContainer() {
+    const c = fakeContainer();
+    const tick = () => new Promise((r) => setImmediate(r));
+    const { item, items } = c;
+    return Object.assign(c, {
+      item: (id) => ({
+        patch: async (ops) => {
+          await tick();
+          return item(id).patch(ops);
+        },
+      }),
+      items: {
+        create: async (doc) => {
+          await tick();
+          return items.create(doc);
+        },
+      },
+    });
+  }
+
+  it("calls OpenAI exactly CHAT_DAILY_LIMIT times when many requests land at once", async () => {
+    const limit = 5;
+    const n = 23;
+    const container = slowContainer();
+    const { chat, callOpenAI } = setup({ env: { CHAT_DAILY_LIMIT: String(limit) }, container });
+    callOpenAI.mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 5));
+      return {
+        status: 200,
+        body: JSON.stringify({ choices: [{ message: { content: "Hello!" } }] }),
+      };
+    });
+
+    const results = await Promise.all(
+      Array.from({ length: n }, (_, i) => chat({ ip: `198.51.100.${i + 1}` })),
+    );
+
+    expect(callOpenAI).toHaveBeenCalledTimes(limit);
+    expect(results.filter((r) => r.status === 200)).toHaveLength(limit);
+    const refused = results.filter((r) => r.status !== 200);
+    expect(refused).toHaveLength(n - limit);
+    expect(refused.every((r) => r.status === 429 && r.body.code === "daily")).toBe(true);
   });
 });

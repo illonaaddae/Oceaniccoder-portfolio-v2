@@ -294,7 +294,7 @@ describe("admin alert for a new contact message", () => {
     const mail = sendEmail.mock.calls[0][0];
     expect(mail.to).toBe("admin@example.com");
     expect(mail.replyTo).toBe("ama@example.com");
-    expect(mail.subject).toBe("New Contact: <img src=x onerror=alert(1)>");
+    expect(mail.subject).toBe("New message: <img src=x onerror=alert(1)>");
     expect(mail.html).not.toContain("<script>");
     expect(mail.html).not.toContain("<img src=x");
     expect(mail.html).not.toContain("<b>Ama</b>");
@@ -311,7 +311,7 @@ describe("admin alert for a new contact message", () => {
 
     await call("messages", { ...MESSAGE, subject: "Two\r\nlines", turnstileToken: "t" });
 
-    expect(sendEmail.mock.calls[0][0].subject).toBe("New Contact: Two lines");
+    expect(sendEmail.mock.calls[0][0].subject).toBe("New message: Two lines");
   });
 
   it.each(["ama,boss@example.com", "ama;x@example.com", "<ama>@example.com", 'a"b@example.com'])(
@@ -342,7 +342,7 @@ describe("admin alert for a new contact message", () => {
     // The form check rejects a blank subject, so this is the template's own fallback.
     const mail = messageAlertEmail({ ...MESSAGE, subject: " \r\n " });
 
-    expect(mail.subject).toBe("New Contact: (no subject)");
+    expect(mail.subject).toBe("New message: (no subject)");
     expect(mail.text).toContain("Subject: (no subject)");
     expect(mail.html).toContain("(no subject)");
   });

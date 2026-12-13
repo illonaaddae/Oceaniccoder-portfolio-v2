@@ -1,3 +1,4 @@
+import { privacySignalSet } from "@/utils/analytics/consent";
 import { getJson, postJson } from "./dataApi";
 
 export async function getSiteViews(): Promise<number> {
@@ -8,7 +9,9 @@ export async function getSiteViews(): Promise<number> {
   }
 }
 
+/** Counts this visit; sends nothing under Do Not Track or Global Privacy Control. */
 export async function incrementSiteViews(): Promise<number> {
+  if (privacySignalSet()) return 0;
   try {
     return (await postJson<{ count: number }>("/api/counters/site-view", {})).count;
   } catch {

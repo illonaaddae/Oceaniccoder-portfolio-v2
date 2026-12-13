@@ -14,8 +14,8 @@ const base = {
 describe("renderPaymentConfirmation", () => {
   it("uses the branded kit shell with a receipt reference", () => {
     const html = renderPaymentConfirmation(base);
-    expect(html).toContain("Ysabeau Office");
-    expect(html).toContain("images/email/logo-dark.png");
+    expect(html).toContain("Geist");
+    expect(html).toContain("images/email/mark@3x.png");
     expect(html).toContain("Receipt");
     expect(html).toContain("INV-2026-0042");
   });
@@ -25,7 +25,7 @@ describe("renderPaymentConfirmation", () => {
     expect(html).toContain("Thank you, Kofi Mensah");
     expect(html).toContain("GHS 3,413.03");
     expect(html).toContain("10 October 2026");
-    expect(html).toContain('stamp-paid@3x.png" width="65" height="26" alt="Paid"');
+    expect(html).toContain('stamp-paid-dark@3x.png" width="61" height="34" alt="Paid"');
     expect(html).toContain("hello@oceaniccoder.dev");
   });
 

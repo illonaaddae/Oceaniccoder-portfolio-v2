@@ -3,6 +3,7 @@
  * @module utils/imageOptimizer.test
  */
 
+import type { SyntheticEvent } from "react";
 import { describe, it, expect } from "vitest";
 import {
   isAppwriteUrl,
@@ -15,6 +16,7 @@ import {
   isMediaImageUrl,
   isOptimizableImageUrl,
   MEDIA_BASE_URL,
+  mediaImageProps,
 } from "./imageOptimizer";
 
 const APPWRITE_VIEW_URL =
@@ -174,5 +176,43 @@ describe("Azure Blob media URLs", () => {
     expect(isOptimizableImageUrl(APPWRITE_VIEW_URL)).toBe(false);
     expect(isOptimizableImageUrl(PNG)).toBe(true);
     expect(isOptimizableImageUrl(SVG)).toBe(false);
+  });
+});
+
+describe("mediaImageProps", () => {
+  const PNG = `${MEDIA_BASE_URL}/abc123/screenshot.png`;
+  const SIZES = "(min-width: 1024px) 380px, 100vw";
+
+  it("gives a Blob original its stored copies and the sizes it shows at", () => {
+    expect(mediaImageProps(PNG, SIZES)).toMatchObject({
+      srcSet: [
+        `${MEDIA_BASE_URL}/abc123/w480.webp 480w`,
+        `${MEDIA_BASE_URL}/abc123/w960.webp 960w`,
+        `${MEDIA_BASE_URL}/abc123/w1600.webp 1600w`,
+      ].join(", "),
+      sizes: SIZES,
+    });
+  });
+
+  it("falls back to the original when a copy fails to load", () => {
+    const img = document.createElement("img");
+    const props = mediaImageProps(PNG, SIZES);
+    img.setAttribute("srcset", props.srcSet ?? "");
+    img.setAttribute("sizes", props.sizes ?? "");
+    props.onError?.({ currentTarget: img } as unknown as SyntheticEvent<HTMLImageElement>);
+    expect(img.hasAttribute("srcset")).toBe(false);
+    expect(img.hasAttribute("sizes")).toBe(false);
+  });
+
+  it("adds nothing for images without copies", () => {
+    expect(mediaImageProps(`${MEDIA_BASE_URL}/abc123/logo.svg`, SIZES)).toEqual({});
+    expect(mediaImageProps("/redesign/waw-desktop-light.webp", SIZES)).toEqual({});
+    expect(mediaImageProps(EXTERNAL_URL, SIZES)).toEqual({});
+    expect(mediaImageProps(`${MEDIA_BASE_URL}/abc123/w960.webp`, SIZES)).toEqual({});
+  });
+
+  it("adds nothing when there is no image", () => {
+    expect(mediaImageProps(undefined, SIZES)).toEqual({});
+    expect(mediaImageProps("", SIZES)).toEqual({});
   });
 });

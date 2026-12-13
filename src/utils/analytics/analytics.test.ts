@@ -1,7 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { createRoutesFromElements } from "react-router-dom";
-import publicRoutes from "@/routes/publicRoutes";
-import { trackingAllowed, optOutOfTracking } from "./consent";
+import { trackingAllowed, optOutOfTracking, privacySignalSet } from "./consent";
 import { normalisePath, isExcluded, NOT_FOUND_PATH, TRACKED_ROUTES } from "./routes";
 import { classify, externalReferrerHost, parseUtm, type Utm } from "./channel";
 import serverValidation from "../../../api/shared/analytics/validate.js";
@@ -67,6 +65,41 @@ describe("trackingAllowed", () => {
   });
 });
 
+describe("privacySignalSet", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const stubNavigator = (extra: Record<string, unknown>) =>
+    vi.stubGlobal("navigator", { ...window.navigator, ...extra });
+
+  it("is off when the browser sends neither signal", () => {
+    stubNavigator({ doNotTrack: null, globalPrivacyControl: undefined });
+    expect(privacySignalSet()).toBe(false);
+  });
+
+  it.each([
+    ["navigator.doNotTrack", { doNotTrack: "1" }],
+    ["Global Privacy Control", { globalPrivacyControl: true }],
+  ])("is on for %s", (_label, nav) => {
+    stubNavigator(nav);
+    expect(privacySignalSet()).toBe(true);
+  });
+
+  it("is on for the older window.doNotTrack", () => {
+    vi.stubGlobal("doNotTrack", "1");
+    expect(privacySignalSet()).toBe(true);
+  });
+
+  // Unlike trackingAllowed, it doesn't depend on the analytics build flag:
+  // the blog and site counters run with analytics off too.
+  it("doesn't depend on VITE_ANALYTICS_ENABLED", () => {
+    stubNavigator({ doNotTrack: "1" });
+    expect(import.meta.env.VITE_ANALYTICS_ENABLED).not.toBe("true");
+    expect(privacySignalSet()).toBe(true);
+  });
+});
+
 describe("normalisePath", () => {
   it.each([
     ["/", "/"],
@@ -105,12 +138,26 @@ describe("normalisePath", () => {
     expect(normalisePath("/projects/pay-app")).toBe("/projects/pay-app");
   });
 
-  // Fails when a public route is added or renamed without updating TRACKED_ROUTES.
-  it("matches the public routes, minus client documents and the catch-all", () => {
-    const paths = createRoutesFromElements(publicRoutes)
-      .map((r) => r.path ?? "")
-      .filter((p) => p !== "*" && !isExcluded(p));
-    expect(paths.sort()).toEqual([...TRACKED_ROUTES].sort());
+  // The site's pages (src/redesign/RedesignApp.tsx); RedesignApp.test.tsx checks
+  // each one opens a page. Old addresses (/contact, /booking, /inquiry,
+  // /services, /skills) are redirected before the app loads.
+  it("tracks the site's pages", () => {
+    expect([...TRACKED_ROUTES].sort()).toEqual(
+      [
+        "/",
+        "/about",
+        "/projects",
+        "/projects/:slug",
+        "/blog",
+        "/blog/:slug",
+        "/book",
+        "/hello",
+        "/brief",
+        "/kind-words",
+        "/privacy",
+        "/maintenance-terms",
+      ].sort(),
+    );
   });
 
   // /api/visit only stores paths that fit its own copy of the list.

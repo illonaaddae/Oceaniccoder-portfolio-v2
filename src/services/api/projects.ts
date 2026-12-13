@@ -73,12 +73,6 @@ export async function getProjects(): Promise<Project[]> {
   return joinSideCollections(projects);
 }
 
-export async function getFeaturedProjects(): Promise<Project[]> {
-  const response = await listRows(COLLECTIONS.PROJECTS, { where: { featured: true } });
-  const projects = response.documents as unknown as Project[];
-  return joinSideCollections(projects);
-}
-
 export async function getProjectById(projectId: string): Promise<Project> {
   const doc = await getRow<Project>(COLLECTIONS.PROJECTS, projectId);
   const joined = await joinSideCollections([doc]);

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import {
+  getJson,
   getRow,
   listRows,
   manageCreate,
@@ -109,5 +110,66 @@ describe("dataApi requests", () => {
       expect.stringContaining("/api/submit/messages"),
       expect.objectContaining({ signal }),
     );
+  });
+});
+
+describe("getJson timeout", () => {
+  // A fetch that only ends when its signal aborts, like a hung server.
+  const hangUntilAborted = () =>
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = init?.signal;
+          signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+        }),
+    );
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("gives up on a read after 8 seconds", async () => {
+    const timeout = new AbortController();
+    const spy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+    hangUntilAborted();
+
+    const read = getJson("/api/data/projects");
+    expect(spy).toHaveBeenCalledWith(8000);
+    timeout.abort(Object.assign(new Error("timed out"), { name: "TimeoutError" }));
+
+    await expect(read).rejects.toMatchObject({ name: "TimeoutError" });
+  });
+
+  it("still stops when the caller aborts first", async () => {
+    hangUntilAborted();
+    const caller = new AbortController();
+
+    const read = getJson("/api/data/projects", { signal: caller.signal });
+    caller.abort(Object.assign(new Error("left the page"), { name: "AbortError" }));
+
+    await expect(read).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("times out without AbortSignal.timeout or AbortSignal.any (older browsers)", async () => {
+    vi.useFakeTimers();
+    const saved = (["timeout", "any"] as const).map(
+      (key) => [key, Object.getOwnPropertyDescriptor(AbortSignal, key)] as const,
+    );
+    for (const [key] of saved) {
+      Object.defineProperty(AbortSignal, key, { value: undefined, configurable: true });
+    }
+    try {
+      hangUntilAborted();
+      const read = getJson("/api/data/projects", { signal: new AbortController().signal });
+      const settled = expect(read).rejects.toMatchObject({ name: "TimeoutError" });
+      await vi.advanceTimersByTimeAsync(8000);
+      await settled;
+    } finally {
+      for (const [key, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(AbortSignal, key, descriptor);
+        else delete (AbortSignal as unknown as Record<string, unknown>)[key];
+      }
+    }
   });
 });

@@ -37,7 +37,7 @@ export async function getVisitorReaction(postId: string): Promise<BlogReaction["
 }
 
 export async function addReaction(postId: string, reaction: "like" | "dislike"): Promise<void> {
-  await ensureVisitor();
+  await ensureVisitor({ reacting: true });
   await postJson<ReactionState>("/api/counters/reaction", { postId, reaction });
 }
 

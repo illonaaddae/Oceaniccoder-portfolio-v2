@@ -3,51 +3,60 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#01b4e4" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="google-site-verification" content="g9q0-lO6hPqrFEgYZE9PfbUQMk56PB8sWlLtay3sEEY" />
 
     <!-- Security Headers -->
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
-    <meta http-equiv="X-Frame-Options" content="DENY" />
     <meta http-equiv="X-XSS-Protection" content="1; mode=block" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-
-    <!-- Critical: Preconnect to external resources (one each, no duplicates) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
     <!-- Favicons -->
     <link rel="icon" type="image/svg+xml" href="/images/logo/Oceaniccoder-Icon.svg" />
     <link rel="apple-touch-icon" href="/images/logo/Oceaniccoder-Icon.svg" />
+    <!-- The home page's words (src/redesign/seo.ts PAGES.home), for link
+         previews and crawlers that don't run scripts. Tags marked
+         data-static-head (the title too) are removed as the app starts
+         (src/index.tsx); each page then sets its own, canonical included. -->
     <meta
       name="description"
-      content="Illona Addae (Oceaniccoder) - Software &amp; AI Engineer and tech community leader. Building inclusive tech spaces and innovative solutions."
-    />
-    <meta
-      name="keywords"
-      content="Illona Addae, Oceaniccoder, Software Engineer, AI Engineer, React Developer, Ghana Tech, Women in Tech, Slint Tech"
+      content="Software engineer at AmaliTech and Applied AI student. I care about the whole product: how it feels, how it holds up, and what it changes for the person using it."
+      data-static-head
     />
     <meta name="author" content="Illona Addae" />
 
     <!-- Open Graph Tags -->
-    <meta property="og:title" content="Illona Addae - Oceaniccoder Portfolio" />
+    <meta property="og:title" content="Illona Addae, software engineer in Accra" data-static-head />
     <meta
       property="og:description"
-      content="Software &amp; AI Engineer and tech community leader building inclusive tech spaces"
+      content="Software engineer at AmaliTech and Applied AI student. I care about the whole product: how it feels, how it holds up, and what it changes for the person using it."
+      data-static-head
     />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://oceaniccoder.dev" />
-    <meta property="og:image" content="/images/profile.webp" />
+    <meta property="og:type" content="website" data-static-head />
+    <meta property="og:url" content="https://oceaniccoder.dev/" data-static-head />
+    <meta property="og:image" content="https://oceaniccoder.dev/og-image.png" data-static-head />
+    <meta property="og:image:width" content="1200" data-static-head />
+    <meta property="og:image:height" content="630" data-static-head />
+    <meta
+      property="og:image:alt"
+      content="Illona Addae, software engineer in Accra, Ghana, with her black and white portrait"
+      data-static-head
+    />
 
     <!-- Twitter Card Tags -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:creator" content="@oceaniccoder" />
-    <meta name="twitter:title" content="Illona Addae - Oceaniccoder Portfolio" />
+    <meta name="twitter:card" content="summary_large_image" data-static-head />
+    <meta name="twitter:creator" content="@illonaaddae" />
+    <meta
+      name="twitter:title"
+      content="Illona Addae, software engineer in Accra"
+      data-static-head
+    />
     <meta
       name="twitter:description"
-      content="Software &amp; AI Engineer and tech community leader"
+      content="Software engineer at AmaliTech and Applied AI student. I care about the whole product: how it feels, how it holds up, and what it changes for the person using it."
+      data-static-head
     />
-    <meta name="twitter:image" content="/images/profile.webp" />
+    <meta name="twitter:image" content="https://oceaniccoder.dev/og-image.png" data-static-head />
 
     <link rel="apple-touch-icon" href="/images/logo/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
@@ -58,31 +67,19 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Oceaniccoder" />
 
-    <!-- Google Fonts: one request for every family the site uses, loaded
-         without blocking first paint (text shows in the fallback, then swaps).
-         Outfit was dropped: nothing used it. -->
-    <link
-      rel="preload"
-      as="style"
-      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Ysabeau+Office:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
-    />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Ysabeau+Office:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.media = 'all'"
-    />
-    <noscript>
-      <link
-        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Ysabeau+Office:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
-        rel="stylesheet"
-      />
-    </noscript>
+    <!-- No font host here: the site's fonts are self-hosted
+         (src/redesign/redesign.css); the dashboard loads its own Google Fonts
+         from src/AppShell.tsx. -->
 
-    <title>Illona Addae - Oceaniccoder | Software &amp; AI Engineer</title>
+    <title data-static-head>Illona Addae, software engineer in Accra</title>
     <script id="data-theme-init">
+      // The old theme (html.dark, data-theme) belongs to the older app frame:
+      // the admin dashboard and the client documents (src/routes/appShell.ts),
+      // whose useTheme sets the same on mount. The site has its own switch.
       (function () {
         try {
+          var shell = /^\/(admin(\/.*)?|dashboard\/?|(q|pay|plan|receipt)\/.+)$/i;
+          if (!shell.test(window.location.pathname)) return;
           var key = "oc-theme-v2";
           var stored = localStorage.getItem(key);
           var theme =

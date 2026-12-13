@@ -2,24 +2,32 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FaTimes } from "react-icons/fa";
 import { quoteAdmin } from "@/services/api/quotes";
-import { formatMinor } from "@/utils/quoteMath";
-import QuoteDocument, { TermsAndNotes } from "@/components/Quote/QuoteDocument";
-import JourneyBar from "@/components/Quote/JourneyBar";
-import StagePlan from "@/components/Quote/StagePlan";
-import { OptionalExtras } from "@/components/Quote/ProposalSections";
-import { StatusBanner } from "@/components/Quote/QuotePage";
-import { QuoteCard, QuoteError, QuoteLoading, SectionLabel } from "@/components/Quote/QuoteShell";
+import QuoteView from "@/components/Quote/QuoteView";
+import { QuoteError, QuoteLoading } from "@/components/Quote/QuoteShell";
+import { RdModeContext } from "@/redesign/shared";
 import type { ClientQuote } from "@/types/quote";
+
+/** Focusable and on screen: not inside a closed <details> (its own summary aside). */
+function reachable(el: HTMLElement) {
+  if (el.closest("[hidden], [inert]")) return false;
+  for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) {
+    const ownSummary = el.tagName === "SUMMARY" && el.parentElement === d;
+    if (!d.open && !ownSummary) return false;
+  }
+  return true;
+}
 
 /** Stands in for the accept/decline form, which can't be used from a preview. */
 function DecisionPlaceholder() {
   return (
-    <QuoteCard className="opacity-70">
-      <SectionLabel>Your decision</SectionLabel>
-      <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+    <section className="qt-decide" id="decision" aria-labelledby="decision-title">
+      <h2 id="decision-title" className="qt-decide-title">
+        Your decision
+      </h2>
+      <p className="qt-small">
         Your client accepts or declines the quote here. This is turned off in the preview.
       </p>
-    </QuoteCard>
+    </section>
   );
 }
 
@@ -80,21 +88,25 @@ export default function QuoteClientPreview({
         return;
       }
       // Keep Tab inside the preview so focus can't land on the editor behind it.
+      // Focus is moved by hand on every Tab: browsers and test DOMs disagree on
+      // whether <summary> is tabbable, so "is this the last one" can't be trusted.
       if (e.key !== "Tab" || !dialogRef.current) return;
-      const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
-      );
+      const focusable = [
+        ...dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
+        ),
+      ].filter(reachable);
       if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || !dialogRef.current.contains(active))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (active === last || !dialogRef.current.contains(active))) {
-        e.preventDefault();
-        first.focus();
-      }
+      e.preventDefault();
+      const at = focusable.indexOf(document.activeElement as HTMLElement);
+      const step = e.shiftKey ? -1 : 1;
+      const next =
+        at === -1
+          ? e.shiftKey
+            ? focusable.length - 1
+            : 0
+          : (at + step + focusable.length) % focusable.length;
+      focusable[next].focus();
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -105,6 +117,7 @@ export default function QuoteClientPreview({
   }, []);
 
   const quote = state.kind === "ready" ? state.quote : null;
+  const mode = theme === "light" ? "light" : "dark";
 
   // Portalled to <body>: the sidebar lives in the workspace's sticky
   // column, and `position: sticky` starts a new stacking context, so a z-index
@@ -149,27 +162,33 @@ export default function QuoteClientPreview({
           <FaTimes aria-hidden /> Close preview
         </button>
       </div>
+      {/* The client page's own look (rd tokens), in the dashboard's theme. */}
       <div
-        className="quote-ui min-h-0 flex-1 overflow-y-auto overscroll-contain"
-        style={{ background: "var(--bg-primary)" }}
+        className="rd code pay qt qt-shell qt-preview min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        data-niche="code"
+        data-mode={mode}
       >
-        <div className="max-w-4xl mx-auto px-4 py-8 sm:py-12 space-y-6">
-          {state.kind === "loading" && <QuoteLoading />}
-          {state.kind === "error" && (
-            <QuoteError message={state.message} onRetry={load} headingLevel={2} />
-          )}
-          {quote && (
-            <>
-              <JourneyBar quote={quote} />
-              <StatusBanner quote={quote} />
-              <QuoteDocument quote={quote} />
-              <StagePlan quote={quote} token="" preview />
-              <TermsAndNotes quote={quote} />
-              {(quote.status === "draft" || quote.status === "sent") && <DecisionPlaceholder />}
-              <OptionalExtras quote={quote} money={(m) => formatMinor(m, quote.currency)} />
-            </>
-          )}
-        </div>
+        <RdModeContext.Provider value={mode}>
+          <div className="wrap pay-page qt-shell-main">
+            {state.kind === "loading" && <QuoteLoading />}
+            {state.kind === "error" && (
+              <QuoteError message={state.message} onRetry={load} headingLevel={2} />
+            )}
+            {quote && (
+              <QuoteView
+                quote={quote}
+                token=""
+                admin
+                preview
+                decision={
+                  quote.status === "draft" || quote.status === "sent" ? (
+                    <DecisionPlaceholder />
+                  ) : null
+                }
+              />
+            )}
+          </div>
+        </RdModeContext.Provider>
       </div>
     </div>,
     document.body,

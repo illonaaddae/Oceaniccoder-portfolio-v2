@@ -1,6 +1,7 @@
 import type React from "react";
 import { Link } from "react-router-dom";
-import { QuoteCard, SectionLabel } from "./QuoteShell";
+import { LuChevronDown } from "react-icons/lu";
+import { DocHeading, DocSection } from "./QuoteShell";
 import type { ClientQuote, MaintenanceSection, NeedsGroup, NeedsTables } from "@/types/quote";
 import { formatMinor } from "@/utils/quoteMath";
 import { parseNeeds } from "@/utils/needsList";
@@ -12,25 +13,7 @@ const lines = (text: string) =>
     .map((l) => l.trim())
     .filter(Boolean);
 
-/** Small chevron that turns when its <details> is open (see `group-open` on the parent). */
-function Chevron() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 20 20"
-      className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M5 8l5 5 5-5" />
-    </svg>
-  );
-}
-
-/** A native disclosure with a plain summary row and a chevron. */
+/** A native disclosure: a plain summary row with a chevron that turns when open. */
 export function Disclosure({
   summary,
   children,
@@ -43,15 +26,12 @@ export function Disclosure({
   style?: React.CSSProperties;
 }) {
   return (
-    <details className={`group ${className}`} style={style}>
-      <summary
-        className="flex min-w-0 cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium [&::-webkit-details-marker]:hidden"
-        style={{ color: "var(--text-primary)" }}
-      >
+    <details className={`qt-fold ${className}`.trim()} style={style}>
+      <summary>
         <span className="min-w-0 break-words">{summary}</span>
-        <Chevron />
+        <LuChevronDown aria-hidden="true" />
       </summary>
-      <div className="mt-2 min-w-0 break-words">{children}</div>
+      <div className="qt-fold-body">{children}</div>
     </details>
   );
 }
@@ -60,11 +40,8 @@ export function Disclosure({
 export function ItemDetail({ detail }: { detail: string }) {
   if (!detail.trim()) return null;
   return (
-    <Disclosure summary="What it includes" className="mt-1.5">
-      <p
-        className="block min-w-0 text-sm leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere]"
-        style={{ color: "var(--text-secondary)" }}
-      >
+    <Disclosure summary="What it includes">
+      <p className="qt-small block min-w-0 whitespace-pre-line break-words [overflow-wrap:anywhere]">
         {detail}
       </p>
     </Disclosure>
@@ -75,28 +52,21 @@ export function AtAGlance({ quote }: { quote: ClientQuote }) {
   const items = quote.highlights.map((h) => h.trim()).filter(Boolean);
   if (!items.length) return null;
   return (
-    <QuoteCard>
-      <SectionLabel>At a glance</SectionLabel>
-      <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
-        {items.map((h, i) => (
-          <li
-            key={i}
-            className="min-w-0 break-words rounded-xl border px-4 py-3 text-[15px] font-medium"
-            style={{ borderColor: "var(--border-subtle)", color: "var(--text-primary)" }}
-          >
-            {h}
-          </li>
-        ))}
-      </ul>
-    </QuoteCard>
+    <ul className="qt-glance" aria-label="At a glance">
+      {items.map((h, i) => (
+        <li key={i} className="min-w-0 break-words">
+          {h}
+        </li>
+      ))}
+    </ul>
   );
 }
 
 export function RunningCosts({ quote }: { quote: ClientQuote }) {
   if (!quote.runningCosts.length) return null;
   return (
-    <QuoteCard>
-      <SectionLabel>Running costs</SectionLabel>
+    <DocSection>
+      <DocHeading>Running costs</DocHeading>
       <p className="mb-3 text-sm" style={{ color: "var(--text-secondary)" }}>
         You pay these directly to each provider, from the start of the project. They are separate
         from this quote and not part of the price above.
@@ -127,7 +97,7 @@ export function RunningCosts({ quote }: { quote: ClientQuote }) {
           </li>
         ))}
       </ul>
-    </QuoteCard>
+    </DocSection>
   );
 }
 
@@ -182,8 +152,8 @@ export function Maintenance({ quote }: { quote: ClientQuote }) {
   const m = quote.extras?.maintenance;
   if (!m || (m.freeDays <= 0 && !m.plans.length)) return null;
   return (
-    <QuoteCard>
-      <SectionLabel>Maintenance and support</SectionLabel>
+    <DocSection>
+      <DocHeading>Maintenance and support</DocHeading>
       <p
         className="max-w-prose text-[15px] leading-relaxed break-words"
         style={{ color: "var(--text-secondary)" }}
@@ -258,7 +228,7 @@ export function Maintenance({ quote }: { quote: ClientQuote }) {
           {m.note}
         </p>
       )}
-    </QuoteCard>
+    </DocSection>
   );
 }
 
@@ -286,19 +256,19 @@ export function ScopeNotes({ quote }: { quote: ClientQuote }) {
   const exclusions = quote.exclusions.trim();
   if (!exclusions) return null;
   return (
-    <QuoteCard>
-      <SectionLabel>Not included</SectionLabel>
+    <DocSection>
+      <DocHeading>Not included</DocHeading>
       <div className="min-w-0 break-words">
         <BulletLines text={exclusions} />
       </div>
-    </QuoteCard>
+    </DocSection>
   );
 }
 
 function NeedsHeading({ count }: { count: number }) {
   return (
     <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 [&>h2]:mb-0">
-      <SectionLabel>What I&apos;ll need from you</SectionLabel>
+      <DocHeading>What I&apos;ll need from you</DocHeading>
       <span
         className="rounded-full border px-2 py-0.5 text-xs font-medium"
         style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}
@@ -392,7 +362,7 @@ function NeedsTablesCard({ needs }: { needs: NeedsTables }) {
   const count = groups.reduce((n, g) => n + g.rows.length, 0);
   return (
     // Long tables may run over a printed page; rows keep themselves whole instead.
-    <QuoteCard className="print:![break-inside:auto]">
+    <DocSection>
       <NeedsHeading count={count} />
       {needs.intro.trim() && (
         <p
@@ -431,7 +401,7 @@ function NeedsTablesCard({ needs }: { needs: NeedsTables }) {
           )}
         </div>
       ))}
-    </QuoteCard>
+    </DocSection>
   );
 }
 
@@ -450,7 +420,7 @@ function LegacyNeeds({ text }: { text: string }) {
   const { groups, count } = parseNeeds(text);
   if (!count) return null;
   return (
-    <QuoteCard>
+    <DocSection>
       <NeedsHeading count={count} />
       <p className="mb-2 text-sm" style={{ color: "var(--text-secondary)" }}>
         Send these by email or WhatsApp when you can. Work on each part starts once its items
@@ -489,7 +459,7 @@ function LegacyNeeds({ text }: { text: string }) {
           </ul>
         </div>
       ))}
-    </QuoteCard>
+    </DocSection>
   );
 }
 
@@ -497,8 +467,8 @@ export function NextSteps({ quote }: { quote: ClientQuote }) {
   const steps = lines(quote.nextSteps);
   if (!steps.length) return null;
   return (
-    <QuoteCard>
-      <SectionLabel>Next steps</SectionLabel>
+    <DocSection>
+      <DocHeading>Next steps</DocHeading>
       <ol className="list-decimal space-y-1 pl-5 text-[15px] leading-snug">
         {steps.map((s, i) => (
           <li key={i} className="min-w-0 break-words" style={{ color: "var(--text-secondary)" }}>
@@ -506,7 +476,7 @@ export function NextSteps({ quote }: { quote: ClientQuote }) {
           </li>
         ))}
       </ol>
-    </QuoteCard>
+    </DocSection>
   );
 }
 
@@ -519,39 +489,29 @@ export function OptionalExtras({
 }) {
   if (!quote.optionalItems.length) return null;
   return (
-    <QuoteCard className="border-dashed">
-      <Disclosure
-        summary={`${quote.optionalTitle.trim() || "Optional extras for later"} · Not in this quote`}
-      >
-        <p className="mb-3 text-sm" style={{ color: "var(--text-secondary)" }}>
-          {`Not included in the ${money(quote.totalMinor)} above, and not part of these payments. Ask for a separate quote when you're ready.`}
-        </p>
-        <ul className="divide-y">
-          {quote.optionalItems.map((o) => (
-            <li key={o.id} className="py-3 text-sm" style={{ borderColor: "var(--border-subtle)" }}>
-              <div className="flex items-baseline justify-between gap-4">
-                <span className="min-w-0 break-words" style={{ color: "var(--text-primary)" }}>
-                  {o.description}
-                </span>
-                <span
-                  className="whitespace-nowrap tabular-nums"
-                  style={{ color: "var(--text-primary)" }}
-                >
-                  {money(o.lineMinor)}
-                </span>
-              </div>
+    <details className="qt-extras">
+      <summary>
+        <span>{`${quote.optionalTitle.trim() || "Optional extras for later"} · Not in this quote`}</span>
+        <LuChevronDown aria-hidden="true" />
+      </summary>
+      <p className="qt-small">
+        {`Not included in the ${money(quote.totalMinor)} above, and not part of these payments. Ask for a separate quote when you're ready.`}
+      </p>
+      <ul className="qt-rows">
+        {quote.optionalItems.map((o) => (
+          <li key={o.id}>
+            <span>
+              <span className="min-w-0 break-words">{o.description}</span>
               <ItemDetail detail={o.detail} />
-            </li>
-          ))}
-        </ul>
-        <p
-          className="mt-3 flex justify-between gap-4 text-sm font-semibold tabular-nums"
-          style={{ color: "var(--text-primary)" }}
-        >
-          <span>Indicative total</span>
-          <span>{money(quote.optionalTotalMinor)}</span>
-        </p>
-      </Disclosure>
-    </QuoteCard>
+            </span>
+            <span className="mono">{money(o.lineMinor)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="qt-extras-total">
+        <span>Indicative total</span>
+        <span className="mono">{money(quote.optionalTotalMinor)}</span>
+      </p>
+    </details>
   );
 }

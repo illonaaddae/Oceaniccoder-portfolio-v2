@@ -141,7 +141,7 @@ describe("ApplePayPayment", () => {
   });
 
   // Regression guard. Inline v2 overwrites the `PaystackPop` global with a class
-  // that has no `.setup()`. CardPayment and MomoPayment resolve their loader as
+  // that has no `.setup()`. the invoice card and Mobile Money payments resolve their loader as
   // soon as they see a usable `PaystackPop`, so if v2's version were left in
   // place the card and momo flows would break for anyone who opened the Apple
   // Pay tab first.

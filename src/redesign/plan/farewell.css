@@ -1,0 +1,177 @@
+/* The cancel moment (chosen 2026-12-12: the slip, not the bot). Decoration only;
+   the words that matter are in the panel. Tokens only. */
+
+/* ================= A: the slip doesn't want to go ================= */
+.rd.code.pay .pl-bill[data-mood] {
+  perspective: 1100px;
+}
+.rd.code.pay .pl-bill[data-mood] .pay-feed {
+  transform-origin: 50% 0;
+}
+/* Cancel opened: the slip leans away and trembles a little. */
+.rd.code.pay .pl-bill[data-mood="worried"] .pay-feed {
+  animation:
+    pl-flinch 520ms var(--ease-emph) both,
+    pl-tremble 2.4s ease-in-out 520ms infinite;
+}
+@keyframes pl-flinch {
+  to {
+    transform: rotateY(-11deg) rotateZ(-1.6deg) translateX(-8px);
+  }
+}
+@keyframes pl-tremble {
+  0%,
+  100% {
+    transform: rotateY(-11deg) rotateZ(-1.6deg) translateX(-8px);
+  }
+  50% {
+    transform: rotateY(-8deg) rotateZ(-0.7deg) translateX(-4px);
+  }
+}
+/* Kept: back upright with a small happy hop. */
+.rd.code.pay .pl-bill[data-mood="relieved"] .pay-feed {
+  animation: pl-phew 720ms var(--ease-emph) both;
+}
+@keyframes pl-phew {
+  0% {
+    transform: rotateY(-11deg) rotateZ(-1.6deg) translateX(-8px);
+  }
+  55% {
+    transform: translateY(-12px) rotateZ(0.8deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* Cancelled: snipped along the line, a small sag, then the stamp lands. */
+.rd.code.pay .pl-bill[data-mood="bye"] .pay-feed {
+  animation: pl-sag 600ms var(--ease-out) 1100ms both;
+}
+@keyframes pl-sag {
+  to {
+    transform: translateY(4px) rotateZ(0.8deg);
+  }
+}
+.rd.code.pay .pl-bill[data-mood="bye"] .pay-stamp {
+  animation-delay: 1300ms;
+}
+
+/* The scissors sit on the dashed line above the facts. */
+.rd.code.pay .pl-snip {
+  position: relative;
+  height: 0;
+  margin-top: 24px;
+}
+/* The facts' own top gap moves above the scissors, so they sit on its line. */
+.rd.code.pay .pl-snip + .pay-facts {
+  margin-top: 0;
+}
+.rd.code.pay .pl-snip svg {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  padding: 1px;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--text);
+  animation:
+    pl-snip-in 480ms var(--ease-emph) both,
+    pl-chomp 640ms ease-in-out 480ms infinite;
+}
+@keyframes pl-snip-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px) scaleX(-1) rotate(-40deg);
+  }
+  to {
+    transform: scaleX(-1);
+  }
+}
+@keyframes pl-chomp {
+  0%,
+  100% {
+    transform: scaleX(-1) rotate(0deg);
+  }
+  50% {
+    transform: scaleX(-1) rotate(-12deg);
+  }
+}
+.rd.code.pay .pl-bill[data-mood="relieved"] .pl-snip svg {
+  animation: pl-snip-out 420ms var(--ease-emph) both;
+}
+@keyframes pl-snip-out {
+  from {
+    transform: scaleX(-1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(32px) scaleX(-1) rotate(-40deg);
+  }
+}
+/* Goodbye: the scissors cut along the line, leaving it solid behind them. */
+.rd.code.pay .pl-bill[data-mood="bye"] .pl-snip svg {
+  animation:
+    pl-cut 1100ms ease-in-out both,
+    pl-chomp 220ms ease-in-out 5;
+}
+@keyframes pl-cut {
+  from {
+    right: -12px;
+  }
+  90% {
+    opacity: 1;
+  }
+  to {
+    right: calc(100% - 12px);
+    opacity: 0;
+  }
+}
+.rd.code.pay .pl-bill[data-mood="bye"] .pl-snip::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: 0;
+  height: 2px;
+  background: var(--text-2);
+  animation: pl-cut-line 1100ms ease-in-out both;
+}
+@keyframes pl-cut-line {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+/* ================= goodbye words in the panel ================= */
+.rd.code.pay .pl-bye-title {
+  margin: 0;
+  color: var(--text);
+  font: 600 22px / 1.25 var(--font-display);
+  letter-spacing: -0.01em;
+}
+.rd.code.pay .pl-bye-title:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd.code.pay .pl-bill[data-mood] .pay-feed,
+  .rd.code.pay .pl-snip svg,
+  .rd.code.pay .pl-bill[data-mood="bye"] .pl-snip::after {
+    animation: none;
+  }
+  .rd.code.pay .pl-bill[data-mood="bye"] .pl-snip {
+    display: none;
+  }
+}
+
+/* Paper copies keep the slip, not the scissors. */
+@media print {
+  .rd.code.pay .pl-snip {
+    display: none;
+  }
+}

@@ -1,9 +1,9 @@
 // Loads Paystack Inline JS v2 without disturbing v1.
 //
-// CardPayment and MomoPayment use Inline v1, whose entry point is the
+// The invoice card and Mobile Money payments (invoicePay.ts) use Inline v1, whose entry point is the
 // `PaystackPop` global with a static `.setup()`. v2 ALSO defines `PaystackPop`,
 // but as a class with `resumeTransaction()` and no `.setup()`. If v2 were left
-// in place, CardPayment's `if (window.PaystackPop) resolve()` short-circuit
+// in place, an `if (window.PaystackPop) resolve()` short-circuit
 // would skip loading v1 and then call an undefined `.setup()`, breaking the card
 // flow for anyone who opened a v2 page first.
 //
