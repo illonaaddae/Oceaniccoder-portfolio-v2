@@ -1,15 +1,9 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
-import {
-  LuChevronRight,
-  LuCode,
-  LuGauge,
-  LuLayoutGrid,
-  LuPlus,
-  LuTrendingUp,
-} from "react-icons/lu";
+import { LuChevronRight, LuCode, LuLayoutGrid, LuPlus, LuEye, LuEyeOff } from "react-icons/lu";
 import type { Skill } from "@/types";
 import { renderIconByComponent } from "@/utils/data/skillIconRegistry.jsx";
 import { Pagination } from "@/components/common/Pagination";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { usePagination } from "@/hooks/usePagination";
 import {
   ALL,
@@ -18,6 +12,7 @@ import {
   matchesSearch,
   orderGroups,
   siteOrder,
+  siteStatus,
   type SortKey,
 } from "./Skills/skillView";
 import {
@@ -32,11 +27,17 @@ import {
 import "./Skills/skills.css";
 
 const PAGE_SIZE = 15;
-const STRONG = 80;
+
+type SiteFilter = "" | "shown" | "hidden";
+const SITE_FILTERS: { value: SiteFilter; label: string }[] = [
+  { value: "", label: "On the site or hidden" },
+  { value: "shown", label: "On the site" },
+  { value: "hidden", label: "Hidden" },
+];
 
 const COLS: SortCol<SortKey>[] = [
   { key: "name", label: "Skill", asc: "A to Z", desc: "Z to A" },
-  { key: "level", label: "Level", num: true, asc: "lowest first", desc: "highest first" },
+  { key: "status", label: "On the site", asc: "shown first", desc: "hidden first" },
 ];
 
 interface SkillsTabProps {
@@ -70,13 +71,18 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
 }) => {
   const [group, setGroup] = useState<string>(ALL);
   const [search, setSearch] = useState("");
+  const [onSite, setOnSite] = useState<SiteFilter>("");
 
   // Until a column is sorted, the list reads like the About page.
   const ordered = useMemo(() => siteOrder(skills), [skills]);
   const groups = useMemo(() => orderGroups([...new Set(skills.map(groupOf))]), [skills]);
   const searched = useMemo(
-    () => ordered.filter((s) => matchesSearch(s, search)),
-    [ordered, search],
+    () =>
+      ordered.filter(
+        (s) =>
+          matchesSearch(s, search) && (!onSite || siteStatus(s).shown === (onSite === "shown")),
+      ),
+    [ordered, search, onSite],
   );
   const filtered = useMemo(
     () => searched.filter((s) => !group || groupOf(s) === group),
@@ -88,8 +94,8 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
     rows: filtered,
     cols: COLS,
     compare: compareSkills,
-    initial: { key: "level", dir: "desc" },
-    startsAsc: ["name"],
+    initial: { key: "status", dir: "asc" },
+    startsAsc: ["name", "status"],
     onChange: useCallback(() => toFirstPage.current(), []),
     theme,
   });
@@ -105,12 +111,19 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
     setSearch(v);
     setPage(1);
   };
+  const changeOnSite = (v: string) => {
+    setOnSite(v as SiteFilter);
+    setPage(1);
+  };
+  const clearFilters = () => {
+    setGroup(ALL);
+    setSearch("");
+    setOnSite("");
+    setPage(1);
+  };
 
-  const strong = skills.filter((s) => s.percentage >= STRONG).length;
-  const average = skills.length
-    ? Math.round(skills.reduce((n, s) => n + s.percentage, 0) / skills.length)
-    : 0;
-  const narrowed = !!(group || search.trim());
+  const shownOnSite = skills.filter((s) => siteStatus(s).shown).length;
+  const narrowed = !!(group || search.trim() || onSite);
   const shownCount = useDebounced(narrowed ? `${shown.length} shown.` : "", 700);
   const firstLoad = loading && skills.length === 0;
   const canEdit = !isReadOnly && !!onEdit;
@@ -130,15 +143,15 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
           )}
         </span>
       </span>
-      <span className="sk-level">
-        <span className="sk-meter" aria-hidden="true">
-          <span className="sk-meter-fill" style={{ width: `${s.percentage}%` }} />
+      {siteStatus(s).shown ? (
+        <span className="cw-status" data-tone="ok">
+          <span className="sr-only">, </span>On the site
         </span>
-        <span className="sk-pct">
-          <span className="sr-only">, level </span>
-          {s.percentage}%
+      ) : (
+        <span className="cw-status" data-tone="muted">
+          <span className="sr-only">, </span>Hidden
         </span>
-      </span>
+      )}
     </>
   );
 
@@ -182,11 +195,11 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
         <Kpi icon={LuLayoutGrid} label="Groups">
           {groups.length}
         </Kpi>
-        <Kpi icon={LuGauge} label={`At ${STRONG}% or more`}>
-          {strong}
+        <Kpi icon={LuEye} label="On the site">
+          {shownOnSite}
         </Kpi>
-        <Kpi icon={LuTrendingUp} label="Average level">
-          {average}%
+        <Kpi icon={LuEyeOff} label="Hidden">
+          {skills.length - shownOnSite}
         </Kpi>
       </KpiRow>
 
@@ -211,6 +224,15 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
           onChange={changeSearch}
           placeholder="Skill or group"
         />
+        <div className="lp-filter">
+          <CustomSelect
+            value={onSite}
+            onChange={changeOnSite}
+            options={SITE_FILTERS}
+            theme={theme}
+            ariaLabel="Visibility"
+          />
+        </div>
         {sorting.bar}
       </div>
 
@@ -226,7 +248,7 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
             <LuCode />
           </span>
           <p className="cw-empty-title">
-            {skills.length === 0 ? "No skills yet" : "No skills match your search"}
+            {skills.length === 0 ? "No skills yet" : "No skills match these filters"}
           </p>
           {skills.length === 0 && !isReadOnly && onShowForm && (
             <button
@@ -238,13 +260,18 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
               <LuPlus aria-hidden="true" /> Add your first skill
             </button>
           )}
+          {skills.length > 0 && narrowed && (
+            <button type="button" className="rd-btn rd-btn-secondary cw-btn" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
         </div>
       ) : (
         <>
           <div className="cw-list">
             <div className="cw-cols lp-cols sk-cols" role="group" aria-label="Sort skills">
               {sorting.head("name")}
-              {sorting.head("level")}
+              {sorting.head("status")}
             </div>
             {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
             <ul role="list" aria-label="Skills">

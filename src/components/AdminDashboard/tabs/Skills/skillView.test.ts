@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Skill } from "@/types";
-import { compareSkills, groupOf, matchesSearch, orderGroups, siteOrder } from "./skillView";
+import {
+  compareSkills,
+  groupOf,
+  matchesSearch,
+  orderGroups,
+  siteOrder,
+  siteStatus,
+} from "./skillView";
 
 const skill = (over: Partial<Skill>): Skill => ({ $id: "s", name: "S", percentage: 50, ...over });
 
@@ -30,10 +37,26 @@ describe("skillView", () => {
     );
   });
 
-  it("sorts by level, then name", () => {
-    expect(
-      compareSkills(skill({ percentage: 90 }), skill({ percentage: 20 }), "level"),
-    ).toBeGreaterThan(0);
-    expect(compareSkills(skill({ name: "B" }), skill({ name: "A" }), "level")).toBeGreaterThan(0);
+  it("says whether the site shows a skill, as the site decides it", () => {
+    const g = "Frontend Development";
+    expect(siteStatus(skill({ name: "Rust", category: g, percentage: 80 })).shown).toBe(true);
+    expect(siteStatus(skill({ name: "Rust", category: g, percentage: 10 })).shown).toBe(false);
+    expect(siteStatus(skill({ name: "Rust", category: "", percentage: 90 })).shown).toBe(false);
+  });
+
+  it("keeps a skill a shipped project uses on the site, and names the project", () => {
+    const st = siteStatus(
+      skill({ name: "Next.js", category: "Frontend Development", percentage: 0 }),
+    );
+    expect(st.shown).toBe(true);
+    expect(st.usedIn).toContain("West Africa Wander");
+  });
+
+  it("sorts shown skills first, then by name", () => {
+    const g = "Frontend Development";
+    const shown = skill({ name: "Zed", category: g, percentage: 90 });
+    const hidden = skill({ name: "Abc", category: g, percentage: 0 });
+    expect(compareSkills(shown, hidden, "status")).toBeLessThan(0);
+    expect(compareSkills(skill({ name: "B" }), skill({ name: "A" }), "name")).toBeGreaterThan(0);
   });
 });

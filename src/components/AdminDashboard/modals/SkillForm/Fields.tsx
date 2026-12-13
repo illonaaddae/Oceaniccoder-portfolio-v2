@@ -7,8 +7,25 @@ import {
   renderIconByComponent,
 } from "@/utils/data/skillIconRegistry.jsx";
 import { CustomSelect, type SelectGroup } from "@/components/ui/CustomSelect";
+import {
+  HIDE_VALUE,
+  SHOW_VALUE,
+  isSetToShow,
+  siteStatus,
+} from "@/components/AdminDashboard/tabs/Skills/skillView";
 import { categories } from "./constants";
 import type { SkillFormState } from "./types";
+
+const SITE_OPTIONS = [
+  { show: true, label: "On the site" },
+  { show: false, label: "Hidden" },
+];
+
+/** "A", "A and B", "A, B and C". */
+const listOf = (names: string[]) =>
+  names.length < 2
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 interface RegistryGroup {
   group: string;
@@ -24,7 +41,7 @@ export interface SkillFieldProps {
   clearGroupError: () => void;
 }
 
-/** Name, group, level and icon, with how it will look on the About page. */
+/** Name, group, whether the About page shows it, and icon, with a preview. */
 export const SkillFields: React.FC<SkillFieldProps> = ({
   form,
   setForm,
@@ -59,6 +76,8 @@ export const SkillFields: React.FC<SkillFieldProps> = ({
   );
   const knownIcon = ICON_OPTIONS.some((o: { value: string }) => o.value === form.icon);
   const preview = renderIconByComponent(form.icon, "sk-icon");
+  const setToShow = isSetToShow(form.percentage);
+  const keptBy = listOf(siteStatus(form).usedIn);
 
   return (
     <>
@@ -99,24 +118,42 @@ export const SkillFields: React.FC<SkillFieldProps> = ({
       </div>
 
       <div className="lp-form-field lp-span">
-        <label htmlFor={`${idp}-level`} className="lp-label">
-          Level <span className="sk-level-value">{form.percentage}%</span>
-        </label>
-        <input
-          id={`${idp}-level`}
-          type="range"
-          min={0}
-          max={100}
-          step={1}
-          value={form.percentage}
-          onChange={(e) => setForm((f) => ({ ...f, percentage: Number(e.target.value) }))}
-          className="sk-range"
-          aria-valuetext={`${form.percentage}%`}
-        />
-        <span className="sk-range-ends" aria-hidden="true">
-          <span>Beginner</span>
-          <span>Expert</span>
+        <span id={`${idp}-site`} className="lp-label">
+          About page
         </span>
+        <div className="dash-pills" role="group" aria-labelledby={`${idp}-site`}>
+          {SITE_OPTIONS.map((o) => (
+            <button
+              key={o.label}
+              type="button"
+              className="dash-pill"
+              aria-pressed={setToShow === o.show}
+              aria-describedby={keptBy ? `${idp}-site-hint` : undefined}
+              onClick={() =>
+                setForm((f) => ({
+                  ...f,
+                  // Only change the stored number when the choice changes,
+                  // so the order the site lists skills in stays as it was.
+                  percentage:
+                    isSetToShow(f.percentage) === o.show
+                      ? f.percentage
+                      : o.show
+                        ? SHOW_VALUE
+                        : HIDE_VALUE,
+                }))
+              }
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        {keptBy && (
+          <p id={`${idp}-site-hint`} className="lp-hint">
+            {setToShow
+              ? `It shows either way: ${keptBy} is built with it.`
+              : `It still shows: ${keptBy} is built with it.`}
+          </p>
+        )}
       </div>
 
       <div className="lp-form-field">
@@ -160,7 +197,7 @@ export const SkillFields: React.FC<SkillFieldProps> = ({
 
       <div className="lp-form-field lp-span">
         <span className="lp-label" id={`${idp}-preview`}>
-          On the About page
+          {setToShow || keptBy ? "On the About page" : "How it would look on the About page"}
         </span>
         <div className="sk-preview" aria-labelledby={`${idp}-preview`} role="group">
           <span className="sk-preview-name">
@@ -170,10 +207,6 @@ export const SkillFields: React.FC<SkillFieldProps> = ({
               </span>
             )}
             {form.name.trim() || "Skill name"}
-          </span>
-          <span className="sk-pct">{form.percentage}%</span>
-          <span className="sk-meter sk-meter-on" aria-hidden="true">
-            <span className="sk-meter-fill" style={{ width: `${form.percentage}%` }} />
           </span>
         </div>
       </div>

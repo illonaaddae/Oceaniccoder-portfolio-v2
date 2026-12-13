@@ -39,12 +39,15 @@ function renderForm(props: Partial<React.ComponentProps<typeof SkillFormModal>> 
 }
 
 describe("SkillFormModal", () => {
-  it("fills the form and saves the level", async () => {
+  it("fills the form, shows no level, and saves the stored number untouched", async () => {
     const { onSubmit } = renderForm();
     expect(screen.getByLabelText("Name")).toHaveValue("TypeScript");
-    const level = screen.getByRole("slider", { name: /Level/ });
-    expect(level).toHaveValue("70");
-    expect(level).toHaveAttribute("aria-valuetext", "70%");
+    expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+    expect(screen.queryByText(/%/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "On the site" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith({
@@ -54,6 +57,33 @@ describe("SkillFormModal", () => {
         icon: "SiTypescript",
       }),
     );
+  });
+
+  it("hides a skill from the About page, and shows it again", async () => {
+    const { onSubmit } = renderForm();
+    await userEvent.click(screen.getByRole("button", { name: "Hidden" }));
+    expect(screen.getByRole("button", { name: "Hidden" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ percentage: 0 })),
+    );
+  });
+
+  it("brings a hidden skill back at the show level", async () => {
+    const { onSubmit } = renderForm({ editingSkill: { ...SKILL, percentage: 10 } });
+    expect(screen.getByRole("button", { name: "Hidden" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "On the site" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ percentage: 80 })),
+    );
+  });
+
+  it("says when a project keeps a hidden skill on the site", async () => {
+    renderForm({ editingSkill: { ...SKILL, name: "Next.js", percentage: 10 } });
+    expect(
+      screen.getByText(/It still shows: .*West Africa Wander.* is built with it\./),
+    ).toBeInTheDocument();
   });
 
   it("asks for a group before saving a new skill", async () => {

@@ -28,11 +28,11 @@ describe("SkillsTab", () => {
     expect(screen.getByText("4 skills in 3 groups")).toBeInTheDocument();
   });
 
-  it("counts strong skills and the average level", () => {
+  it("counts what the About page shows and what it hides, with no levels", () => {
     renderTab();
-    expect(screen.getByRole("group", { name: "At 80% or more" })).toHaveTextContent("2");
-    // (70 + 82 + 95 + 10) / 4 = 64.25
-    expect(screen.getByRole("group", { name: "Average level" })).toHaveTextContent("64%");
+    expect(screen.getByRole("group", { name: "On the site" })).toHaveTextContent("3");
+    expect(screen.getByRole("group", { name: "Hidden" })).toHaveTextContent("1");
+    expect(screen.queryByText(/%/)).not.toBeInTheDocument();
   });
 
   it("filters by group and drops the group from each row", async () => {
@@ -43,13 +43,26 @@ describe("SkillsTab", () => {
     expect(screen.getByRole("button", { name: /^HTML5/ })).not.toHaveTextContent("Frontend");
   });
 
-  it("reads each level out, and sorts by it", async () => {
+  it("says whether each skill is on the site, and sorts by it", async () => {
     renderTab();
-    expect(screen.getByRole("button", { name: /^Node\.js.*level\s*70%/ })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /^Level/ }));
-    expect(rowNames()).toEqual(["HTML5", "CSS3", "Node.js", "Rust"]);
-    await userEvent.click(screen.getByRole("button", { name: /^Level/ }));
-    expect(rowNames()).toEqual(["Rust", "Node.js", "CSS3", "HTML5"]);
+    expect(screen.getByRole("button", { name: /^Node\.js.*,\s*On the site/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Rust.*,\s*Hidden/ })).toBeInTheDocument();
+    const head = screen.getByRole("button", { name: /^On the site/ });
+    await userEvent.click(head);
+    expect(rowNames()?.slice(-1)[0]).toBe("Rust");
+    await userEvent.click(head);
+    expect(rowNames()?.[0]).toBe("Rust");
+  });
+
+  it("filters to the hidden skills, and clears back", async () => {
+    renderTab();
+    await userEvent.click(screen.getByRole("combobox", { name: "Visibility" }));
+    await userEvent.click(screen.getByRole("option", { name: "Hidden" }));
+    expect(rowNames()).toEqual(["Rust"]);
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search skills" }), "html");
+    expect(screen.getByText("No skills match these filters")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(rowNames()).toHaveLength(4);
   });
 
   it("opens a skill to edit, and only reads on the public dashboard", async () => {
