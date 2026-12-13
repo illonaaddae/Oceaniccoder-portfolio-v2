@@ -656,10 +656,10 @@ describe("InvoicesTab", () => {
       })),
     );
     await renderTab();
-    expect(screen.getByText(/showing/i)).toHaveTextContent("Showing 1-15 of 21");
-    await userEvent.click(screen.getByRole("button", { name: "Page 2" }));
-    expect(screen.getByText(/showing/i)).toHaveTextContent("Showing 16-21 of 21");
+    expect(screen.getByText(/^Showing \d/)).toHaveTextContent("Showing 1–15 of 21");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText(/^Showing \d/)).toHaveTextContent("Showing 16–21 of 21");
     await userEvent.click(pill(/^Due/));
-    expect(screen.getByText(/showing/i)).toHaveTextContent("Showing 1-15 of 20");
+    expect(screen.getByText(/^Showing \d/)).toHaveTextContent("Showing 1–15 of 20");
   });
 });

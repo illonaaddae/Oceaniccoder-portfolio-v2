@@ -274,15 +274,15 @@ describe("PaymentsTab", () => {
         pay({ clientName: `Client ${i + 1}`, $createdAt: minutesAgo(5 + i) }),
       ),
     );
-    expect(screen.getByText(/showing/i)).toHaveTextContent("Showing 1-15 of 20");
+    expect(screen.getByText(/^Showing \d/)).toHaveTextContent("Showing 1–15 of 20");
     expect(within(list()).queryByText("Client 16")).toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: "Page 2" }));
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(within(list()).getByText("Client 16")).toBeInTheDocument();
     expect(within(list()).queryByText("Client 1")).toBeNull();
 
     await userEvent.click(pill(/^Paid/));
-    expect(screen.getByText(/showing/i)).toHaveTextContent("Showing 1-15 of 20");
+    expect(screen.getByText(/^Showing \d/)).toHaveTextContent("Showing 1–15 of 20");
   });
 
   it("counts payments awaiting money as a bare number under its label", async () => {

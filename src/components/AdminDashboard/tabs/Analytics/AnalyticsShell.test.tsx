@@ -585,7 +585,8 @@ describe("AnalyticsShell expenses", () => {
     await renderShell();
     const deletes = () => log().getAllByRole("button", { name: /^Delete / });
     expect(deletes()).toHaveLength(15);
-    await userEvent.click(log().getByRole("button", { name: "Page 3" }));
+    await userEvent.click(log().getByRole("button", { name: "Next" }));
+    await userEvent.click(log().getByRole("button", { name: "Next" }));
     expect(deletes()).toHaveLength(2);
 
     await userEvent.click(log().getByRole("button", { name: "Add expense" }));
@@ -595,7 +596,7 @@ describe("AnalyticsShell expenses", () => {
     expect(await log().findByRole("button", { name: "Delete Brand new" })).toBeInTheDocument();
     expect(deletes()).toHaveLength(15);
 
-    await userEvent.click(log().getByRole("button", { name: "Page 2" }));
+    await userEvent.click(log().getByRole("button", { name: "Next" }));
     // The confirm resolves on a later tick; act lets the delete finish inside it.
     await act(async () => userEvent.click(deletes()[0]));
     await vi.waitFor(() =>
