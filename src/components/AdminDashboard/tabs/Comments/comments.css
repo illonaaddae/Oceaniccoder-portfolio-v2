@@ -1,0 +1,64 @@
+/* Comments (CommentsTab.tsx, CommentDrawer.tsx). The page, cards, tools and
+   rows come from listPage.css and clientWork.css. Tokens only. */
+
+.rd .cm-row .cw-who {
+  align-items: flex-start;
+}
+.rd .cm-row .cm-post {
+  color: var(--text);
+}
+.rd .cm-row .cm-snippet {
+  color: var(--text-2);
+}
+.rd .cm-row[data-hidden] .cm-snippet {
+  text-decoration: line-through;
+  text-decoration-color: var(--text-2);
+}
+.rd .cm-reply-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  color: var(--text-2);
+  font: 500 13px / 1.4 var(--font-body);
+}
+.rd .cm-reply-tag svg {
+  width: 13px;
+  height: 13px;
+}
+@media (min-width: 900px) {
+  .rd .cm-cols,
+  .rd .cm-row {
+    grid-template-columns: minmax(0, 1fr) 120px 104px 18px;
+  }
+  .rd .cm-row {
+    min-height: 76px;
+  }
+  .rd .cm-row .cw-who {
+    align-items: center;
+  }
+}
+
+/* ---------- the drawer ---------- */
+.rd .cm-facts .cw-fact:last-child {
+  grid-column: 1 / -1;
+}
+.rd .cm-parent {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 3px solid var(--line);
+  border-radius: 0 10px 10px 0;
+  background: var(--raised);
+  color: var(--text-2);
+  font: 400 15px / 1.55 var(--font-body);
+  white-space: pre-wrap;
+}
+.rd .cm-parent-by {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text);
+  font-weight: 600;
+}
+.rd .cm-hint {
+  margin-top: 10px;
+}
