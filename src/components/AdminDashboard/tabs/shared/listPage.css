@@ -1,0 +1,202 @@
+/* The list page every redesigned tab shares (listKit.tsx): totals cards, the
+   search and filter row, the amount cell, and the drawer's summary and facts.
+   Built on Client work (clientWork.css: .cw page, list, rows, status), Quotes
+   (quotes.css: .ql-sort headers, .ql-icon chips) and the Overview's cards
+   (overview.css: .ov-flow, .ov-step). Tokens only. The drawer renders in its
+   own .rd root, so drawer rules don't sit under .lp. */
+
+.rd .lp {
+  /* The Overview's card and chip tints, for the totals. */
+  --ov-radius: 16px;
+  --ov-tint-danger: color-mix(in srgb, var(--danger) 12%, var(--raised));
+  --ov-tint-warn: color-mix(in srgb, var(--warn) 14%, var(--raised));
+}
+.rd .lp ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ---------- heading ---------- */
+.rd .lp-updated {
+  margin-top: 4px;
+}
+
+/* ---------- totals ---------- */
+.rd .lp-kpi-value {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rd .lp-kpi-line {
+  display: block;
+  white-space: nowrap;
+}
+/* Two cards a row on phones: a smaller figure keeps each amount on one line. */
+@media (max-width: 639px) {
+  .rd .lp .lp-kpi-value[data-money] {
+    font-size: 17px;
+  }
+}
+.rd .lp-kpi-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.rd .lp-kpi-skel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.rd .lp-kpi-skel .ov-skel {
+  height: 156px;
+  border-radius: var(--ov-radius);
+}
+@media (min-width: 1024px) {
+  .rd .lp-kpi-skel {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+/* ---------- search, filters and Sort by ---------- */
+.rd .lp-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rd .lp-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.rd .lp-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-2);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.rd .lp-search .dash-field {
+  padding-left: 40px;
+}
+.rd .lp-search .dash-field::placeholder {
+  color: var(--text-2);
+}
+@media (min-width: 640px) {
+  .rd .lp-tools {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .rd .lp-search {
+    flex-basis: 240px;
+  }
+  .rd .lp-filter {
+    flex: none;
+    width: 200px;
+  }
+}
+
+/* ---------- the list ---------- */
+/* Names wrap rather than cut off; the meta line stays one line. */
+.rd .lp-row .cw-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rd .lp-row .cw-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Phones: the amount sits under the status, where the date would be. */
+.rd .lp-amt {
+  grid-area: date;
+  justify-self: end;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rd .lp-row .lp-date {
+  display: none;
+}
+@media (min-width: 900px) {
+  .rd .lp-row .lp-amt {
+    grid-area: auto;
+    padding-right: 20px;
+    text-align: right;
+  }
+  /* The sort button's own 8px padding plus 12px of margin: the same 20px. */
+  .rd .lp-cols > .ql-num {
+    margin-right: 12px;
+  }
+  .rd .lp-row .lp-date {
+    display: block;
+  }
+  .rd .lp-phone {
+    display: none;
+  }
+}
+/* A column name that doesn't sort, lined up with the sort buttons' text. */
+.rd .lp-col {
+  padding-left: 8px;
+}
+
+/* ---------- the drawer ---------- */
+.rd .lp-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 8px;
+}
+.rd .lp-sum:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd .lp-sum-amount {
+  font: 600 32px / 1.1 var(--font-body);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.rd .lp-sum-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.rd .lp-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--cw-soft);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rd .lp-note svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent);
+}
+.rd .lp-link {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.rd .lp-mono {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+/* Pushes a footer's last action (Archive, Delete) to the far end. */
+.rd .lp-end {
+  margin-left: auto;
+}

@@ -685,7 +685,7 @@ export default function InvoicesTab({ theme, onOpenQuote }: InvoicesTabProps) {
               tone={kpis.outstandingCount ? "warn" : undefined}
               sub={<MoneyLines totals={kpis.outstanding} />}
             >
-              {kpis.outstandingCount} {kpis.outstandingCount === 1 ? "invoice" : "invoices"}
+              {kpis.outstandingCount}
             </Kpi>
             <Kpi
               icon={LuTriangleAlert}
@@ -693,7 +693,7 @@ export default function InvoicesTab({ theme, onOpenQuote }: InvoicesTabProps) {
               tone={kpis.overdueCount ? "danger" : undefined}
               sub={<MoneyLines totals={kpis.overdue} />}
             >
-              {kpis.overdueCount} {kpis.overdueCount === 1 ? "invoice" : "invoices"}
+              {kpis.overdueCount}
             </Kpi>
           </ol>
         )}

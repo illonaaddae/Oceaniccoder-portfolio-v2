@@ -534,11 +534,11 @@ describe("InvoicesTab", () => {
     ]);
     await renderTab();
     const outstanding = within(screen.getByRole("group", { name: "Outstanding" }));
-    expect(outstanding.getByText("3 invoices")).toBeInTheDocument();
+    expect(outstanding.getByText("3")).toBeInTheDocument();
     expect(outstanding.getByText("GHS 525.00")).toBeInTheDocument();
     expect(outstanding.getByText("USD 40.00")).toBeInTheDocument();
     const overdue = within(screen.getByRole("group", { name: "Overdue" }));
-    expect(overdue.getByText("1 invoice")).toBeInTheDocument();
+    expect(overdue.getByText("1")).toBeInTheDocument();
     expect(overdue.getByText("GHS 25.00")).toBeInTheDocument();
     // Paid: only the quote deposit. Drafts count nowhere.
     expect(

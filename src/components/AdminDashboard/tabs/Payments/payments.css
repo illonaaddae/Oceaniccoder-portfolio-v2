@@ -1,0 +1,28 @@
+/* Payments (PaymentsTab.tsx): its list columns. The page, cards, tools and
+   drawer come from listPage.css. Tokens only. */
+
+/* Phones: date, method and what it was for lead the second line; the email waits for the Client column. */
+.rd .pm-email {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .rd .pm-cols,
+  .rd .pm-row {
+    grid-template-columns:
+      minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(120px, 1fr)
+      112px 80px 18px;
+  }
+  .rd .pm-email {
+    display: inline;
+  }
+}
+
+/* Method cell: the network sits under the method instead of being cut off. */
+@media (min-width: 900px) {
+  .rd .pm-how {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
