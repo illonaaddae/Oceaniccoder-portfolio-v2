@@ -22,7 +22,10 @@ vi.mock("@/services/api/quotes", () => ({
 vi.mock("./BlogReadershipSection", () => ({
   BlogReadershipSection: () => <p>Blog readership stub</p>,
 }));
-vi.mock("../../ConfirmContext", () => ({ useConfirm: () => async () => true }));
+vi.mock("../../ConfirmContext", async (orig) => ({
+  ...(await orig<object>()),
+  useConfirm: () => async () => true,
+}));
 
 import AnalyticsShell from "./AnalyticsShell";
 import AnalyticsTab from "../AnalyticsTab";

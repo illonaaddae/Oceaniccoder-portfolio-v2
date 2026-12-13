@@ -20,7 +20,10 @@ vi.mock("@/services/api/adminHeaders", () => ({ adminHeaders: vi.fn().mockResolv
 vi.mock("@/services/api/quotes", () => ({
   quoteAdmin: (...a: unknown[]) => quoteAdmin(...a),
 }));
-vi.mock("../ConfirmContext", () => ({ useConfirm: () => confirm }));
+vi.mock("../ConfirmContext", async (orig) => ({
+  ...(await orig<object>()),
+  useConfirm: () => confirm,
+}));
 
 import InvoicesTab from "./InvoicesTab";
 

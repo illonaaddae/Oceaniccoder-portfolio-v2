@@ -5,6 +5,7 @@ import { quoteToDraft } from "@/utils/quoteMath";
 import QuoteEditor, { Summary } from "./QuoteEditor";
 import QuoteSidebar from "./QuoteSidebar";
 import { DetailDrawer } from "../../shell/DetailDrawer";
+import { DISCARD, useConfirmOrNative } from "../../ConfirmContext";
 import "./quotes.css";
 import type { QuoteDetailResponse, QuoteDraft, QuoteStatus } from "@/types/quote";
 
@@ -34,6 +35,7 @@ export default function QuoteWorkspace({
 }) {
   const [data, setData] = useState<QuoteDetailResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const confirm = useConfirmOrNative();
   const [live, setLive] = useState<{
     draft: QuoteDraft;
     dirty: boolean;
@@ -74,8 +76,8 @@ export default function QuoteWorkspace({
   const dirty = editable && !!live?.dirty;
   const invalid = editable && !!live?.invalid;
 
-  const back = () => {
-    if (dirty && !window.confirm("Discard your unsaved changes?")) return;
+  const back = async () => {
+    if (dirty && !(await confirm(DISCARD))) return;
     onBack();
   };
 
@@ -85,7 +87,7 @@ export default function QuoteWorkspace({
   return (
     <DetailDrawer
       open
-      onClose={back}
+      onClose={() => void back()}
       theme={theme === "light" ? "light" : "dark"}
       size="wide"
       lead={

@@ -54,6 +54,26 @@ export const useConfirm = (): ConfirmFn => {
   return confirm;
 };
 
+/**
+ * The dashboard's confirm where there is one; the browser's own box only
+ * outside it (a component rendered on its own, as in a test).
+ */
+export const useConfirmOrNative = (): ConfirmFn => {
+  const confirm = useContext(ConfirmContext);
+  return (
+    confirm ??
+    ((opts) => Promise.resolve(window.confirm(typeof opts === "string" ? opts : opts.message)))
+  );
+};
+
+/** Asks before closing over unsaved changes, in the dashboard's own dialog. */
+export const DISCARD = {
+  message: "Discard your unsaved changes?",
+  description: "What you changed since the last save will be lost.",
+  confirmLabel: "Discard",
+  cancelLabel: "Keep editing",
+} as const;
+
 interface State {
   message: string;
   description?: string;

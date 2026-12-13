@@ -27,6 +27,7 @@ import {
   type StepProps,
 } from "./editorSteps";
 import { waLink } from "./waLink";
+import { DISCARD, useConfirmOrNative } from "../../ConfirmContext";
 import type { QuoteDetailResponse, QuoteDraft } from "@/types/quote";
 
 const STEPS: {
@@ -123,6 +124,7 @@ export default function QuoteEditor({
   /** The client link the page holds now; replaces the sent link after "New link". */
   link?: string | null;
 }) {
+  const confirm = useConfirmOrNative();
   const [draft, setDraftState] = useState<QuoteDraft>(() => quoteToDraft(initial));
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -263,8 +265,8 @@ export default function QuoteEditor({
     }
   };
 
-  const close = () => {
-    if (dirty && !window.confirm("Discard your unsaved changes?")) return;
+  const close = async () => {
+    if (dirty && !(await confirm(DISCARD))) return;
     if (savedId && savedId !== quoteId) onSaved(savedId);
     else onClose();
   };
@@ -280,7 +282,7 @@ export default function QuoteEditor({
         <div>
           <button
             type="button"
-            onClick={close}
+            onClick={() => void close()}
             className="mb-3 inline-flex min-h-10 items-center gap-2 text-sm font-semibold"
             style={{ color: "var(--text-secondary)" }}
           >

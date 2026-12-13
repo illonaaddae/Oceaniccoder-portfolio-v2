@@ -9,7 +9,10 @@ vi.mock("@/services/api/quotes", async () => {
   return { ...actual, quoteAdmin: (...a: unknown[]) => quoteAdmin(...a) };
 });
 // Revise and Cancel ask first; the tests answer yes.
-vi.mock("../../ConfirmContext", () => ({ useConfirm: () => async () => true }));
+vi.mock("../../ConfirmContext", async (orig) => ({
+  ...(await orig<object>()),
+  useConfirm: () => async () => true,
+}));
 
 import QuotesTab from "./QuotesTab";
 import { setPendingQuoteDraft, setPendingQuoteOpen } from "./quoteHandoff";

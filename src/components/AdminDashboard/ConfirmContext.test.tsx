@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import { ConfirmProvider, useConfirm } from "./ConfirmContext";
+import { ConfirmProvider, DISCARD, useConfirm, useConfirmOrNative } from "./ConfirmContext";
 import { Modal } from "./modals/Modal";
 
 describe("useConfirm", () => {
@@ -57,6 +57,30 @@ function setup() {
     confirm: (...args: Parameters<typeof confirm>) => confirm(...args),
   };
 }
+
+describe("useConfirmOrNative", () => {
+  it("asks in the dashboard's dialog, not the browser's, inside a ConfirmProvider", async () => {
+    const native = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { result } = renderHook(() => useConfirmOrNative(), { wrapper: ConfirmProvider });
+    let answer: Promise<boolean | string> = Promise.resolve(false);
+    act(() => {
+      answer = result.current(DISCARD);
+    });
+    expect(screen.getByRole("alertdialog", { name: DISCARD.message })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    await expect(answer).resolves.toBe(false);
+    expect(native).not.toHaveBeenCalled();
+    native.mockRestore();
+  });
+
+  it("falls back to the browser's box outside a ConfirmProvider", async () => {
+    const native = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { result } = renderHook(() => useConfirmOrNative());
+    await expect(result.current(DISCARD)).resolves.toBe(true);
+    expect(native).toHaveBeenCalledWith(DISCARD.message);
+    native.mockRestore();
+  });
+});
 
 describe("ConfirmProvider dialog", () => {
   it("is an alert dialog named by its title and described by its message", () => {

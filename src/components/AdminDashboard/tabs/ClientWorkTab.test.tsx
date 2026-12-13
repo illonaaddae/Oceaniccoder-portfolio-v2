@@ -13,7 +13,10 @@ vi.mock("@/services/api/adminHeaders", () => ({ adminHeaders: async () => ({}) }
 
 // Cancelled unless a test says otherwise.
 const { confirmFn } = vi.hoisted(() => ({ confirmFn: vi.fn(async () => false as boolean) }));
-vi.mock("../ConfirmContext", () => ({ useConfirm: () => confirmFn }));
+vi.mock("../ConfirmContext", async (orig) => ({
+  ...(await orig<object>()),
+  useConfirm: () => confirmFn,
+}));
 
 import ClientWorkTab from "./ClientWorkTab";
 import { DashContext, type DashActions } from "../shell/DashContext";

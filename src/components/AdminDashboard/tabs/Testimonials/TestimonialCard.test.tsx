@@ -3,7 +3,10 @@ import { describe, test, expect, vi } from "vitest";
 import type { Testimonial } from "@/types";
 
 // Treat any confirmation as cancelled; these tests never accept one.
-vi.mock("../../ConfirmContext", () => ({ useConfirm: () => async () => false }));
+vi.mock("../../ConfirmContext", async (orig) => ({
+  ...(await orig<object>()),
+  useConfirm: () => async () => false,
+}));
 
 import { TestimonialCard } from "./TestimonialCard";
 
