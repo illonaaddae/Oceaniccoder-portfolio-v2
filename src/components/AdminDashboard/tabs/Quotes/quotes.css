@@ -3,7 +3,7 @@
    this adds its columns and the drawer's layout. Tokens only. */
 
 /* ---------- the list ---------- */
-.rd .qt-icon {
+.rd .ql-icon {
   display: grid;
   flex: none;
   place-items: center;
@@ -14,18 +14,18 @@
   color: var(--accent);
   font-size: 18px;
 }
-.rd .qt-ref {
+.rd .ql-ref {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rd .qt-num {
+.rd .ql-num {
   text-align: right;
 }
-.rd .qt-paid {
+.rd .ql-paid {
   display: none;
 }
-.rd .qt-track {
+.rd .ql-track {
   display: block;
   height: 4px;
   margin-top: 6px;
@@ -33,35 +33,35 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--text) 8%, var(--raised));
 }
-.rd .qt-fill {
+.rd .ql-fill {
   display: block;
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
   transform-origin: left center;
 }
-.rd .qt-next[data-tone="warn"],
-.rd .qt-next-m[data-tone="warn"] {
+.rd .ql-next[data-tone="warn"],
+.rd .ql-next-m[data-tone="warn"] {
   color: var(--danger);
   font-weight: 600;
 }
-.rd .qt-next[data-tone="ok"],
-.rd .qt-next-m[data-tone="ok"] {
+.rd .ql-next[data-tone="ok"],
+.rd .ql-next-m[data-tone="ok"] {
   color: var(--ok);
   font-weight: 600;
 }
 
 @media (min-width: 900px) {
-  .rd .qt-cols,
-  .rd .qt-row {
+  .rd .ql-cols,
+  .rd .ql-row {
     grid-template-columns:
       minmax(0, 1.7fr) minmax(0, 1.2fr) minmax(0, 1.15fr) minmax(0, 1.1fr) minmax(0, 1.3fr)
       104px 80px 18px;
   }
-  .rd .qt-sub {
+  .rd .ql-sub {
     display: none;
   }
-  .rd .qt-row .qt-paid {
+  .rd .ql-row .ql-paid {
     display: block;
   }
 }
@@ -294,29 +294,29 @@
 }
 
 /* ---------- the list, continued ---------- */
-.rd .qt-row .cw-name {
+.rd .ql-row .cw-name {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: normal;
 }
-.rd .qt-next-m {
+.rd .ql-next-m {
   grid-area: date;
   justify-self: end;
   font-size: 13px;
   text-align: right;
 }
-.rd .qt-row .cw-date {
+.rd .ql-row .cw-date {
   display: none;
 }
 @media (min-width: 900px) {
-  .rd .qt-next-m {
+  .rd .ql-next-m {
     display: none;
   }
-  .rd .qt-row .cw-date {
+  .rd .ql-row .cw-date {
     display: block;
   }
-  .rd .qt-row .qt-next {
+  .rd .ql-row .ql-next {
     white-space: normal;
   }
 }
@@ -333,7 +333,18 @@
   color: var(--danger);
 }
 @media (max-width: 899px) {
-  .rd .qt-ref {
+  .rd .ql-ref {
     white-space: normal;
   }
+}
+
+/* Record payment opens under its own stage, across the row. */
+.qw-grid .qs-manual {
+  flex-basis: 100%;
+}
+
+/* Focus lands on a stage once its Record payment button is gone. */
+.qw-grid li[data-stage]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

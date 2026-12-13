@@ -1,0 +1,160 @@
+/* "Preview as client": the client quote page under a dashboard toolbar.
+   Tokens from src/redesign/redesign.css only. */
+
+.rd.cp-root {
+  position: fixed;
+  inset: 0;
+  z-index: 180;
+  display: flex;
+  flex-direction: column;
+  /* .rd paints a full page; this root is only the frame. */
+  min-height: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  animation: cp-fade 200ms var(--ease-out) both;
+}
+
+.rd .cp-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  padding: max(12px, env(safe-area-inset-top)) 24px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--raised);
+  box-shadow: 0 8px 24px -20px color-mix(in srgb, var(--code-bg) 60%, transparent);
+}
+.rd .cp-chip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 19px;
+}
+.rd .cp-text {
+  flex: 1;
+  min-width: 0;
+}
+.rd .cp-title {
+  font: 600 16px / 1.25 var(--font-body);
+  letter-spacing: -0.01em;
+}
+.rd .cp-sub {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rd .cp-num {
+  font-family: var(--font-mono);
+  color: var(--text);
+}
+.rd .cp-tag {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.rd .cp-close {
+  flex: none;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 0 18px;
+  font-size: 14px;
+}
+.rd .cp-close svg {
+  font-size: 17px;
+}
+
+.rd .cp-note {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--warn) 10%, var(--bg));
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rd .cp-note svg {
+  flex: none;
+  color: var(--warn);
+  font-size: 16px;
+}
+
+.rd .cp-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: cp-rise 280ms var(--ease-out) both;
+}
+
+/* Closing: a copy left by leaveGhost fades out. */
+.rd.cp-root.is-leaving {
+  pointer-events: none;
+  animation: cp-fade-out 160ms var(--ease-out) both;
+}
+.rd.cp-root.is-leaving .cp-page {
+  animation: none;
+}
+@keyframes cp-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cp-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes cp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* Phones: the tag moves under the title instead of beside it. */
+.rd .cp-tag-m {
+  display: none;
+}
+@media (max-width: 767px) {
+  .rd .cp-tag {
+    display: none;
+  }
+  .rd .cp-tag-m {
+    display: block;
+  }
+}
+@media (max-width: 599px) {
+  .rd .cp-bar {
+    gap: 12px;
+    padding-inline: 16px;
+  }
+  .rd .cp-note {
+    padding-inline: 16px;
+  }
+  .rd .cp-chip {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd.cp-root,
+  .rd .cp-page {
+    animation: none;
+  }
+}

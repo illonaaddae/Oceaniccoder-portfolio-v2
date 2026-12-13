@@ -4,7 +4,7 @@ import JourneyBar from "./JourneyBar";
 import { OptionalExtras } from "./ProposalSections";
 import StagePlan from "./StagePlan";
 import QuoteRail from "./QuoteRail";
-import { formatMinor } from "@/utils/quoteMath";
+import { formatDate, formatMinor } from "@/utils/quoteMath";
 import type { ClientQuote } from "@/types/quote";
 
 /**
@@ -32,6 +32,16 @@ export default function QuoteView({
 }) {
   const firstName = quote.clientName.trim().split(/\s+/)[0];
   const company = quote.clientCompany ? `, ${quote.clientCompany}` : "";
+  const paidInFull = quote.status === "accepted" && quote.summary.complete;
+  // The day the last payment landed.
+  const paidOn = paidInFull
+    ? formatDate(
+        quote.stages.reduce<string | null>(
+          (last, s) => (s.paidAt && (!last || s.paidAt > last) ? s.paidAt : last),
+          null,
+        ),
+      )
+    : "";
   return (
     <>
       <div className="pay-intro qt-intro">
@@ -47,6 +57,23 @@ export default function QuoteView({
             !admin &&
             " Have a read, then accept it at the end when you’re ready."}
         </p>
+        {/* Coming back after the last payment: say so first, before anything else. */}
+        {paidInFull && (
+          <div className="qt-paid">
+            <span className="qt-paid-mark" aria-hidden="true">
+              ✓
+            </span>
+            <p className="qt-paid-text">
+              <strong>Paid in full{paidOn ? ` on ${paidOn}` : ""}.</strong> Thank you
+              {firstName ? `, ${firstName}` : ""}, for working with OceanicCoder.{" "}
+              {preview ? (
+                <span>Your receipts are under How you pay.</span>
+              ) : (
+                <a href="#pay">See your receipts</a>
+              )}
+            </p>
+          </div>
+        )}
       </div>
 
       <JourneyBar quote={quote} />

@@ -6,6 +6,45 @@
   margin-bottom: 24px;
 }
 
+/* Paid in full: the first thing a client sees when they come back. */
+.rd.code.pay.qt .qt-paid {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  max-width: 640px;
+  margin-top: 20px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--ok) 8%, var(--bg));
+}
+.rd.code.pay.qt .qt-paid-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--bg);
+  font: 700 15px / 1 var(--font-body);
+}
+.rd.code.pay.qt .qt-paid-text {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.rd.code.pay.qt .qt-paid-text strong {
+  font-weight: 600;
+}
+.rd.code.pay.qt .qt-paid-text a {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ---------- progress ---------- */
 .rd.code.pay.qt .qt-steps {
   margin-bottom: 28px;
@@ -150,6 +189,11 @@
 .rd.code.pay.qt .qt-signed .pay-stamp {
   top: 22px;
   right: 4px;
+}
+.rd.code.pay.qt .qt-signed .pay-stamp[data-lines="2"] {
+  top: 14px;
+  line-height: 1.15;
+  text-align: center;
 }
 .rd.code.pay.qt .pay-bill[data-state="declined"] .pay-stamp {
   border-style: dashed;

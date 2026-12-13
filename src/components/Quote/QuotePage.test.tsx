@@ -145,6 +145,45 @@ describe("QuotePage", () => {
     expect(within(plan).getByText("Paid", { selector: ".sr-only" })).toBeInTheDocument();
   });
 
+  it("says a quote is paid in full, and thanks them, when they come back", async () => {
+    fetchClientQuote.mockResolvedValue({
+      quote: {
+        ...baseQuote,
+        status: "accepted",
+        acceptedName: "Kofi Mensah",
+        stages: baseQuote.stages.map((s, i) => ({
+          ...s,
+          state: "paid",
+          paidAt: i === 0 ? "2026-10-11T19:01:48Z" : "2026-11-02T10:00:00Z",
+        })),
+        summary: { paidMinor: 1000000, balanceMinor: 0, complete: true },
+      },
+    });
+    renderAt();
+    const line = await screen.findByText(/Paid in full on 2 Nov 2026/);
+    expect(line.closest("p")).toHaveTextContent(/Thank you, .+, for working with OceanicCoder/);
+    expect(screen.getByRole("link", { name: "See your receipts" })).toHaveAttribute("href", "#pay");
+    expect(screen.getByText("Total paid")).toBeInTheDocument();
+    expect(screen.queryByText("Still to pay")).toBeNull();
+  });
+
+  it("doesn't say paid in full while a payment is still to come", async () => {
+    fetchClientQuote.mockResolvedValue({
+      quote: {
+        ...baseQuote,
+        status: "accepted",
+        acceptedName: "Kofi Mensah",
+        stages: baseQuote.stages.map((s, i) =>
+          i === 0 ? { ...s, state: "paid", paidAt: "2026-10-11T19:01:48Z" } : s,
+        ),
+        summary: { paidMinor: 600000, balanceMinor: 400000, complete: false },
+      },
+    });
+    renderAt();
+    expect(await screen.findByText("Still to pay")).toBeInTheDocument();
+    expect(screen.queryByText(/Paid in full/)).toBeNull();
+  });
+
   it("shows the full quote document", async () => {
     fetchClientQuote.mockResolvedValue({ quote: baseQuote });
     renderAt();

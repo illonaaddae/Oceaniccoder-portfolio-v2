@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FaTimes } from "react-icons/fa";
+import { LuEye, LuInfo, LuX } from "react-icons/lu";
 import { quoteAdmin } from "@/services/api/quotes";
 import QuoteView from "@/components/Quote/QuoteView";
 import { QuoteError, QuoteLoading } from "@/components/Quote/QuoteShell";
 import { RdModeContext } from "@/redesign/shared";
 import type { ClientQuote } from "@/types/quote";
+import { leaveGhost } from "../../shell/leaveGhost";
+import "@/redesign/redesign.css";
+import "./clientPreview.css";
 
 /** Focusable and on screen: not inside a closed <details> (its own summary aside). */
 function reachable(el: HTMLElement) {
@@ -51,8 +54,11 @@ export default function QuoteClientPreview({
   const [state, setState] = useState<
     { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; quote: ClientQuote }
   >({ kind: "loading" });
+  const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  // Where the page was scrolled, for the closing copy.
+  const scrollTop = useRef(0);
   // Kept in a ref so a new onClose from the parent doesn't re-run the
   // focus and scroll-lock effect below.
   const onCloseRef = useRef(onClose);
@@ -116,57 +122,85 @@ export default function QuoteClientPreview({
     };
   }, []);
 
+  // However it closes, fade it back out.
+  useLayoutEffect(() => {
+    const node = dialogRef.current;
+    return () =>
+      leaveGhost(node, {
+        rootSelector: ".cp-root",
+        scroll: { selector: ".cp-page", top: scrollTop.current },
+        ms: 160,
+      });
+  }, []);
+
   const quote = state.kind === "ready" ? state.quote : null;
   const mode = theme === "light" ? "light" : "dark";
 
   // Portalled to <body>: the sidebar lives in the workspace's sticky
   // column, and `position: sticky` starts a new stacking context, so a z-index
-  // set here only counted inside that column. The admin sidebar and the
-  // editor's action bar painted over the preview. z-[180] sits above the
-  // sidebar and chatbot (z-60 and below) and under toasts (z-200). The solid
-  // background matters: the banner's tint is see-through, and without it the
-  // dashboard header showed through behind the banner text.
+  // set there only counted inside that column. The root sits above the
+  // dashboard, its drawers and the chatbot, and under toasts (z-200), on a
+  // solid page colour so nothing behind it shows through.
   return createPortal(
     <div
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Client preview"
-      data-theme={theme === "light" ? "light" : "dark"}
-      className="fixed inset-0 z-[180] flex flex-col"
-      style={{ background: "var(--bg-primary)" }}
+      aria-labelledby={titleId}
+      className="rd code cp-root"
+      data-niche="code"
+      data-mode={mode}
     >
-      <div
-        className="shrink-0 flex flex-wrap items-center gap-3 px-4 py-3 border-b"
-        style={{
-          background: "var(--status-pending-bg)",
-          color: "var(--status-pending-text)",
-          borderColor: "var(--border-subtle)",
-        }}
-      >
-        <p role="status" className="flex-1 min-w-[12rem] text-sm font-semibold">
-          Preview — this is what your client sees. Nothing is sent.
-          {unsaved && (
-            <span className="block font-normal">
-              Showing the last saved version. Save to include your latest changes.
-            </span>
-          )}
-        </p>
+      <header className="cp-bar">
+        <span className="cp-chip" aria-hidden="true">
+          <LuEye />
+        </span>
+        <div className="cp-text">
+          <h2 id={titleId} className="cp-title">
+            Client preview
+          </h2>
+          <p className="cp-sub" role="status">
+            {quote ? (
+              <>
+                <span className="cp-num">{quote.quoteNumber}</span>
+                <span aria-hidden="true"> · </span>
+                What {quote.clientName || "your client"} sees at their link
+              </>
+            ) : state.kind === "error" ? (
+              "The client page couldn't load."
+            ) : (
+              "Loading the client page…"
+            )}
+          </p>
+          <p className="cp-sub cp-tag-m">Buttons are off. Nothing is sent.</p>
+        </div>
+        {/* Shown beside the title on wide screens, under it on phones; one copy is
+            display:none at any width, so it's read once. */}
+        <p className="cp-tag">Buttons are off. Nothing is sent.</p>
         <button
           ref={closeRef}
           type="button"
           onClick={onClose}
-          className="inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold"
-          style={{ borderColor: "currentColor", color: "inherit" }}
+          className="rd-btn rd-btn-secondary cp-close"
         >
-          <FaTimes aria-hidden /> Close preview
+          <LuX aria-hidden="true" /> Close preview
         </button>
-      </div>
+      </header>
+      {unsaved && (
+        <p className="cp-note">
+          <LuInfo aria-hidden="true" />
+          Showing the last saved version. Save to include your latest changes.
+        </p>
+      )}
       {/* The client page's own look (rd tokens), in the dashboard's theme. */}
       <div
-        className="rd code pay qt qt-shell qt-preview min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        className="rd code pay qt qt-shell qt-preview cp-page"
         data-niche="code"
         data-mode={mode}
+        data-leave-end
+        onScroll={(e) => {
+          scrollTop.current = e.currentTarget.scrollTop;
+        }}
       >
         <RdModeContext.Provider value={mode}>
           <div className="wrap pay-page qt-shell-main">

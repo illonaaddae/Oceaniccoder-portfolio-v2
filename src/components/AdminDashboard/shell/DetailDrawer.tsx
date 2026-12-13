@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { LuX } from "react-icons/lu";
 import "@/redesign/redesign.css";
 import "./drawer.css";
+import { leaveGhost } from "./leaveGhost";
 
 interface Props {
   open: boolean;
@@ -50,6 +51,20 @@ export function DetailDrawer({
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  // Where the body was scrolled, for the closing copy (read after removal it's 0).
+  const scrollTop = useRef(0);
+
+  // However it closes, slide it back out.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const node = rootRef.current;
+    scrollTop.current = 0;
+    return () =>
+      leaveGhost(node, {
+        rootSelector: ".dd-root",
+        scroll: { selector: ".dd-body", top: scrollTop.current },
+      });
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -90,6 +105,7 @@ export function DetailDrawer({
         ref={panelRef}
         className="dd-panel"
         data-size={size === "wide" ? "wide" : undefined}
+        data-leave-end
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -113,7 +129,14 @@ export function DetailDrawer({
           </button>
         </header>
         {bar && <div className="dd-bar">{bar}</div>}
-        <div className="dd-body">{children}</div>
+        <div
+          className="dd-body"
+          onScroll={(e) => {
+            scrollTop.current = e.currentTarget.scrollTop;
+          }}
+        >
+          {children}
+        </div>
         {footer && <footer className="dd-foot">{footer}</footer>}
       </div>
     </div>,

@@ -168,6 +168,28 @@ describe("QuotesTab", () => {
     expect(screen.getByText("Booking site")).toBeInTheDocument();
   });
 
+  it("keeps paid-in-full quotes under Completed, apart from Accepted", async () => {
+    const paid = { ...summary, id: "q9", title: "Portfolio site", complete: true };
+    quoteAdmin.mockImplementation(async (action: string) => {
+      if (action === "list") return { quotes: [summary, paid] };
+      throw new Error(`unexpected ${action}`);
+    });
+    render(<QuotesTab theme="dark" />);
+    await screen.findByText("Portfolio site");
+    const pills = screen.getByRole("group", { name: "Show quotes" });
+    expect(
+      within(pills)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["All2", "Accepted1", "Completed1"]);
+    await userEvent.click(within(pills).getByRole("button", { name: /Completed/ }));
+    expect(screen.queryByText("Online store")).toBeNull();
+    expect(screen.getByText("Portfolio site")).toBeInTheDocument();
+    await userEvent.click(within(pills).getByRole("button", { name: /Accepted/ }));
+    expect(screen.getByText("Online store")).toBeInTheDocument();
+    expect(screen.queryByText("Portfolio site")).toBeNull();
+  });
+
   it("opens the editor prefilled when Client Work hands over a draft", async () => {
     setPendingQuoteDraft({ clientName: "Ama Owusu" });
     render(<QuotesTab theme="dark" />);
@@ -292,6 +314,20 @@ describe("QuotesTab", () => {
     );
     expect(await screen.findByText(/Payment recorded and receipt emailed/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Note")).toBeNull();
+  });
+
+  it("opens the record form under its own stage, focused, and Cancel goes back", async () => {
+    await open();
+    const opener = await screen.findByRole("button", { name: "Record payment for Balance" });
+    await userEvent.click(opener);
+    const form = screen.getByRole("form", { name: "Record a payment for Balance" });
+    // Inside the Balance stage's row, not at the foot of the column.
+    expect(form.closest("li[data-stage]")).toHaveAttribute("data-stage", "balance");
+    expect(opener).toHaveAttribute("aria-expanded", "true");
+    expect(form.contains(document.activeElement)).toBe(true);
+    await userEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("form", { name: /record a payment/i })).toBeNull();
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 
   it("keeps the form and note when recording fails", async () => {

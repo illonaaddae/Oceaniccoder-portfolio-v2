@@ -64,6 +64,29 @@ export default function QuoteSidebar({
     method: ManualMethod;
     note: string;
   } | null>(null);
+  const manualRef = useRef<HTMLFormElement>(null);
+  const manualOpener = useRef<HTMLButtonElement | null>(null);
+  // Bring the form into view and put focus on its first field.
+  useLayoutEffect(() => {
+    if (!manual) return;
+    const form = manualRef.current;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    form?.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
+    form?.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
+    // Only when it opens or moves to another stage, not on every keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manual?.stageId]);
+  // Back to the button that opened it; once the stage is paid that button is
+  // gone, so the stage itself takes focus instead of <body>.
+  const closeManual = () => {
+    const stageId = manual?.stageId;
+    setManual(null);
+    requestAnimationFrame(() => {
+      const opener = manualOpener.current;
+      if (opener?.isConnected && !opener.disabled) opener.focus();
+      else document.querySelector<HTMLElement>(`[data-stage="${stageId}"]`)?.focus();
+    });
+  };
 
   const run = async (
     action: string,
@@ -260,6 +283,8 @@ export default function QuoteSidebar({
           {stages.map((s) => (
             <li
               key={s.id}
+              data-stage={s.id}
+              tabIndex={-1}
               className="flex flex-wrap items-center gap-3 rounded-xl border p-3"
               style={{ borderColor: "var(--border-subtle)" }}
             >
@@ -317,10 +342,69 @@ export default function QuoteSidebar({
                   disabled={busy}
                   aria-label={`Record payment for ${s.label}`}
                   className={btn}
-                  onClick={() => setManual({ stageId: s.id, method: "bank", note: "" })}
+                  aria-expanded={manual?.stageId === s.id}
+                  onClick={(e) => {
+                    manualOpener.current = e.currentTarget;
+                    setManual({ stageId: s.id, method: "bank", note: "" });
+                  }}
                 >
                   Record payment
                 </button>
+              )}
+              {/* Opens under the stage it's for, not at the foot of the column. */}
+              {manual?.stageId === s.id && (
+                <form
+                  ref={manualRef}
+                  aria-label={`Record a payment for ${s.label}`}
+                  className="qs-manual rounded-xl border p-4 space-y-3"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (busy) return;
+                    void run("recordManual", manual, "Payment recorded and receipt emailed.").then(
+                      (ok) => {
+                        if (ok) closeManual();
+                      },
+                    );
+                  }}
+                >
+                  <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+                    Record a payment received outside Paystack (amount is fixed to the stage amount)
+                  </p>
+                  <CustomSelect
+                    value={manual.method}
+                    onChange={(value) => setManual({ ...manual, method: value as ManualMethod })}
+                    options={[
+                      { value: "bank", label: "Bank transfer" },
+                      { value: "momo", label: "Mobile Money (direct)" },
+                      { value: "cash", label: "Cash" },
+                    ]}
+                    theme={theme === "light" ? "light" : "dark"}
+                    ariaLabel="Method"
+                  />
+                  <input
+                    aria-label="Note"
+                    placeholder="Note, e.g. bank reference"
+                    maxLength={300}
+                    value={manual.note}
+                    onChange={(e) => setManual({ ...manual, note: e.target.value })}
+                    className="glass-input w-full rounded-lg px-3 py-2"
+                  />
+                  <div className="flex gap-2">
+                    {/* aria-disabled, not disabled: disabling the focused button
+                        would drop focus to <body> while the payment saves. */}
+                    <button
+                      type="submit"
+                      aria-disabled={busy}
+                      className={`${btnPrimary} aria-disabled:opacity-50`}
+                    >
+                      Record payment
+                    </button>
+                    <button type="button" className={btn} onClick={closeManual}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
               )}
             </li>
           ))}
@@ -470,50 +554,6 @@ export default function QuoteSidebar({
                 if (!busy) closeAgain();
               }}
             >
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-
-      {manual && (
-        <form
-          className="rounded-xl border p-4 space-y-3"
-          style={{ borderColor: "var(--border-subtle)" }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run("recordManual", manual, "Payment recorded and receipt emailed.").then((ok) => {
-              if (ok) setManual(null);
-            });
-          }}
-        >
-          <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
-            Record a payment received outside Paystack (amount is fixed to the stage amount)
-          </p>
-          <CustomSelect
-            value={manual.method}
-            onChange={(value) => setManual({ ...manual, method: value as ManualMethod })}
-            options={[
-              { value: "bank", label: "Bank transfer" },
-              { value: "momo", label: "Mobile Money (direct)" },
-              { value: "cash", label: "Cash" },
-            ]}
-            theme={theme === "light" ? "light" : "dark"}
-            ariaLabel="Method"
-          />
-          <input
-            aria-label="Note"
-            placeholder="Note, e.g. bank reference"
-            maxLength={300}
-            value={manual.note}
-            onChange={(e) => setManual({ ...manual, note: e.target.value })}
-            className="glass-input w-full rounded-lg px-3 py-2"
-          />
-          <div className="flex gap-2">
-            <button type="submit" disabled={busy} className={btnPrimary}>
-              Record payment
-            </button>
-            <button type="button" className={btn} onClick={() => setManual(null)}>
               Cancel
             </button>
           </div>

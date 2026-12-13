@@ -42,6 +42,34 @@ html.drawer-open {
   padding: 12px 24px;
   border-bottom: 1px solid var(--line);
 }
+/* Closing: a copy left by leaveGhost slides out, a little quicker than it came. */
+.rd.dd-root.is-leaving {
+  pointer-events: none;
+}
+.rd.dd-root.is-leaving .dd-scrim {
+  animation: dd-fade-out 200ms var(--ease-out) both;
+}
+.rd.dd-root.is-leaving .dd-panel {
+  animation: dd-out 200ms var(--ease-out) both;
+}
+/* Swapped for the next drawer: stay still underneath it while it slides in. */
+.rd.dd-root.is-leaving.is-under {
+  z-index: 89;
+}
+.rd.dd-root.is-leaving.is-under .dd-scrim,
+.rd.dd-root.is-leaving.is-under .dd-panel {
+  animation: none;
+}
+@keyframes dd-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes dd-fade-out {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes dd-in {
   from {
     transform: translateX(100%);

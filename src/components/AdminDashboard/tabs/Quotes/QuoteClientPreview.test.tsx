@@ -145,12 +145,12 @@ describe("Preview as client", () => {
     await userEvent.click(screen.getByRole("button", { name: /preview as client/i }));
 
     const dialog = await screen.findByRole("dialog", { name: /client preview/i });
-    // The banner tint is see-through; the dialog itself must hide the dashboard.
-    expect(dialog.style.background).toBe("var(--bg-primary)");
+    // Its own solid page (cp-root) hides the dashboard behind it.
+    expect(dialog).toHaveClass("cp-root");
     expect(quoteAdmin).toHaveBeenCalledWith("clientView", { id: "q2" });
-    expect(
-      within(dialog).getByText(/Preview — this is what your client sees\. Nothing is sent\./),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Client preview" })).toBeInTheDocument();
+    // Beside the title on wide screens, under it on phones (CSS shows one).
+    expect(within(dialog).getAllByText("Buttons are off. Nothing is sent.")).toHaveLength(2);
     expect(
       await within(dialog).findByRole("heading", { name: "Booking site" }),
     ).toBeInTheDocument();
@@ -162,6 +162,10 @@ describe("Preview as client", () => {
     expect(within(dialog).queryByRole("button", { name: /decline/i })).toBeNull();
     expect(within(dialog).queryByRole("textbox")).toBeNull();
     expect(within(dialog).getByText(/turned off in the preview/i)).toBeInTheDocument();
+    // Once loaded, the bar names the quote and whose page this is.
+    expect(within(dialog).getAllByRole("status")[0]).toHaveTextContent(
+      `${clientDraft.quoteNumber} · What ${clientDraft.clientName} sees at their link`,
+    );
 
     await userEvent.click(within(dialog).getByRole("button", { name: /close preview/i }));
     expect(screen.queryByRole("dialog")).toBeNull();

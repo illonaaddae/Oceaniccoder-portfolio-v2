@@ -22,7 +22,8 @@ import "../ClientWork/clientWork.css";
 import { useDash } from "../../shell/DashContext";
 import "./quotes.css";
 
-type Filter = "all" | QuoteStatus;
+/** "paid": accepted and paid in full, shown as Completed. "accepted" then means still being paid. */
+type Filter = "all" | QuoteStatus | "paid";
 const STATUSES: QuoteStatus[] = ["draft", "sent", "accepted", "declined", "expired", "cancelled"];
 const TONE: Record<QuoteStatus, string | undefined> = {
   draft: undefined,
@@ -34,6 +35,15 @@ const TONE: Record<QuoteStatus, string | undefined> = {
 };
 
 /** What happens next on a quote, in a few words. */
+const PAID = "Completed";
+const paidInFull = (q: QuoteSummary) => q.status === "accepted" && q.complete;
+function inFilter(q: QuoteSummary, f: Filter) {
+  if (f === "all") return true;
+  if (f === "paid") return paidInFull(q);
+  if (f === "accepted") return q.status === "accepted" && !q.complete;
+  return q.status === f;
+}
+
 function nextStep(q: QuoteSummary): { text: string; tone?: "warn" | "ok" } {
   switch (q.status) {
     case "draft":
@@ -116,20 +126,22 @@ export default function QuotesTab({ theme }: { theme: string }) {
     void load();
   }, [load]);
 
-  const count = (s: QuoteStatus) => quotes.filter((q) => q.status === s).length;
-  const shown = useMemo(
-    () => (filter === "all" ? quotes : quotes.filter((q) => q.status === filter)),
-    [quotes, filter],
-  );
+  const count = (f: Filter) => quotes.filter((q) => inFilter(q, f)).length;
+  const shown = useMemo(() => quotes.filter((q) => inFilter(q, filter)), [quotes, filter]);
   // Empty statuses stay out of the way, unless one is the current filter.
   const filters = [
     { key: "all" as Filter, label: "All", n: quotes.length },
-    ...STATUSES.map((s) => ({ key: s as Filter, label: STATUS_LABEL[s], n: count(s) })),
+    ...STATUSES.flatMap((s) => {
+      const pill = { key: s as Filter, label: STATUS_LABEL[s], n: count(s) };
+      return s === "accepted"
+        ? [pill, { key: "paid" as Filter, label: PAID, n: count("paid") }]
+        : [pill];
+    }),
   ].filter((f) => f.key === "all" || f.n > 0 || f.key === filter);
   const waiting = count("sent");
 
   return (
-    <div className="cw qt">
+    <div className="cw ql">
       <header className="cw-head">
         <div className="cw-head-text">
           <h1>Quotes</h1>
@@ -138,6 +150,11 @@ export default function QuotesTab({ theme }: { theme: string }) {
               ? "Loading quotes…"
               : `${quotes.length} ${quotes.length === 1 ? "quote" : "quotes"}${
                   waiting ? `, ${waiting} waiting on a reply` : ""
+                }${
+                  // A filter changes what's listed: say how many show, so it's announced.
+                  filter === "all"
+                    ? ""
+                    : `. ${shown.length} ${filters.find((f) => f.key === filter)?.label ?? ""} shown`
                 }`}
           </p>
         </div>
@@ -230,10 +247,10 @@ export default function QuotesTab({ theme }: { theme: string }) {
         </div>
       ) : (
         <div className="cw-list">
-          <div className="cw-cols qt-cols" aria-hidden="true">
+          <div className="cw-cols ql-cols" aria-hidden="true">
             <span>Quote</span>
             <span>Client</span>
-            <span className="qt-num">Total</span>
+            <span className="ql-num">Total</span>
             <span>Paid</span>
             <span>Next</span>
             <span>Status</span>
@@ -249,19 +266,19 @@ export default function QuotesTab({ theme }: { theme: string }) {
                 <li key={q.id}>
                   <button
                     type="button"
-                    className="cw-row qt-row"
+                    className="cw-row ql-row"
                     aria-haspopup="dialog"
                     onClick={() => setOpenId(q.id)}
                   >
                     <span className="cw-who">
-                      <span className="qt-icon" aria-hidden="true">
+                      <span className="ql-icon" aria-hidden="true">
                         <LuFileText />
                       </span>
                       <span className="cw-who-text">
                         <span className="cw-name">{q.title || "Untitled quote"}</span>
-                        <span className="cw-meta qt-ref">
+                        <span className="cw-meta ql-ref">
                           {q.quoteNumber}
-                          <span className="qt-sub">
+                          <span className="ql-sub">
                             <span aria-hidden="true"> · </span>
                             {q.clientName}
                             <span aria-hidden="true"> · </span>
@@ -280,28 +297,28 @@ export default function QuotesTab({ theme }: { theme: string }) {
                       <span className="sr-only">, for </span>
                       {q.clientName}
                     </span>
-                    <span className="cw-cell qt-num">
+                    <span className="cw-cell ql-num">
                       <span className="sr-only">, total </span>
                       {money(q.totalMinor, q.currency)}
                     </span>
-                    <span className="cw-cell qt-paid">
+                    <span className="cw-cell ql-paid">
                       <span className="sr-only">, paid </span>
                       {money(q.paidMinor, q.currency)}
-                      <span className="qt-track" aria-hidden="true">
-                        <span className="qt-fill" style={{ transform: `scaleX(${paid})` }} />
+                      <span className="ql-track" aria-hidden="true">
+                        <span className="ql-fill" style={{ transform: `scaleX(${paid})` }} />
                       </span>
                     </span>
-                    <span className="cw-cell qt-next" data-tone={next.tone}>
+                    <span className="cw-cell ql-next" data-tone={next.tone}>
                       <span className="sr-only">, </span>
                       {next.text}
                     </span>
-                    <span className="qt-next-m cw-meta" data-tone={next.tone}>
+                    <span className="ql-next-m cw-meta" data-tone={next.tone}>
                       <span className="sr-only">, </span>
                       {next.text}
                     </span>
-                    <span className="cw-status" data-tone={TONE[q.status]}>
+                    <span className="cw-status" data-tone={paidInFull(q) ? "ok" : TONE[q.status]}>
                       <span className="sr-only">, </span>
-                      {STATUS_LABEL[q.status]}
+                      {paidInFull(q) ? PAID : STATUS_LABEL[q.status]}
                     </span>
                     <span className="cw-cell cw-date">
                       {when && (
