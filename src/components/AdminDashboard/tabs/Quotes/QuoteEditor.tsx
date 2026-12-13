@@ -564,7 +564,8 @@ function SentPanel({
             readOnly
             value={sent.link}
             onFocus={(e) => e.target.select()}
-            className="glass-input w-full rounded-lg px-3 py-2 text-sm font-mono"
+            className="dash-field"
+            data-mono=""
           />
           <div className="flex flex-wrap gap-2">
             <a

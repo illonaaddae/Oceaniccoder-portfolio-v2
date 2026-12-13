@@ -319,12 +319,12 @@ export function BudgetView({ state }: { state: FinanceState }) {
       ) : (
         <Card title={`${monthLabel(month)} · plan from ${monthLabel(budget.month)}`}>
           <div className="relative overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="dash-table w-full text-sm">
               <caption className="sr-only">
                 Planned and actual amounts for {monthLabel(month)}
               </caption>
               <thead>
-                <tr style={muted}>
+                <tr>
                   <th scope="col" className="py-2 text-left font-semibold">
                     Line
                   </th>

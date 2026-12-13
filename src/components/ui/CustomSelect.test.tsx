@@ -59,13 +59,37 @@ describe("CustomSelect", () => {
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
-  it("uses the compact padding for size sm and the default otherwise", () => {
-    const { rerender } = render(
+  it("marks the compact size for the filter bars, and carries its own theme", () => {
+    const { rerender, container } = render(
       <CustomSelect value="all" onChange={() => {}} options={OPTIONS} theme="light" size="sm" />,
     );
-    expect(screen.getByRole("combobox").className).toContain("py-2");
-    rerender(<CustomSelect value="all" onChange={() => {}} options={OPTIONS} theme="light" />);
-    expect(screen.getByRole("combobox").className).toContain("py-3");
+    const root = container.firstElementChild!;
+    expect(root).toHaveAttribute("data-size", "sm");
+    expect(root).toHaveAttribute("data-mode", "light");
+    rerender(<CustomSelect value="all" onChange={() => {}} options={OPTIONS} theme="dark" />);
+    expect(root).toHaveAttribute("data-size", "md");
+    expect(root).toHaveAttribute("data-mode", "dark");
+  });
+
+  it("adds the filter box by itself for long lists, and not for short ones", async () => {
+    const many = Array.from({ length: 14 }, (_, i) => ({ value: `v${i}`, label: `Option ${i}` }));
+    const { rerender } = render(
+      <CustomSelect value="v0" onChange={() => {}} options={many} theme="light" ariaLabel="Pick" />,
+    );
+    await userEvent.click(screen.getByRole("combobox"));
+    expect(screen.getByRole("combobox", { name: "Filter the list" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    rerender(
+      <CustomSelect
+        value="all"
+        onChange={() => {}}
+        options={OPTIONS}
+        theme="light"
+        ariaLabel="Pick"
+      />,
+    );
+    await userEvent.click(screen.getByRole("combobox"));
+    expect(screen.queryByRole("combobox", { name: "Filter the list" })).toBeNull();
   });
 
   it("points aria-activedescendant at the option the arrows highlight", async () => {
@@ -157,7 +181,7 @@ describe("CustomSelect", () => {
       />,
     );
     await userEvent.click(screen.getByRole("combobox"));
-    const search = await screen.findByPlaceholderText("Search…");
+    const search = await screen.findByRole("combobox", { name: "Filter the list" });
     await waitFor(() => expect(search).toHaveFocus());
     await userEvent.type(search, "quote{Enter}");
     expect(onChange).toHaveBeenCalledWith("quotes");
@@ -233,12 +257,17 @@ describe("CustomSelect", () => {
     );
     const box = screen.getByRole("combobox");
     await userEvent.click(box);
-    const search = await screen.findByPlaceholderText<HTMLInputElement>("Search…");
+    const search = await screen.findByRole<HTMLInputElement>("combobox", {
+      name: "Filter the list",
+    });
     await waitFor(() => expect(search).toHaveFocus());
     // "o" matches all four; move the highlight off both ends, so a Home/End
     // jump would show.
     await userEvent.type(search, "o{ArrowUp}{ArrowUp}");
-    const highlighted = () => document.getElementById(box.getAttribute("aria-activedescendant")!);
+    // With a filter box, the box owns the active option; the trigger lets go.
+    expect(box).not.toHaveAttribute("aria-activedescendant");
+    const highlighted = () =>
+      document.getElementById(search.getAttribute("aria-activedescendant")!);
     expect(highlighted()).toHaveTextContent("Quote stages");
     await userEvent.keyboard("{Home}");
     expect(search.selectionStart).toBe(0);
@@ -246,5 +275,66 @@ describe("CustomSelect", () => {
     await userEvent.keyboard("{End}");
     expect(search.selectionStart).toBe(1);
     expect(highlighted()).toHaveTextContent("Quote stages");
+  });
+
+  it("makes the filter box the combobox and says how many options match", async () => {
+    const many = Array.from({ length: 14 }, (_, i) => ({ value: `v${i}`, label: `Option ${i}` }));
+    render(
+      <CustomSelect value="v0" onChange={() => {}} options={many} theme="light" ariaLabel="Pick" />,
+    );
+    await userEvent.click(screen.getByRole("combobox"));
+    const search = await screen.findByRole("combobox", { name: "Filter the list" });
+    expect(search).toHaveAttribute("aria-expanded", "true");
+    expect(search).toHaveAttribute("aria-controls", screen.getByRole("listbox").id);
+    await waitFor(() => expect(search).toHaveFocus());
+    await userEvent.type(search, "1");
+    // Option 1, 10, 11, 12, 13.
+    expect(screen.getByRole("status")).toHaveTextContent("5 results");
+    await userEvent.type(search, "9");
+    expect(screen.getByRole("status")).toHaveTextContent("No matches");
+  });
+
+  it("picks on click, the event screen readers and voice control send", async () => {
+    const onChange = vi.fn();
+    render(
+      <CustomSelect
+        value="all"
+        onChange={onChange}
+        options={OPTIONS}
+        theme="light"
+        ariaLabel="Source"
+      />,
+    );
+    await userEvent.click(screen.getByRole("combobox"));
+    // A bare click with no mousedown first, as assistive tech sends it.
+    screen.getByRole("option", { name: "Quote stages" }).click();
+    expect(onChange).toHaveBeenCalledWith("quotes");
+  });
+
+  it("jumps to an option by its first letter, and opens on ArrowUp", async () => {
+    const three = [
+      { value: "all", label: "All sources" },
+      { value: "quotes", label: "Quote stages" },
+      { value: "oneoff", label: "One-off" },
+    ];
+    render(
+      <CustomSelect
+        value="all"
+        onChange={() => {}}
+        options={three}
+        theme="light"
+        ariaLabel="Source"
+      />,
+    );
+    const box = screen.getByRole("combobox");
+    box.focus();
+    const active = () => document.getElementById(box.getAttribute("aria-activedescendant")!);
+    await userEvent.keyboard("o");
+    expect(box).toHaveAttribute("aria-expanded", "true");
+    await waitFor(() => expect(active()).toHaveTextContent("One-off"));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(box).toHaveAttribute("aria-expanded", "true");
+    expect(active()).toHaveTextContent("All sources");
   });
 });

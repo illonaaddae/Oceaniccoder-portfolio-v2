@@ -71,7 +71,11 @@ describe("QuoteEditor", () => {
     await userEvent.type(screen.getByLabelText(/description for item 1/i), "Store build");
     await userEvent.clear(screen.getByLabelText(/price for item 1/i));
     await userEvent.type(screen.getByLabelText(/price for item 1/i), "10000");
-    expect(screen.getByText(/Total GHS 10,000.00/)).toBeInTheDocument();
+    expect(document.querySelector(".qe-total")).toHaveTextContent("TotalGHS 10,000.00");
+    // Each row shows its own line total.
+    expect(screen.getByText(/Line total for item 1/).parentElement).toHaveTextContent(
+      "GHS 10,000.00",
+    );
     await userEvent.click(screen.getByRole("button", { name: /next/i }));
     const form = screen.getByRole("region", { name: /payment stages/i });
     expect(within(form).getByText("GHS 6,000.00")).toBeInTheDocument();

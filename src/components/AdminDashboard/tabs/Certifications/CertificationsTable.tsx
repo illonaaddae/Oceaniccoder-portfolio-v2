@@ -26,7 +26,7 @@ export const CertificationsTable: React.FC<CertificationsTableProps> = ({
   return (
     <div className="glass-card overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="w-full">
+        <table className="dash-table w-full">
           <thead>
             <tr
               className={`border-b transition-colors duration-200 ${

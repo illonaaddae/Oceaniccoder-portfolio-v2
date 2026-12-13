@@ -291,13 +291,16 @@
     grid-template-areas: none;
     gap: 16px;
   }
+  /* "Clean" header: 52px, no band, darker labels, a firm rule under them. */
   .rd .cw-cols {
     display: grid;
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--line);
-    background: var(--cw-soft);
-    color: var(--text-2);
-    font: 600 13px / 1.2 var(--font-body);
+    align-items: center;
+    min-height: 52px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--control-line);
+    background: var(--raised);
+    color: var(--text);
+    font: 600 14px / 1.25 var(--font-body);
   }
   .rd .cw-row {
     min-height: 64px;

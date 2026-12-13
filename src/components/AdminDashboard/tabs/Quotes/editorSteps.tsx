@@ -18,7 +18,7 @@ export interface StepProps {
   theme?: string;
 }
 
-const inputCls = "glass-input w-full rounded-lg px-3 py-2 min-h-11";
+const inputCls = "dash-field";
 const labelCls = "block text-sm font-medium mb-1";
 
 function Field({
@@ -210,9 +210,11 @@ export function ItemsStep({ draft, setDraft, errors, onValidity }: StepProps) {
           {errors.items}
         </p>
       )}
+      <ItemsHeader />
       {draft.items.map((item, i) => (
         <ItemRow
           key={item.id}
+          currency={draft.currency}
           noun="item"
           index={i}
           item={item}
@@ -226,8 +228,7 @@ export function ItemsStep({ draft, setDraft, errors, onValidity }: StepProps) {
       ))}
       <button
         type="button"
-        className="text-sm flex items-center gap-2"
-        style={{ color: "var(--accent-teal)" }}
+        className="qe-add"
         onClick={() =>
           setDraft({
             ...draft,
@@ -235,13 +236,11 @@ export function ItemsStep({ draft, setDraft, errors, onValidity }: StepProps) {
           })
         }
       >
-        <FaPlus /> Add item
+        <FaPlus aria-hidden="true" /> Add item
       </button>
-      <div
-        className="flex flex-wrap items-center justify-end gap-3 border-t pt-3"
-        style={{ borderColor: "var(--border-subtle)" }}
-      >
-        <Field id="q-discount-label" label="Discount label" error={errors.discountLabel}>
+      {/* Discount under the items, the total at the end: one baseline, nothing jumps. */}
+      <div className="qe-sum">
+        <Field id="q-discount-label" label="Discount label (optional)" error={errors.discountLabel}>
           <input
             id="q-discount-label"
             className={inputCls}
@@ -254,13 +253,15 @@ export function ItemsStep({ draft, setDraft, errors, onValidity }: StepProps) {
         <PriceInput
           id="discount"
           label="Discount"
+          caption={`Discount (${draft.currency})`}
           onValidity={onValidity}
           minor={draft.discountMinor}
           onChange={(m) => setDraft({ ...draft, discountMinor: m })}
           error={errors.discountMinor}
         />
-        <p className="font-mono font-semibold" style={{ color: "var(--text-primary)" }}>
-          Total {formatMinor(totals.totalMinor, draft.currency)}
+        <p className="qe-total">
+          <span>Total</span>
+          <b>{formatMinor(totals.totalMinor, draft.currency)}</b>
         </p>
       </div>
     </div>
@@ -268,7 +269,21 @@ export function ItemsStep({ draft, setDraft, errors, onValidity }: StepProps) {
 }
 
 /** One line-item row: description, quantity, price, remove, and the optional "what it includes" note. */
+/** Column names over the item rows (each box also has its own spoken label). */
+function ItemsHeader() {
+  return (
+    <div className="qe-item qe-item-head" aria-hidden="true">
+      <span>Description</span>
+      <span className="qe-r">Qty</span>
+      <span className="qe-r">Unit price</span>
+      <span className="qe-r">Line total</span>
+      <span />
+    </div>
+  );
+}
+
 function ItemRow({
+  currency,
   noun,
   index: i,
   item,
@@ -279,6 +294,7 @@ function ItemRow({
   onChange,
   onRemove,
 }: {
+  currency: string;
   noun: "item" | "optional item";
   index: number;
   item: QuoteDraft["items"][number];
@@ -292,7 +308,7 @@ function ItemRow({
   const err = (field: string) => errors[`${errorPrefix}.${i}.${field}`];
   return (
     <div className="space-y-2">
-      <div className="grid gap-2 sm:grid-cols-[1fr_5rem_8rem_auto] items-start">
+      <div className="qe-item">
         <div>
           <input
             aria-label={`Description for ${noun} ${i + 1}`}
@@ -331,15 +347,20 @@ function ItemRow({
           onChange={(m) => onChange({ unitMinor: m })}
           error={err("unitMinor")}
         />
+        <p className="qe-line">
+          <span className="sr-only">
+            Line total for {noun} {i + 1}:{" "}
+          </span>
+          {formatMinor((item.qty > 0 ? item.qty : 0) * item.unitMinor, currency)}
+        </p>
         <button
           type="button"
           aria-label={`Remove ${noun} ${i + 1}`}
           disabled={!canRemove}
-          className="p-2.5 disabled:opacity-30"
-          style={{ color: "var(--text-secondary)" }}
+          className="qe-remove"
           onClick={onRemove}
         >
-          <FaTrash />
+          <FaTrash aria-hidden="true" />
         </button>
       </div>
       <ItemDetail
@@ -756,9 +777,11 @@ export function ExtrasStep({ draft, setDraft, errors, onValidity, theme }: StepP
           />
         </Field>
         {errorText("optionalItems")}
+        {draft.optionalItems.length > 0 && <ItemsHeader />}
         {draft.optionalItems.map((item, i) => (
           <ItemRow
             key={item.id}
+            currency={draft.currency}
             noun="optional item"
             index={i}
             item={item}
@@ -775,8 +798,7 @@ export function ExtrasStep({ draft, setDraft, errors, onValidity, theme }: StepP
         {draft.optionalItems.length < 30 && (
           <button
             type="button"
-            className="text-sm flex items-center gap-2"
-            style={{ color: "var(--accent-teal)" }}
+            className="qe-add"
             onClick={() =>
               setDraft({
                 ...draft,
@@ -787,7 +809,7 @@ export function ExtrasStep({ draft, setDraft, errors, onValidity, theme }: StepP
               })
             }
           >
-            <FaPlus /> Add optional item
+            <FaPlus aria-hidden="true" /> Add optional item
           </button>
         )}
       </section>

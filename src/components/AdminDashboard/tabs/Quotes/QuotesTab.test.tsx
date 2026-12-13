@@ -129,7 +129,27 @@ describe("QuotesTab", () => {
     expect(row).toHaveTextContent("paid GHS 6,000");
     expect(row).toHaveTextContent("Balance due");
     expect(row).toHaveTextContent("Accepted");
-    expect(screen.getByRole("status")).toHaveTextContent("1 quote");
+    expect(screen.getAllByRole("status")[0]).toHaveTextContent("1 quote");
+  });
+
+  it("sorts by a column name, and again the other way round", async () => {
+    const small = { ...summary, id: "q8", title: "Small job", totalMinor: 50000, paidMinor: 0 };
+    quoteAdmin.mockImplementation(async (action: string) => {
+      if (action === "list") return { quotes: [small, summary] };
+      throw new Error(`unexpected ${action}`);
+    });
+    render(<QuotesTab theme="dark" />);
+    await screen.findByText("Small job");
+    const titles = () =>
+      screen.getAllByRole("listitem").map((li) => li.querySelector(".cw-name")?.textContent);
+    const sortTotal = screen.getByRole("button", { name: /^Total, sort$/ });
+    await userEvent.click(sortTotal);
+    expect(sortTotal).toHaveAccessibleName("Total, sorted highest first");
+    expect(titles()).toEqual(["Online store", "Small job"]);
+    expect(screen.getByText("Sorted by total, highest first.")).toBeInTheDocument();
+    await userEvent.click(sortTotal);
+    expect(titles()).toEqual(["Small job", "Online store"]);
+    expect(sortTotal).toHaveAccessibleName("Total, sorted lowest first");
   });
 
   it("opens the detail and requests the balance", async () => {

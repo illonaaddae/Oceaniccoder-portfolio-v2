@@ -47,10 +47,10 @@ export function InvoiceDetails({ row, id }: { row: InvoiceRow; id: string }) {
   return (
     <div id={id} aria-label={`Details for ${row.number}`} role="group" className="space-y-4">
       {items.length > 0 ? (
-        <table className="w-full text-sm">
+        <table className="dash-table w-full text-sm" data-compact="">
           <caption className="sr-only">Line items for {row.number}</caption>
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wide" style={muted}>
+            <tr className="text-left text-xs uppercase tracking-wide">
               <th scope="col" className="py-1 pr-3 font-semibold">
                 Item
               </th>

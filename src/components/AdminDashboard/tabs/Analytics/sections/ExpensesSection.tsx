@@ -67,19 +67,19 @@ export function ExpensesSection({
   );
 
   const table = (
-    <table className="w-full text-sm">
+    <table className="dash-table w-full text-sm" data-compact="">
       <caption className="sr-only">
         Expenses per {bucket}, {unitLabel}
       </caption>
       <thead>
         <tr className="border-b" style={{ borderColor: "var(--analytics-line)" }}>
-          <th scope="col" className={headCell} style={muted}>
+          <th scope="col" className={headCell}>
             Period
           </th>
-          <th scope="col" className={`${headCell} text-right`} style={muted}>
+          <th scope="col" className={`${headCell} text-right`}>
             Expenses
           </th>
-          <th scope="col" className={`${headCell} text-right`} style={muted}>
+          <th scope="col" className={`${headCell} text-right`}>
             Previous period
           </th>
         </tr>

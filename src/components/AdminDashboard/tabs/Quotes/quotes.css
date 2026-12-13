@@ -55,8 +55,8 @@
   .rd .ql-cols,
   .rd .ql-row {
     grid-template-columns:
-      minmax(0, 1.7fr) minmax(0, 1.2fr) minmax(0, 1.15fr) minmax(0, 1.1fr) minmax(0, 1.3fr)
-      104px 80px 18px;
+      minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(128px, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.2fr)
+      108px 80px 18px;
   }
   .rd .ql-sub {
     display: none;
@@ -347,4 +347,189 @@
 .qw-grid li[data-stage]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* ---------- the editor's line items ---------- */
+.qw-grid .qe-item {
+  display: grid;
+  /* Phones: the description and remove, then qty, price and line total. */
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "desc desc x"
+    "qty price line";
+  gap: 8px 10px;
+  align-items: start;
+}
+.qw-grid .qe-item > :nth-child(1) {
+  grid-area: desc;
+}
+.qw-grid .qe-item > :nth-child(2) {
+  grid-area: qty;
+}
+.qw-grid .qe-item > :nth-child(3) {
+  grid-area: price;
+}
+.qw-grid .qe-item > :nth-child(4) {
+  grid-area: line;
+}
+.qw-grid .qe-item > :nth-child(5) {
+  grid-area: x;
+  justify-self: end;
+}
+.qw-grid .qe-item-head {
+  display: none;
+}
+.qw-grid .qe-line {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: var(--tap);
+  color: var(--text);
+  font: 500 14px / 1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Wide enough: one row per item under a row of column names. */
+@container (min-width: 560px) {
+  .qw-grid .qe-item {
+    grid-template-columns: minmax(0, 1fr) 72px 132px 120px 44px;
+    grid-template-areas: none;
+    gap: 10px;
+  }
+  /* :nth-child(n) matches the phone rules' weight, so this later rule wins. */
+  .qw-grid .qe-item > :nth-child(n) {
+    grid-area: auto;
+    justify-self: stretch;
+  }
+  .qw-grid .qe-item-head {
+    display: grid;
+    align-items: end;
+    color: var(--text-2);
+    font: 500 13px / 1.2 var(--font-body);
+  }
+}
+.qw-grid .qe-r {
+  text-align: right;
+}
+.qw-grid .qe-remove {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.qw-grid .qe-remove:hover:not(:disabled) {
+  background: var(--sunken);
+  color: var(--danger);
+}
+.qw-grid .qe-remove:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.qw-grid .qe-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px dashed var(--control-line);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: 500 14px / 1 var(--font-body);
+  cursor: pointer;
+}
+.qw-grid .qe-add:hover {
+  border-color: var(--text);
+}
+.qw-grid .qe-add svg {
+  width: 12px;
+  height: 12px;
+  color: var(--accent);
+}
+.qw-grid .qe-caption {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text);
+  font: 500 14px / 1.4 var(--font-body);
+}
+/* Discount label and amount side by side, the total on its own line under them. */
+.qw-grid .qe-sum {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px 14px;
+  align-items: start;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+@container (min-width: 480px) {
+  .qw-grid .qe-sum {
+    grid-template-columns: minmax(0, 1fr) 180px;
+  }
+}
+.qw-grid .qe-total {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--control-line);
+}
+.qw-grid .qe-total span {
+  color: var(--text-2);
+  font-size: 14px;
+}
+.qw-grid .qe-total b {
+  color: var(--text);
+  font: 600 20px / 1.2 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+/* The editor column sizes the item rows above, not the window. */
+.qw-grid .qw-main {
+  container-type: inline-size;
+}
+
+/* ---------- sortable column names ---------- */
+.rd .ql-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rd .ql-sort.ql-num {
+  justify-content: flex-end;
+}
+.rd .ql-sort:hover {
+  background: var(--surface);
+}
+.rd .ql-sort svg {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+/* Total sits right, Paid starts left: give the two room apart. */
+@media (min-width: 900px) {
+  .rd .ql-row > .ql-num {
+    padding-right: 20px;
+    white-space: nowrap;
+  }
+  /* The sort button's own 8px padding plus 12px of margin: the same 20px. */
+  .rd .ql-cols > .ql-num {
+    margin-right: 12px;
+  }
 }

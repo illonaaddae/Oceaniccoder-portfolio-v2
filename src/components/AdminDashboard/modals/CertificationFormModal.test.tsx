@@ -35,8 +35,7 @@ describe("CertificationFormModal — certification type", () => {
   it("reveals a free-text input for a custom type", () => {
     render(<CertificationFormModal {...baseProps} />);
     fireEvent.click(screen.getByRole("combobox", { name: /certification type/i }));
-    // CustomSelect commits on mousedown, not click.
-    fireEvent.mouseDown(screen.getByText("+ Custom / Other"));
+    fireEvent.click(screen.getByText("+ Custom / Other"));
     expect(screen.getByLabelText("Custom certification type")).toBeInTheDocument();
   });
 });

@@ -236,23 +236,23 @@ export function RevenueSection({
   const toggle = (key: string) => setSelected((cur) => (cur === key ? null : key));
 
   const table = (
-    <table className="w-full text-sm">
+    <table className="dash-table w-full text-sm" data-compact="">
       <caption className="sr-only">Cash collected per period, {unitLabel}</caption>
       <thead>
         <tr className="border-b" style={{ borderColor: "var(--analytics-line)" }}>
-          <th scope="col" className={headCell} style={muted}>
+          <th scope="col" className={headCell}>
             Period
           </th>
-          <th scope="col" className={`${headCell} text-right`} style={muted}>
+          <th scope="col" className={`${headCell} text-right`}>
             Invoices
           </th>
-          <th scope="col" className={`${headCell} text-right`} style={muted}>
+          <th scope="col" className={`${headCell} text-right`}>
             Quotes
           </th>
-          <th scope="col" className={`${headCell} text-right`} style={muted}>
+          <th scope="col" className={`${headCell} text-right`}>
             Total
           </th>
-          <th scope="col" className={`${headCell} text-right`} style={muted}>
+          <th scope="col" className={`${headCell} text-right`}>
             Previous period
           </th>
           <th scope="col" className={headCell}>
@@ -588,7 +588,7 @@ function OutstandingCard({
     >
       {/* Fixed layout so a long client name wraps or truncates instead of widening
           the card. Below sm the status moves under the name to leave it room. */}
-      <table className="w-full table-fixed text-sm tabular-nums">
+      <table className="dash-table w-full table-fixed text-sm tabular-nums" data-compact="">
         <caption className="sr-only">Invoices and quote stages owed now</caption>
         <colgroup>
           <col />
@@ -597,17 +597,13 @@ function OutstandingCard({
         </colgroup>
         <thead>
           <tr className="border-b" style={{ borderColor: "var(--analytics-line)" }}>
-            <th scope="col" className="pb-2 pr-2 text-left text-xs font-bold" style={muted}>
+            <th scope="col" className="pb-2 pr-2 text-left text-xs font-bold">
               Client
             </th>
-            <th
-              scope="col"
-              className="hidden pb-2 pr-2 text-left text-xs font-bold sm:table-cell"
-              style={muted}
-            >
+            <th scope="col" className="hidden pb-2 pr-2 text-left text-xs font-bold sm:table-cell">
               Status
             </th>
-            <th scope="col" className="pb-2 text-right text-xs font-bold" style={muted}>
+            <th scope="col" className="pb-2 text-right text-xs font-bold">
               Amount
             </th>
           </tr>

@@ -27,7 +27,7 @@ export const MessagesTable: React.FC<MessagesTableProps> = ({
   return (
     <div className="glass-card overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="w-full">
+        <table className="dash-table w-full">
           <thead
             className={`border-b transition-colors duration-200 ${
               theme === "dark"

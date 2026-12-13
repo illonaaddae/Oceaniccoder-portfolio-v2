@@ -365,7 +365,7 @@ export function TransactionsView({ state }: { state: FinanceState }) {
             <table data-row-list tabIndex={-1} className="w-full text-sm">
               <caption className="sr-only">Transactions in {monthLabel(month)}</caption>
               <thead>
-                <tr style={muted}>
+                <tr>
                   <th
                     scope="col"
                     className="px-2 py-2 first:pl-0 last:pr-0 text-left font-semibold"

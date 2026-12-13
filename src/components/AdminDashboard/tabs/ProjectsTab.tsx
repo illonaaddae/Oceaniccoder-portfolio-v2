@@ -59,7 +59,7 @@ export const ProjectsTab: React.FC<Props> = ({ theme, loading, filteredProjects,
         <div className="block md:hidden space-y-4">
           {pageItems.map((p)=>(<ProjectMobileCard key={p.$id} theme={theme} project={p} isReadOnly={isReadOnly} onEdit={onEdit} onDelete={handleDelete}/>))}
         </div>
-        <div className={tableCard}><div className="overflow-x-auto"><table className="w-full">
+        <div className={tableCard}><div className="overflow-x-auto"><table className="dash-table w-full">
           <thead><tr className={`border-b transition-colors duration-300 ${theme==="dark"?"border-white/20":"border-oceanic-200/40"}`}>
             <th className={`${th} py-4`}>Project Name</th><th className={th}>Status</th><th className={th}>Technologies</th><th className={th}>Actions</th>
           </tr></thead>

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  LuArrowDown,
+  LuArrowUp,
   LuChevronRight,
   LuFilePlus2,
   LuFileText,
@@ -37,6 +39,42 @@ const TONE: Record<QuoteStatus, string | undefined> = {
 /** What happens next on a quote, in a few words. */
 const PAID = "Completed";
 const paidInFull = (q: QuoteSummary) => q.status === "accepted" && q.complete;
+type SortKey = "title" | "client" | "total" | "paid" | "status" | "updated";
+type Sort = { key: SortKey; dir: "asc" | "desc" };
+/** What the header says, and how a sort by it reads aloud. */
+const SORTS: { key: SortKey; label: string; num?: boolean; asc: string; desc: string }[] = [
+  { key: "title", label: "Quote", asc: "A to Z", desc: "Z to A" },
+  { key: "client", label: "Client", asc: "A to Z", desc: "Z to A" },
+  { key: "total", label: "Total", num: true, asc: "lowest first", desc: "highest first" },
+  { key: "paid", label: "Paid", asc: "least first", desc: "most first" },
+];
+const SORTS_END: typeof SORTS = [
+  { key: "status", label: "Status", asc: "draft first", desc: "completed first" },
+  { key: "updated", label: "Last change", asc: "oldest first", desc: "newest first" },
+];
+// Status order follows a quote's life; Completed sits after Accepted.
+const statusRank = (q: QuoteSummary) => {
+  const i = STATUSES.indexOf(q.status);
+  return q.status === "accepted" && q.complete ? i + 0.5 : i;
+};
+function compare(a: QuoteSummary, b: QuoteSummary, key: SortKey): number {
+  switch (key) {
+    case "title":
+      return a.title.localeCompare(b.title);
+    case "client":
+      return a.clientName.localeCompare(b.clientName);
+    // Mixed currencies sort by the figure alone.
+    case "total":
+      return a.totalMinor - b.totalMinor;
+    case "paid":
+      return a.paidMinor - b.paidMinor;
+    case "status":
+      return statusRank(a) - statusRank(b);
+    case "updated":
+      return (a.updatedAt ?? "").localeCompare(b.updatedAt ?? "");
+  }
+}
+
 function inFilter(q: QuoteSummary, f: Filter) {
   if (f === "all") return true;
   if (f === "paid") return paidInFull(q);
@@ -127,7 +165,42 @@ export default function QuotesTab({ theme }: { theme: string }) {
   }, [load]);
 
   const count = (f: Filter) => quotes.filter((q) => inFilter(q, f)).length;
-  const shown = useMemo(() => quotes.filter((q) => inFilter(q, filter)), [quotes, filter]);
+  const [sort, setSort] = useState<Sort>({ key: "updated", dir: "desc" });
+  // Only a sort she chose is announced, not the default on load.
+  const [sorted, setSorted] = useState(false);
+  const shown = useMemo(() => {
+    const list = quotes.filter((q) => inFilter(q, filter));
+    const sign = sort.dir === "asc" ? 1 : -1;
+    return list.sort((a, b) => sign * compare(a, b, sort.key));
+  }, [quotes, filter, sort]);
+  const sortBy = (key: SortKey) => {
+    setSorted(true);
+    setSort((s) =>
+      s.key === key
+        ? { key, dir: s.dir === "asc" ? "desc" : "asc" }
+        : // Names start A to Z; figures and dates start with the biggest or newest.
+          { key, dir: key === "title" || key === "client" || key === "status" ? "asc" : "desc" },
+    );
+  };
+  const sortHead = (c: (typeof SORTS)[number]) => {
+    const on = sort.key === c.key;
+    const Arrow = sort.dir === "asc" ? LuArrowUp : LuArrowDown;
+    return (
+      <button
+        key={c.key}
+        type="button"
+        className={`ql-sort${c.num ? " ql-num" : ""}`}
+        onClick={() => sortBy(c.key)}
+      >
+        {c.label}
+        <span className="sr-only">
+          {on ? `, sorted ${sort.dir === "asc" ? c.asc : c.desc}` : ", sort"}
+        </span>
+        {on && <Arrow aria-hidden="true" />}
+      </button>
+    );
+  };
+  const sortedAs = [...SORTS, ...SORTS_END].find((c) => c.key === sort.key)!;
   // Empty statuses stay out of the way, unless one is the current filter.
   const filters = [
     { key: "all" as Filter, label: "All", n: quotes.length },
@@ -247,15 +320,18 @@ export default function QuotesTab({ theme }: { theme: string }) {
         </div>
       ) : (
         <div className="cw-list">
-          <div className="cw-cols ql-cols" aria-hidden="true">
-            <span>Quote</span>
-            <span>Client</span>
-            <span className="ql-num">Total</span>
-            <span>Paid</span>
-            <span>Next</span>
-            <span>Status</span>
-            <span>Last change</span>
+          {/* Column names that sort the list; "Next" is a to-do, not something to sort by. */}
+          <div className="cw-cols ql-cols" role="group" aria-label="Sort quotes">
+            {SORTS.map(sortHead)}
+            <span aria-hidden="true">Next</span>
+            {SORTS_END.map(sortHead)}
           </div>
+          <p className="sr-only" role="status">
+            {sorted &&
+              `Sorted by ${sortedAs.label.toLowerCase()}, ${
+                sort.dir === "asc" ? sortedAs.asc : sortedAs.desc
+              }.`}
+          </p>
           {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
           <ul role="list">
             {shown.map((q) => {

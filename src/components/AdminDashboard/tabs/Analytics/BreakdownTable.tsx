@@ -37,21 +37,17 @@ export function BreakdownTable({
     );
   const max = Math.max(...rows.map((r) => r.amount), 0);
   return (
-    <table className="w-full text-sm">
+    <table className="dash-table w-full text-sm" data-compact="">
       <caption className="sr-only">{caption}</caption>
       <thead>
         <tr className="border-b text-left" style={{ borderColor: "var(--analytics-line)" }}>
-          <th scope="col" className="py-2 pr-3 text-xs font-semibold uppercase" style={muted}>
+          <th scope="col" className="py-2 pr-3 text-xs font-semibold uppercase">
             {keyHeader}
           </th>
-          <th
-            scope="col"
-            className="py-2 pr-3 text-right text-xs font-semibold uppercase"
-            style={muted}
-          >
+          <th scope="col" className="py-2 pr-3 text-right text-xs font-semibold uppercase">
             Count
           </th>
-          <th scope="col" className="py-2 text-right text-xs font-semibold uppercase" style={muted}>
+          <th scope="col" className="py-2 text-right text-xs font-semibold uppercase">
             {approx ? "Amount (approx.)" : "Amount"}
           </th>
         </tr>

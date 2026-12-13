@@ -244,7 +244,8 @@ export default function QuoteSidebar({
             aria-label="Quote link"
             readOnly
             value={link}
-            className="glass-input w-full min-w-0 rounded-lg px-3 py-2 text-sm font-mono"
+            className="dash-field"
+            data-mono=""
             onFocus={(e) => e.target.select()}
           />
           <button type="button" className={btn} onClick={() => void copyLink()}>
@@ -388,7 +389,7 @@ export default function QuoteSidebar({
                     maxLength={300}
                     value={manual.note}
                     onChange={(e) => setManual({ ...manual, note: e.target.value })}
-                    className="glass-input w-full rounded-lg px-3 py-2"
+                    className="dash-field"
                   />
                   <div className="flex gap-2">
                     {/* aria-disabled, not disabled: disabling the focused button
@@ -509,7 +510,7 @@ export default function QuoteSidebar({
                   saveAddress: e.target.value.trim() ? again.saveAddress : false,
                 })
               }
-              className="glass-input mt-1 w-full rounded-lg px-3 py-2"
+              className="dash-field mt-1"
             />
           </label>
           <label

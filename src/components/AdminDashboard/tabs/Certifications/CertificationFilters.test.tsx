@@ -70,7 +70,7 @@ describe("CertificationsTab filters", () => {
     renderTab();
     fireEvent.click(screen.getByRole("combobox", { name: "Filter by platform" }));
     // CustomSelect commits on mousedown, not click.
-    fireEvent.mouseDown(screen.getByRole("option", { name: "AWS" }));
+    fireEvent.click(screen.getByRole("option", { name: "AWS" }));
 
     expect(screen.getByText("AWS Practitioner")).toBeInTheDocument();
     expect(screen.queryByText("Learn Linux")).not.toBeInTheDocument();
