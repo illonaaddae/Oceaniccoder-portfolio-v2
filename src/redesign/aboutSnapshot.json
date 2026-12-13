@@ -27,11 +27,7 @@
       "period": "2025 - Present",
       "location": "Accra, Ghana",
       "description": "Leading educational transformation through technology integration and community building.",
-      "achievements": [
-        "Increased community engagement by 30%",
-        "Built partnerships with 5+ international tech organizations",
-        "Launched scholarship program supporting 50+ students"
-      ],
+      "achievements": [],
       "order": 2
     },
     {
@@ -41,10 +37,7 @@
       "period": "2025 - Present",
       "location": "Remote & Ghana",
       "description": "Building scalable web applications and mentoring aspiring developers.",
-      "achievements": [
-        "Delivered 3+ successful client projects",
-        "Maintained 98% client satisfaction rate"
-      ],
+      "achievements": [],
       "order": 3
     },
     {
