@@ -47,11 +47,22 @@ vi.mock("@/services/api/quotes", () => ({
 }));
 
 import EmailsTab, { ICONS, withAppearance } from "./EmailsTab";
+import { DashContext, type DashActions } from "../shell/DashContext";
 import emailCatalog from "../../../../api/shared/email/catalog.js";
 
 const { CATALOG } = emailCatalog as { CATALOG: { id: string }[] };
 
 const row = (name: RegExp) => screen.findByRole("button", { name });
+
+let dash: DashActions;
+function renderTab(theme = "dark") {
+  dash = { toast: { success: vi.fn(), error: vi.fn() }, refreshWaiting: vi.fn() };
+  return render(
+    <DashContext.Provider value={dash}>
+      <EmailsTab theme={theme} />
+    </DashContext.Provider>,
+  );
+}
 
 describe("EmailsTab", () => {
   beforeEach(() => {
@@ -66,7 +77,7 @@ describe("EmailsTab", () => {
   });
 
   it("groups emails by audience with counts, names and triggers", async () => {
-    render(<EmailsTab theme="dark" />);
+    renderTab();
     const clients = await screen.findByRole("region", { name: /to clients/i });
     expect(within(clients).getByText("Quote ready")).toBeInTheDocument();
     expect(within(clients).getByText("You send a quote")).toBeInTheDocument();
@@ -77,7 +88,7 @@ describe("EmailsTab", () => {
   });
 
   it("shows one audience at a time, and remembers it", async () => {
-    const { unmount } = render(<EmailsTab theme="dark" />);
+    const { unmount } = renderTab();
     await screen.findByText("Webhook not processed");
     const show = screen.getByRole("group", { name: "Show emails" });
     expect(within(show).getByRole("button", { name: /^All\s*3$/ })).toBeInTheDocument();
@@ -85,13 +96,13 @@ describe("EmailsTab", () => {
     expect(screen.queryByText("Quote ready")).toBeNull();
     expect(screen.getByText("Webhook not processed")).toBeInTheDocument();
     unmount();
-    render(<EmailsTab theme="dark" />);
+    renderTab();
     await screen.findByText("Webhook not processed");
     expect(screen.queryByText("Quote ready")).toBeNull();
   });
 
   it("finds an email by name, trigger or subject", async () => {
-    render(<EmailsTab theme="dark" />);
+    renderTab();
     await screen.findByText("Webhook not processed");
     await userEvent.type(screen.getByRole("searchbox", { name: "Search emails" }), "paystack");
     expect(screen.getByText("Webhook not processed")).toBeInTheDocument();
@@ -102,7 +113,7 @@ describe("EmailsTab", () => {
   });
 
   it("previews the selected email with its sender and sends a test", async () => {
-    render(<EmailsTab theme="dark" />);
+    renderTab();
     expect(await screen.findByText("Subject quoteSent")).toBeInTheDocument();
     expect(screen.getByText(/OceanicCoder <invoices@send.oceaniccoder.dev>/)).toBeInTheDocument();
     await userEvent.click(await row(/stage receipt/i));
@@ -113,11 +124,15 @@ describe("EmailsTab", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /send me a test/i }));
     await waitFor(() => expect(sendTestEmail).toHaveBeenCalledWith("paymentReceipt"));
-    expect(await screen.findByText(/sent to admin@oceaniccoder.dev/i)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(dash.toast.success).toHaveBeenCalledWith(
+        "Sent to admin@oceaniccoder.dev. Check your inbox.",
+      ),
+    );
   });
 
   it("renders the preview in a sandboxed iframe and switches to mobile width", async () => {
-    render(<EmailsTab theme="dark" />);
+    renderTab();
     const frame = await screen.findByTitle("Preview: Quote ready");
     expect(frame.getAttribute("sandbox")).toBe("");
     expect(frame.getAttribute("srcdoc")).toContain("<p>hi</p>");
@@ -138,7 +153,7 @@ describe("EmailsTab", () => {
             text: "t",
           }
         : LIST;
-    render(<EmailsTab theme="light" />);
+    renderTab("light");
     await screen.findByTitle("Preview: Quote ready");
     const frame = () => screen.getByTitle("Preview: Quote ready");
     expect(frame().getAttribute("srcdoc")).toContain("@media not all");
@@ -174,7 +189,7 @@ describe("EmailsTab", () => {
       },
     );
     try {
-      render(<EmailsTab theme="dark" />);
+      renderTab();
       const frame = await screen.findByTitle("Preview: Quote ready");
       act(() => report(320));
       expect(frame.style.transform).toBe("scale(0.5)");
@@ -193,11 +208,22 @@ describe("EmailsTab", () => {
     }
   });
 
-  it("shows the plain-text version", async () => {
-    render(<EmailsTab theme="dark" />);
+  it("shows the plain-text version in a region the keyboard can scroll", async () => {
+    renderTab();
     await screen.findByText("Subject quoteSent");
     await userEvent.click(screen.getByRole("button", { name: /plain text/i }));
-    expect(screen.getByText("text quoteSent")).toBeInTheDocument();
+    const region = screen.getByRole("region", { name: "Plain text of Quote ready" });
+    expect(region).toHaveTextContent("text quoteSent");
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(screen.getByText("Showing the plain text.")).toBeInTheDocument();
+  });
+
+  it("announces a picked email's preview once it loads, not the first one", async () => {
+    renderTab();
+    await screen.findByText("Subject quoteSent");
+    expect(screen.queryByText(/Preview loaded/)).toBeNull();
+    await userEvent.click(await row(/stage receipt/i));
+    expect(await screen.findByText("Preview loaded: Subject paymentReceipt")).toBeInTheDocument();
   });
 
   it("ignores a stale preview that resolves after a newer selection", async () => {
@@ -207,7 +233,7 @@ describe("EmailsTab", () => {
       if (name === "quoteSent") return new Promise<Response>((res) => (resolveA = res));
       return Promise.resolve({ subject: "Subject B", html: "<p>b</p>", text: "b" });
     };
-    render(<EmailsTab theme="dark" />);
+    renderTab();
     await userEvent.click(await row(/stage receipt/i));
     expect(await screen.findByText("Subject B")).toBeInTheDocument();
     resolveA({ subject: "Subject A", html: "<p>a</p>", text: "a" });
@@ -222,7 +248,7 @@ describe("EmailsTab", () => {
       ({
         then: () => Promise.reject(new Error("boom list")),
       }) as unknown as Promise<Response>;
-    render(<EmailsTab theme="dark" />);
+    renderTab();
     expect(await screen.findByRole("alert")).toHaveTextContent("boom list");
     expect(screen.getByText("No emails found.")).toBeInTheDocument();
   });
@@ -230,7 +256,7 @@ describe("EmailsTab", () => {
   it("ignores Send while a test is sending, and keeps focus on the button", async () => {
     let finish: (v: { sent: boolean; to: string }) => void = () => {};
     sendImpl = () => new Promise((res) => (finish = res));
-    render(<EmailsTab theme="dark" />);
+    renderTab();
     await screen.findByText("Subject quoteSent");
     await userEvent.click(screen.getByRole("button", { name: /send me a test/i }));
     const btn = await screen.findByRole("button", { name: /sending/i });
@@ -238,7 +264,10 @@ describe("EmailsTab", () => {
     expect(btn).toHaveFocus();
     await userEvent.click(btn);
     expect(sendTestEmail).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Sending a test email…")).toBeInTheDocument();
     finish({ sent: true, to: "x@y.z" });
-    expect(await screen.findByText(/sent to x@y.z/i)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(dash.toast.success).toHaveBeenCalledWith("Sent to x@y.z. Check your inbox."),
+    );
   });
 });

@@ -77,6 +77,7 @@ export function usePlanActions({
   const [status, setStatus] = useState("");
   const formId = useId();
   const busyRef = useRef(false);
+  const markPaidRef = useRef<HTMLButtonElement>(null);
 
   const quoteId = row?.quoteId;
   const planRecordId = row?.plan.id;
@@ -101,17 +102,18 @@ export function usePlanActions({
   const run = async (
     action: (key: PlanKey) => Promise<PlanDetail>,
     done: (result: PlanDetail) => string,
+    working: string,
   ): Promise<boolean> => {
     if (busyRef.current || !quoteId || !planRecordId) return false;
     busyRef.current = true;
     setBusy(true);
     setError(null);
-    setStatus("");
+    // Progress is read out here; the result is the toast's to announce (it stays live).
+    setStatus(working);
     try {
       const result = await action({ quoteId, planRecordId });
       setDetail(result);
       const text = done(result);
-      setStatus(text);
       if (result.emailed === false) toast.error(text);
       else toast.success(text);
       setPaying(false);
@@ -129,6 +131,7 @@ export function usePlanActions({
     } finally {
       busyRef.current = false;
       setBusy(false);
+      setStatus("");
     }
   };
 
@@ -136,6 +139,7 @@ export function usePlanActions({
     run(
       (k) => sendPlanLink(k),
       () => "Pay link sent to the client.",
+      "Sending the pay link…",
     );
 
   const cancel = async () => {
@@ -157,6 +161,7 @@ export function usePlanActions({
           r.emailed === false
             ? "Plan cancelled, but the email to the client didn't send. Let them know."
             : "Plan cancelled. The client was emailed.",
+        "Cancelling the plan…",
       );
   };
 
@@ -164,6 +169,7 @@ export function usePlanActions({
     run(
       (k) => markPlanPaid(k, { method, reference }),
       () => "Payment recorded and the plan restarted.",
+      "Recording the payment…",
     );
 
   const togglePaying = () => {
@@ -184,7 +190,12 @@ export function usePlanActions({
     clearError: () => setError(null),
     paying,
     togglePaying,
-    closePaying: () => setPaying(false),
+    // The form held focus: put it back on the button that opened it.
+    closePaying: () => {
+      setPaying(false);
+      focusNext(markPaidRef);
+    },
+    markPaidRef,
     formId,
     status,
     canAct,
@@ -205,6 +216,7 @@ export function PlanFooter({ actions }: { actions: PlanActions }) {
     <>
       {!a.plan?.cancelAt && (
         <button
+          ref={a.markPaidRef}
           type="button"
           className="rd-btn rd-btn-primary cw-btn"
           aria-disabled={a.busy || undefined}

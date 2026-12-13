@@ -174,6 +174,8 @@ export default function EmailsTab(_props: { theme: string }) {
   const [show, setShow] = useState<Show>(readShow);
   const [search, setSearch] = useState("");
   const panelRef = useRef<HTMLElement>(null);
+  // Only a preview she picked is announced, not the first one on page load.
+  const picked = useRef(false);
   const frameBoxRef = useRef<HTMLDivElement>(null);
   const [frameBoxWidth, setFrameBoxWidth] = useState(0);
 
@@ -214,7 +216,9 @@ export default function EmailsTab(_props: { theme: string }) {
     setShowText(false);
     fetchEmailPreview(selected)
       .then((r) => {
-        if (!cancelled) setPreview(r);
+        if (cancelled) return;
+        setPreview(r);
+        if (picked.current) setStatus(`Preview loaded: ${r.subject}`);
       })
       .catch((e: Error) => {
         if (!cancelled) setError(e.message);
@@ -247,6 +251,7 @@ export default function EmailsTab(_props: { theme: string }) {
 
   // Below 1024px the list sits above the preview, so bring the preview into view after a pick.
   const pick = (id: string) => {
+    picked.current = true;
     setSelected(id);
     if (typeof window.matchMedia !== "function") return;
     if (window.matchMedia("(min-width: 1024px)").matches) return;
@@ -259,13 +264,17 @@ export default function EmailsTab(_props: { theme: string }) {
     setSending(true);
     setStatus("");
     setError(null);
+    setStatus("Sending a test email…");
     sendTestEmail(selected)
       .then((r) => {
-        const text = `Sent to ${r.to}. Check your inbox.`;
-        setStatus(text);
-        toast.success(text);
+        // The toast stays live outside the page, so it announces the result.
+        setStatus("");
+        toast.success(`Sent to ${r.to}. Check your inbox.`);
       })
-      .catch((e: Error) => setError(e.message))
+      .catch((e: Error) => {
+        setStatus("");
+        setError(e.message);
+      })
       .finally(() => setSending(false));
   };
 
@@ -409,7 +418,10 @@ export default function EmailsTab(_props: { theme: string }) {
               <button
                 type="button"
                 className="dash-pill"
-                onClick={() => setShowText(!showText)}
+                onClick={() => {
+                  setShowText(!showText);
+                  setStatus(showText ? "Showing the email." : "Showing the plain text.");
+                }}
                 aria-pressed={showText}
               >
                 <LuText aria-hidden="true" /> Plain text
@@ -448,7 +460,16 @@ export default function EmailsTab(_props: { theme: string }) {
             )}
             {preview &&
               (showText ? (
-                <pre className="em-text">{preview.text}</pre>
+                // Focusable, so the keyboard can scroll it.
+                <pre
+                  className="em-text"
+
+                  tabIndex={0}
+                  role="region"
+                  aria-label={`Plain text of ${current?.name ?? "the email"}`}
+                >
+                  {preview.text}
+                </pre>
               ) : (
                 <div className="em-frame-wrap" data-fit={fit < 1 ? "" : undefined}>
                   <iframe

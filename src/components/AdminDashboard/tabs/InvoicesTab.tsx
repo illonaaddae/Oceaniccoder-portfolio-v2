@@ -418,7 +418,8 @@ export default function InvoicesTab({ theme, onOpenQuote }: InvoicesTabProps) {
         prev.map((i) => (i.$id === inv.$id ? { ...i, status: "paid" as Invoice["status"] } : i)),
       );
       setPayCheck(null);
-      setDrawerStatus(`Marked ${inv.invoiceNumber} paid.`);
+      // The toast stays live over the drawer and announces it; saying it here too repeats it.
+      setDrawerStatus("");
       toast.success(`Marked ${inv.invoiceNumber} paid.`);
       // Its button and form are gone now; land on the summary that says Paid.
       focusAfter(summaryRef);
@@ -641,11 +642,14 @@ export default function InvoicesTab({ theme, onOpenQuote }: InvoicesTabProps) {
       </header>
 
       {/* Always mounted, so sorting and narrowing are heard even when the list empties. */}
+      {/* Two regions: a search re-reads only the count, not the sort. */}
       <p className="sr-only" role="status">
         {sorted &&
           `Sorted by ${sortedAs.label.toLowerCase()}, ${
             sort.dir === "asc" ? sortedAs.asc : sortedAs.desc
-          }. `}
+          }.`}
+      </p>
+      <p className="sr-only" role="status">
         {shownCount}
       </p>
 

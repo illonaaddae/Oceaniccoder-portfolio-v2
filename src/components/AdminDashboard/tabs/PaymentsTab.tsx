@@ -303,8 +303,12 @@ export default function PaymentsTab({ theme, onOpenQuote }: PaymentsTabProps) {
       </header>
 
       {/* Always mounted, so a sort or a search is heard even when the list empties. */}
+      {/* Two regions: a search re-reads only the count, not the sort. */}
       <p className="sr-only" role="status">
-        {sorting.status} {shownCount}
+        {sorting.status}
+      </p>
+      <p className="sr-only" role="status">
+        {shownCount}
       </p>
 
       {feed.error && <Alert onDismiss={feed.clearError}>{feed.error}</Alert>}
@@ -604,7 +608,11 @@ function PaymentBody({
         {row.archived && <span className="cw-status">Archived</span>}
         <span className="cw-meta">{when}</span>
       </DrawerSummary>
-      {error && <Alert onDismiss={onDismiss}>{error}</Alert>}
+      {error && (
+        <Alert focus onDismiss={onDismiss}>
+          {error}
+        </Alert>
+      )}
       {kept && (
         <p className="lp-note">
           <LuInfo aria-hidden="true" />

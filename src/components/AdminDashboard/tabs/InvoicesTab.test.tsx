@@ -411,10 +411,10 @@ describe("InvoicesTab", () => {
       await waitFor(() => expect(pill(/^Paid\s*2$/)).toBeInTheDocument());
       expect(dash.toast.success).toHaveBeenCalledWith("Marked INV-2026-0042 paid.");
       expect(screen.queryByRole("form", { name: "Mark INV-2026-0042 as paid" })).toBeNull();
-      // Its button is gone: focus lands on the summary, and the drawer says it's done.
+      // Its button is gone: focus lands on the summary. The toast alone announces it.
       const drawer = screen.getByRole("dialog", { name: "INV-2026-0042" });
       await waitFor(() => expect(drawer.querySelector(".il-sum")).toHaveFocus());
-      expect(within(drawer).getByText("Marked INV-2026-0042 paid.")).toBeInTheDocument();
+      expect(within(drawer).queryByText("Marked INV-2026-0042 paid.")).toBeNull();
     });
 
     it("records only the balance when part of the invoice is already paid", async () => {

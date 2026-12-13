@@ -265,11 +265,14 @@ export default function QuotesTab({ theme }: { theme: string }) {
       </header>
 
       {/* Always mounted, so a sort or a filter is heard even when the list empties. */}
+      {/* Two regions: a search re-reads only the count, not the sort. */}
       <p className="sr-only" role="status">
         {sorted &&
           `Sorted by ${sortedAs.label.toLowerCase()}, ${
             sort.dir === "asc" ? sortedAs.asc : sortedAs.desc
-          }. `}
+          }.`}
+      </p>
+      <p className="sr-only" role="status">
         {filter !== "all" &&
           `${shown.length} ${filters.find((f) => f.key === filter)?.label ?? ""} shown.`}
       </p>

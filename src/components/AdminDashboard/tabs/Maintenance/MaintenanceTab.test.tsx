@@ -218,7 +218,7 @@ describe("MaintenanceTab", () => {
     expect(quoteAdmin).toHaveBeenCalledWith("planDetail", { quoteId: "q2", planRecordId: "mp-2" });
   });
 
-  it("sends the pay link again, toasts it and reads it out", async () => {
+  it("sends the pay link again, reads out progress and toasts the result", async () => {
     const send = vi.fn(() => detailOf(overdue, { emailed: true }));
     answer({}, { planSendLink: send });
     renderTab();
@@ -228,7 +228,8 @@ describe("MaintenanceTab", () => {
     await waitFor(() =>
       expect(dash.toast.success).toHaveBeenCalledWith("Pay link sent to the client."),
     );
-    expect(within(drawer).getByRole("status")).toHaveTextContent("Pay link sent to the client.");
+    // The result is the toast's to announce; the drawer's status only reads progress.
+    expect(within(drawer).getByRole("status")).toHaveTextContent("");
   });
 
   it("records a bank transfer with its reference", async () => {
@@ -303,7 +304,29 @@ describe("MaintenanceTab", () => {
     await userEvent.click(within(drawer).getByRole("button", { name: /Record GHS/ }));
     await waitFor(() => expect(drawer.querySelector(".lp-sum")).toHaveFocus());
     expect(within(drawer).queryByRole("form")).toBeNull();
-    expect(within(drawer).getByRole("status")).toHaveTextContent(/Payment recorded/);
+    expect(dash.toast.success).toHaveBeenCalledWith("Payment recorded and the plan restarted.");
+  });
+
+  it("puts focus back on Mark paid when the form is cancelled", async () => {
+    answer();
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    const toggle = within(drawer).getByRole("button", { name: /^Mark paid/ });
+    await userEvent.click(toggle);
+    await userEvent.click(within(drawer).getByRole("button", { name: "Cancel" }));
+    expect(within(drawer).queryByRole("form")).toBeNull();
+    await waitFor(() => expect(toggle).toHaveFocus());
+  });
+
+  it("reads out that an action is under way", async () => {
+    let finish: (v: unknown) => void = () => {};
+    answer({}, { planSendLink: () => new Promise((r) => (finish = r)) });
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    await userEvent.click(within(drawer).getByRole("button", { name: /Send pay link again/ }));
+    expect(within(drawer).getByRole("status")).toHaveTextContent("Sending the pay link…");
+    finish(detailOf(overdue));
+    await waitFor(() => expect(within(drawer).getByRole("status")).toHaveTextContent(""));
   });
 
   it("cancels only after the owner confirms", async () => {

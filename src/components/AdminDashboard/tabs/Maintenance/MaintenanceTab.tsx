@@ -171,8 +171,12 @@ export default function MaintenanceTab({ theme }: { theme: "light" | "dark" }) {
         </div>
       </header>
 
+      {/* Two regions: a search re-reads only the count, not the sort. */}
       <p className="sr-only" role="status">
-        {sorting.status} {shownCount}
+        {sorting.status}
+      </p>
+      <p className="sr-only" role="status">
+        {shownCount}
       </p>
 
       {billing !== "on" && (
