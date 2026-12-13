@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
-import { getAllBlogViewStats, getPostViewStats, recordBlogView } from "./blogViews";
+import {
+  fetchAllBlogViewStats,
+  getAllBlogViewStats,
+  getPostViewStats,
+  recordBlogView,
+} from "./blogViews";
 
 const jsonResponse = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -42,6 +47,12 @@ describe("blog view stats", () => {
     fetchMock.mockRejectedValue(new Error("offline"));
 
     expect(await getAllBlogViewStats()).toEqual({});
+  });
+
+  it("lets the dashboard see a failure instead of zero readers", async () => {
+    fetchMock.mockRejectedValue(new Error("offline"));
+
+    await expect(fetchAllBlogViewStats()).rejects.toThrow("offline");
   });
 });
 

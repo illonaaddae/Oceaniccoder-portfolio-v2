@@ -3,7 +3,6 @@ import { BlogPost } from "@/types";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { CATEGORIES } from "./constants";
 import { estimateReadTime } from "./readTime";
-import { inputClass, labelClass } from "./formStyles";
 
 interface BlogFormFieldsProps {
   formData: Partial<BlogPost>;
@@ -33,82 +32,96 @@ export const BlogFormFields: React.FC<BlogFormFieldsProps> = ({ formData, setFor
 
   return (
     <>
-      <div>
-        <label className={labelClass(theme)}>Title *</label>
+      <div className="lp-form-field bl-span">
+        <label htmlFor="bl-title" className="lp-label">
+          Title
+        </label>
         <input
+          id="bl-title"
           type="text"
           required
           value={formData.title}
           onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-          className={inputClass(theme)}
+          className="dash-field"
           placeholder="Enter post title"
         />
       </div>
-      <div>
-        <label className={labelClass(theme)}>Slug (URL path)</label>
+      <div className="lp-form-field bl-span">
+        <label htmlFor="bl-slug" className="lp-label">
+          Slug (URL path)
+        </label>
         <input
+          id="bl-slug"
           type="text"
           value={formData.slug}
           onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-          className={inputClass(theme)}
+          className="dash-field"
           placeholder="auto-generated-from-title"
+          aria-describedby="bl-slug-hint"
+        />
+        <p id="bl-slug-hint" className="cw-meta">
+          Left empty, it is made from the title.
+        </p>
+      </div>
+      <div className="lp-form-field">
+        <span id="bl-category" className="lp-label">
+          Category
+        </span>
+        <CustomSelect
+          value={formData.category ?? ""}
+          onChange={(value) => setFormData({ ...formData, category: value })}
+          options={CATEGORIES.map((cat) => ({ value: cat, label: cat }))}
+          theme={theme}
+          placeholder="Select category"
+          labelId="bl-category"
+          searchable
         />
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className={labelClass(theme)}>Category</label>
-          <CustomSelect
-            value={formData.category ?? ""}
-            onChange={(value) => setFormData({ ...formData, category: value })}
-            options={CATEGORIES.map((cat) => ({ value: cat, label: cat }))}
-            theme={theme}
-            placeholder="Select category"
-            ariaLabel="Select category"
-          />
-        </div>
-        <div>
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <label className={`${labelClass(theme)} !mb-0`}>Read Time</label>
-            {estimate.label && estimate.label !== formData.readTime && (
-              <button
-                type="button"
-                onClick={() => setFormData({ ...formData, readTime: estimate.label })}
-                title={`Estimated from ${estimate.words} words`}
-                className={`text-xs font-medium rounded-md px-2 py-0.5 transition-colors ${
-                  theme === "dark"
-                    ? "text-oceanic-300 hover:bg-white/10"
-                    : "text-oceanic-700 hover:bg-oceanic-50"
-                }`}
-              >
-                Use {estimate.label}
-              </button>
-            )}
-          </div>
-          <input
-            type="text"
-            value={formData.readTime}
-            onChange={(e) => setFormData({ ...formData, readTime: e.target.value })}
-            className={inputClass(theme)}
-            placeholder={estimate.label || "5 min read"}
-          />
-          {/* Filled from the body as you write, but only while you have not
-            typed your own value — an estimate that overwrites a deliberate
-            choice is worse than no estimate. */}
-          <p className={`mt-1 text-xs ${theme === "dark" ? "text-gray-500" : "text-slate-400"}`}>
-            {estimate.words > 0
-              ? `${estimate.words.toLocaleString()} words · estimated ${estimate.label}`
-              : "Fills itself in as you write."}
-          </p>
-        </div>
+      <div className="lp-form-field">
+        <span className="bl-label-row">
+          <label htmlFor="bl-read" className="lp-label">
+            Read time
+          </label>
+          {estimate.label && estimate.label !== formData.readTime && (
+            <button
+              type="button"
+              className="bl-link-btn"
+              onClick={() => setFormData({ ...formData, readTime: estimate.label })}
+              title={`Estimated from ${estimate.words} words`}
+            >
+              Use {estimate.label}
+            </button>
+          )}
+        </span>
+        <input
+          id="bl-read"
+          type="text"
+          value={formData.readTime}
+          onChange={(e) => setFormData({ ...formData, readTime: e.target.value })}
+          className="dash-field"
+          placeholder={estimate.label || "5 min read"}
+          aria-describedby="bl-read-hint"
+        />
+        {/* Filled from the body as you write, but only while you have not
+          typed your own value — an estimate that overwrites a deliberate
+          choice is worse than no estimate. */}
+        <p id="bl-read-hint" className="cw-meta">
+          {estimate.words > 0
+            ? `${estimate.words.toLocaleString()} words · estimated ${estimate.label}`
+            : "Fills itself in as you write."}
+        </p>
       </div>
-      <div>
-        <label className={labelClass(theme)}>Excerpt *</label>
+      <div className="lp-form-field bl-span">
+        <label htmlFor="bl-excerpt" className="lp-label">
+          Excerpt
+        </label>
         <textarea
+          id="bl-excerpt"
           required
           value={formData.excerpt}
           onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
           rows={2}
-          className={`${inputClass(theme)} resize-none`}
+          className="dash-field bl-textarea"
           placeholder="A brief summary of the post..."
         />
       </div>

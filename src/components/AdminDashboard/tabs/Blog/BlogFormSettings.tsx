@@ -1,8 +1,8 @@
 import React from "react";
 import { BlogPost } from "@/types";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { ImageUpload } from "../../ImageUpload";
 import { BlogFormToggles } from "./BlogFormToggles";
-import { inputClass, labelClass } from "./formStyles";
 
 interface BlogFormSettingsProps {
   formData: Partial<BlogPost>;
@@ -16,23 +16,24 @@ export const BlogFormSettings: React.FC<BlogFormSettingsProps> = ({
   theme,
 }) => (
   <>
-    <div>
+    <div className="lp-form-field bl-span">
       <ImageUpload
         value={formData.image || ""}
         onChange={(url) => setFormData({ ...formData, image: url })}
-        label="Featured Image"
+        label="Cover image"
         theme={theme}
       />
     </div>
-    <div>
-      <label className={labelClass(theme)}>Published Date</label>
-      <input
-        type="date"
+    <div className="lp-form-field">
+      <span id="bl-date" className="lp-label">
+        Published date
+      </span>
+      <DatePicker
         value={formData.publishedAt?.split("T")[0] || ""}
-        onChange={(e) => setFormData({ ...formData, publishedAt: e.target.value })}
-        title="Select published date"
-        aria-label="Select published date"
-        className={`${inputClass(theme)} ${theme === "dark" ? "[color-scheme:dark]" : ""}`}
+        onChange={(v) => setFormData({ ...formData, publishedAt: v })}
+        theme={theme}
+        labelId="bl-date"
+        placeholder="Pick a date"
       />
     </div>
     <BlogFormToggles formData={formData} setFormData={setFormData} theme={theme} />

@@ -1,0 +1,256 @@
+/* Blog (BlogTab.tsx): its list columns and the post drawer's form. The page,
+   cards, tools and drawer come from listPage.css. Tokens only. */
+
+/* ---------- the list ---------- */
+.rd .bl-thumb {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--sunken);
+}
+/* Titles are long: two lines, then an ellipsis, with the star after the words. */
+.rd .bl-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+.rd .bl-star {
+  display: inline-flex;
+  margin-left: 6px;
+  color: var(--warn);
+  vertical-align: -2px;
+}
+.rd .bl-star svg {
+  fill: currentColor;
+}
+/* Phones lead with the date and readers; the excerpt and the Readers column
+   wait for the wider list. A published post is the norm there, so only a
+   draft gets a chip. */
+.rd .bl-excerpt {
+  display: none;
+}
+@media (max-width: 899px) {
+  .rd .bl-readers,
+  .rd .bl-row .cw-status[data-tone="ok"] {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .rd .bl-cols,
+  .rd .bl-row {
+    grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr) 96px 112px 96px 18px;
+  }
+  .rd .bl-excerpt {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rd .bl-thumb {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* ---------- the post drawer ---------- */
+.rd .bl-form {
+  display: grid;
+  gap: 18px;
+}
+@media (min-width: 720px) {
+  .rd .bl-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .rd .bl-form .bl-span {
+    grid-column: 1 / -1;
+  }
+}
+.rd .bl-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* A text button the size of a tap target, without making the label row taller. */
+.rd .bl-link-btn {
+  min-height: var(--tap);
+  margin-block: -12px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--accent);
+  font: 600 14px / 1 var(--font-body);
+}
+.rd .bl-link-btn:hover {
+  background: var(--accent-tint);
+}
+.rd .bl-link-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd .bl-textarea {
+  height: auto;
+  min-height: 88px;
+  padding-block: 10px;
+  resize: vertical;
+}
+
+/* Content: the pills, then the toolbar joined to the textarea. */
+.rd .bl-editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rd .bl-editor-head .dash-pills {
+  flex-wrap: wrap;
+}
+.rd .bl-insert {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sunken);
+}
+.rd .bl-write {
+  display: flex;
+  flex-direction: column;
+}
+.rd .bl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--control-line);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--sunken);
+}
+.rd .bl-tool {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 10px;
+  color: var(--text-2);
+  font-size: 17px;
+}
+.rd .bl-tool:hover:not(:disabled) {
+  background: var(--accent-tint);
+  color: var(--text);
+}
+.rd .bl-tool:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.rd .bl-tool:disabled {
+  opacity: 0.45;
+}
+.rd .bl-tool-sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--line);
+}
+.rd .bl-write .bl-content {
+  height: auto;
+  min-height: 380px;
+  padding-block: 12px;
+  border-radius: 0 0 12px 12px;
+  font: 400 14px / 1.6 var(--font-mono);
+  resize: vertical;
+}
+.rd .bl-preview {
+  max-height: 32rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+}
+.rd .bl-preview-empty {
+  padding: 32px;
+  text-align: center;
+}
+
+/* Tags */
+.rd .bl-tag-add {
+  display: flex;
+  gap: 8px;
+}
+.rd .bl-tag-add .dash-field {
+  flex: 1;
+  min-width: 0;
+}
+.rd .bl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .bl-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding-left: 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--text);
+  font: 500 14px / 1 var(--font-body);
+}
+.rd .bl-tag button {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 999px;
+  color: var(--text-2);
+}
+.rd .bl-tag button:hover {
+  color: var(--danger);
+}
+.rd .bl-tag button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+/* Status and featured */
+.rd .bl-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.rd .bl-feature[aria-pressed="true"] svg {
+  color: var(--warn);
+  fill: currentColor;
+}
+.rd .ql-icon.bl-thumb {
+  background: var(--accent-tint);
+}
+
+/* Phones: the footer's secondary actions shrink to icons on one row. Their
+   names stay for screen readers. */
+@media (max-width: 639px) {
+  .rd .bl-squeeze {
+    min-width: var(--tap);
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .rd .bl-squeeze .bl-btn-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}

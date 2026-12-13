@@ -1,6 +1,6 @@
 import React from "react";
 import { BlogPost } from "@/types";
-import { useToast } from "../../Toast";
+import { useDash } from "../../shell/DashContext";
 import { useConfirm } from "../../ConfirmContext";
 import { generateSlug } from "./utils";
 import { shouldSendNewsletter } from "./newsletterTrigger";
@@ -15,7 +15,7 @@ interface UseBlogActionsProps {
 }
 
 export function useBlogActions({ blogPosts, onAdd, onEdit, onDelete }: UseBlogActionsProps) {
-  const toast = useToast();
+  const { toast } = useDash();
   const confirm = useConfirm();
 
   const handleSubmit = async (
@@ -58,10 +58,10 @@ export function useBlogActions({ blogPosts, onAdd, onEdit, onDelete }: UseBlogAc
     try {
       if (editingPost) {
         await onEdit(editingPost.$id, { ...formData, slug });
-        toast.success(`Blog post "${formData.title}" updated successfully!`);
+        toast.success(`Saved "${formData.title}".`);
       } else {
         await onAdd({ ...formData, slug });
-        toast.success(`Blog post "${formData.title}" created successfully!`);
+        toast.success(`Created "${formData.title}".`);
       }
 
       if (sendNewsletter) {
@@ -76,9 +76,7 @@ export function useBlogActions({ blogPosts, onAdd, onEdit, onDelete }: UseBlogAc
     } catch (error) {
       console.error("Error saving blog post:", error);
       toast.error(
-        editingPost
-          ? "Failed to update blog post. Please try again."
-          : "Failed to create blog post. Please try again.",
+        editingPost ? "Couldn't save the post. Try again." : "Couldn't create the post. Try again.",
       );
     } finally {
       setSubmitting(false);
@@ -153,19 +151,27 @@ export function useBlogActions({ blogPosts, onAdd, onEdit, onDelete }: UseBlogAc
     }
   };
 
-  const handleDelete = async (id: string) => {
+  /** Resolves true once the post is gone, so the drawer knows to close. */
+  const handleDelete = async (id: string): Promise<boolean> => {
     const p = blogPosts.find((post) => post.$id === id);
     const ok = await confirm({
-      message: "Delete blog post?",
-      description: "This will permanently remove the post.",
+      message: "Delete this post?",
+      description: p?.title
+        ? `"${p.title}" will be removed from the site for good.`
+        : "This will permanently remove the post.",
+      confirmLabel: "Delete post",
+      cancelLabel: "Keep post",
+      variant: "danger",
     });
-    if (!ok) return;
+    if (!ok) return false;
     try {
       await onDelete(id);
-      toast.success(`Blog post "${p?.title}" deleted successfully!`);
+      toast.success(`Deleted "${p?.title}".`);
+      return true;
     } catch (error) {
       console.error("Error deleting blog post:", error);
-      toast.error("Failed to delete blog post. Please try again.");
+      toast.error("Couldn't delete the post. Try again.");
+      return false;
     }
   };
 

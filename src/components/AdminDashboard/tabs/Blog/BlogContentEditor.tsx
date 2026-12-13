@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { FaImage, FaPen, FaEye } from "react-icons/fa";
+import { LuEye, LuImage, LuPencil } from "react-icons/lu";
 import { BlogPost } from "@/types";
 import { ImageUpload } from "../../ImageUpload";
 import { MarkdownRenderer } from "@/components/BlogPost/MarkdownRenderer";
@@ -83,65 +83,44 @@ export const BlogContentEditor: React.FC<BlogContentEditorProps> = ({
     runAction(action);
   };
 
-  const tabClass = (active: boolean) =>
-    `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-      active
-        ? isDark
-          ? "bg-oceanic-500/20 text-oceanic-400 border border-oceanic-500/30"
-          : "bg-oceanic-100 text-oceanic-700 border border-oceanic-300"
-        : isDark
-          ? "text-gray-400 hover:text-gray-200 border border-transparent"
-          : "text-slate-500 hover:text-slate-700 border border-transparent"
-    }`;
-
   return (
-    <div>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-        <label
-          className={`block text-sm font-semibold ${isDark ? "text-slate-200" : "text-slate-700"}`}
-        >
-          Content *{" "}
-          <span className="text-brand-link dark:text-oceanic-400 font-normal">(Markdown)</span>
+    <div className="lp-form-field bl-span">
+      <div className="bl-editor-head">
+        <label htmlFor="bl-content" className="lp-label">
+          Content <span className="cw-meta">(Markdown)</span>
         </label>
-
-        <div className="flex items-center gap-1">
+        <div className="dash-pills" role="group" aria-label="Editor">
           <button
             type="button"
+            className="dash-pill"
+            aria-pressed={mode === "write"}
             onClick={() => setMode("write")}
-            className={tabClass(mode === "write")}
           >
-            <FaPen className="text-xs" /> Write
+            <LuPencil aria-hidden="true" /> Write
           </button>
           <button
             type="button"
+            className="dash-pill"
+            aria-pressed={mode === "preview"}
             onClick={() => setMode("preview")}
-            className={tabClass(mode === "preview")}
           >
-            <FaEye className="text-xs" /> Preview
+            <LuEye aria-hidden="true" /> Preview
           </button>
           <button
             type="button"
+            className="dash-pill"
+            aria-expanded={showContentImageUpload}
+            aria-controls="bl-insert-image"
             onClick={() => setShowContentImageUpload(!showContentImageUpload)}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ml-1 ${
-              showContentImageUpload
-                ? isDark
-                  ? "bg-oceanic-500/20 text-oceanic-500 border border-oceanic-500/30"
-                  : "bg-oceanic-100 text-oceanic-700 border border-oceanic-300"
-                : isDark
-                  ? "bg-gray-700/80 text-gray-300 hover:bg-gray-600/80 border border-gray-600"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-300"
-            }`}
           >
-            <FaImage className="text-xs" /> Insert Image
+            <LuImage aria-hidden="true" /> Insert image
           </button>
         </div>
       </div>
 
       {showContentImageUpload && (
-        <div
-          className={`mb-3 p-4 rounded-xl border ${isDark ? "bg-gray-800/50 border-gray-700" : "bg-slate-50 border-slate-200"}`}
-        >
-          <p className={`text-xs mb-3 ${isDark ? "text-gray-400" : "text-slate-500"}`}>
+        <div id="bl-insert-image" className="bl-insert">
+          <p className="cw-meta">
             Upload an image to insert into your content. The image markdown will be added at your
             cursor position.
           </p>
@@ -157,37 +136,28 @@ export const BlogContentEditor: React.FC<BlogContentEditorProps> = ({
       )}
 
       {mode === "write" ? (
-        <>
+        <div className="bl-write">
           <MarkdownToolbar onAction={runAction} theme={theme} />
           <textarea
+            id="bl-content"
             ref={contentTextareaRef}
             required
             value={content}
             onChange={(e) => setFormData({ ...formData, content: e.target.value })}
             onKeyDown={handleKeyDown}
             rows={16}
-            className={`w-full px-4 py-3 rounded-b-xl border transition-all focus:outline-none focus:ring-2 focus:ring-oceanic-500 font-mono text-sm ${
-              isDark
-                ? "bg-white/10 border-white/20 text-white placeholder-slate-400"
-                : "bg-white/50 border-oceanic-200/50 text-slate-900 placeholder-slate-500"
-            }`}
+            className="dash-field bl-content"
             placeholder={"Start writing. Select text and use the buttons above to format it."}
           />
-        </>
+        </div>
       ) : (
-        <div
-          className={`rounded-xl border overflow-auto max-h-[32rem] ${
-            isDark ? "bg-gray-900/40 border-white/20" : "bg-white border-oceanic-200/50"
-          }`}
-        >
+        <div className="bl-preview">
           {content.trim() ? (
             // The public post page renders through this exact component, so
             // what shows here is what readers get — not an approximation.
             <MarkdownRenderer content={content} isDark={isDark} />
           ) : (
-            <p className={`p-8 text-sm text-center ${isDark ? "text-gray-500" : "text-slate-400"}`}>
-              Nothing to preview yet.
-            </p>
+            <p className="cw-meta bl-preview-empty">Nothing to preview yet.</p>
           )}
         </div>
       )}

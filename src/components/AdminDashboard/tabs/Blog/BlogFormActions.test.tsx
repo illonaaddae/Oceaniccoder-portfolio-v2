@@ -21,7 +21,7 @@ const setup = (props: Partial<React.ComponentProps<typeof BlogFormActions>> = {}
 };
 
 describe("BlogFormActions", () => {
-  it("offers a test send alongside save and cancel", () => {
+  it("offers a test send alongside save", () => {
     setup();
 
     expect(screen.getByRole("button", { name: /send test email/i })).toBeInTheDocument();

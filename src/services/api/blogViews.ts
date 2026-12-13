@@ -16,10 +16,15 @@ export async function getPostViewStats(postId: string): Promise<BlogViewStats> {
   }
 }
 
+/** Readership for every post, keyed by post id; throws when it can't load. */
+export function fetchAllBlogViewStats(): Promise<Record<string, BlogViewStats>> {
+  return getJson<Record<string, BlogViewStats>>("/api/counters/blog-views");
+}
+
 /** Readership for every post, keyed by post id — one round trip for a list. */
 export async function getAllBlogViewStats(): Promise<Record<string, BlogViewStats>> {
   try {
-    return await getJson<Record<string, BlogViewStats>>("/api/counters/blog-views");
+    return await fetchAllBlogViewStats();
   } catch {
     return {};
   }

@@ -180,7 +180,6 @@ export const FILTER_TABS: TabType[] = [
   "gallery",
   "education",
   "journey",
-  "blog",
 ];
 
 export function visibleGroups(isReadOnly: boolean): NavGroup[] {
