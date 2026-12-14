@@ -1,182 +1,79 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Journey } from "@/types";
-import type { JourneyFormState, JourneyFormModalProps } from "./types";
+import type { JourneyFormState } from "./types";
+import { toForm, toSave } from "./utils";
 
-const SHORT_MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
+interface Options {
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit: (item: Omit<Journey, "$id">) => Promise<void>;
+  editingJourney?: Journey | null;
+}
 
-const formatJourneyPeriod = (
-  startMonth: string,
-  startYear: string,
-  endMonth: string,
-  endYear: string,
-  isOngoing: boolean,
-): string => {
-  if (!startYear) return "";
-  const startLabel = startMonth
-    ? `${SHORT_MONTHS[parseInt(startMonth, 10) - 1]} ${startYear}`
-    : startYear;
-
-  if (isOngoing) return `${startLabel} - Present`;
-  if (!endYear) return startLabel;
-
-  const endLabel = endMonth ? `${SHORT_MONTHS[parseInt(endMonth, 10) - 1]} ${endYear}` : endYear;
-
-  if (startYear === endYear && startMonth === endMonth) return startLabel;
-  if (startYear === endYear && startMonth && endMonth) {
-    return `${SHORT_MONTHS[parseInt(startMonth, 10) - 1]} - ${SHORT_MONTHS[parseInt(endMonth, 10) - 1]} ${endYear}`;
-  }
-  return `${startLabel} - ${endLabel}`;
-};
-
-const parseJourneyPeriod = (period: string) => {
-  if (!period)
-    return { startMonth: "", startYear: "", endMonth: "", endYear: "", isOngoing: false };
-
-  const isOngoing = /present/i.test(period);
-  const parts = period.split(/\s*[–-]\s*/);
-
-  const parsePart = (part: string) => {
-    const tokens = part.trim().split(" ");
-    if (tokens.length === 2) {
-      const mIdx = SHORT_MONTHS.findIndex((m) => m.toLowerCase() === tokens[0].toLowerCase());
-      if (mIdx >= 0) return { month: String(mIdx + 1).padStart(2, "0"), year: tokens[1] };
-      return { month: "", year: tokens[0] };
-    }
-    if (tokens.length === 1 && /^\d{4}$/.test(tokens[0])) return { month: "", year: tokens[0] };
-    return { month: "", year: "" };
-  };
-
-  const start = parsePart(parts[0] || "");
-  const end = isOngoing ? { month: "", year: "" } : parsePart(parts[1] || "");
-
-  return {
-    startMonth: start.month,
-    startYear: start.year,
-    endMonth: end.month,
-    endYear: end.year,
-    isOngoing,
-  };
-};
-
-const DEFAULT_FORM: JourneyFormState = {
-  role: "",
-  company: "",
-  period: "",
-  startMonth: "",
-  startYear: "",
-  endMonth: "",
-  endYear: "",
-  isOngoing: false,
-  location: "",
-  description: "",
-  achievements: [],
-  color: "from-oceanic-500 to-oceanic-900",
-};
-
-type UseJourneyFormOptions = Omit<JourneyFormModalProps, "theme"> & {
-  theme: "light" | "dark";
-};
-
-export function useJourneyForm({
-  isOpen,
-  editingJourney,
-  onSubmit,
-  onClose,
-  theme,
-}: UseJourneyFormOptions) {
-  const [form, setForm] = useState<JourneyFormState>(DEFAULT_FORM);
+export function useJourneyForm({ isOpen, onClose, onSubmit, editingJourney }: Options) {
+  const [form, setForm] = useState<JourneyFormState>(() => toForm(editingJourney));
   const [achievementInput, setAchievementInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const opened = useRef<JourneyFormState>(form);
 
   useEffect(() => {
-    if (editingJourney) {
-      const parsed = parseJourneyPeriod(editingJourney.period || "");
-      setForm({
-        role: editingJourney.role || "",
-        company: editingJourney.company || "",
-        period: editingJourney.period || "",
-        startMonth: parsed.startMonth,
-        startYear: parsed.startYear,
-        endMonth: parsed.endMonth,
-        endYear: parsed.endYear,
-        isOngoing: parsed.isOngoing,
-        location: editingJourney.location || "",
-        description: editingJourney.description || "",
-        achievements: editingJourney.achievements || [],
-        color: editingJourney.color || "from-oceanic-500 to-oceanic-900",
-      });
-    } else {
-      setForm(DEFAULT_FORM);
-    }
+    const next = toForm(editingJourney);
+    opened.current = next;
+    setForm(next);
     setAchievementInput("");
   }, [editingJourney, isOpen]);
 
-  const handleAddAchievement = () => {
-    if (achievementInput.trim()) {
-      setForm((prev) => ({
-        ...prev,
-        achievements: [...prev.achievements, achievementInput.trim()],
-      }));
-      setAchievementInput("");
-    }
+  const updateForm = (updates: Partial<JourneyFormState>) =>
+    setForm((prev) => ({ ...prev, ...updates }));
+
+  const addAchievement = () => {
+    const text = achievementInput.trim();
+    if (!text) return;
+    setForm((prev) =>
+      prev.achievements.includes(text)
+        ? prev
+        : { ...prev, achievements: [...prev.achievements, text] },
+    );
+    setAchievementInput("");
   };
 
-  const handleRemoveAchievement = (index: number) => {
-    setForm((prev) => ({
-      ...prev,
-      achievements: prev.achievements.filter((_, i) => i !== index),
-    }));
-  };
+  const removeAchievement = (text: string) =>
+    setForm((prev) => ({ ...prev, achievements: prev.achievements.filter((a) => a !== text) }));
+
+  /** Whether closing now would lose something, a half-typed achievement included. */
+  const isDirty = () =>
+    achievementInput.trim() !== "" || JSON.stringify(form) !== JSON.stringify(opened.current);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     try {
-      const { startMonth, startYear, endMonth, endYear, isOngoing, ...rest } = form;
-      const period =
-        formatJourneyPeriod(startMonth, startYear, endMonth, endYear, isOngoing) || form.period;
-      await onSubmit({ ...rest, period });
+      // A typed achievement not yet added still counts.
+      const typed = achievementInput.trim();
+      const final =
+        typed && !form.achievements.includes(typed)
+          ? { ...form, achievements: [...form.achievements, typed] }
+          : form;
+      await onSubmit(toSave(final, editingJourney));
       onClose();
-    } catch (err) {
-      console.error("Error submitting journey:", err);
+    } catch {
+      // The save said what went wrong (a toast); the drawer stays open with
+      // the edits, so nothing typed is lost.
     } finally {
       setLoading(false);
     }
   };
 
-  const inputClass = `w-full px-4 py-3 rounded-xl border transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-oceanic-500/50 ${
-    theme === "dark"
-      ? "bg-gray-800/80 border-gray-700 text-white placeholder-gray-500 focus:border-oceanic-500/60"
-      : "bg-white/50 border-oceanic-200/50 text-slate-900 placeholder-slate-500"
-  }`;
-
-  const labelClass = `block text-sm font-semibold mb-2 ${
-    theme === "dark" ? "text-slate-200" : "text-slate-700"
-  }`;
-
   return {
     form,
-    setForm,
+    updateForm,
     achievementInput,
     setAchievementInput,
+    addAchievement,
+    removeAchievement,
     loading,
-    handleAddAchievement,
-    handleRemoveAchievement,
+    isDirty,
     handleSubmit,
-    inputClass,
-    labelClass,
   };
 }

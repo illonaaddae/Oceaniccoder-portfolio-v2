@@ -1,196 +1,236 @@
-import { useState } from "react";
-import { FaRoad, FaPlus, FaBriefcase, FaCheckCircle } from "react-icons/fa";
+import React, { useMemo, useState } from "react";
+import {
+  LuBriefcase,
+  LuBuilding2,
+  LuChevronRight,
+  LuHistory,
+  LuPlus,
+  LuRoute,
+} from "react-icons/lu";
 import type { Journey } from "@/types";
-import { JourneyCard } from "./Journey/JourneyCard";
-import { usePagination } from "@/hooks/usePagination";
 import { Pagination } from "@/components/common/Pagination";
-import { FilterPills } from "@/components/ui/FilterPills";
+import { usePagination } from "@/hooks/usePagination";
+import {
+  STATUS_LABEL,
+  companyCount,
+  companyInitials,
+  periodLabel,
+  siteOrder,
+  statusOf,
+  type RoleFilter,
+} from "./Journey/journeyView";
+import { Kpi, KpiRow, Pills } from "./shared/listKit";
+import "./Journey/journey.css";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 12;
 
-type JourneyFilter = "all" | "current" | "past";
-
-// An entry is "current" when its period is open-ended (ends in "Present"/"Now"/"Current").
-const isCurrent = (j: Journey) => /present|current|now|ongoing/i.test(j.period ?? "");
+const TONE = { current: "info", past: "muted" } as const;
 
 interface JourneyTabProps {
   theme: "light" | "dark";
   loading: boolean;
   journey: Journey[];
-  onDelete: (id: string) => void;
+  /** Kept for callers; deleting is in the role's drawer now. */
+  onDelete?: (id: string) => void;
   onEdit?: (item: Journey) => void;
   onShowForm?: () => void;
   isReadOnly?: boolean;
 }
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 export const JourneyTab: React.FC<JourneyTabProps> = ({
-  theme,
   loading,
   journey,
-  onDelete,
   onEdit,
   onShowForm,
   isReadOnly = false,
 }) => {
-  const [activeStatus, setActiveStatus] = useState<JourneyFilter>("all");
+  const [filter, setFilter] = useState<RoleFilter>("");
 
-  const currentCount = journey.filter(isCurrent).length;
-  const pastCount = journey.length - currentCount;
+  // Read like the About page: company by company, newest first.
+  const ordered = useMemo(() => siteOrder(journey), [journey]);
+  const shown = useMemo(
+    () => (filter ? ordered.filter((j) => statusOf(j) === filter) : ordered),
+    [ordered, filter],
+  );
+  const { page, setPage, pageItems, totalItems } = usePagination(shown, PAGE_SIZE);
 
-  const filtered =
-    activeStatus === "all"
-      ? journey
-      : journey.filter((j) => (activeStatus === "current" ? isCurrent(j) : !isCurrent(j)));
-  const { page, setPage, pageItems, totalItems } = usePagination(filtered, PAGE_SIZE);
+  const count = (s: RoleFilter) =>
+    s ? journey.filter((j) => statusOf(j) === s).length : journey.length;
+  const companies = companyCount(journey);
+  const firstLoad = loading && journey.length === 0;
+  const canEdit = !isReadOnly && !!onEdit;
 
-  const subText = theme === "dark" ? "text-slate-400" : "text-slate-500";
+  const changeFilter = (f: RoleFilter) => {
+    setFilter(f);
+    setPage(1);
+  };
 
-  const statCards = [
-    {
-      key: "total",
-      label: "Total Experiences",
-      count: journey.length,
-      sublabel: "career milestones",
-      icon: FaRoad,
-      grad: "from-oceanic-500 to-oceanic-700",
-    },
-    {
-      key: "current",
-      label: "Current",
-      count: currentCount,
-      sublabel: "ongoing roles",
-      icon: FaBriefcase,
-      grad: "from-success-500 to-success-700",
-    },
-    {
-      key: "past",
-      label: "Past",
-      count: pastCount,
-      sublabel: "completed roles",
-      icon: FaCheckCircle,
-      grad: "from-oceanic-600 to-oceanic-900",
-    },
-  ];
-
-  const tabs: { key: JourneyFilter; label: string; count: number }[] = [
-    { key: "all", label: "All", count: journey.length },
-    { key: "current", label: "Current", count: currentCount },
-    { key: "past", label: "Past", count: pastCount },
-  ];
+  const rowBody = (j: Journey) => {
+    const status = statusOf(j);
+    const when = periodLabel(j);
+    const where = [j.company.trim(), j.location?.trim()].filter(Boolean).join(" · ");
+    return (
+      <>
+        <span className="cw-who">
+          <span className="ql-icon jr-badge" aria-hidden="true">
+            {companyInitials(j)}
+          </span>
+          <span className="cw-who-text">
+            <span className="cw-name">{j.role}</span>
+            <span className="cw-meta">
+              <span className="sr-only">, at </span>
+              {where}
+              {when && (
+                <span className="lp-phone">
+                  <span aria-hidden="true"> · </span>
+                  <span className="sr-only">, </span>
+                  {when}
+                </span>
+              )}
+            </span>
+          </span>
+        </span>
+        <span className="cw-cell cw-date lp-date">
+          <span className="sr-only">, </span>
+          {when || "—"}
+        </span>
+        <span className="cw-status" data-tone={TONE[status]}>
+          <span className="sr-only">, </span>
+          {STATUS_LABEL[status]}
+        </span>
+      </>
+    );
+  };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-0">
-        <div>
-          <h1
-            className={`text-2xl sm:text-3xl font-bold transition-colors duration-300 ${
-              theme === "dark" ? "text-white" : "text-slate-900"
-            }`}
-          >
-            Journey
-          </h1>
-          <p
-            className={`text-sm sm:text-base transition-colors duration-300 ${
-              theme === "dark" ? "text-slate-300" : "text-slate-600"
-            }`}
-          >
-            Manage your career journey milestones
+    <div className="cw lp jr">
+      <header className="cw-head">
+        <div className="cw-head-text">
+          <h1>Journey</h1>
+          <p className="cw-lede">
+            {firstLoad
+              ? "Loading roles…"
+              : `${plural(journey.length, "role", "roles")} at ${plural(companies, "company", "companies")}`}
           </p>
         </div>
-        {!isReadOnly && (
-          <button
-            onClick={onShowForm}
-            className={`flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 rounded-xl font-medium text-sm sm:text-base transition duration-200 border shadow-lg ${
-              theme === "dark"
-                ? "bg-gradient-to-r from-oceanic-600 to-oceanic-900 border-oceanic-500/50 text-white hover:from-oceanic-500 hover:to-oceanic-900 shadow-oceanic-500/20"
-                : "bg-gradient-to-r from-oceanic-500 to-oceanic-900 border-oceanic-500/50 text-white hover:from-oceanic-400 hover:to-oceanic-800 shadow-oceanic-500/20"
-            }`}
-          >
-            <FaPlus className="text-sm" />
-            Add Journey
-          </button>
+        {!isReadOnly && onShowForm && (
+          <div className="cw-head-actions">
+            <button
+              type="button"
+              className="rd-btn rd-btn-primary cw-btn"
+              aria-haspopup="dialog"
+              onClick={onShowForm}
+            >
+              <LuPlus aria-hidden="true" /> New role
+            </button>
+          </div>
         )}
-      </div>
+      </header>
 
-      {!loading && journey.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          {statCards.map((s) => {
-            const Icon = s.icon;
-            return (
-              <div key={s.key} className="glass-card p-4 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p
-                    className={`text-[11px] font-bold uppercase tracking-wider truncate ${subText}`}
-                  >
-                    {s.label}
-                  </p>
-                  <p className="text-2xl font-bold mt-1 text-[var(--text-primary)]">{s.count}</p>
-                  <p className={`text-xs mt-0.5 truncate ${subText}`}>{s.sublabel}</p>
-                </div>
-                <div
-                  className={`p-2.5 rounded-xl bg-gradient-to-br ${s.grad} shadow-lg flex-shrink-0`}
-                >
-                  <Icon className="text-white text-lg" />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <KpiRow loading={firstLoad}>
+        <Kpi icon={LuRoute} label="Roles">
+          {journey.length}
+        </Kpi>
+        <Kpi icon={LuBuilding2} label="Companies">
+          {companies}
+        </Kpi>
+        <Kpi icon={LuBriefcase} label="Current">
+          {count("current")}
+        </Kpi>
+        <Kpi icon={LuHistory} label="Past">
+          {count("past")}
+        </Kpi>
+      </KpiRow>
 
-      {!loading && journey.length > 0 && (
-        <FilterPills
-          tabs={tabs}
-          active={activeStatus}
-          onChange={(k) => setActiveStatus(k as JourneyFilter)}
-          theme={theme}
+      {journey.length > 0 && (
+        <Pills
+          label="Show roles"
+          pills={[
+            { key: "" as RoleFilter, label: "All", n: journey.length },
+            { key: "current" as RoleFilter, label: "Current", n: count("current") },
+            { key: "past" as RoleFilter, label: "Past", n: count("past") },
+          ]}
+          value={filter}
+          onChange={changeFilter}
         />
       )}
 
-      {loading ? (
-        <div className="text-center py-12">
-          <p className={theme === "dark" ? "text-slate-300" : "text-slate-600"}>
-            Loading journey...
-          </p>
+      {firstLoad ? (
+        <div className="cw-list" aria-hidden="true" data-busy>
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="cw-skel" />
+          ))}
         </div>
-      ) : journey.length === 0 ? (
-        <div className="glass-card p-12 text-center">
-          <FaRoad
-            className={`text-4xl mx-auto mb-4 ${
-              theme === "dark" ? "text-gray-600" : "text-slate-400/60"
-            }`}
-          />
-          <p className={theme === "dark" ? "text-slate-300" : "text-slate-600"}>
-            No journey milestones yet
+      ) : shown.length === 0 ? (
+        <div className="cw-empty">
+          <span className="cw-empty-icon" aria-hidden="true">
+            <LuRoute />
+          </span>
+          <p className="cw-empty-title">
+            {journey.length === 0 ? "No roles yet" : "None in this view"}
           </p>
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="glass-card p-12 text-center">
-          <p className={theme === "dark" ? "text-slate-300" : "text-slate-600"}>
-            No experiences in this view.
-          </p>
+          {journey.length === 0 && !isReadOnly && onShowForm && (
+            <button
+              type="button"
+              className="rd-btn rd-btn-secondary cw-btn"
+              aria-haspopup="dialog"
+              onClick={onShowForm}
+            >
+              <LuPlus aria-hidden="true" /> Add your first role
+            </button>
+          )}
+          {journey.length > 0 && (
+            <button
+              type="button"
+              className="rd-btn rd-btn-secondary cw-btn"
+              onClick={() => changeFilter("")}
+            >
+              Show all
+            </button>
+          )}
         </div>
       ) : (
-        <div className="space-y-4">
-          {pageItems.map((item) => (
-            <JourneyCard
-              key={item.$id}
-              item={item}
-              theme={theme}
-              isReadOnly={isReadOnly}
-              onEdit={onEdit}
-              onDelete={onDelete}
-            />
-          ))}
+        <>
+          <div className="cw-list">
+            <div className="cw-cols lp-cols jr-cols" aria-hidden="true">
+              <span>Role</span>
+              <span>Period</span>
+              <span>Status</span>
+            </div>
+            {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+            <ul role="list" aria-label="Roles">
+              {pageItems.map((j) => (
+                <li key={j.$id}>
+                  {canEdit ? (
+                    <button
+                      type="button"
+                      className="cw-row lp-row jr-row"
+                      aria-haspopup="dialog"
+                      onClick={() => onEdit?.(j)}
+                    >
+                      {rowBody(j)}
+                      <LuChevronRight className="cw-go" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <div className="cw-row lp-row jr-row">{rowBody(j)}</div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
           <Pagination
             page={page}
             totalItems={totalItems}
             pageSize={PAGE_SIZE}
             onPageChange={setPage}
-            theme={theme}
+            label="Role pages"
           />
-        </div>
+        </>
       )}
     </div>
   );
 };
+
+export default JourneyTab;
