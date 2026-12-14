@@ -134,7 +134,7 @@ export const ProjectsTab: React.FC<Props> = ({
         <span className="cw-who">
           <Thumb project={p} />
           <span className="cw-who-text">
-            <span className="cw-name pj-title">
+            <span className="cw-name pjl-title">
               {p.title}
               {p.featured && (
                 <span className="pj-star">
