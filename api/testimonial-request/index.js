@@ -94,6 +94,16 @@ function createHandler(deps) {
     return docs.map((d) => view(d, received));
   }
 
+  async function removeQuietly(context, id, after) {
+    try {
+      await deps.store.remove(id);
+    } catch (err) {
+      context.log.error(
+        `testimonial-request: couldn't remove ${id} after ${after}: ${err.message}`,
+      );
+    }
+  }
+
   async function create(context, body) {
     if (!sendingOn(deps.env)) {
       throw new HttpError(503, "Testimonial requests are switched off for now.");
@@ -120,28 +130,36 @@ function createHandler(deps) {
     if (!(await deps.store.claim(claim))) {
       throw new HttpError(409, `You just asked ${fields.name}. Give it a little while.`);
     }
-    if (!allowHour("admin", 1, nowMs)) {
-      throw new HttpError(429, "That's a lot of requests in an hour. Try again later.");
-    }
-    let room;
+    // Nothing was sent past this point unless the email goes: a refusal or
+    // failure lets the claim go, so asking again isn't met with a false 409.
+    let doc;
     try {
-      room = await deps.reserveDaily(new Date(nowMs).toISOString().slice(0, 10), 1);
-    } catch (err) {
-      context.log.error(`testimonial-request: daily counter unavailable: ${err.message}`);
-      throw new HttpError(
-        503,
-        "Couldn't check today's limit. Nothing was sent; try again shortly.",
-      );
-    }
-    if (room < 1) {
-      throw new HttpError(
-        429,
-        `You've sent today's ${dailyCap(deps.env)} requests. Try again tomorrow.`,
-      );
-    }
+      if (!allowHour("admin", 1, nowMs)) {
+        throw new HttpError(429, "That's a lot of requests in an hour. Try again later.");
+      }
+      let room;
+      try {
+        room = await deps.reserveDaily(new Date(nowMs).toISOString().slice(0, 10), 1);
+      } catch (err) {
+        context.log.error(`testimonial-request: daily counter unavailable: ${err.message}`);
+        throw new HttpError(
+          503,
+          "Couldn't check today's limit. Nothing was sent; try again shortly.",
+        );
+      }
+      if (room < 1) {
+        throw new HttpError(
+          429,
+          `You've sent today's ${dailyCap(deps.env)} requests. Try again tomorrow.`,
+        );
+      }
 
-    const doc = { id: newId(), scope: SCOPE, ...fields, sentAt: new Date(nowMs).toISOString() };
-    await deps.store.create(doc);
+      doc = { id: newId(), scope: SCOPE, ...fields, sentAt: new Date(nowMs).toISOString() };
+      await deps.store.create(doc);
+    } catch (err) {
+      await removeQuietly(context, claim, "a refused request");
+      throw err;
+    }
     const email = buildRequestEmail({
       ...fields,
       link: requestLink(doc.id, fields.name, deps.env),
@@ -155,15 +173,7 @@ function createHandler(deps) {
     if (!sent.ok) {
       context.log.error(`testimonial-request: email to request ${doc.id} failed: ${sent.error}`);
       // Both go, so asking again straight after works.
-      for (const id of [doc.id, claim]) {
-        try {
-          await deps.store.remove(id);
-        } catch (err) {
-          context.log.error(
-            `testimonial-request: couldn't remove ${id} after a failed send: ${err.message}`,
-          );
-        }
-      }
+      for (const id of [doc.id, claim]) await removeQuietly(context, id, "a failed send");
       throw new HttpError(502, "Couldn't send the email. Nothing was sent; try again.");
     }
     return view(doc, new Map());

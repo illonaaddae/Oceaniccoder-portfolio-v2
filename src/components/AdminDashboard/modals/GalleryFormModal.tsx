@@ -46,6 +46,8 @@ export const GalleryFormModal: React.FC<GalleryFormModalProps> = ({
       await onDelete(editingImage.$id);
       toast.success(`Deleted "${name}".`);
       onClose();
+      // Its card is gone, so focus returns to the grid rather than the page top.
+      requestAnimationFrame(() => document.getElementById("gl-grid")?.focus());
     } catch {
       toast.error("Couldn't delete the image. Try again.");
     } finally {

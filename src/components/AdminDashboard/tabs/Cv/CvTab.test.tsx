@@ -170,9 +170,7 @@ const row = (list: HTMLElement, name: string) =>
   within(list).getByRole("listitem", { name: new RegExp(name) });
 // Each entry opens in a side drawer named after it: edits, AI drafts and delete live there.
 const openRow = async (name: string) => {
-  await userEvent.click(
-    await screen.findByRole("button", { name: new RegExp(`^(Edit|Open) ${name}$`) }),
-  );
+  await userEvent.click(await screen.findByRole("button", { name }));
   return screen.findByRole("dialog", { name });
 };
 const closeDrawer = () => userEvent.keyboard("{Escape}");
@@ -275,7 +273,7 @@ describe("CvTab sections", () => {
   it("saves approved text written by hand for a site job, keeping it shown", async () => {
     renderTab();
     await openTab("Experience");
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Brightpath Software" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Brightpath Software" }));
     const form = screen.getByRole("form", { name: "Edit Brightpath Software" });
     // The site's value shows as a hint in an empty override.
     expect(within(form).getByLabelText("Organisation")).toHaveAttribute(
@@ -304,14 +302,14 @@ describe("CvTab sections", () => {
     );
     // Focus goes back to the button that opened the form.
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Edit Brightpath Software" })).toHaveFocus(),
+      expect(screen.getByRole("button", { name: "Brightpath Software" })).toHaveFocus(),
     );
   });
 
   it("refuses a role line with no bullets before calling the server", async () => {
     renderTab();
     await openTab("Experience");
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Brightpath Software" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Brightpath Software" }));
     const form = screen.getByRole("form", { name: "Edit Brightpath Software" });
     await userEvent.type(within(form).getByLabelText("Role line"), "Lead");
     await userEvent.click(within(form).getByRole("button", { name: "Save" }));
@@ -347,7 +345,7 @@ describe("CvTab sections", () => {
   it("edits a CV-only entry by its id and keeps its notes", async () => {
     renderTab();
     await openTab("Projects");
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Harbour Tracker" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Harbour Tracker" }));
     const form = screen.getByRole("form", { name: "Edit Harbour Tracker" });
     await userEvent.click(within(form).getByRole("button", { name: "Save" }));
     expect(saveEntry).toHaveBeenCalledWith(
@@ -415,9 +413,7 @@ describe("CvTab sections", () => {
     await userEvent.type(within(form).getByLabelText("Year"), "2023");
     await userEvent.click(within(form).getByRole("button", { name: "Save" }));
     expect(saveProfile.mock.calls[0][0].awards).toEqual([{ ...PROFILE.awards[0], year: "2023" }]);
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Edit Dean's List" })).toHaveFocus(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Dean's List" })).toHaveFocus());
 
     await userEvent.click(
       within(await openRow("Dean's List")).getByRole("button", { name: "Delete Dean's List" }),
@@ -527,11 +523,7 @@ describe("CvTab checklist and labels", () => {
   it("gives Up, Down and Edit the bordered style", async () => {
     renderTab();
     const harbour = row(await region("Projects and research"), "Harbour Tracker");
-    for (const name of [
-      "Move Harbour Tracker up",
-      "Move Harbour Tracker down",
-      "Edit Harbour Tracker",
-    ])
+    for (const name of ["Move Harbour Tracker up", "Move Harbour Tracker down", "Harbour Tracker"])
       expect(within(harbour).getByRole("button", { name }).className).not.toMatch(
         /border-transparent/,
       );
@@ -1077,11 +1069,46 @@ describe("CvTab AI project text", () => {
     expect(within(row(projects, "Harbour Tracker")).queryByText(/Written by AI/)).toBeNull();
     await userEvent.click(
       within(await openRow("Clinic Scheduler")).getByRole("button", {
-        name: "Mark Clinic Scheduler as checked",
+        name: "Mark as checked: Clinic Scheduler",
       }),
     );
     expect(confirmText).toHaveBeenCalledWith("entry.projects.p1", '"v1"');
     await waitFor(() => expect(announced()).toMatch(/Marked Clinic Scheduler as checked/));
+  });
+
+  it("saves on the CV's newest version and text after marking it as checked in the drawer", async () => {
+    const aiEntry = entry({
+      id: "entry.projects.p1",
+      section: "projects",
+      source: { collection: "projects", id: "p1" },
+      approved: { roleLine: "Solo project", bullets: ["Built it."], approvedAt: "x", by: "ai" },
+    });
+    load.mockResolvedValueOnce({ ...DATA, entries: [...DATA.entries, aiEntry] }).mockResolvedValue({
+      ...DATA,
+      version: '"v2"',
+      entries: [
+        ...DATA.entries,
+        {
+          ...aiEntry,
+          approved: { ...aiEntry.approved!, bullets: ["Built it, checked."], by: "admin" },
+        },
+      ],
+    });
+    renderTab();
+    await openTab("Projects");
+    const drawer = await openRow("Clinic Scheduler");
+    await userEvent.click(
+      within(drawer).getByRole("button", { name: "Mark as checked: Clinic Scheduler" }),
+    );
+    await waitFor(() => expect(announced()).toMatch(/Marked Clinic Scheduler as checked/));
+    const form = within(drawer).getByRole("form", { name: "Edit Clinic Scheduler" });
+    await waitFor(() =>
+      expect(within(form).getByLabelText(/Bullets/)).toHaveValue("Built it, checked."),
+    );
+    await userEvent.click(within(form).getByRole("button", { name: /^Save/ }));
+    await waitFor(() => expect(saveEntry).toHaveBeenCalled());
+    expect(saveEntry.mock.calls[0][1]).toBe('"v2"');
+    expect(saveEntry.mock.calls[0][0].approved.bullets).toEqual(["Built it, checked."]);
   });
 
   it("writes every waiting project in order, saying how far it is, then reloads", async () => {

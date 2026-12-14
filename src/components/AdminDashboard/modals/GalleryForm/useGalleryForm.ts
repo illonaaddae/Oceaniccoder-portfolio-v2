@@ -33,7 +33,10 @@ export function useGalleryForm(
       : { ...DEFAULT_FORM, order: totalImages };
     opened.current = next;
     setForm(next);
-  }, [editingImage, isOpen, totalImages]);
+    // Only a new opening refills the form: a data refetch while it's open
+    // (a new image object, a new count) must not wipe what's typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the image's id and opening
+  }, [editingImage?.$id, isOpen]);
 
   const set = <K extends keyof GalleryFormState>(key: K, value: GalleryFormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));

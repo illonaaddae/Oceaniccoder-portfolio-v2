@@ -156,7 +156,6 @@ function EntryRow({
             type="button"
             className="cv-row-open"
             aria-haspopup="dialog"
-            aria-label={`${row.orphan ? "Open" : "Edit"} ${row.name}`}
             onClick={() => setOpen(true)}
           >
             {row.name}
@@ -218,7 +217,7 @@ function EntryRow({
               {aiText && (
                 <Button
                   variant="secondary"
-                  label={`Mark ${row.name} as checked`}
+                  label={`Mark as checked: ${row.name}`}
                   disabled={busy}
                   onClick={() => void markChecked()}
                 >

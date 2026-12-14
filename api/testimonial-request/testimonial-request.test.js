@@ -127,6 +127,27 @@ describe("testimonial-request", () => {
     expect(down.sendEmail).not.toHaveBeenCalled();
   });
 
+  it("lets the claim go when a limit refuses, so asking again isn't a false repeat", async () => {
+    const t = setup();
+    t.reserveDaily.mockResolvedValueOnce(0);
+    expect((await t.call("POST", KOFI)).status).toBe(429);
+    expect(t.claims.size).toBe(0);
+    t.reserveDaily.mockRejectedValueOnce(new Error("timeout"));
+    expect((await t.call("POST", KOFI)).status).toBe(503);
+    expect(t.claims.size).toBe(0);
+    const res = await t.call("POST", KOFI);
+    expect(res.status).toBe(200);
+    expect(t.sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the claim go when the hourly limit refuses", async () => {
+    const { call, claims } = setup();
+    for (let i = 0; i < 10; i++) await call("POST", { name: `P${i}`, email: `p${i}@example.com` });
+    expect((await call("POST", KOFI)).status).toBe(429);
+    // Ten sent, ten claims held: the refused eleventh let its claim go.
+    expect(claims.size).toBe(10);
+  });
+
   it("allows ten an hour", async () => {
     const { call, sendEmail } = setup();
     for (let i = 0; i < 10; i++) {

@@ -330,7 +330,6 @@ function ItemRow({
             type="button"
             className="cv-row-open"
             aria-haspopup="dialog"
-            aria-label={`Edit ${name}`}
             onClick={() => {
               editBasedOn.current = state.data.version;
               setOpen(true);

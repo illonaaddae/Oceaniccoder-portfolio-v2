@@ -51,9 +51,14 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
     if (moved && id) {
       // The card may now sit on another page; follow it and keep focus on it.
       setPage(Math.floor(to / PAGE_SIZE) + 1);
-      requestAnimationFrame(() =>
-        document.getElementById(cardButtonId(id, to < from ? "prev" : "next"))?.focus(),
-      );
+      // The new page renders a frame or two later; try for a few frames.
+      const target = cardButtonId(id, to < from ? "prev" : "next");
+      const focusCard = (tries: number) => {
+        const el = document.getElementById(target);
+        if (el) el.focus();
+        else if (tries > 0) requestAnimationFrame(() => focusCard(tries - 1));
+      };
+      requestAnimationFrame(() => focusCard(10));
     }
     return moved;
   };
@@ -113,7 +118,13 @@ export const GalleryTab: React.FC<GalleryTabProps> = ({
       ) : (
         <>
           {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
-          <ul role="list" className="gl-grid" aria-label="Gallery images, in site order">
+          <ul
+            role="list"
+            id="gl-grid"
+            tabIndex={-1}
+            className="gl-grid"
+            aria-label="Gallery images, in site order"
+          >
             {pageItems.map((image, i) => {
               const index = offset + i;
               return (
