@@ -1,5 +1,3 @@
-import type { EducationFormState } from "./types";
-
 export const months = [
   { value: "01", label: "January" },
   { value: "02", label: "February" },
@@ -16,7 +14,7 @@ export const months = [
 ];
 
 export const classHonoursOptions = [
-  { value: "", label: "Select Honours (Optional)" },
+  { value: "", label: "None" },
   { value: "In Progress", label: "In Progress (Currently Enrolled)" },
   { value: "Pending", label: "Pending (Awaiting Results)" },
   { value: "N/A", label: "Not Applicable" },
@@ -31,32 +29,3 @@ export const classHonoursOptions = [
   { value: "Magna Cum Laude", label: "Magna Cum Laude" },
   { value: "Summa Cum Laude", label: "Summa Cum Laude" },
 ];
-
-export const generateYears = (): number[] => {
-  const currentYear = new Date().getFullYear();
-  const years: number[] = [];
-  // Include 5 years into the future for expected graduation dates
-  for (let i = currentYear + 5; i >= currentYear - 50; i--) {
-    years.push(i);
-  }
-  return years;
-};
-
-export const initialFormState: EducationFormState = {
-  institution: "",
-  degree: "",
-  field: "",
-  period: "",
-  description: "",
-  universityLogo: "",
-  initials: "",
-  gpa: "",
-  classHonours: "",
-  startMonth: "",
-  startYear: "",
-  endMonth: "",
-  endYear: "",
-  isOngoing: false,
-  location: "",
-  isVisible: true,
-};

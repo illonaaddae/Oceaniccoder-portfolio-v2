@@ -33,27 +33,12 @@ const LABELS: Record<NumberKey, string> = {
   techTalks: "Tech talks given",
 };
 
-const WORDS: Record<TextKey, { label: string; hint: string; rows?: number; max: number }> = {
-  bio: {
-    label: "Bio",
-    hint: "The About page's Bio, with a Copy bio button, for anyone introducing you.",
-    rows: 7,
-    max: 1500,
-  },
-  summary: {
-    label: "Line under your name",
-    hint: "At the top of the About page.",
-    rows: 3,
-    max: 300,
-  },
-  story: {
-    label: "Your story",
-    hint: "Beside your photo. A blank line starts a new paragraph.",
-    rows: 12,
-    max: 5000,
-  },
-  signOff: { label: "Sign-off", hint: "The line under your story.", max: 150 },
-  basedIn: { label: "Based in", hint: "In the About page's facts.", max: 80 },
+const WORDS: Record<TextKey, { label: string; hint?: string; rows?: number; max: number }> = {
+  bio: { label: "Bio", rows: 7, max: 1500 },
+  summary: { label: "Line under your name", rows: 3, max: 300 },
+  story: { label: "Your story", hint: "A blank line starts a new paragraph.", rows: 12, max: 5000 },
+  signOff: { label: "Sign-off", max: 150 },
+  basedIn: { label: "Based in", max: 80 },
 };
 
 interface AboutTabProps {
@@ -174,9 +159,6 @@ export const AboutTab: React.FC<AboutTabProps> = ({
       <header className="cw-head">
         <div className="cw-head-text">
           <h1>About</h1>
-          <p className="cw-lede">
-            Your About page&rsquo;s words, the numbers it and the home page show, and your CV.
-          </p>
         </div>
         <div className="cw-head-actions">
           <a
@@ -200,14 +182,14 @@ export const AboutTab: React.FC<AboutTabProps> = ({
         <form className="abt-panels" onSubmit={submit} noValidate aria-label="About page details">
           <section className="ov-panel" aria-labelledby={`${idp}-words-h`}>
             <PanelHead id={`${idp}-words-h`} icon={LuPenLine} title="Words" />
-            <p className="lp-hint abt-intro">
-              What the About page says. Each starts as the page reads today.
-            </p>
             <div className="abt-words">
               {TEXT_KEYS.map((k) => {
                 const w = WORDS[k];
                 const changed = form[k].trim() !== originalOf(k);
-                const describedBy = [`${idp}-${k}-hint`, empty.includes(k) && `${idp}-${k}-err`]
+                const describedBy = [
+                  w.hint && `${idp}-${k}-hint`,
+                  empty.includes(k) && `${idp}-${k}-err`,
+                ]
                   .filter(Boolean)
                   .join(" ");
                 const common = {
@@ -217,7 +199,7 @@ export const AboutTab: React.FC<AboutTabProps> = ({
                   maxLength: w.max,
                   readOnly: isReadOnly,
                   "aria-invalid": empty.includes(k) || undefined,
-                  "aria-describedby": describedBy,
+                  "aria-describedby": describedBy || undefined,
                 };
                 return (
                   <div key={k} className={`lp-form-field${w.rows ? " lp-span" : ""}`}>
@@ -255,9 +237,11 @@ export const AboutTab: React.FC<AboutTabProps> = ({
                         onChange={(e) => setText(k, e.target.value)}
                       />
                     )}
-                    <p id={`${idp}-${k}-hint`} className="lp-hint">
-                      {w.hint}
-                    </p>
+                    {w.hint && (
+                      <p id={`${idp}-${k}-hint`} className="lp-hint">
+                        {w.hint}
+                      </p>
+                    )}
                     {empty.includes(k) && (
                       <p id={`${idp}-${k}-err`} className="lp-field-error">
                         Write something here, or put back the original.
@@ -271,9 +255,6 @@ export const AboutTab: React.FC<AboutTabProps> = ({
 
           <section className="ov-panel" aria-labelledby={`${idp}-num-h`}>
             <PanelHead id={`${idp}-num-h`} icon={LuHash} title="Numbers" />
-            <p className="lp-hint abt-intro">
-              On the home page and in the About page&rsquo;s facts.
-            </p>
             <div className="abt-nums">
               {NUMBER_KEYS.map((k) => (
                 <div key={k} className="lp-form-field">
@@ -331,15 +312,7 @@ export const AboutTab: React.FC<AboutTabProps> = ({
 
           <section className="ov-panel" aria-labelledby={`${idp}-cv-h`}>
             <PanelHead id={`${idp}-cv-h`} icon={LuFileText} title="CV" />
-            <p className="lp-hint abt-intro" id={`${idp}-cv-what`}>
-              Where Download CV goes, on the home and About pages.
-            </p>
-            <div
-              className="dash-pills"
-              role="group"
-              aria-labelledby={`${idp}-cv-h`}
-              aria-describedby={`${idp}-cv-what`}
-            >
+            <div className="dash-pills" role="group" aria-labelledby={`${idp}-cv-h`}>
               <button
                 type="button"
                 className="dash-pill"
@@ -381,9 +354,8 @@ export const AboutTab: React.FC<AboutTabProps> = ({
               </div>
             ) : (
               <p className="abt-cv-note">
-                The CV you publish from the CV tab. It stays up to date by itself.{" "}
                 <a href={PUBLISHED_FILE} target="_blank" rel="noopener noreferrer">
-                  Open it<span className="sr-only"> (PDF, opens in a new tab)</span>
+                  Open your published CV<span className="sr-only"> (PDF, opens in a new tab)</span>
                 </a>
               </p>
             )}

@@ -1,4 +1,5 @@
 import { groupCareer } from "./about/career";
+import { bySchool, focusAreas, gpaOf, honoursOf, splitField, type School } from "./about/education";
 import { useEffect, useId, useRef, useState, type ComponentRef, type CSSProperties } from "react";
 import type { Education, Journey } from "@/types";
 import { mediaImageProps } from "@/utils/imageOptimizer";
@@ -48,11 +49,6 @@ function CopyBio({ text }: { text: string }) {
 
 const isNow = (period: string) => /present|now/i.test(period);
 /** Dashboard text uses "N/A" for empty fields. */
-const real = (v?: string | null) => {
-  const t = v?.trim();
-  return t && !/n\/a/i.test(t) ? t : undefined;
-};
-
 /** One role: the line is always visible, the details open on request. Inside
  *  a company group the company is already named above, so the row drops it. */
 function CareerRow({ job, grouped = false }: { job: Journey; grouped?: boolean }) {
@@ -157,71 +153,6 @@ function CompanyBlock({ jobs }: { jobs: Journey[] }) {
   );
 }
 
-/** Focus areas from the dashboard description ("Specializing in A, B and C."). */
-function focusAreas(description?: string | null) {
-  const d = description?.trim();
-  if (!d) return [];
-  const m =
-    d.match(/focusing on\s+(.+?)(?:,\s*with\b|\.\s*$|$)/i) ||
-    d.match(/speciali[sz](?:ing|ed)\s+in\s+(.+?)(?:,\s*(?:with|focusing)\b|\.\s*$|$)/i);
-  if (!m) return [];
-  return m[1]
-    .split(/,\s*(?:and\s+)?|\s+and\s+/)
-    .map((t) => t.trim())
-    .filter(Boolean);
-}
-
-/** "B.Sc. Applied AI - 180 ECTS - en" -> field "Applied AI", extras ["180 ECTS"]. */
-function splitField(field?: string | null) {
-  const parts = (field ?? "").split(/\s+-\s+/).map((t) => t.trim());
-  const main = (parts[0] ?? "").replace(/^(?:B\.?\s?Sc|M\.?\s?Sc|BTech|HND)\.?\s+/i, "");
-  const extras = parts.slice(1).filter((t) => t && !/^[a-z]{2}$/i.test(t));
-  return { main, extras };
-}
-
-interface School {
-  key: string;
-  name: string;
-  logo?: string;
-  initials: string;
-  location?: string;
-  latest: string;
-  programmes: Education[];
-}
-
-/** One block per school, newest school first, newest programme first. */
-function bySchool(list: Education[]): School[] {
-  const map = new Map<string, School>();
-  for (const edu of list) {
-    const key = edu.institution.trim().toLowerCase();
-    const start = edu.startDate ?? "";
-    const school = map.get(key) ?? {
-      key,
-      name: edu.institution.trim(),
-      logo: edu.universityLogo || edu.logo || undefined,
-      initials:
-        edu.initials ||
-        edu.institution
-          .split(/\s+/)
-          .filter((w) => /^[A-Z]/.test(w))
-          .map((w) => w[0])
-          .join("")
-          .slice(0, 4),
-      location: edu.location ?? undefined,
-      latest: start,
-      programmes: [],
-    };
-    school.programmes.push(edu);
-    if (start > school.latest) school.latest = start;
-    map.set(key, school);
-  }
-  const schools = [...map.values()];
-  for (const s of schools) {
-    s.programmes.sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? ""));
-  }
-  return schools.sort((a, b) => b.latest.localeCompare(a.latest));
-}
-
 function Crest({ school }: { school: School }) {
   const [failed, setFailed] = useState(false);
   return (
@@ -243,10 +174,8 @@ function Crest({ school }: { school: School }) {
 }
 
 function Programme({ edu }: { edu: Education }) {
-  const honours =
-    real(edu.achievement) ?? real(edu.classHonours === "In Progress" ? "" : edu.classHonours);
-  const gpa = real(edu.gpa);
-  const [score, scale] = gpa ? gpa.split("/").map((t) => t.trim()) : [];
+  const honours = honoursOf(edu);
+  const { score, scale } = gpaOf(edu.gpa);
   // How far along the scale the GPA sits, for the thin meter under it.
   const ratio = Number(score) / Number(scale);
   const share = ratio > 0 && ratio <= 1 ? ratio : undefined;

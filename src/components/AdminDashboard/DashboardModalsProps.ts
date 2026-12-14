@@ -18,6 +18,8 @@ export interface DashboardModalsProps {
   onDeleteProject?: (id: string) => Promise<void>;
   onDeleteCert?: (id: string) => Promise<void>;
   onDeleteSkill?: (id: string) => Promise<void>;
+  onDeleteEducation?: (id: string) => Promise<void>;
+  onDeleteJourney?: (id: string) => Promise<void>;
   showSkillModal: boolean;
   editingSkill: Skill | null;
   onCloseSkill: () => void;

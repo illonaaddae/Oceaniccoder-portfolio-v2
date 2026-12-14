@@ -21,4 +21,6 @@ export interface JourneyFormModalProps {
   onSubmit: (item: Omit<Journey, "$id">) => Promise<void>;
   theme: "light" | "dark";
   editingJourney?: Journey | null;
+  /** Deletes the role; the drawer asks first. */
+  onDelete?: (id: string) => Promise<void>;
 }

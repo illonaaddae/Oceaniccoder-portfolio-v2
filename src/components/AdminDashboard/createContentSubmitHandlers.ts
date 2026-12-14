@@ -18,35 +18,40 @@ interface ContentSubmitDeps {
 }
 
 export function createContentSubmitHandlers(deps: ContentSubmitDeps) {
+  // The drawers stay open on a failed save, with the edits: so each rethrows.
   const handleEducationSubmit = async (data: Omit<Education, "$id">) => {
+    const what = [data.degree, data.institution].filter(Boolean).join(", ");
     try {
       if (deps.editingEducation) {
         await deps.handleUpdateEducation(deps.editingEducation.$id, data);
-        deps.showSuccess("Education updated successfully!");
+        deps.showSuccess(`Saved "${what}".`);
       } else {
         await deps.handleAddEducation(data);
-        deps.showSuccess("Education added successfully!");
+        deps.showSuccess(`Added "${what}".`);
       }
       deps.closeEducationModal();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unknown error";
-      deps.showError(`Failed to save education: ${msg}`);
+      deps.showError(`Couldn't save the programme: ${msg}`);
+      throw err;
     }
   };
 
   const handleJourneySubmit = async (data: Omit<Journey, "$id">) => {
+    const what = [data.role, data.company].filter(Boolean).join(", ");
     try {
       if (deps.editingJourney) {
         await deps.handleUpdateJourney(deps.editingJourney.$id, data);
-        deps.showSuccess("Journey milestone updated successfully!");
+        deps.showSuccess(`Saved "${what}".`);
       } else {
         await deps.handleAddJourney(data);
-        deps.showSuccess("Journey milestone added successfully!");
+        deps.showSuccess(`Added "${what}".`);
       }
       deps.closeJourneyModal();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unknown error";
-      deps.showError(`Failed to save journey: ${msg}`);
+      deps.showError(`Couldn't save the role: ${msg}`);
+      throw err;
     }
   };
 

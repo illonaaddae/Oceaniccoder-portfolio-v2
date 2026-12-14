@@ -42,6 +42,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitEducation}
       theme={p.theme}
       editingEducation={p.editingEducation}
+      onDelete={p.onDeleteEducation}
     />
     <JourneyFormModal
       isOpen={p.showJourneyModal}
@@ -49,6 +50,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitJourney}
       theme={p.theme}
       editingJourney={p.editingJourney}
+      onDelete={p.onDeleteJourney}
     />
     <GalleryFormModal
       isOpen={p.showGalleryModal}
