@@ -1,3 +1,6 @@
+// Where the money went in a month, against the payday plan: bills by their
+// categories, transport, and upkeep (every other category); money paid out
+// of funds kept apart; the last six months; and the biggest single costs.
 import {
   LuArrowUpDown,
   LuClipboardList,
@@ -5,11 +8,7 @@ import {
   LuTriangleAlert,
   LuWallet,
 } from "react-icons/lu";
-import { Kpi, KpiRow } from "../shared/listKit";
-// Where the money went in a month: living costs by category against the plan,
-// money paid out of funds kept apart, the last six months, and the biggest
-// single costs.
-import { useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import {
   Bar,
   CartesianGrid,
@@ -20,32 +19,32 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import {
-  activeBudget,
-  addMonths,
-  currentMonth,
-  livingCostsByMonth,
-  monthOf,
-  paidFromFunds,
-  spendingByCategory,
-  type CategorySpend,
-} from "@/utils/finance/ledger";
+import { addMonths, monthOf, paidFromFunds, today as todayOf } from "@/utils/finance/ledger";
+import { planSpending, plannedLiving } from "@/utils/finance/planSpending";
+import { Kpi, KpiRow } from "../shared/listKit";
 import type { FinanceState } from "./useFinance";
-import { TxnForm } from "./TransactionsView";
-import {
-  Button,
-  Card,
-  MonthField,
-  cedis,
-  monthLabel,
-  muted,
-  strong,
-  useFocusAfterRender,
-} from "./ui";
+import { Card, cedis, monthLabel, muted, strong } from "./ui";
 
 const OVER: React.CSSProperties = { color: "var(--status-failed-text)" };
 
-function CategoryRow({ row, total }: { row: CategorySpend; total: number }) {
+interface SpendRow {
+  category: string;
+  spentMinor: number;
+  plannedMinor: number;
+}
+
+function CategoryRow({
+  row,
+  total,
+  planned = false,
+  children,
+}: {
+  row: SpendRow;
+  total: number;
+  /** Measured against the plan, so nothing planned is said as such. */
+  planned?: boolean;
+  children?: React.ReactNode;
+}) {
   const over = row.plannedMinor > 0 && row.spentMinor > row.plannedMinor;
   // Against its plan when it has one, otherwise as a share of all spending.
   const base = row.plannedMinor > 0 ? row.plannedMinor : total;
@@ -59,7 +58,11 @@ function CategoryRow({ row, total }: { row: CategorySpend; total: number }) {
         <span className="tabular-nums" style={strong}>
           {cedis(row.spentMinor)}
           <span style={muted}>
-            {row.plannedMinor > 0 ? ` of ${cedis(row.plannedMinor)}` : " · not in the plan"}
+            {row.plannedMinor > 0
+              ? ` of ${cedis(row.plannedMinor)}`
+              : planned
+                ? " · nothing planned"
+                : " · not in the plan"}
           </span>
         </span>
       </div>
@@ -83,43 +86,57 @@ function CategoryRow({ row, total }: { row: CategorySpend; total: number }) {
         />
       </div>
       {over ? (
-        <p className="mt-1 text-xs font-semibold" style={OVER}>
+        <p className="mt-1 text-sm font-semibold" style={OVER}>
           {cedis(row.spentMinor - row.plannedMinor)} over
         </p>
       ) : (
         row.plannedMinor > 0 && (
-          <p className="mt-1 text-xs" style={muted}>
+          <p className="mt-1 text-sm" style={muted}>
             {cedis(row.plannedMinor - row.spentMinor)} left
           </p>
         )
       )}
+      {children}
     </li>
   );
 }
 
-export function SpendingView({ state }: { state: FinanceState }) {
-  const [month, setMonth] = useState(currentMonth());
-  const [adding, setAdding] = useState(false);
-  const { txns, funds, budgets } = state.data;
-  const addRef = useRef<HTMLButtonElement>(null);
-  const focusLater = useFocusAfterRender();
-  const closeAdd = () => {
-    setAdding(false);
-    focusLater(() => addRef.current);
-  };
+export function SpendingView({ state, month }: { state: FinanceState; month: string }) {
+  const { txns, funds, profile } = state.data;
 
   const view = useMemo(() => {
-    const budget = activeBudget(budgets, month);
-    const categories = spendingByCategory(txns, budget, month);
-    const spent = categories.reduce((acc, r) => acc + r.spentMinor, 0);
-    const planned = categories.reduce((acc, r) => acc + r.plannedMinor, 0);
-    const history = livingCostsByMonth(txns, budgets, month, 6);
-    const lastMonth = history[history.length - 2]?.spentMinor ?? 0;
+    const today = todayOf();
+    const plan = planSpending(state.data, profile, month, today);
+    // Without a plan: every category, as a share of the month's spending.
+    const loose = new Map<string, SpendRow>();
+    if (!plan)
+      for (const t of txns)
+        if (t.type === "expense" && monthOf(t.date) === month) {
+          const name = t.category.trim() || "Other";
+          const key = name.toLowerCase();
+          const row = loose.get(key) ?? { category: name, spentMinor: 0, plannedMinor: 0 };
+          row.spentMinor += t.amountMinor;
+          loose.set(key, row);
+        }
+    const spent = plan
+      ? plan.spentMinor
+      : [...loose.values()].reduce((acc, r) => acc + r.spentMinor, 0);
+    const history = Array.from({ length: 6 }, (_, i) => {
+      const m = addMonths(month, i - 5);
+      return {
+        month: m,
+        spentMinor: txns
+          .filter((t) => t.type === "expense" && monthOf(t.date) === m)
+          .reduce((acc, t) => acc + t.amountMinor, 0),
+        plannedMinor: profile ? plannedLiving(state.data, profile, m, today) : 0,
+      };
+    });
     return {
-      categories,
+      plan,
+      loose: [...loose.values()].sort((a, b) => b.spentMinor - a.spentMinor),
       spent,
-      planned,
-      lastMonth,
+      planned: plan?.plannedMinor ?? 0,
+      lastMonth: history[history.length - 2]?.spentMinor ?? 0,
       history,
       fromFunds: paidFromFunds(txns, funds, month),
       biggest: txns
@@ -127,7 +144,7 @@ export function SpendingView({ state }: { state: FinanceState }) {
         .sort((a, b) => b.amountMinor - a.amountMinor)
         .slice(0, 5),
     };
-  }, [budgets, funds, month, txns]);
+  }, [state.data, profile, funds, month, txns]);
 
   const left = view.planned - view.spent;
   const change = view.spent - view.lastMonth;
@@ -136,56 +153,36 @@ export function SpendingView({ state }: { state: FinanceState }) {
     spent: h.spentMinor / 100,
     planned: h.plannedMinor > 0 ? h.plannedMinor / 100 : null,
   }));
+  const plan = view.plan;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="fin-month">
-          <MonthField label="Month" value={month} onChange={(v) => v && setMonth(v)} />
-        </div>
-        {!adding && (
-          <Button ref={addRef} variant="primary" onClick={() => setAdding(true)}>
-            Record spending
-          </Button>
-        )}
-      </div>
-      {adding && (
-        <Card title="Record spending">
-          <TxnForm state={state} onDone={closeAdd} />
-        </Card>
-      )}
-
       <KpiRow loading={false}>
-        <Kpi
-          icon={LuReceipt}
-          label={`Living costs in ${monthLabel(month)}`}
-          money
-          sub="Spending only. Savings and money paid from funds are left out."
-        >
+        <Kpi icon={LuReceipt} label={`Living costs in ${monthLabel(month)}`} money>
           {cedis(view.spent)}
         </Kpi>
         <Kpi
           icon={LuClipboardList}
-          label="Living budget"
-          money={view.planned > 0}
-          sub={view.planned > 0 ? "From your Budget" : "Set one under Budget"}
+          label="Planned for living"
+          money={!!plan}
+          sub={plan ? "Bills, transport and upkeep" : undefined}
         >
-          {view.planned > 0 ? cedis(view.planned) : "No plan"}
+          {plan ? cedis(view.planned) : "No plan"}
         </Kpi>
         <Kpi
           icon={left < 0 ? LuTriangleAlert : LuWallet}
-          tone={left < 0 && view.planned > 0 ? "danger" : undefined}
-          label={left < 0 ? "Over budget by" : "Left to spend"}
-          money={view.planned > 0}
+          tone={left < 0 && plan ? "danger" : undefined}
+          label={left < 0 ? "Over the plan by" : "Left to spend"}
+          money={!!plan}
           sub={
-            view.planned > 0 ? (
+            plan ? (
               <span className="cw-status fin-chip" data-tone={left < 0 ? "warn" : "ok"}>
                 {left < 0 ? "Over" : "Within plan"}
               </span>
             ) : undefined
           }
         >
-          {view.planned > 0 ? cedis(Math.abs(left)) : "No plan"}
+          {plan ? cedis(Math.abs(left)) : "No plan"}
         </Kpi>
         <Kpi
           icon={LuArrowUpDown}
@@ -208,24 +205,62 @@ export function SpendingView({ state }: { state: FinanceState }) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title="Where it went">
-          {view.categories.length === 0 ? (
+          {plan ? (
+            <ul className="divide-y divide-[var(--analytics-line)]">
+              {plan.bills.map((b) => (
+                <CategoryRow
+                  key={`bill-${b.category}`}
+                  row={{
+                    category: b.label,
+                    spentMinor: b.spentMinor,
+                    plannedMinor: b.plannedMinor,
+                  }}
+                  total={view.spent}
+                  planned
+                />
+              ))}
+              <CategoryRow
+                planned
+                row={{
+                  category: plan.transport.category || "Transport",
+                  spentMinor: plan.transport.spentMinor,
+                  plannedMinor: plan.transport.plannedMinor,
+                }}
+                total={view.spent}
+              />
+              <CategoryRow
+                planned
+                row={{
+                  category: "Upkeep",
+                  spentMinor: plan.upkeep.spentMinor,
+                  plannedMinor: plan.upkeep.plannedMinor,
+                }}
+                total={view.spent}
+              >
+                {plan.upkeep.categories.length > 0 && (
+                  <ul className="mt-2 space-y-1 text-sm" aria-label="Upkeep by category">
+                    {plan.upkeep.categories.map((c) => (
+                      <li key={c.category} className="flex justify-between gap-3">
+                        <span style={muted}>{c.category}</span>
+                        <span className="tabular-nums" style={strong}>
+                          {cedis(c.spentMinor)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CategoryRow>
+            </ul>
+          ) : view.loose.length === 0 ? (
             <p className="text-sm" style={muted}>
-              No spending recorded in {monthLabel(month)}, and no plan to compare with yet.
+              No spending recorded in {monthLabel(month)}.
             </p>
           ) : (
-            <>
-              {view.spent === 0 && (
-                <p className="mb-3 text-sm" style={muted}>
-                  Nothing recorded yet this month. Use Record spending as it happens, or once a
-                  week.
-                </p>
-              )}
-              <ul className="divide-y divide-[var(--analytics-line)]">
-                {view.categories.map((r) => (
-                  <CategoryRow key={r.category} row={r} total={view.spent} />
-                ))}
-              </ul>
-            </>
+            <ul className="divide-y divide-[var(--analytics-line)]">
+              {view.loose.map((r) => (
+                <CategoryRow key={r.category} row={r} total={view.spent} />
+              ))}
+            </ul>
           )}
         </Card>
 
@@ -273,9 +308,6 @@ export function SpendingView({ state }: { state: FinanceState }) {
                 ))}
               </ul>
             )}
-            <p className="mt-3 text-xs" style={muted}>
-              Money you saved up for this, like rent or the laptop. Not counted as living costs.
-            </p>
           </Card>
         </div>
       </div>
@@ -311,8 +343,8 @@ export function SpendingView({ state }: { state: FinanceState }) {
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-        <p className="mt-2 text-xs" style={muted}>
-          Bars are living costs. The dashed line is what the plan allowed.
+        <p className="mt-2 text-sm" style={muted} aria-hidden="true">
+          Bars: spent · Dashed line: planned
         </p>
       </Card>
     </div>

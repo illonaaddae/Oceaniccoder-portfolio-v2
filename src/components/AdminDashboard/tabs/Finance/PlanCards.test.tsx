@@ -99,13 +99,32 @@ function renderTab() {
   );
 }
 
+/** Opens Setup's plan settings. */
+async function openSettings() {
+  renderTab();
+  await userEvent.click(await screen.findByRole("button", { name: "Setup" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+}
+
+/** Opens the payday's split lines on Now. */
+async function openSplit() {
+  renderTab();
+  await userEvent.click(await screen.findByRole("button", { name: "Change the split" }));
+}
+
+/** Opens Pots, where the rent and emergency cards live. */
+async function openPots() {
+  renderTab();
+  await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
+}
+
 /** The amount shown on a plan line. */
 async function amountOf(label: string) {
   const name = await screen.findByText(label, { selector: "p" });
   return within(name.closest("li")!).getByText(/^GH₵/).textContent;
 }
 
-describe("PlanView", () => {
+describe("the payday plan", () => {
   beforeAll(() => {
     vi.stubGlobal(
       "ResizeObserver",
@@ -130,10 +149,10 @@ describe("PlanView", () => {
     vi.useRealTimers();
   });
 
-  it("Plan is the first view and opens by default", async () => {
+  it("Now is the first view and shows this payday", async () => {
     renderTab();
     const pills = await screen.findAllByRole("button", { pressed: true });
-    expect(pills.map((p) => p.textContent)).toContain("Plan");
+    expect(pills.map((p) => p.textContent)).toContain("Now");
     expect(await screen.findByRole("heading", { name: "Payday · 25 Dec" })).toBeInTheDocument();
   });
 
@@ -186,8 +205,7 @@ describe("PlanView", () => {
   });
 
   it("offers the funds of the right kind, Create a new one, and Not used once set up", async () => {
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     await userEvent.click(screen.getByRole("combobox", { name: /Rent fund/ }));
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
       "Rent",
@@ -218,8 +236,7 @@ describe("PlanView", () => {
     list.mockResolvedValue(
       ledger({ profile: { ...profile, shortTermFundId: "", transportCategory: "Trotro" } }),
     );
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     expect(screen.getByRole("combobox", { name: /Short-term pot/ })).toHaveTextContent("Not used");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(saveProfile).toHaveBeenCalled());
@@ -238,8 +255,7 @@ describe("PlanView", () => {
         funds: [...ledger().funds, fund("car", "Car savings", "goal")],
       }),
     );
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     expect(screen.getByRole("combobox", { name: /Long-term pot/ })).toHaveTextContent(
       "Car savings",
     );
@@ -262,8 +278,7 @@ describe("PlanView", () => {
         funds: [fund("rent", "Rent", "rent"), fund("emergency", "Emergency", "emergency")],
       }),
     );
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     expect(screen.getByRole("combobox", { name: /Rent fund/ })).toHaveTextContent("Not used");
     expect(screen.getByRole("combobox", { name: /Short-term pot/ })).toHaveTextContent("Not used");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -277,8 +292,7 @@ describe("PlanView", () => {
   });
 
   it("asks for the rent and renewal when a new rent fund is chosen", async () => {
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     expect(screen.queryByLabelText(/Rent for the year/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("combobox", { name: /Rent fund/ }));
     await userEvent.click(screen.getByRole("option", { name: "Create a new one" }));
@@ -292,8 +306,7 @@ describe("PlanView", () => {
   });
 
   it("never offers one fund for both pots, and frees a fund the other pot lets go", async () => {
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     await userEvent.click(screen.getByRole("combobox", { name: /Long-term pot/ }));
     expect(screen.queryByRole("option", { name: "Treasury bills" })).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
@@ -313,8 +326,7 @@ describe("PlanView", () => {
     list.mockResolvedValue(
       ledger({ profile: { ...profile, rentFundId: "short", shortTermFundId: "" } }),
     );
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     await userEvent.click(screen.getByRole("combobox", { name: /Short-term pot/ }));
     expect(screen.queryByRole("option", { name: "Treasury bills" })).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
@@ -336,8 +348,7 @@ describe("PlanView", () => {
   });
 
   it("keeps the transport category out of the form and the shares under More settings", async () => {
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     expect(screen.queryByLabelText(/Spending category for transport/)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Savings share/)).not.toBeVisible();
     await userEvent.click(screen.getByText("More settings"));
@@ -345,8 +356,7 @@ describe("PlanView", () => {
   });
 
   it("sets the client money share to the Emergency fund under More settings", async () => {
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     await userEvent.click(screen.getByText("More settings"));
     const share = screen.getByLabelText(/^Client money: share to the Emergency fund \(%\)/);
     expect(share).toHaveValue("50");
@@ -363,8 +373,7 @@ describe("PlanView", () => {
   });
 
   it("refuses a client money share over 100", async () => {
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     await userEvent.click(screen.getByText("More settings"));
     const share = screen.getByLabelText(/^Client money: share to the Emergency fund/);
     await userEvent.clear(share);
@@ -375,8 +384,7 @@ describe("PlanView", () => {
   });
 
   it("opens More settings to show a wrong share", async () => {
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     await userEvent.click(screen.getByText("More settings"));
     const share = screen.getByLabelText(/Savings share/);
     await userEvent.clear(share);
@@ -400,21 +408,24 @@ describe("PlanView", () => {
   });
 
   it("shows the split and the rent top-up per payday", async () => {
-    renderTab();
+    await openSplit();
     expect(await amountOf("Rent top-up")).toBe("GH₵ 1,400.00");
     expect(await amountOf("Transport")).toBe("GH₵ 400.00");
     expect(await amountOf("Upkeep")).toBe("GH₵ 1,200.00");
     expect(await amountOf("Savings")).toBe("GH₵ 1,200.00");
     expect(await amountOf("Short-term")).toBe("GH₵ 900.00");
     expect(await amountOf("Long-term")).toBe("GH₵ 900.00");
-    expect(screen.getByText("GH₵ 1,400.00 from each of the next 2 paydays")).toBeInTheDocument();
     expect(screen.getAllByText(/starting figure/)).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Pots" }));
+    expect(
+      await screen.findByText("GH₵ 1,400.00 from each of the next 2 paydays"),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Rent is at risk.")).toBeNull();
   });
 
   it("warns when an expected payment is late", async () => {
     vi.setSystemTime(new Date("2026-12-21T10:00:00"));
-    renderTab();
+    await openPots();
     expect(await screen.findByText("Rent is at risk.")).toBeInTheDocument();
     expect(
       screen.getByText(/West Africa Wander \(GH₵ 8,000.00\) was due 20 Dec 2026/),
@@ -428,15 +439,14 @@ describe("PlanView", () => {
     list.mockResolvedValue(
       ledger({ funds: [fund("rent", "Rent", "rent", { targetMinor: 1080000 })] }),
     );
-    renderTab();
+    await openPots();
     expect(
-      await screen.findByText("Give the rent fund a target and a renewal date in Funds."),
+      await screen.findByText("Give the rent fund a target and a renewal date below."),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Rent top-up", { selector: "p" })).toBeNull();
   });
 
   it("changing a line saves that month's override, and Back to suggested clears it", async () => {
-    renderTab();
+    await openSplit();
     await userEvent.click(await screen.findByRole("button", { name: "Change Upkeep" }));
     const field = screen.getByLabelText(/Upkeep this payday/);
     expect(field).toHaveFocus();
@@ -480,15 +490,22 @@ describe("PlanView", () => {
     );
   });
 
-  it("plans the next month's payday once this month's has passed", async () => {
+  it("keeps a passed payday that isn't recorded on screen for a while", async () => {
     vi.setSystemTime(new Date("2026-12-26T10:00:00"));
+    renderTab();
+    const card = await screen.findByRole("region", { name: "Payday · 25 Dec" });
+    expect(within(card).getByText("Not recorded")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "I got paid" })).toBeInTheDocument();
+  });
+
+  it("plans the next month's payday once this month's is well past", async () => {
+    vi.setSystemTime(new Date("2027-01-05T10:00:00"));
     renderTab();
     expect(await screen.findByRole("heading", { name: "Payday · 25 Jan" })).toBeInTheDocument();
   });
 
   it("opens the settings with the saved values and returns focus on Cancel", async () => {
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     expect(screen.getByLabelText(/Take-home salary/)).toHaveValue("6000");
     expect(screen.getByLabelText(/Take-home salary/)).toHaveFocus();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -517,7 +534,7 @@ describe("PlanView", () => {
   });
 
   it("ties a wrong amount's message to its field", async () => {
-    renderTab();
+    await openSplit();
     await userEvent.click(await screen.findByRole("button", { name: "Change Upkeep" }));
     const field = screen.getByLabelText(/Upkeep this payday/);
     await userEvent.clear(field);
@@ -530,8 +547,7 @@ describe("PlanView", () => {
   });
 
   it("ties a wrong settings value to its field", async () => {
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     const transport = screen.getByLabelText(/Transport a month/);
     await userEvent.clear(transport);
     await userEvent.type(transport, "abc");
@@ -543,7 +559,7 @@ describe("PlanView", () => {
 
   it("keeps a failed change open with the server's message", async () => {
     savePlanMonth.mockRejectedValue(new Error("This changed since you opened it."));
-    renderTab();
+    await openSplit();
     await userEvent.click(await screen.findByRole("button", { name: "Change Upkeep" }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("This changed since you opened it.")).toBeInTheDocument();
@@ -564,7 +580,7 @@ describe("PlanView", () => {
         ],
       }),
     );
-    renderTab();
+    await openSplit();
     await userEvent.click(await screen.findByRole("button", { name: "Change Upkeep" }));
     await userEvent.click(screen.getByRole("button", { name: "Back to suggested" }));
     await waitFor(() =>
@@ -579,7 +595,7 @@ describe("PlanView", () => {
     list.mockResolvedValue(
       ledger({ profile: { ...profile, salaries: [{ from: "2026-12", amountMinor: 250000 }] } }),
     );
-    renderTab();
+    await openSplit();
     expect(
       await screen.findByText("This salary is GH₵ 500.00 short of rent, transport and upkeep."),
     ).toBeInTheDocument();
@@ -590,15 +606,14 @@ describe("PlanView", () => {
     list.mockResolvedValue(
       ledger({ funds: [fund("rent", "Rent", "rent", { targetDate: "2027-02-01" })] }),
     );
-    renderTab();
+    await openPots();
     expect(
-      await screen.findByText("Give the rent fund a target and a renewal date in Funds."),
+      await screen.findByText("Give the rent fund a target and a renewal date below."),
     ).toBeInTheDocument();
   });
 
   it("corrects the latest salary's start month instead of adding another", async () => {
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     await userEvent.click(screen.getByRole("button", { name: "Salary from previous month" }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(saveProfile).toHaveBeenCalled());
@@ -611,8 +626,7 @@ describe("PlanView", () => {
     list.mockResolvedValue(
       ledger({ profile: { ...profile, salaries: [{ from: "2026-06", amountMinor: 600000 }] } }),
     );
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     await userEvent.click(screen.getByRole("button", { name: "Add a new salary" }));
     await userEvent.type(screen.getByLabelText(/Take-home salary/), "7000");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -635,8 +649,7 @@ describe("PlanView", () => {
         },
       }),
     );
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     await userEvent.click(screen.getByRole("button", { name: "Remove the salary from Jun 2026" }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(saveProfile).toHaveBeenCalled());
@@ -646,8 +659,7 @@ describe("PlanView", () => {
   });
 
   it("starts a new salary after the latest one, so it can't replace it", async () => {
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     await userEvent.click(screen.getByRole("button", { name: "Add a new salary" }));
     await userEvent.type(screen.getByLabelText(/Take-home salary/), "7000");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -670,8 +682,7 @@ describe("PlanView", () => {
         },
       }),
     );
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     await userEvent.click(screen.getByRole("button", { name: "Salary from previous month" }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Nov 2026 already has a salary");
@@ -679,8 +690,7 @@ describe("PlanView", () => {
   });
 
   it("won't add a salary twice without a new amount", async () => {
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+    await openSettings();
     await userEvent.click(screen.getByRole("button", { name: "Add a new salary" }));
     await userEvent.click(screen.getByRole("button", { name: "Add a new salary" }));
     expect(screen.getAllByRole("button", { name: /^Remove the salary/ })).toHaveLength(1);
@@ -702,7 +712,7 @@ describe("PlanView", () => {
         ],
       }),
     );
-    renderTab();
+    await openSplit();
     await userEvent.click(await screen.findByRole("button", { name: "Change Upkeep" }));
     expect(screen.getByLabelText(/Upkeep this payday/)).toHaveValue("2000");
   });
@@ -721,7 +731,7 @@ describe("PlanView", () => {
         ],
       }),
     );
-    renderTab();
+    await openPots();
     expect(await screen.findByText("Rent is at risk.")).toBeInTheDocument();
     expect(
       screen.getByText("This payday's rent top-up is GH₵ 400.00 less than rent needs."),
@@ -748,7 +758,7 @@ describe("PlanView", () => {
         ],
       }),
     );
-    renderTab();
+    await openPots();
     expect(await screen.findByText("Covered if the late money arrives.")).toBeInTheDocument();
     expect(screen.queryByText("Rent is covered.")).toBeNull();
     expect(screen.getByText("GH₵ 8,000.00 is needed now if it doesn't come.")).toBeInTheDocument();
@@ -780,8 +790,10 @@ describe("PlanView", () => {
       });
 
     async function openForm() {
-      renderTab();
-      const card = (await screen.findByRole("heading", { name: "Rent" })).closest("section")!;
+      await openPots();
+      const card = (await screen.findByRole("heading", { name: "Rent renewal" })).closest(
+        "section",
+      )!;
       await userEvent.click(
         within(card as HTMLElement).getByRole("button", { name: "Record rent paid" }),
       );
@@ -851,7 +863,7 @@ describe("PlanView", () => {
           txns: [],
         }),
       );
-      renderTab();
+      await openPots();
       await userEvent.click(await screen.findByRole("button", { name: "Record rent paid" }));
       const form = screen.getByRole("form", { name: "Record rent paid" });
       await userEvent.click(within(form).getByRole("button", { name: "Record it" }));
@@ -872,7 +884,7 @@ describe("PlanView", () => {
 
     it("once the renewal date has passed, asks for it to be recorded, dated that day", async () => {
       vi.setSystemTime(new Date("2027-02-03T10:00:00"));
-      renderTab();
+      await openPots();
       expect(
         await screen.findByText("Rent was due on 29 Jan 2027. Record it as paid."),
       ).toBeInTheDocument();
@@ -910,14 +922,14 @@ describe("PlanView", () => {
       note: "",
     });
 
-    it("puts the bills on their own line, which changes under Bills, not here", async () => {
+    it("puts the bills on their own line, which changes under Setup, not here", async () => {
       list.mockResolvedValue(ledger({ bills: [bill("Internet", 25000), bill("Water", 8000)] }));
-      renderTab();
+      await openSplit();
       expect(await amountOf("Bills and utilities")).toBe("GH₵ 330.00");
       const row = screen.getByText("Bills and utilities", { selector: "p" }).closest("li")!;
       // Still on the starting figures: the starting upkeep shouldn't count the bills again.
       expect(
-        within(row).getByText("2 bills, set under Bills · keep them out of starting upkeep"),
+        within(row).getByText("2 bills, set under Setup · keep them out of starting upkeep"),
       ).toBeInTheDocument();
       expect(within(row).queryByRole("button", { name: /Change/ })).toBeNull();
     });
@@ -929,7 +941,7 @@ describe("PlanView", () => {
         fund("house", "House", "goal", { monthlyMinor: 50000 }),
       ];
       list.mockResolvedValue(ledger({ funds }));
-      renderTab();
+      await openSplit();
       const row = (await screen.findByText("Set aside", { selector: "p" })).closest("li")!;
       // The line's total comes first, then each goal's part.
       expect(within(row).getAllByText(/^GH₵/)[0]).toHaveTextContent("GH₵ 1,500.00");
@@ -943,8 +955,8 @@ describe("PlanView", () => {
       list.mockResolvedValue(
         ledger({ bills: [bill("Internet", 50000)], txns: [saved("emergency", 150000)] }),
       );
-      renderTab();
-      const card = await screen.findByRole("region", { name: "Emergency fund" });
+      await openPots();
+      const card = await screen.findByRole("region", { name: "Emergency cover" });
       // Rent 900 + bills 500 + transport 400 + upkeep 1,200 = GH₵ 3,000 a month.
       expect(within(card).getByText("0.5 months of costs covered")).toBeInTheDocument();
       expect(
@@ -963,17 +975,17 @@ describe("PlanView", () => {
     it("says when there is no emergency fund to count", async () => {
       const funds = ledger().funds.filter((f) => f.group !== "emergency");
       list.mockResolvedValue(ledger({ funds }));
-      renderTab();
-      const card = await screen.findByRole("region", { name: "Emergency fund" });
+      await openPots();
+      const card = await screen.findByRole("region", { name: "Emergency cover" });
       expect(
-        within(card).getByText("Add an Emergency fund under Funds, and the plan saves into it."),
+        within(card).getByText("Add an Emergency fund below, and the plan saves into it."),
       ).toBeInTheDocument();
     });
 
     it("counts bills in the shortfall", async () => {
       const small = { ...profile, salaries: [{ from: "2026-12", amountMinor: 150000 }] };
       list.mockResolvedValue(ledger({ profile: small, bills: [bill("Internet", 30000)] }));
-      renderTab();
+      await openSplit();
       expect(
         await screen.findByText(
           "This salary is GH₵ 1,800.00 short of rent, bills, transport and upkeep.",

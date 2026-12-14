@@ -2,9 +2,9 @@
 // as cash to spend, and whether a month's payday has been recorded. The
 // server records the salary and the deposits in one batch (recordPayday),
 // under ids made from the payday's month.
-import type { Fund, Txn } from "@/types/finance";
-import { fundBalances } from "./ledger";
-import type { PaydayPlan, PlanLineKey } from "./plan";
+import type { Fund, Profile, Txn } from "@/types/finance";
+import { addMonths, fundBalances, monthOf } from "./ledger";
+import { paydayOn, type PaydayPlan, type PlanLineKey } from "./plan";
 
 export interface PaydayPot {
   fundId: string;
@@ -85,4 +85,57 @@ export function paydayRecord(
     deposits,
     depositedMinor: deposits.reduce((acc, t) => acc + t.amountMinor, 0),
   };
+}
+
+/** Days a passed payday that isn't recorded stays on Now. */
+export const PAYDAY_GRACE_DAYS = 10;
+/** Days a recorded payday stays on Now, with Undo. */
+const RECORDED_DAYS = 2;
+
+const daysFrom = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
+/** A salary recorded by hand (Money in, Salary) within the grace days around the payday. */
+function salaryByHand(txns: Txn[], payday: string): boolean {
+  return txns.some(
+    (t) =>
+      t.type === "income" &&
+      !t.id.startsWith("payday-") &&
+      t.category.trim().toLowerCase() === "salary" &&
+      Math.abs(daysFrom(payday, t.date)) <= PAYDAY_GRACE_DAYS,
+  );
+}
+
+/**
+ * The payday Now is about: last month's or this month's while it waits to
+ * be recorded (up to 10 days late) or was just recorded (2 days, for Undo);
+ * otherwise this month's until it comes, then next month's.
+ */
+export function paydayMonth(profile: Pick<Profile, "payday">, txns: Txn[], today: string): string {
+  const cur = monthOf(today);
+  const stillOpen = (month: string) => {
+    const day = paydayOn(profile as Profile, month);
+    if (day > today) return false;
+    const late = daysFrom(day, today);
+    if (paydayRecord(txns, month)) return late <= RECORDED_DAYS;
+    return !salaryByHand(txns, day) && late <= PAYDAY_GRACE_DAYS;
+  };
+  const prev = addMonths(cur, -1);
+  if (stillOpen(prev)) return prev;
+  if (paydayOn(profile as Profile, cur) >= today) return cur;
+  return stillOpen(cur) ? cur : addMonths(cur, 1);
+}
+
+/**
+ * The pots' starting amounts for a salary: in the plan's order, each gets
+ * what the plan asks while the salary lasts. When rent needs more than the
+ * salary, rent takes it all and the rest start at nothing.
+ */
+export function fitPots(pots: PaydayPot[], salaryMinor: number): PaydayPot[] {
+  let left = Math.max(0, salaryMinor);
+  return pots.map((p) => {
+    const amountMinor = Math.min(p.amountMinor, left);
+    left -= amountMinor;
+    return { ...p, amountMinor };
+  });
 }

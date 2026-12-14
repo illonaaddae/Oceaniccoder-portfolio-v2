@@ -8,7 +8,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { Budget, Fund } from "@/types/finance";
+import type { Fund } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
 import { addMonths, contributedInto, currentMonth, today } from "@/utils/finance/ledger";
 import {
@@ -18,6 +18,7 @@ import {
   projectedMonth,
 } from "@/utils/finance/projection";
 import { inflatedTarget } from "@/utils/finance/plan";
+import { plannedWealth } from "@/utils/finance/planSpending";
 import { useConfirm } from "../../ConfirmContext";
 import type { FinanceState } from "./useFinance";
 import { FundForm, GROUP_OPTIONS } from "./FundForm";
@@ -169,16 +170,6 @@ function MoveMoneyForm({
   );
 }
 
-/** The first month a budget plan saves into the fund, or "" if none does. */
-function firstPlannedMonth(budgets: Budget[], fundId: string): string {
-  return (
-    budgets
-      .filter((b) => b.lines.some((l) => l.fundId === fundId && l.amountMinor > 0))
-      .map((b) => b.month)
-      .sort()[0] ?? ""
-  );
-}
-
 const PRIORITY_BADGE: Record<number, string | null> = {
   1: "High priority",
   2: null,
@@ -236,9 +227,6 @@ function FundRow({ fund, state }: { fund: Fund; state: FinanceState }) {
   const history = state.data.txns
     .filter((t) => t.fundId === fund.id || t.toFundId === fund.id)
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
-  // A fund the plan only starts paying into later is waiting, not behind.
-  const starts = firstPlannedMonth(state.data.budgets, fund.id);
-  const notStarted = history.length === 0 && starts > month;
   const historyId = `fund-${fund.id}-history`;
 
   async function setArchived(archived: boolean) {
@@ -312,14 +300,6 @@ function FundRow({ fund, state }: { fund: Fund; state: FinanceState }) {
         >
           {fund.name}
         </h3>
-        {notStarted && (
-          <span
-            className="rounded-full px-2 py-0.5 text-xs font-semibold"
-            style={{ background: "var(--accent-teal-subtle)", color: "var(--text-primary)" }}
-          >
-            Starts {monthLabel(starts)}
-          </span>
-        )}
         {priority && (
           <span
             className="rounded-full px-2 py-0.5 text-xs font-semibold"
@@ -538,13 +518,17 @@ function WealthProjection({ state }: { state: FinanceState }) {
   const wealth = useMemo(() => activeFunds.filter((f) => f.group === "wealth"), [activeFunds]);
   const series = useMemo(() => {
     const balance = wealth.reduce((acc, f) => acc + (balances.get(f.id) ?? 0), 0);
-    const monthly = wealth.reduce((acc, f) => acc + f.monthlyMinor, 0);
+    // The payday plan's saving into wealth; without a plan, the funds' own monthly amounts.
+    const profile = state.data.profile;
+    const monthly = profile
+      ? plannedWealth(state.data, profile, start, today())
+      : wealth.reduce((acc, f) => acc + f.monthlyMinor, 0);
     const saved = contributedInto(txns, new Set(wealth.map((f) => f.id)), start);
     return contributionSeries(balance, monthly, 60, saved).map((minor, i) => ({
       month: monthLabel(addMonths(start, i)),
       cedis: minor / 100,
     }));
-  }, [balances, start, txns, wealth]);
+  }, [balances, start, txns, wealth, state.data]);
   if (wealth.length === 0) return null;
   return (
     <Card title="Personal wealth if you keep the plan">

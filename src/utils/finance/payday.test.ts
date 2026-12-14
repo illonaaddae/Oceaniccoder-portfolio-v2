@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import type { Fund, FundGroup, Txn } from "@/types/finance";
+import type { Fund, FundGroup, Profile, Txn } from "@/types/finance";
 import type { PaydayPlan, PlanLine } from "./plan";
-import { paydayRecord, paydaySplit } from "./payday";
+import { fitPots, paydayMonth, paydayRecord, paydaySplit } from "./payday";
 
 const stamp = { scope: "me" as const, createdAt: "2026-11-01", updatedAt: "2026-11-01" };
 
@@ -153,5 +153,63 @@ describe("paydayRecord", () => {
     expect(rec?.deposits.map((t) => t.id)).toEqual(["payday-2026-11-1"]);
     expect(rec?.depositedMinor).toBe(180000);
     expect(paydayRecord(txns, "2026-12")).toBeNull();
+  });
+});
+
+describe("paydayMonth", () => {
+  const profile = { payday: 25 } as Profile;
+  const salary = (id: string, date: string, category = "Salary"): Txn => ({
+    ...txn(id, "income", 650000),
+    date,
+    category,
+  });
+
+  it("shows this month's payday until it comes", () => {
+    expect(paydayMonth(profile, [], "2026-12-14")).toBe("2026-12");
+    expect(paydayMonth(profile, [], "2026-12-25")).toBe("2026-12");
+  });
+
+  it("keeps a passed payday that isn't recorded for 10 days, then moves on", () => {
+    expect(paydayMonth(profile, [], "2026-12-28")).toBe("2026-12");
+    expect(paydayMonth(profile, [], "2027-01-04")).toBe("2026-12");
+    expect(paydayMonth(profile, [], "2027-01-05")).toBe("2027-01");
+  });
+
+  it("moves on once the payday is recorded, after two days for Undo", () => {
+    const rec = [txn("payday-2026-12", "income", 1)];
+    expect(paydayMonth(profile, rec, "2026-12-27")).toBe("2026-12");
+    expect(paydayMonth(profile, rec, "2026-12-28")).toBe("2027-01");
+  });
+
+  it("counts a salary recorded by hand around the payday as recorded", () => {
+    expect(paydayMonth(profile, [salary("s", "2026-12-24")], "2026-12-26")).toBe("2027-01");
+    expect(paydayMonth(profile, [salary("s", "2026-12-24", "Bonus")], "2026-12-26")).toBe(
+      "2026-12",
+    );
+  });
+
+  it("uses the last day of a short month", () => {
+    const late = { payday: 31 } as Profile;
+    expect(paydayMonth(late, [], "2027-02-27")).toBe("2027-02");
+    expect(paydayMonth(late, [], "2027-03-02")).toBe("2027-02");
+  });
+});
+
+describe("fitPots", () => {
+  const pot = (fundId: string, amountMinor: number) => ({
+    fundId,
+    label: fundId,
+    amountMinor,
+    beforeMinor: 0,
+    goalMinor: 0,
+  });
+
+  it("fills pots in the plan's order up to the salary, so the first default always fits", () => {
+    expect(
+      fitPots([pot("rent", 540000), pot("em", 10000)], 370000).map((p) => p.amountMinor),
+    ).toEqual([370000, 0]);
+    expect(
+      fitPots([pot("rent", 100000), pot("em", 10000)], 370000).map((p) => p.amountMinor),
+    ).toEqual([100000, 10000]);
   });
 });

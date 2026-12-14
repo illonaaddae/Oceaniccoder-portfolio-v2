@@ -453,18 +453,12 @@ export function BillsView({ state }: { state: FinanceState }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat label={`Bills in ${monthLabel(month)}`} value={cedis(summary.totalMinor)} />
         <Stat label="Paid so far" value={cedis(summary.paidMinor)} />
-        <Stat
-          label="Still to pay"
-          value={cedis(summary.leftMinor)}
-          note="Your payday plan sets this aside as Bills and utilities."
-        />
+        <Stat label="Still to pay" value={cedis(summary.leftMinor)} />
       </div>
       <Card title="Bills and utilities">
         {summary.rows.length === 0 ? (
           <p className="text-sm" style={muted}>
-            No bills yet. Add monthly bills (internet, subscriptions, school fees) and prepaid
-            top-ups (ECG power, water, data, airtime), and the payday plan puts money aside for
-            them.
+            No bills yet.
           </p>
         ) : (
           <ul className="divide-y divide-[var(--border-subtle)]" data-row-list tabIndex={-1}>

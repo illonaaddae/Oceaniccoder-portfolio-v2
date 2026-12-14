@@ -50,7 +50,7 @@ async function openFunds() {
       <FinanceTab theme="light" />
     </ConfirmProvider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Funds" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
 }
 
 const card = async (name: string) =>

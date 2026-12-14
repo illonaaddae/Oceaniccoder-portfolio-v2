@@ -1,20 +1,14 @@
-// The payday plan: how the next salary is split (rent top-up, bills,
-// transport, upkeep, emergency savings, money set aside for goals, then the
-// two investment pots), whether rent is on track for its renewal, and the
-// emergency fund in months of costs. Designed for a phone first; wider screens put the
-// rent card beside the split.
+// The payday plan's pieces: the split's lines with this month's changes
+// (rent top-up, bills, transport, upkeep, emergency savings, money set aside
+// for goals, then the two investment pots), whether rent is on track for its
+// renewal, the emergency fund in months of costs, and the plan's settings.
+// Now shows the split; Pots shows rent and the emergency fund; Setup shows
+// the settings.
 import { useState } from "react";
 import type { PlanOverrides } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
-import { today as todayOf } from "@/utils/finance/ledger";
-import {
-  nextPaydayMonth,
-  paydayOn,
-  paydayPlan,
-  type PaydayPlan,
-  type PlanLine,
-  type RentStatus,
-} from "@/utils/finance/plan";
+import { currentMonth } from "@/utils/finance/ledger";
+import { salaryFor, type PaydayPlan, type PlanLine, type RentStatus } from "@/utils/finance/plan";
 import { ProfileForm } from "./ProfileForm";
 import type { FinanceState } from "./useFinance";
 import {
@@ -35,7 +29,7 @@ import {
 } from "./ui";
 
 /** "2026-12-25" → "25 Dec 2026"; `year: false` → "25 Dec". */
-function dayLabel(date: string, { year = true } = {}): string {
+export function dayLabel(date: string, { year = true } = {}): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
@@ -205,11 +199,11 @@ function LineRow({
 }
 
 /** One decimal, without a trailing ".0": 1, 1.5. */
-const months = (n: number) =>
+export const months = (n: number) =>
   `${Number.isInteger(n) ? n : n.toFixed(1)} month${n === 1 ? "" : "s"}`;
 
 /** The emergency fund in months of costs, with the first month as the first step. */
-function EmergencyCard({
+export function EmergencyCard({
   plan,
   hasFund,
   goalMonths,
@@ -220,10 +214,10 @@ function EmergencyCard({
 }) {
   const { balanceMinor, targetMinor, monthlyCostsMinor, monthsCovered } = plan.emergency;
   return (
-    <Card title="Emergency fund">
+    <Card title="Emergency cover">
       {!hasFund ? (
         <p className="text-sm" style={muted}>
-          Add an Emergency fund under Funds, and the plan saves into it.
+          Add an Emergency fund below, and the plan saves into it.
         </p>
       ) : (
         <div className="space-y-2">
@@ -391,7 +385,7 @@ function RentCard({
 }) {
   if (!rent)
     return (
-      <Card title="Rent">
+      <Card title="Rent renewal">
         <p className="text-sm" style={muted}>
           Choose your rent fund in Plan settings to track the renewal.
         </p>
@@ -400,7 +394,7 @@ function RentCard({
   // With both a target and a date, setup is needed only because the date has passed.
   if (rent.needsSetup && rent.renewsOn && rent.targetMinor > 0)
     return (
-      <Card title="Rent">
+      <Card title="Rent renewal">
         <div className="space-y-3">
           <p className="text-sm font-semibold" style={strong}>
             Rent was due on {dayLabel(rent.renewsOn)}. Record it as paid.
@@ -411,16 +405,16 @@ function RentCard({
     );
   if (rent.needsSetup)
     return (
-      <Card title="Rent">
+      <Card title="Rent renewal">
         <p className="text-sm" style={muted}>
-          Give the rent fund a target and a renewal date in Funds.
+          Give the rent fund a target and a renewal date below.
         </p>
       </Card>
     );
   const covered = rent.balanceMinor + rent.countedExpectedMinor;
   const lateTotal = rent.late.reduce((a, e) => a + e.amountMinor, 0);
   return (
-    <Card title="Rent">
+    <Card title="Rent renewal">
       <div className="space-y-3">
         <p className="text-sm" style={muted}>
           <span className="font-semibold" style={strong}>
@@ -490,32 +484,50 @@ function RentCard({
   );
 }
 
-export function PlanView({ state }: { state: FinanceState }) {
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [editing, setEditing] = useState<PlanLine["key"] | null>(null);
-  const [rentPaidOpen, setRentPaidOpen] = useState(false);
+/** Rent and its renewal, with Record rent paid; Pots shows it. */
+export function RentSection({
+  state,
+  plan,
+  today,
+}: {
+  state: FinanceState;
+  plan: PaydayPlan;
+  today: string;
+}) {
+  const [open, setOpen] = useState(false);
   const focusAfter = useFocusAfterRender();
-  const profile = state.data.profile;
+  return (
+    <RentCard
+      rent={plan.rent}
+      lineShortMinor={plan.rentLineShortMinor}
+      state={state}
+      today={today}
+      toggle={{
+        open,
+        setOpen: (next) => {
+          setOpen(next);
+          if (!next) focusAfter(() => document.getElementById(RENT_PAID_TOGGLE));
+        },
+      }}
+    />
+  );
+}
 
-  if (!profile)
-    return (
-      <Card title="Set up your payday plan">
-        <p className="mb-4 text-sm" style={muted}>
-          Tell the plan what you earn and when. It splits each salary into rent, transport, upkeep,
-          savings and investing, and keeps an eye on your rent renewal.
-        </p>
-        <ProfileForm
-          state={state}
-          onSaved={() =>
-            focusAfter(() => document.querySelector<HTMLElement>("[data-finance-view]"))
-          }
-        />
-      </Card>
-    );
-
-  const today = todayOf();
-  const month = nextPaydayMonth(profile, today);
-  const plan = paydayPlan(state.data, profile, month, today);
+/**
+ * The split's lines for a payday, each with Change where this month's amount
+ * can be changed; the goals set aside, then the two pots under Invest.
+ */
+export function SplitLines({
+  state,
+  plan,
+  month,
+}: {
+  state: FinanceState;
+  plan: PaydayPlan;
+  month: string;
+}) {
+  const [editing, setEditing] = useState<PlanLine["key"] | null>(null);
+  const focusAfter = useFocusAfterRender();
   const overrides = state.data.plans.find((p) => p.month === month)?.overrides ?? {};
   const starting = plan.basedOnMonths < 2 ? "starting figure" : undefined;
   const pots = plan.lines.filter((l) => l.key === "shortTerm" || l.key === "longTerm");
@@ -523,11 +535,6 @@ export function PlanView({ state }: { state: FinanceState }) {
   const activeBills = (state.data.bills ?? []).filter((b) => !b.archived).length;
   const needs = ["rent", ...(activeBills > 0 ? ["bills"] : []), "transport", "upkeep"];
   const needsText = `${needs.slice(0, -1).join(", ")} and ${needs[needs.length - 1]}`;
-
-  const closeSettings = () => {
-    setSettingsOpen(false);
-    focusAfter(() => document.getElementById("plan-settings-toggle"));
-  };
 
   const closeLine = (key: PlanLine["key"]) => {
     setEditing(null);
@@ -542,7 +549,7 @@ export function PlanView({ state }: { state: FinanceState }) {
       : undefined;
 
   const billsNote = [
-    `${activeBills} bill${activeBills === 1 ? "" : "s"}, set under Bills`,
+    `${activeBills} bill${activeBills === 1 ? "" : "s"}, set under Setup`,
     starting && "keep them out of starting upkeep",
   ]
     .filter(Boolean)
@@ -574,87 +581,110 @@ export function PlanView({ state }: { state: FinanceState }) {
   );
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr] lg:items-start">
-        <Card
-          title={`Payday · ${dayLabel(paydayOn(profile, month), { year: false })}`}
-          action={
-            <span className="text-sm tabular-nums" style={muted}>
-              Salary{" "}
-              <span className="font-semibold" style={strong}>
-                {cedis(plan.salaryMinor)}
-              </span>
-            </span>
-          }
-        >
-          <ul className="divide-y divide-[var(--border-subtle)]">
-            {fixed.map((l) =>
-              l.key === "setAside" ? (
-                <LineRow key={l.key} line={l} editable={false} open={false} onToggle={() => {}}>
-                  {/* Lined up with the amounts above, left of the Change column. */}
-                  <ul className="mt-1 space-y-0.5 pr-[5rem] text-xs" style={muted}>
-                    {(l.parts ?? []).map((p) => (
-                      <li key={p.fundId} className="flex justify-between gap-3">
-                        <span>{p.label}</span>
-                        <span className="tabular-nums">{cedis(p.amountMinor)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </LineRow>
-              ) : (
-                row(l, noteFor(l))
-              ),
-            )}
-          </ul>
-          <h3 className="mt-3 text-sm font-semibold" style={muted}>
-            Invest
-          </h3>
-          <ul className="divide-y divide-[var(--border-subtle)]">
-            {pots.map((l) =>
-              row(
-                l,
-                l.key === "shortTerm"
-                  ? "money you may need within about 2 years"
-                  : "5 years or more",
-              ),
-            )}
-          </ul>
-          {plan.shortfallMinor > 0 && (
-            <p className="mt-3 rounded-lg border p-3 text-sm font-semibold" style={failedTone}>
-              {`This salary is ${cedis(plan.shortfallMinor)} short of ${needsText}.`}
-            </p>
-          )}
-        </Card>
-        <RentCard
-          rent={plan.rent}
-          lineShortMinor={plan.rentLineShortMinor}
-          state={state}
-          today={today}
-          toggle={{
-            open: rentPaidOpen,
-            setOpen: (open) => {
-              setRentPaidOpen(open);
-              if (!open) focusAfter(() => document.getElementById(RENT_PAID_TOGGLE));
-            },
-          }}
-        />
-      </div>
-      <EmergencyCard
-        plan={plan}
-        hasFund={state.data.funds.some((f) => f.group === "emergency" && !f.archived)}
-        goalMonths={profile.emergencyMonths}
-      />
-      {settingsOpen ? (
-        <Card title="Plan settings">
-          <ProfileForm state={state} onSaved={closeSettings} onCancel={closeSettings} />
-        </Card>
-      ) : (
-        <div className="w-fit">
-          <Button id="plan-settings-toggle" onClick={() => setSettingsOpen(true)}>
-            Plan settings
-          </Button>
-        </div>
+    <div>
+      <ul className="divide-y divide-[var(--border-subtle)]" aria-label="The split">
+        {fixed.map((l) =>
+          l.key === "setAside" ? (
+            <LineRow key={l.key} line={l} editable={false} open={false} onToggle={() => {}}>
+              {/* Lined up with the amounts above, left of the Change column. */}
+              <ul className="mt-1 space-y-0.5 pr-[5rem] text-sm" style={muted}>
+                {(l.parts ?? []).map((p) => (
+                  <li key={p.fundId} className="flex justify-between gap-3">
+                    <span>{p.label}</span>
+                    <span className="tabular-nums">{cedis(p.amountMinor)}</span>
+                  </li>
+                ))}
+              </ul>
+            </LineRow>
+          ) : (
+            row(l, noteFor(l))
+          ),
+        )}
+      </ul>
+      <h3
+        className="mt-5 border-t border-[var(--border-subtle)] pt-4 text-sm font-semibold"
+        style={muted}
+      >
+        Invest
+      </h3>
+      <ul className="divide-y divide-[var(--border-subtle)]" aria-label="Invest">
+        {pots.map((l) =>
+          row(
+            l,
+            l.key === "shortTerm" ? "money you may need within about 2 years" : "5 years or more",
+          ),
+        )}
+      </ul>
+      {plan.shortfallMinor > 0 && (
+        <p className="mt-3 rounded-lg border p-3 text-sm font-semibold" style={failedTone}>
+          {`This salary is ${cedis(plan.shortfallMinor)} short of ${needsText}.`}
+        </p>
       )}
     </div>
+  );
+}
+
+/**
+ * The first run: what she earns and when, and the funds the plan uses. This
+ * card leaves the screen once the plan is saved, so a parent that stays can
+ * pass `onSaved` to move focus itself.
+ */
+export function PlanSetup({ state, onSaved }: { state: FinanceState; onSaved?: () => void }) {
+  const focusAfter = useFocusAfterRender();
+  return (
+    <Card title="Set up your payday plan">
+      <ProfileForm
+        state={state}
+        onSaved={
+          onSaved ??
+          (() => focusAfter(() => document.querySelector<HTMLElement>("[data-finance-view]")))
+        }
+      />
+    </Card>
+  );
+}
+
+/** Plan settings, opened in place. */
+export function PlanSettings({ state }: { state: FinanceState }) {
+  const [open, setOpen] = useState(false);
+  const focusAfter = useFocusAfterRender();
+  const close = () => {
+    setOpen(false);
+    focusAfter(() => document.getElementById("plan-settings-toggle"));
+  };
+  const profile = state.data.profile;
+  if (!profile) return <PlanSetup state={state} />;
+  if (open)
+    return (
+      <Card title="Plan settings">
+        <ProfileForm state={state} onSaved={close} onCancel={close} />
+      </Card>
+    );
+  const salary = salaryFor(profile, currentMonth());
+  const facts: [string, string][] = [
+    ["Take-home salary", cedis(salary)],
+    ["Payday", `Day ${profile.payday} of each month`],
+    ["Into the emergency fund", `${profile.savingsSharePct}% of salary`],
+    ["Emergency goal", months(profile.emergencyMonths)],
+    ["Short-term share of investing", `${profile.shortTermSharePct}%`],
+  ];
+  return (
+    <Card
+      title="Payday plan"
+      action={
+        <Button id="plan-settings-toggle" onClick={() => setOpen(true)}>
+          Plan settings
+        </Button>
+      }
+    >
+      <dl className="fin-facts">
+        {facts.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
   );
 }

@@ -4,35 +4,46 @@
 import { useState } from "react";
 import { Alert, RefreshButton, clockTime } from "../shared/listKit";
 import { useFinance } from "./useFinance";
-import { OverviewView } from "./OverviewView";
-import { PlanView } from "./PlanView";
+import { NowView, type GoTo } from "./Now/NowView";
+import { PotsView } from "./PotsView";
+import { ActivityView } from "./ActivityView";
+import { ComingInView } from "./ComingInView";
 import { BriefView } from "./BriefView";
-import { BillsView } from "./BillsView";
-import { FundsView } from "./FundsView";
-import { BudgetView } from "./BudgetView";
-import { SpendingView } from "./SpendingView";
-import { TransactionsView } from "./TransactionsView";
-import { ExpectedView } from "./ExpectedView";
+import { SetupView } from "./SetupView";
 import { FinanceThemeContext } from "./ui";
 import "./finance.css";
 
 const VIEWS = [
-  { key: "plan", label: "Plan" },
-  { key: "bills", label: "Bills" },
+  { key: "now", label: "Now" },
+  { key: "pots", label: "Pots" },
+  { key: "activity", label: "Activity" },
+  { key: "comingIn", label: "Coming in" },
   { key: "brief", label: "Brief" },
-  { key: "overview", label: "Overview" },
-  { key: "funds", label: "Funds" },
-  { key: "budget", label: "Budget" },
-  { key: "spending", label: "Spending" },
-  { key: "transactions", label: "Transactions" },
-  { key: "expected", label: "Expected" },
+  { key: "setup", label: "Setup" },
 ] as const;
 
 type View = (typeof VIEWS)[number]["key"];
 
 export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
   const state = useFinance();
-  const [view, setView] = useState<View>("plan");
+  const [view, setView] = useState<View>("now");
+  // More options on Now opens Activity with the Record form already open.
+  const [recordOpen, setRecordOpen] = useState(0);
+  const expecting = state.data.expected.filter((e) => e.status === "expected").length;
+
+  function go(to: GoTo) {
+    // The Record form takes focus itself as it opens.
+    if (to === "activity-record") {
+      setRecordOpen((n) => n + 1);
+      setView("activity");
+      return;
+    }
+    setView(to);
+    // The area's top, so a keyboard user carries on from there.
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>("[data-finance-view]")?.focus(),
+    );
+  }
 
   async function refresh() {
     if (await state.refresh()) state.announce(`Updated ${clockTime(new Date())}`);
@@ -63,9 +74,19 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
               type="button"
               className="dash-pill"
               aria-pressed={view === v.key}
-              onClick={() => setView(v.key)}
+              onClick={() => {
+                setRecordOpen(0);
+                setView(v.key);
+              }}
             >
               {v.label}
+              {v.key === "comingIn" && expecting > 0 && (
+                <span className="fin-pill-count">
+                  <span className="sr-only">, </span>
+                  {expecting}
+                  <span className="sr-only"> expected</span>
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -84,15 +105,14 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
         ) : (
           // Focus lands here when a change takes away the last row of a list.
           <div data-finance-view tabIndex={-1} className="fin-view">
-            {view === "plan" && <PlanView state={state} />}
-            {view === "bills" && <BillsView state={state} />}
+            {view === "now" && <NowView state={state} onGo={go} />}
+            {view === "pots" && <PotsView state={state} />}
+            {view === "activity" && (
+              <ActivityView key={recordOpen} state={state} startRecording={recordOpen > 0} />
+            )}
+            {view === "comingIn" && <ComingInView state={state} />}
             {view === "brief" && <BriefView state={state} />}
-            {view === "overview" && <OverviewView state={state} />}
-            {view === "funds" && <FundsView state={state} />}
-            {view === "budget" && <BudgetView state={state} />}
-            {view === "spending" && <SpendingView state={state} />}
-            {view === "transactions" && <TransactionsView state={state} />}
-            {view === "expected" && <ExpectedView state={state} />}
+            {view === "setup" && <SetupView state={state} />}
           </div>
         )}
       </div>
