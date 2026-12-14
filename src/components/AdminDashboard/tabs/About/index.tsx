@@ -1,12 +1,15 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { IconType } from "react-icons";
-import { LuExternalLink, LuFileText, LuHash, LuSave } from "react-icons/lu";
+import { LuExternalLink, LuFileText, LuHash, LuPenLine, LuSave, LuUndo2 } from "react-icons/lu";
 import type { About } from "@/types";
+import { defaultAboutText } from "@/redesign/aboutText";
 import ImageUpload from "../../ImageUpload";
 import { useDash } from "../../shell/DashContext";
 import {
   NUMBER_KEYS,
   PUBLISHED_CV,
+  TEXT_KEYS,
+  followNumber,
   sameForm,
   toForm,
   toSave,
@@ -14,6 +17,7 @@ import {
   validCount,
   type AboutForm,
   type NumberKey,
+  type TextKey,
 } from "./aboutForm";
 import "../Overview/overview.css";
 import "../shared/listPage.css";
@@ -27,6 +31,29 @@ const LABELS: Record<NumberKey, string> = {
   yearsExperience: "Years building",
   studentsMentored: "Students mentored",
   techTalks: "Tech talks given",
+};
+
+const WORDS: Record<TextKey, { label: string; hint: string; rows?: number; max: number }> = {
+  bio: {
+    label: "Bio",
+    hint: "The About page's Bio, with a Copy bio button, for anyone introducing you.",
+    rows: 7,
+    max: 1500,
+  },
+  summary: {
+    label: "Line under your name",
+    hint: "At the top of the About page.",
+    rows: 3,
+    max: 300,
+  },
+  story: {
+    label: "Your story",
+    hint: "Beside your photo. A blank line starts a new paragraph.",
+    rows: 12,
+    max: 5000,
+  },
+  signOff: { label: "Sign-off", hint: "The line under your story.", max: 150 },
+  basedIn: { label: "Based in", hint: "In the About page's facts.", max: 80 },
 };
 
 interface AboutTabProps {
@@ -67,9 +94,10 @@ export const AboutTab: React.FC<AboutTabProps> = ({
   const [form, setForm] = useState<AboutForm>(saved.current);
   const [ownFile, setOwnFile] = useState(!usesPublishedCv(saved.current.resumeUrl));
   const [bad, setBad] = useState<NumberKey[]>([]);
+  const [empty, setEmpty] = useState<TextKey[]>([]);
   const [fileMissing, setFileMissing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const inputs = useRef<Partial<Record<NumberKey, HTMLInputElement | null>>>({});
+  const inputs = useRef<Partial<Record<NumberKey | TextKey, HTMLElement | null>>>({});
 
   // A fresh read of the row (first load, or after a save) resets the form.
   useEffect(() => {
@@ -77,6 +105,7 @@ export const AboutTab: React.FC<AboutTabProps> = ({
     setForm(saved.current);
     setOwnFile(!usesPublishedCv(saved.current.resumeUrl));
     setBad([]);
+    setEmpty([]);
     setFileMissing(false);
   }, [about]);
 
@@ -84,9 +113,20 @@ export const AboutTab: React.FC<AboutTabProps> = ({
   const firstLoad = loading && !about;
 
   const setNumber = (k: NumberKey, v: string) => {
-    setForm((f) => ({ ...f, [k]: v }));
+    setForm((f) => (k === "studentsMentored" ? followNumber(f, v) : { ...f, [k]: v }));
     if (validCount(v)) setBad((b) => b.filter((x) => x !== k));
   };
+
+  const setText = (k: TextKey, v: string) => {
+    setForm((f) => ({ ...f, [k]: v }));
+    if (v.trim()) setEmpty((e) => e.filter((x) => x !== k));
+  };
+
+  // The site's own words, with the number as typed (or the site's).
+  const original = defaultAboutText(
+    validCount(form.studentsMentored) ? Number(form.studentsMentored) : 20,
+  );
+  const originalOf = (k: TextKey) => (k === "story" ? original.story.join("\n\n") : original[k]);
 
   const pickCv = (own: boolean) => {
     setOwnFile(own);
@@ -103,11 +143,14 @@ export const AboutTab: React.FC<AboutTabProps> = ({
     e.preventDefault();
     if (isReadOnly || saving || !dirty) return;
     const wrong = NUMBER_KEYS.filter((k) => !validCount(form[k]));
+    const blank = TEXT_KEYS.filter((k) => !form[k].trim());
     const noFile = ownFile && !form.resumeUrl.trim();
     setBad(wrong);
+    setEmpty(blank);
     setFileMissing(noFile);
-    if (wrong.length) {
-      inputs.current[wrong[0]]?.focus();
+    const first = blank[0] ?? wrong[0];
+    if (first) {
+      inputs.current[first]?.focus();
       return;
     }
     if (noFile) return;
@@ -132,7 +175,7 @@ export const AboutTab: React.FC<AboutTabProps> = ({
         <div className="cw-head-text">
           <h1>About</h1>
           <p className="cw-lede">
-            The numbers and CV your home and About pages show. Their words are part of the site.
+            Your About page&rsquo;s words, the numbers it and the home page show, and your CV.
           </p>
         </div>
         <div className="cw-head-actions">
@@ -155,6 +198,77 @@ export const AboutTab: React.FC<AboutTabProps> = ({
         </div>
       ) : (
         <form className="abt-panels" onSubmit={submit} noValidate aria-label="About page details">
+          <section className="ov-panel" aria-labelledby={`${idp}-words-h`}>
+            <PanelHead id={`${idp}-words-h`} icon={LuPenLine} title="Words" />
+            <p className="lp-hint abt-intro">
+              What the About page says. Each starts as the page reads today.
+            </p>
+            <div className="abt-words">
+              {TEXT_KEYS.map((k) => {
+                const w = WORDS[k];
+                const changed = form[k].trim() !== originalOf(k);
+                const describedBy = [`${idp}-${k}-hint`, empty.includes(k) && `${idp}-${k}-err`]
+                  .filter(Boolean)
+                  .join(" ");
+                const common = {
+                  id: `${idp}-${k}`,
+                  className: w.rows ? "dash-field lp-textarea" : "dash-field",
+                  value: form[k],
+                  maxLength: w.max,
+                  readOnly: isReadOnly,
+                  "aria-invalid": empty.includes(k) || undefined,
+                  "aria-describedby": describedBy,
+                };
+                return (
+                  <div key={k} className={`lp-form-field${w.rows ? " lp-span" : ""}`}>
+                    <div className="lp-label-row">
+                      <label htmlFor={`${idp}-${k}`} className="lp-label">
+                        {w.label}
+                      </label>
+                      {changed && !isReadOnly && (
+                        <button
+                          type="button"
+                          className="abt-reset"
+                          onClick={() => setText(k, originalOf(k))}
+                        >
+                          <LuUndo2 aria-hidden="true" /> Put back the original
+                          <span className="sr-only"> {w.label.toLowerCase()}</span>
+                        </button>
+                      )}
+                    </div>
+                    {w.rows ? (
+                      <textarea
+                        {...common}
+                        ref={(el) => {
+                          inputs.current[k] = el;
+                        }}
+                        rows={w.rows}
+                        onChange={(e) => setText(k, e.target.value)}
+                      />
+                    ) : (
+                      <input
+                        {...common}
+                        ref={(el) => {
+                          inputs.current[k] = el;
+                        }}
+                        type="text"
+                        onChange={(e) => setText(k, e.target.value)}
+                      />
+                    )}
+                    <p id={`${idp}-${k}-hint`} className="lp-hint">
+                      {w.hint}
+                    </p>
+                    {empty.includes(k) && (
+                      <p id={`${idp}-${k}-err`} className="lp-field-error">
+                        Write something here, or put back the original.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
           <section className="ov-panel" aria-labelledby={`${idp}-num-h`}>
             <PanelHead id={`${idp}-num-h`} icon={LuHash} title="Numbers" />
             <p className="lp-hint abt-intro">
@@ -197,7 +311,7 @@ export const AboutTab: React.FC<AboutTabProps> = ({
               <dl className="abt-facts" aria-labelledby={`${idp}-prev`}>
                 <div>
                   <dt>Based in</dt>
-                  <dd>Accra, Ghana</dd>
+                  <dd>{form.basedIn.trim() || "…"}</dd>
                 </div>
                 <div>
                   <dt>Building for</dt>

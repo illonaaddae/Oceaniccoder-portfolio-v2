@@ -89,6 +89,12 @@ export interface About {
   studentsMentored?: number;
   techTalks?: number;
   yearsExperience?: number;
+  // The new About page's words (src/redesign/aboutText.ts); empty keeps its own.
+  aboutSummary?: string;
+  aboutStory?: string;
+  aboutSignOff?: string;
+  aboutBasedIn?: string;
+  aboutBio?: string;
 }
 
 // Gallery Types

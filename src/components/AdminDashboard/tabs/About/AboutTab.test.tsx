@@ -69,9 +69,63 @@ describe("AboutTab", () => {
         studentsMentored: 25,
         techTalks: 2,
         resumeUrl: "/cv",
+        // Words left as the page's own save empty, so the page keeps them.
+        aboutSummary: "",
+        aboutStory: "",
+        aboutSignOff: "",
+        aboutBasedIn: "",
+        aboutBio: "",
       }),
     );
     expect(dash.toast.success).toHaveBeenCalled();
+  });
+
+  it("edits the bio and the page's other words, and can put one back", async () => {
+    const { onSave } = renderTab();
+    const bio = screen.getByLabelText("Bio");
+    expect((bio as HTMLTextAreaElement).value).toMatch(
+      /^Illona Addae is a software and AI engineer/,
+    );
+    expect(screen.queryByRole("button", { name: /Put back the original/ })).not.toBeInTheDocument();
+    await userEvent.clear(bio);
+    await userEvent.type(bio, "My new bio.");
+    await userEvent.clear(screen.getByLabelText("Based in"));
+    await userEvent.type(screen.getByLabelText("Based in"), "Kumasi");
+    expect(screen.getByText("Kumasi")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Put back the original\s*based in/ }));
+    expect(screen.getByLabelText("Based in")).toHaveValue("Accra, Ghana");
+    await userEvent.click(save());
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ aboutBio: "My new bio.", aboutBasedIn: "" }),
+      ),
+    );
+  });
+
+  it("keeps a bio in the page's words in step with students mentored", async () => {
+    renderTab();
+    const mentored = screen.getByLabelText("Students mentored");
+    await userEvent.clear(mentored);
+    await userEvent.type(mentored, "35");
+    expect((screen.getByLabelText("Bio") as HTMLTextAreaElement).value).toMatch(
+      /mentored more than 35 students\.$/,
+    );
+  });
+
+  it("won't save an empty story, and points at it", async () => {
+    const { onSave } = renderTab();
+    const story = screen.getByLabelText("Your story");
+    await userEvent.clear(story);
+    await userEvent.click(save());
+    expect(onSave).not.toHaveBeenCalled();
+    expect(story).toHaveFocus();
+    expect(story).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("shows her saved words, not the old site's story", () => {
+    renderTab({ about: { ...ABOUT, aboutSummary: "Saved summary." } });
+    expect(screen.getByLabelText("Line under your name")).toHaveValue("Saved summary.");
+    expect(screen.getByLabelText("Your story")).not.toHaveValue("Old story");
   });
 
   it("refuses a number that isn't 1 or more, and points at it", async () => {

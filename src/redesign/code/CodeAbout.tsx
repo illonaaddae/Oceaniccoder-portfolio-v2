@@ -18,19 +18,6 @@ import AboutOpening from "./AboutOpening";
  * Varsity on Mobbin: a big label on the left, quiet rows on the right.
  */
 
-function bioText(mentored: number) {
-  return (
-    `Illona Addae is a software and AI engineer based in Accra, Ghana, and the founder and ` +
-    `executive director of SLINT Tech, a youth-led organisation that helps young Africans learn, ` +
-    `build and give back. She is a software engineer at AmaliTech, ` +
-    `where she completed the AWS re/Start programme and became an AWS Certified Cloud ` +
-    `Practitioner. She graduated from Accra Technical University with a Higher National Diploma ` +
-    `in Computer Science with First Class Honours, is now studying there for a BTech, and is ` +
-    `studying for a BSc in Applied Artificial Intelligence at IU International University of ` +
-    `Applied Sciences. She has mentored more than ${mentored} students.`
-  );
-}
-
 function CopyBio({ text }: { text: string }) {
   const [status, setStatus] = useState("");
   const timer = useRef<number | undefined>(undefined);
@@ -346,7 +333,8 @@ function SchoolBlock({ school }: { school: School }) {
 export default function CodeAbout() {
   const live = useAboutLive();
   const kindWords = useKindWords();
-  const bio = bioText(live.studentsMentored);
+  const { text } = live;
+  const bio = text.bio;
 
   return (
     <>
@@ -363,10 +351,7 @@ export default function CodeAbout() {
               .
             </span>
           </h1>
-          <p className="ab-sum">
-            Software and AI engineer in Accra, Ghana. Founder of SLINT Tech, and a mentor to the
-            next generation of African innovators.
-          </p>
+          <p className="ab-sum">{text.summary}</p>
         </div>
 
         <div className="ab-intro">
@@ -380,28 +365,15 @@ export default function CodeAbout() {
           </figure>
 
           <div className="ab-words">
-            <p>
-              At Accra Technical University I found technology: a language I could build, solve and
-              empower with. From my first real project to leading teams and mentoring peers, I
-              realised I wasn&rsquo;t just coding, I was creating impact. That became SLINT Tech, a
-              youth-led organisation I founded to empower the next generation of African innovators.
-            </p>
-            <p>
-              Today I&rsquo;m a software engineer at AmaliTech, and I&rsquo;m studying Applied
-              Artificial Intelligence.
-            </p>
-            <p>
-              Under my brand, Oceaniccoder, I work as a developer, designer and leader. Whether
-              I&rsquo;m writing code, designing an experience or helping someone new to tech, I
-              build with empathy, intention and vision. One project, one person, one purpose at a
-              time.
-            </p>
-            <p className="ab-sign mono">Illona Addae, founder of SLINT Tech.</p>
+            {text.story.map((p, i) => (
+              <p key={i}>{p}</p>
+            ))}
+            <p className="ab-sign mono">{text.signOff}</p>
 
             <dl className="ab-facts">
               <div>
                 <dt>Based in</dt>
-                <dd>Accra, Ghana</dd>
+                <dd>{text.basedIn}</dd>
               </div>
               <div>
                 <dt>Building for</dt>

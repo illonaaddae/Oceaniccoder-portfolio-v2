@@ -19,7 +19,10 @@ beforeEach(() => {
   fetchMock = vi.fn<FetchFn>(async (url) => {
     if (failing) throw new TypeError("offline");
     const u = String(url);
-    if (u.endsWith("/about")) return jsonResponse({ documents: [{ studentsMentored: 42 }] });
+    if (u.endsWith("/about"))
+      return jsonResponse({
+        documents: [{ studentsMentored: 42, aboutBio: "Her own bio.", aboutStory: "One.\n\nTwo." }],
+      });
     return jsonResponse({ documents: [] });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -36,6 +39,10 @@ describe("useAboutLive", () => {
     const home = renderHook(() => useAboutLive());
     await waitFor(() => expect(home.result.current.studentsMentored).toBe(42));
     expect(fetchMock).toHaveBeenCalledTimes(3);
+    // The words she saved replace the page's; the ones she didn't keep it.
+    expect(home.result.current.text.bio).toBe("Her own bio.");
+    expect(home.result.current.text.story).toEqual(["One.", "Two."]);
+    expect(home.result.current.text.basedIn).toBe("Accra, Ghana");
 
     // About opens after Home: no second round of reads, and no flash of the snapshot.
     const about = renderHook(() => useAboutLive());
