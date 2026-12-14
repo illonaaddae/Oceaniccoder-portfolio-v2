@@ -771,7 +771,12 @@ describe("the payday plan", () => {
         ],
       }),
     );
-    await openRent();
+    await openPots();
+    // The tile doesn't call it covered while that rests on late money.
+    const chips = await screen.findByRole("list", { name: "Rent status" });
+    expect(within(chips).getByText("At risk")).toBeInTheDocument();
+    expect(within(chips).queryByText("Covered")).toBeNull();
+    await openPot("Rent");
     expect(await screen.findByText("Covered if the late money arrives.")).toBeInTheDocument();
     expect(screen.queryByText("Rent is covered.")).toBeNull();
     expect(screen.getByText("GH₵ 8,000.00 is needed now if it doesn't come.")).toBeInTheDocument();

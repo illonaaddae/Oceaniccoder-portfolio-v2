@@ -128,6 +128,35 @@ describe("coverChoices", () => {
     ]);
   });
 
+  it("counts a stage paid on the site by its paid date, never an undated payment", () => {
+    const got = coverChoices({
+      ...base,
+      expected: [
+        exp("undated", { expectedDate: "" }),
+        exp("site", { expectedDate: "", sitePaidOn: "2027-01-05" }),
+        exp("a"),
+      ],
+    });
+    expect(got.map((s) => [s.key, s.dueOn, s.sub])).toEqual([
+      ["site", "2027-01-05", "Paid on the site"],
+      ["a", "2027-01-10", ""],
+    ]);
+  });
+
+  it("values a USD payment with no cedi amount at the latest rate, as Coming up does", () => {
+    const usd = exp("usd", { amountMinor: 0, currency: "USD", foreignMinor: 10_000 });
+    expect(coverChoices({ ...base, expected: [usd] })).toEqual([]);
+    const got = coverChoices({
+      ...base,
+      expected: [usd],
+      rates: [
+        { id: "r0", day: "2027-01-01", usd: 14, gbp: 18, eur: 15, source: "BoG", fetchedAt: "" },
+        { id: "r1", day: "2027-01-02", usd: 15, gbp: 19, eur: 16, source: "BoG", fetchedAt: "" },
+      ],
+    });
+    expect(got.map((s) => [s.key, s.amountMinor])).toEqual([["usd", 150_000]]);
+  });
+
   it("offers emergency savings last, only when there are some", () => {
     expect(coverChoices({ ...base, expected: [] })).toEqual([]);
     const got = coverChoices({

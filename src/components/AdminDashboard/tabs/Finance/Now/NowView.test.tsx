@@ -291,6 +291,19 @@ describe("Now", () => {
       expect(localStorage.getItem("finance-payday-view")).toBe("bars");
     });
 
+    it("keeps an investment share with no pot set as cash, not as going into a pot", async () => {
+      list.mockResolvedValue(ledger({ profile: { ...profile, longTermFundId: "" } }));
+      renderTab();
+      const card = await screen.findByRole("region", { name: "Payday · 25 Dec" });
+      await userEvent.click(within(card).getByRole("button", { name: "Bars" }));
+      const split = within(card).getByRole("list", { name: "This payday's split" });
+      const cash = within(split).getByText("Stays as cash").closest("li")!;
+      expect(within(cash).getByText("no investment pot set")).toBeInTheDocument();
+      const invest = within(split).getByText("Invest").closest("li")!;
+      expect(within(invest).getByText(/^short-term /)).toBeInTheDocument();
+      expect(within(invest).queryByText(/long-term/)).toBeNull();
+    });
+
     it("opens a short payday on bars, with what isn't covered", async () => {
       list.mockResolvedValue(short());
       renderTab();

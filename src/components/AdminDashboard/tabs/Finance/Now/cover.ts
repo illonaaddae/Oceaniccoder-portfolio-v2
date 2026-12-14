@@ -2,7 +2,8 @@
 // anything she chooses to count (a client payment due around payday, or
 // emergency savings). Nothing here records money; it only shows whether the
 // payday is covered and from what.
-import type { ExpectedIncome } from "@/types/finance";
+import type { ExpectedIncome, Rate } from "@/types/finance";
+import { cedisFor } from "@/utils/finance/plan";
 import { NEEDS, type FlowLine } from "./flowLines";
 
 export interface CoverSource {
@@ -104,31 +105,42 @@ export interface EmergencySavings {
  */
 export function coverChoices({
   expected,
+  rates,
   rentFundId,
   nextPayday,
   emergency,
 }: {
   expected: ExpectedIncome[];
+  /** For a USD payment with no cedi amount yet, as Coming up values it. */
+  rates?: Rate[];
   rentFundId: string;
   nextPayday: string;
   emergency: EmergencySavings;
 }): CoverSource[] {
   const clients: CoverSource[] = expected
+    // A stage paid on the site before it fell due has only its paid date;
+    // one with no date at all can't be counted on for this payday.
+    .map((e) => ({
+      e,
+      due: e.expectedDate || e.sitePaidOn || "",
+      amountMinor: cedisFor(e, rates).amountMinor,
+    }))
     .filter(
-      (e) =>
+      ({ e, due, amountMinor }) =>
         e.status === "expected" &&
-        e.amountMinor > 0 &&
-        e.expectedDate <= nextPayday &&
+        amountMinor > 0 &&
+        due !== "" &&
+        due <= nextPayday &&
         !(rentFundId && e.depositFundId === rentFundId),
     )
-    .sort((a, b) => a.expectedDate.localeCompare(b.expectedDate))
-    .map((e) => ({
+    .sort((a, b) => a.due.localeCompare(b.due))
+    .map(({ e, due, amountMinor }) => ({
       key: e.id,
       label: e.source,
-      sub: "",
-      amountMinor: e.amountMinor,
-      kind: "client",
-      dueOn: e.expectedDate,
+      sub: e.sitePaidOn ? "Paid on the site" : "",
+      amountMinor,
+      kind: "client" as const,
+      dueOn: due,
     }));
   if (emergency.balanceMinor <= 0) return clients;
   return [

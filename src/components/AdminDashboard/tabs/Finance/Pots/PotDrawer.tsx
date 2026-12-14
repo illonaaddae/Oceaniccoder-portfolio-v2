@@ -359,7 +359,8 @@ function PotDetail({
         <SpendForm fund={fund} state={state} type={mode} onDone={() => closeForm(mode)} />
       )}
 
-      {fund.group === "rent" && plan && plan.rent?.fundId === fund.id && (
+      {/* The plan's rent fund, whatever kind it was edited to. */}
+      {plan && plan.rent?.fundId === fund.id && (
         <RentSection state={state} plan={plan} today={today} />
       )}
       {fund.group === "emergency" && plan && state.data.profile && (

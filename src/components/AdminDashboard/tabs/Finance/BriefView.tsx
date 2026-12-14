@@ -266,8 +266,13 @@ function BriefArticle({
     () => (profile ? paydayPlan(data, profile, planMonth, todayOf()) : null),
     [data, profile, planMonth],
   );
-  const potLine = (pot: "shortTerm" | "longTerm") =>
-    plan?.lines.find((l) => l.key === pot)?.amountMinor ?? 0;
+  // What the payday puts into the pot; nothing when the pot isn't set or is
+  // archived, as that money stays as cash.
+  const potLine = (pot: "shortTerm" | "longTerm") => {
+    const line = plan?.lines.find((l) => l.key === pot);
+    const active = line && data.funds.some((f) => f.id === line.fundId && !f.archived);
+    return active ? line.amountMinor : 0;
+  };
   const potBalance = (pot: "shortTerm" | "longTerm") => {
     const fundId = pot === "shortTerm" ? profile?.shortTermFundId : profile?.longTermFundId;
     return fundId ? (state.balances.get(fundId) ?? null) : null;

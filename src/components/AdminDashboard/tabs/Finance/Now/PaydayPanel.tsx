@@ -79,6 +79,7 @@ export function PaydayPanel({
   };
   const choices = coverChoices({
     expected: state.data.expected,
+    rates: state.data.rates,
     rentFundId: plan.rent?.fundId ?? "",
     nextPayday: paydayOn(profile, addMonths(month, 1)),
     emergency,
@@ -129,10 +130,12 @@ export function PaydayPanel({
     return {
       source: c,
       on,
-      note: `Expected ${dayLabel(c.dueOn ?? day, { year: false })}.`,
+      note: `${c.sub || "Expected"} ${dayLabel(c.dueOn ?? day, { year: false })}.`,
     };
   });
-  const showOptions = !record && salaryOnly.shortMinor > 0;
+  // Shown with the payday picture, which needs a salary to draw.
+  const showOptions =
+    !record && salaryOnly.shortMinor > 0 && lines.length > 0 && plan.salaryMinor > 0;
   const coverOptions = showOptions ? (
     <CoverOptions
       shortMinor={salaryOnly.shortMinor}

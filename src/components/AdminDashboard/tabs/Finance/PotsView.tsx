@@ -56,12 +56,14 @@ function describe(
   const chips: Chip[] = [];
   const perPayday = facts.perPaydayMinor > 0 ? `${whole(facts.perPaydayMinor)} a payday` : "";
   if (fund.archived) chips.push({ text: "Archived" });
-  if (fund.group === "rent") {
+  if (fund.group === "rent" || plan?.rent?.fundId === fund.id) {
     const rent = plan?.rent?.fundId === fund.id ? plan.rent : null;
     const renews = fund.targetDate ? ` · renews ${dayLabel(fund.targetDate, { year: false })}` : "";
     const sub = fund.targetMinor > 0 ? `of ${whole(fund.targetMinor)}${renews}` : "";
     if (rent?.needsSetup) chips.push({ text: "Needs a target and date", tone: "warn" });
-    else if (rent && rent.stillNeededMinor === 0) chips.push({ text: "Covered", tone: "ok" });
+    // Covered by late client money still counts as at risk.
+    else if (rent && rent.stillNeededMinor === 0)
+      chips.push(rent.atRisk ? { text: "At risk", tone: "warn" } : { text: "Covered", tone: "ok" });
     else if (rent) {
       chips.push({
         text: `${whole(rent.perPaydayMinor)} a payday`,

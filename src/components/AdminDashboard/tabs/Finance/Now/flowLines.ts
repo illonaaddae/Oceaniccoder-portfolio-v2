@@ -130,16 +130,39 @@ export function flowLines(
         break;
     }
   }
-  const shortTerm = plan.lines.find((l) => l.key === "shortTerm")?.amountMinor ?? 0;
-  const longTerm = plan.lines.find((l) => l.key === "longTerm")?.amountMinor ?? 0;
-  if (shortTerm + longTerm > 0)
+  // As the payday records it: an investment line with no active pot to take
+  // it stays as cash, so it isn't drawn going into a pot.
+  const invest = (key: "shortTerm" | "longTerm") => {
+    const line = plan.lines.find((l) => l.key === key);
+    if (!line || line.amountMinor <= 0) return { pot: 0, cash: 0 };
+    const active = funds.some((f) => f.id === line.fundId && !f.archived);
+    return active ? { pot: line.amountMinor, cash: 0 } : { pot: 0, cash: line.amountMinor };
+  };
+  const shortTerm = invest("shortTerm");
+  const longTerm = invest("longTerm");
+  if (shortTerm.pot + longTerm.pot > 0)
     out.push({
       key: "invest",
       label: "Invest",
-      amountMinor: shortTerm + longTerm,
-      needMinor: shortTerm + longTerm,
-      sub: `short-term ${short(shortTerm)} · long-term ${short(longTerm)}`,
+      amountMinor: shortTerm.pot + longTerm.pot,
+      needMinor: shortTerm.pot + longTerm.pot,
+      sub: [
+        shortTerm.pot > 0 && `short-term ${short(shortTerm.pot)}`,
+        longTerm.pot > 0 && `long-term ${short(longTerm.pot)}`,
+      ]
+        .filter(Boolean)
+        .join(" · "),
       kind: "pot",
+    });
+  const unplaced = shortTerm.cash + longTerm.cash;
+  if (unplaced > 0)
+    out.push({
+      key: "unplaced",
+      label: "Stays as cash",
+      amountMinor: unplaced,
+      needMinor: unplaced,
+      sub: "no investment pot set",
+      kind: "spend",
     });
   return out;
 }
