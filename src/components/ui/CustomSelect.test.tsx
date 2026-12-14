@@ -337,4 +337,36 @@ describe("CustomSelect", () => {
     expect(box).toHaveAttribute("aria-expanded", "true");
     expect(active()).toHaveTextContent("All sources");
   });
+
+  describe("placement", () => {
+    const at = (top: number) =>
+      ({ top, bottom: top + 40, left: 0, right: 200, width: 200, height: 40 }) as ReturnType<
+        Element["getBoundingClientRect"]
+      >;
+    const open = async (triggerTop: number) => {
+      const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(200);
+      render(
+        <CustomSelect
+          value="all"
+          onChange={() => {}}
+          options={OPTIONS}
+          theme="light"
+          ariaLabel="Source"
+        />,
+      );
+      const trigger = screen.getByRole("combobox");
+      vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(at(triggerTop));
+      await userEvent.click(trigger);
+      height.mockRestore();
+      return screen.getByRole("listbox").parentElement!;
+    };
+
+    it("opens upward near the bottom of the screen", async () => {
+      expect(await open(window.innerHeight - 60)).toHaveAttribute("data-place", "above");
+    });
+
+    it("opens downward when there is room below", async () => {
+      expect(await open(40)).not.toHaveAttribute("data-place");
+    });
+  });
 });

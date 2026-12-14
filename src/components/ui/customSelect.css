@@ -104,6 +104,19 @@
     transform: translateY(-4px) scale(0.98);
   }
 }
+/* Opened upward when there's more room above (CustomSelect measures it). */
+.rd.sel .sel-panel[data-place="above"] {
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform-origin: bottom center;
+  animation-name: sel-in-above;
+}
+@keyframes sel-in-above {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
 .rd.sel .sel-list {
   max-height: 288px;
   margin: 0;
@@ -228,7 +241,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rd.sel .sel-panel {
+  .rd.sel .sel-panel,
+  .rd.sel .sel-panel[data-place="above"] {
     animation: none;
   }
 }

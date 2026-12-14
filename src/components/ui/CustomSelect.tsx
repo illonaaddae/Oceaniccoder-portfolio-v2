@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LuCheck, LuChevronsUpDown, LuSearch } from "react-icons/lu";
 import "@/redesign/redesign.css";
 import "./customSelect.css";
@@ -73,6 +73,8 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   const searchRef = useRef<HTMLInputElement>(null);
   const pendingJump = useRef(-1);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [placeAbove, setPlaceAbove] = useState(false);
   const listboxId = useId();
   const valueId = useId();
 
@@ -173,6 +175,35 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
   // The search box unmounts on close; return focus to the trigger so it never
   // drops to <body>.
+  // Near the bottom of a drawer or a page the menu would run under a pinned
+  // footer or off the scroll area: open it upward when there is more room
+  // above, else scroll the area so the whole menu shows.
+  useLayoutEffect(() => {
+    if (!open) {
+      setPlaceAbove(false);
+      return;
+    }
+    const trigger = triggerRef.current;
+    const panel = panelRef.current;
+    if (!trigger || !panel) return;
+    let top = 0;
+    let bottom = window.innerHeight;
+    for (let el = trigger.parentElement; el; el = el.parentElement) {
+      if (/(auto|scroll|hidden)/.test(window.getComputedStyle(el).overflowY)) {
+        const r = el.getBoundingClientRect();
+        top = Math.max(top, r.top);
+        bottom = Math.min(bottom, r.bottom);
+        break;
+      }
+    }
+    const t = trigger.getBoundingClientRect();
+    const below = bottom - t.bottom;
+    const above = t.top - top;
+    const needed = panel.offsetHeight + 12;
+    if (below < needed && above > below) setPlaceAbove(true);
+    else if (below < needed) panel.scrollIntoView?.({ block: "nearest" });
+  }, [open]);
+
   const close = () => {
     setOpen(false);
     triggerRef.current?.focus();
@@ -327,7 +358,9 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         // "No matches" row or the padding; otherwise focus-out would close the panel.
         // The search box still takes focus.
         <div
+          ref={panelRef}
           className="sel-panel"
+          data-place={placeAbove ? "above" : undefined}
           onMouseDown={(e) => {
             if (e.target !== searchRef.current) e.preventDefault();
           }}
