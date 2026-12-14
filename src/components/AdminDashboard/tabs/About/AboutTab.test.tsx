@@ -6,9 +6,17 @@ import { AboutTab } from "./index";
 import { DashContext, type DashActions } from "../../shell/DashContext";
 
 vi.mock("../../ImageUpload", () => ({
-  default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+  default: ({
+    value,
+    onChange,
+    label,
+  }: {
+    value: string;
+    onChange: (v: string) => void;
+    label: string;
+  }) => (
     <label>
-      CV file
+      {label}
       <input value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
   ),
@@ -75,6 +83,7 @@ describe("AboutTab", () => {
         aboutSignOff: "",
         aboutBasedIn: "",
         aboutBio: "",
+        aboutPhoto: "",
       }),
     );
     expect(dash.toast.success).toHaveBeenCalled();
@@ -170,5 +179,20 @@ describe("AboutTab", () => {
     expect(screen.getByLabelText("Years building")).toHaveAttribute("readonly");
     expect(screen.queryByRole("button", { name: /Save changes/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Another file" })).toBeDisabled();
+  });
+
+  it("puts another photo on the About page, and shows the one there now", async () => {
+    const { onSave } = renderTab();
+    expect(
+      screen.getByRole("img", { name: "Illona Addae, as the About page shows her now" }),
+    ).toBeInTheDocument();
+    userEvent.paste(screen.getByLabelText("Use another photo"), "https://x.test/me.webp");
+    expect(screen.getByLabelText("Photo on the About page")).toHaveValue("https://x.test/me.webp");
+    await userEvent.click(save());
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ aboutPhoto: "https://x.test/me.webp" }),
+      ),
+    );
   });
 });

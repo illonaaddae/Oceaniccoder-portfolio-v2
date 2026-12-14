@@ -14,6 +14,10 @@ export interface CertificationFormState {
   verifyLink: string;
   platformColor: string;
   image: string;
+  previewImage: string;
+  previewWidth: number;
+  previewHeight: number;
+  previewOf: string;
   platformIconUrl: string;
 }
 

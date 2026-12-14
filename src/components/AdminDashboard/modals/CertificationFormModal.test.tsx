@@ -7,6 +7,14 @@ vi.mock("../ImageUpload", () => ({
   ImageUpload: ({ label }: { label?: string }) => <div data-testid="image-upload">{label}</div>,
 }));
 
+const pdfFirstPage = vi.fn();
+vi.mock("@/utils/pdfPreview", async (orig) => ({
+  ...(await orig<typeof import("@/utils/pdfPreview")>()),
+  pdfFirstPage: (...a: unknown[]) => pdfFirstPage(...a),
+}));
+const uploadImage = vi.fn();
+vi.mock("@/services/api", () => ({ uploadImage: (...a: unknown[]) => uploadImage(...a) }));
+
 import { CertificationFormModal } from "./CertificationFormModal";
 import { ConfirmProvider } from "../ConfirmContext";
 import { DashContext, type DashActions } from "../shell/DashContext";
@@ -107,5 +115,39 @@ describe("CertificationFormModal", () => {
     await waitFor(() => expect(onDelete).toHaveBeenCalledWith("c1"));
     expect(dash.toast.error).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("draws a PDF certificate's first page and saves it with the certificate", async () => {
+    const pdf = "https://oceaniccodermedia.blob.core.windows.net/media/a/frontend-path.pdf";
+    pdfFirstPage.mockResolvedValue({ file: new File(["x"], "p.webp"), width: 1600, height: 1236 });
+    uploadImage.mockResolvedValue("https://oceaniccodermedia.blob.core.windows.net/media/b/p.webp");
+    const { onSubmit } = renderForm({ editingCertification: { ...CERT, image: pdf } });
+    await waitFor(() => expect(pdfFirstPage).toHaveBeenCalledWith(pdf));
+    await userEvent.click(screen.getByRole("button", { name: /Save changes/ }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        image: pdf,
+        previewImage: "https://oceaniccodermedia.blob.core.windows.net/media/b/p.webp",
+        previewWidth: 1600,
+        previewHeight: 1236,
+        previewOf: pdf,
+      }),
+    );
+  });
+
+  it("doesn't redraw a PDF that already has its picture", async () => {
+    pdfFirstPage.mockClear();
+    const pdf = "https://x/c.pdf";
+    renderForm({
+      editingCertification: {
+        ...CERT,
+        image: pdf,
+        previewImage: "https://x/p.webp",
+        previewOf: pdf,
+      },
+    });
+    await screen.findByLabelText("Title");
+    expect(pdfFirstPage).not.toHaveBeenCalled();
   });
 });

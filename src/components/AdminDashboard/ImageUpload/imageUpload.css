@@ -29,6 +29,20 @@
   color: var(--text-2);
   font-size: 32px;
 }
+.rd .iu-preview .iu-pdf-page {
+  display: block;
+  width: auto;
+  max-width: min(100%, 420px);
+  max-height: 300px;
+  margin-top: 16px;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.rd .iu-note {
+  margin: 8px 0 0;
+}
 .rd .iu-pdf-link {
   display: inline-flex;
   align-items: center;

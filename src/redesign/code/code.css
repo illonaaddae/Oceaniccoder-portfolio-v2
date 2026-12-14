@@ -1891,3 +1891,6 @@
     animation: none !important;
   }
 }
+.rd.code a.ct-see {
+  text-decoration: none;
+}

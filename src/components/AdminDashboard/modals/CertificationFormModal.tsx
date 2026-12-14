@@ -43,7 +43,13 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
     setPart("details");
   }
 
-  const fieldProps = { form: c.form, updateForm: c.updateForm, theme, idp };
+  const fieldProps = {
+    form: c.form,
+    updateForm: c.updateForm,
+    theme,
+    idp,
+    previewStatus: c.previewStatus,
+  };
 
   const close = async () => {
     if (c.isDirty() && !(await confirm(DISCARD))) return;

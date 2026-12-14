@@ -3,7 +3,6 @@ import { bySchool, focusAreas, gpaOf, honoursOf, splitField, type School } from 
 import { useEffect, useId, useRef, useState, type ComponentRef, type CSSProperties } from "react";
 import type { Education, Journey } from "@/types";
 import { mediaImageProps } from "@/utils/imageOptimizer";
-import { PERSON } from "../data";
 import PageMeta from "../PageMeta";
 import { PAGES } from "../seo";
 import { useAboutLive } from "../aboutLive";
@@ -286,8 +285,8 @@ export default function CodeAbout() {
         <div className="ab-intro">
           <figure className="ab-portrait">
             <img
-              src={PERSON.photos.headshot}
-              {...mediaImageProps(PERSON.photos.headshot, "(min-width: 960px) 470px, 100vw")}
+              src={live.photo}
+              {...mediaImageProps(live.photo, "(min-width: 960px) 470px, 100vw")}
               alt="Illona Addae"
               fetchPriority="high"
             />
@@ -342,7 +341,7 @@ export default function CodeAbout() {
               </a>
               <a
                 className="rd-btn rd-btn-secondary"
-                href={PERSON.photos.headshot}
+                href={live.photo}
                 target="_blank"
                 rel="noreferrer"
               >

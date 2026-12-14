@@ -1,6 +1,15 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { IconType } from "react-icons";
-import { LuExternalLink, LuFileText, LuHash, LuPenLine, LuSave, LuUndo2 } from "react-icons/lu";
+import {
+  LuExternalLink,
+  LuFileText,
+  LuHash,
+  LuImage,
+  LuPenLine,
+  LuSave,
+  LuUndo2,
+} from "react-icons/lu";
+import { PERSON } from "@/redesign/data";
 import type { About } from "@/types";
 import { defaultAboutText } from "@/redesign/aboutText";
 import ImageUpload from "../../ImageUpload";
@@ -308,6 +317,38 @@ export const AboutTab: React.FC<AboutTabProps> = ({
                 </div>
               </dl>
             </div>
+          </section>
+
+          <section className="ov-panel" aria-labelledby={`${idp}-photo-h`}>
+            <PanelHead id={`${idp}-photo-h`} icon={LuImage} title="About photo" />
+            {form.photo ? (
+              <div className="abt-file">
+                <ImageUpload
+                  value={form.photo}
+                  onChange={(url) => setForm((f) => ({ ...f, photo: url }))}
+                  label="Photo on the About page"
+                  theme={theme}
+                  maxSizeMB={10}
+                />
+              </div>
+            ) : (
+              <div className="abt-photo">
+                <img
+                  src={PERSON.photos.headshot}
+                  alt="Illona Addae, as the About page shows her now"
+                  className="abt-photo-now"
+                />
+                {!isReadOnly && (
+                  <ImageUpload
+                    value=""
+                    onChange={(url) => setForm((f) => ({ ...f, photo: url }))}
+                    label="Use another photo"
+                    theme={theme}
+                    maxSizeMB={10}
+                  />
+                )}
+              </div>
+            )}
           </section>
 
           <section className="ov-panel" aria-labelledby={`${idp}-cv-h`}>

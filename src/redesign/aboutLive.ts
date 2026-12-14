@@ -4,6 +4,7 @@ import { getJson } from "@/services/api/dataApi";
 import type { About, Education, Journey } from "@/types";
 import snapshot from "./aboutSnapshot.json";
 import { aboutTextFrom, defaultAboutText, type AboutText } from "./aboutText";
+import { PERSON } from "./data";
 
 /**
  * The About page's data from the admin dashboard: the About tab (stats, CV
@@ -18,6 +19,8 @@ export interface AboutLive {
   techTalks: number;
   yearsExperience: number;
   resumeUrl: string;
+  /** The About page's photo: the dashboard's, else the site's own. */
+  photo: string;
   /** The page's words, the dashboard's where it has them (aboutText.ts). */
   text: AboutText;
   career: Journey[];
@@ -45,6 +48,7 @@ const SNAPSHOT: AboutLive = {
   techTalks: 2,
   yearsExperience: 3,
   resumeUrl: PUBLISHED_CV,
+  photo: PERSON.photos.headshot,
   text: defaultAboutText(20),
   career: [...(snapshot.journey as Journey[])].sort(byOrder),
   education: visible(snapshot.education as Education[]),
@@ -71,6 +75,7 @@ function merge(
     next.techTalks = pick(row.techTalks, prev.techTalks);
     next.yearsExperience = pick(row.yearsExperience, prev.yearsExperience);
     next.resumeUrl = cvLink(row.resumeUrl);
+    next.photo = row.aboutPhoto?.trim() || PERSON.photos.headshot;
     next.text = aboutTextFrom(row as unknown as Record<string, unknown>, next.studentsMentored);
   }
   if (journey.status === "fulfilled" && journey.value.length) {

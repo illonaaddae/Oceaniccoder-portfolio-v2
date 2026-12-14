@@ -121,3 +121,26 @@
 .rd .abt-words > .lp-span {
   grid-column: 1 / -1;
 }
+/* The About page's photo now (the site's own), beside the upload for another. */
+.rd .abt-photo {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+.rd .abt-photo-now {
+  display: block;
+  width: 100%;
+  max-width: 200px;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--sunken);
+}
+@media (min-width: 640px) {
+  .rd .abt-photo {
+    grid-template-columns: 200px minmax(0, 1fr);
+    align-items: start;
+  }
+}

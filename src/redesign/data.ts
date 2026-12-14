@@ -267,6 +267,8 @@ export interface Cert {
   verifyLink: string;
   /** First page of the certificate, rendered from her own file. */
   image?: Shot;
+  /** The certificate PDF itself, when one was uploaded in the dashboard. */
+  file?: string;
 }
 
 const cert = (file: string, title: string, width: number, height: number): Shot => ({

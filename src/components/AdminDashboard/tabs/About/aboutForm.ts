@@ -22,6 +22,8 @@ export interface AboutForm {
   signOff: string;
   basedIn: string;
   bio: string;
+  /** The About page's photo; empty keeps the site's own. */
+  photo: string;
 }
 
 export type NumberKey = "yearsExperience" | "studentsMentored" | "techTalks";
@@ -59,10 +61,11 @@ export function toForm(about: About | null): AboutForm {
     signOff: text.signOff,
     basedIn: text.basedIn,
     bio: text.bio,
+    photo: about?.aboutPhoto?.trim() ?? "",
   };
 }
 
-const KEYS = [...NUMBER_KEYS, "resumeUrl", ...TEXT_KEYS] as const;
+const KEYS = [...NUMBER_KEYS, "resumeUrl", "photo", ...TEXT_KEYS] as const;
 export const sameForm = (a: AboutForm, b: AboutForm) =>
   KEYS.every((k) => a[k].trim() === b[k].trim());
 
@@ -95,6 +98,7 @@ export function toSave(form: AboutForm): Partial<About> {
     studentsMentored: mentored,
     techTalks: Number(form.techTalks),
     resumeUrl: form.resumeUrl.trim() || PUBLISHED_CV,
+    aboutPhoto: form.photo.trim(),
     [f.summary]: own(form.summary, d.summary),
     [f.story]: own(form.story, d.story.join("\n\n")),
     [f.signOff]: own(form.signOff, d.signOff),

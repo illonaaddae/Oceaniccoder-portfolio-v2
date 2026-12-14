@@ -243,10 +243,17 @@ export default function Certificates() {
                           )}
                         </dl>
                         <div className="ct-actions">
-                          {c.image && (
+                          {c.image ? (
                             <button type="button" className="ct-see" onClick={() => see(c)}>
                               See the certificate
                             </button>
+                          ) : (
+                            c.file && (
+                              <a href={c.file} target="_blank" rel="noreferrer" className="ct-see">
+                                See the certificate (PDF)
+                                <span className="sr-only"> (opens in a new tab)</span>
+                              </a>
+                            )
                           )}
                           <a
                             href={c.verifyLink}
@@ -301,6 +308,17 @@ export default function Certificates() {
                   {viewing.issuer} · {viewing.date}
                 </span>
               </div>
+              {viewing.file && (
+                <a
+                  href={viewing.file}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="arrow-link ct-view-check"
+                >
+                  Open the PDF <span aria-hidden="true">↗</span>
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              )}
               <a
                 href={viewing.verifyLink}
                 target="_blank"
