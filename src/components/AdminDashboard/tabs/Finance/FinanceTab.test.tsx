@@ -10,6 +10,7 @@ const list = vi.fn();
 const addTxn = vi.fn();
 const setExpectedStatus = vi.fn();
 const saveFund = vi.fn();
+const deleteFund = vi.fn();
 const saveExpected = vi.fn();
 vi.mock("@/services/api/finance", () => ({
   financeApi: {
@@ -18,6 +19,7 @@ vi.mock("@/services/api/finance", () => ({
     addTxn: (t: unknown) => addTxn(t),
     setExpectedStatus: (id: string, status: string) => setExpectedStatus(id, status),
     saveFund: (f: unknown, version: unknown) => saveFund(f, version),
+    deleteFund: (id: unknown, version: unknown) => deleteFund(id, version),
     saveExpected: (e: unknown, version: unknown) => saveExpected(e, version),
   },
 }));
@@ -165,8 +167,7 @@ describe("FinanceTab", () => {
     expect(within(card).getByText("US$1 = GH₵ 11.91")).toBeInTheDocument();
   });
 
-  it("shows the server's refusal when a withdrawal is more than the fund holds", async () => {
-    addTxn.mockRejectedValueOnce(new Error("New laptop only holds GH₵ 300.00."));
+  it("refuses a withdrawal of more than the fund holds before asking the server", async () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
     const pot = await openPot("New laptop");
@@ -174,10 +175,11 @@ describe("FinanceTab", () => {
     const form = screen.getByRole("form", { name: "Take out money" });
     await userEvent.type(within(form).getByLabelText(/Amount/), "500");
     await userEvent.click(within(form).getByRole("button", { name: "Take out GH₵ 500" }));
-    expect(await within(form).findByRole("alert")).toHaveTextContent("only holds GH₵ 300.00");
-    expect(addTxn).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "withdrawal", amountMinor: 50000, fundId: "g" }),
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "New laptop holds GH₵ 300.00, less than that.",
     );
+    expect(within(form).getByLabelText(/Amount/)).toHaveFocus();
+    expect(addTxn).not.toHaveBeenCalled();
   });
 
   it("offers a fund with no history the money it already held, recorded as an opening balance", async () => {
@@ -673,5 +675,38 @@ describe("FinanceTab", () => {
     renderTab();
     expect(await screen.findByRole("alert")).toHaveTextContent("Sign in to the dashboard");
     expect(screen.queryByText("Personal wealth")).toBeNull();
+  });
+  it("archives a pot from its drawer, sending the fund with archived set", async () => {
+    saveFund.mockReset().mockResolvedValue({});
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
+    const pot = await openPot("New laptop");
+    // It has history, so it can be archived but not deleted.
+    expect(within(pot).queryByRole("button", { name: "Delete New laptop" })).toBeNull();
+    await userEvent.click(within(pot).getByRole("button", { name: "Archive New laptop" }));
+    await waitFor(() =>
+      expect(saveFund).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "g", archived: true }),
+        '"v1"',
+      ),
+    );
+  });
+
+  it("deletes a pot with no history only once it is confirmed", async () => {
+    list
+      .mockReset()
+      .mockResolvedValue({ ...data, funds: [...data.funds, fund("e", "Empty pot", "goal")] });
+    deleteFund.mockReset().mockResolvedValue({ deleted: "e" });
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
+    let pot = await openPot("Empty pot");
+    await userEvent.click(within(pot).getByRole("button", { name: "Delete Empty pot" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(deleteFund).not.toHaveBeenCalled();
+    pot = screen.getByRole("dialog", { name: "Empty pot" });
+    await userEvent.click(within(pot).getByRole("button", { name: "Delete Empty pot" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(deleteFund).toHaveBeenCalledWith("e", '"v1"'));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Empty pot" })).toBeNull());
   });
 });

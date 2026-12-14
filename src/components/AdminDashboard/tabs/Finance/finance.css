@@ -1033,8 +1033,9 @@
   position: relative;
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
   align-items: stretch;
-  gap: 14px;
+  gap: 0 14px;
   min-height: 140px;
   padding: 16px;
   border: 1px solid var(--line);
@@ -1052,6 +1053,8 @@
 }
 .rd .fin-pot-empty {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+  gap: 14px;
   border-style: dashed;
   background: transparent;
 }
@@ -1060,6 +1063,7 @@
 }
 /* The gauge: how full the pot is, from the bottom. */
 .rd .fin-jar {
+  grid-row: 1 / -1;
   position: relative;
   display: block;
   overflow: hidden;
@@ -1142,6 +1146,8 @@
   margin-top: 10px;
 }
 .rd .fin-pot-chips {
+  grid-column: 2 / -1;
+  align-self: start;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -1155,7 +1161,10 @@
   background: var(--sunken);
   color: var(--text-2);
   font: 500 13px / 1.2 var(--font-body);
-  white-space: nowrap;
+  /* A whole chip moves to the next row first; only one wider than the tile
+     (a phone at 320px, or zoomed text) wraps inside. */
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .rd .fin-pot-chip[data-tone="warn"] {
   background: color-mix(in srgb, var(--warn) 14%, var(--raised));

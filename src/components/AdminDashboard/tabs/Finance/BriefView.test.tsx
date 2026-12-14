@@ -266,6 +266,20 @@ describe("BriefView", () => {
     expect(screen.getByText("1 left this month")).toBeInTheDocument();
   });
 
+  it("moves to the very first brief once it is written", async () => {
+    list.mockResolvedValue(ledger({ briefs: [] }));
+    const first = brief();
+    writeBrief.mockImplementation(async () => {
+      list.mockResolvedValue(ledger({ briefs: [first], briefsLeft: 1 }));
+      return { brief: first, left: 1 };
+    });
+    await openBrief();
+    await userEvent.click(await screen.findByRole("button", { name: "Write a brief" }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(document.getElementById("brief-2026-12-1-title")),
+    );
+  });
+
   it("can't be pressed at the month's cap, and says why", async () => {
     list.mockResolvedValue(ledger({ briefsLeft: 0 }));
     await openBrief();

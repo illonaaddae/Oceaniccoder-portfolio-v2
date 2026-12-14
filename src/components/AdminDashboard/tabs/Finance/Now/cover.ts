@@ -3,7 +3,7 @@
 // emergency savings). Nothing here records money; it only shows whether the
 // payday is covered and from what.
 import type { ExpectedIncome } from "@/types/finance";
-import type { FlowLine } from "./flowLines";
+import { NEEDS, type FlowLine } from "./flowLines";
 
 export interface CoverSource {
   key: string;
@@ -32,9 +32,6 @@ export interface Cover {
   /** How much of each source is used. */
   sourceUse: Map<string, number>;
 }
-
-/** The lines a payday can't skip: rent and spending, not savings or goals. */
-const NEED_KEYS = new Set(["rent", "bills", "transport", "upkeep"]);
 
 /**
  * Fills each line, in the plan's order, from the sources in order. Emergency
@@ -87,7 +84,7 @@ export function coverPayday(lines: FlowLine[], sources: CoverSource[]): Cover {
 
   return {
     lines: out,
-    needMinor: out.filter((l) => NEED_KEYS.has(l.key)).reduce((a, l) => a + l.needMinor, 0),
+    needMinor: out.filter((l) => NEEDS.has(l.key)).reduce((a, l) => a + l.needMinor, 0),
     shortMinor: out.reduce((a, l) => a + l.uncoveredMinor, 0),
     spareMinor,
     sourceUse,

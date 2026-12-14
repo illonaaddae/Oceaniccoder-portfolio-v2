@@ -101,13 +101,15 @@ export function PaydayPanel({
       // Private mode: the pick lasts until the page reloads.
     }
   };
-  const toggle = (key: string) =>
-    setCounted((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const toggle = (key: string) => {
+    const next = new Set(counted);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    setCounted(next);
+    // The bars change silently, so say what is left.
+    const left = coverPayday(lines, [salary, ...choices.filter((c) => next.has(c.key))]).shortMinor;
+    state.announce(left > 0 ? `${cedis(left)} still not covered.` : "This payday is covered.");
+  };
   const options: CoverOption[] = choices.map((c) => {
     const on = counted.has(c.key);
     if (c.kind === "emergency") {

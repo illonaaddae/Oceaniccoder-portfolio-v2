@@ -24,10 +24,10 @@ import { DetailDrawer } from "../../shell/DetailDrawer";
 import { Kpi, KpiRow } from "../shared/listKit";
 import { FundForm } from "./FundForm";
 import { dayLabel } from "./PlanCards";
-import { MoneyDrawer, type MoneyTarget } from "./Pots/MoneyDrawer";
+import type { MoneyTarget } from "./Pots/MoneyDrawer";
 import { PRIORITY_LABEL, PotDrawer } from "./Pots/PotDrawer";
 import { SHELVES, potFacts, shelfOf, type PotFacts } from "./Pots/potFacts";
-import { usePotPlan } from "./Pots/usePotPlan";
+import type { PotPlan } from "./Pots/usePotPlan";
 import { WealthProjection } from "./Pots/WealthProjection";
 import type { FinanceState } from "./useFinance";
 import { Card, cedis, monthLabel, useTheme } from "./ui";
@@ -120,22 +120,13 @@ function PotTile({
       </span>
       <div className="fin-pot-main">
         <h3 className="fin-pot-name" id={nameId}>
-          <button type="button" className="fin-pot-open" onClick={onOpen}>
+          <button type="button" className="fin-pot-open" aria-haspopup="dialog" onClick={onOpen}>
             <Icon aria-hidden="true" />
             {fund.name}
           </button>
         </h3>
         <p className="fin-pot-bal">{whole(facts.balanceMinor)}</p>
         {sub && <p className="fin-pot-sub">{sub}</p>}
-        {chips.length > 0 && (
-          <ul className="fin-pot-chips" aria-label={`${fund.name} status`}>
-            {chips.map((c) => (
-              <li key={c.text} className="fin-pot-chip" data-tone={c.tone}>
-                {c.text}
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
       {!fund.archived && (
         <button
@@ -147,19 +138,38 @@ function PotTile({
           <LuPlus aria-hidden="true" />
         </button>
       )}
+      {/* After the + in the DOM, but drawn under the name: the row is the
+          tile's full width, so a long chip fits on a narrow tile. */}
+      {chips.length > 0 && (
+        <ul className="fin-pot-chips" aria-label={`${fund.name} status`}>
+          {chips.map((c) => (
+            <li key={c.text} className="fin-pot-chip" data-tone={c.tone}>
+              {c.text}
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
   );
 }
 
-export function PotsView({ state }: { state: FinanceState }) {
+export function PotsView({
+  state,
+  potPlan,
+  onMoney,
+}: {
+  state: FinanceState;
+  potPlan: PotPlan;
+  /** Opens the money drawer, which FinanceTab keeps for the header's Move money too. */
+  onMoney: (target: MoneyTarget) => void;
+}) {
   const theme = useTheme();
   const month = currentMonth();
   const today = todayOf();
   const { data } = state;
   const profile = data.profile;
-  const { plan, perPayday, emergencyTargetMinor } = usePotPlan(state);
+  const { plan, perPayday, emergencyTargetMinor, biggestWealthMinor } = potPlan;
   const [potId, setPotId] = useState<string | null>(null);
-  const [money, setMoney] = useState<MoneyTarget | null>(null);
   const [newFund, setNewFund] = useState<FundGroup | null>(null);
   const [showArchived, setShowArchived] = useState(false);
 
@@ -170,10 +180,6 @@ export function PotsView({ state }: { state: FinanceState }) {
       wealth: [...idsOf(data.funds, "wealth")].reduce((a, id) => a + balanceOf(id), 0),
       summary: monthSummary(data.txns, data.funds, month),
       streak: profile ? planStreak(data, profile, month, today) : 0,
-      biggestWealth: Math.max(
-        0,
-        ...state.activeFunds.filter((f) => f.group === "wealth").map((f) => balanceOf(f.id)),
-      ),
     };
   }, [data, profile, month, today, state.balances, state.activeFunds]);
 
@@ -265,7 +271,7 @@ export function PotsView({ state }: { state: FinanceState }) {
                       balanceMinor: state.balances.get(f.id) ?? 0,
                       perPaydayMinor: perPayday.get(f.id) ?? 0,
                       emergencyTargetMinor,
-                      biggestWealthMinor: totals.biggestWealth,
+                      biggestWealthMinor,
                       today,
                     });
                     const { sub, chips } = describe(f, facts, plan, profile?.emergencyMonths ?? 0);
@@ -277,7 +283,7 @@ export function PotsView({ state }: { state: FinanceState }) {
                         sub={sub}
                         chips={chips}
                         onOpen={() => setPotId(f.id)}
-                        onAdd={() => setMoney({ fundId: f.id, mode: "add" })}
+                        onAdd={() => onMoney({ fundId: f.id, mode: "add" })}
                       />
                     );
                   })}
@@ -333,15 +339,8 @@ export function PotsView({ state }: { state: FinanceState }) {
         onClose={() => setPotId(null)}
         onMoney={(fundId, mode) => {
           setPotId(null);
-          setMoney({ fundId, mode });
+          onMoney({ fundId, mode });
         }}
-      />
-      <MoneyDrawer
-        state={state}
-        target={money}
-        onClose={() => setMoney(null)}
-        perPayday={perPayday}
-        emergencyTargetMinor={emergencyTargetMinor}
       />
       <DetailDrawer
         open={newFund !== null}

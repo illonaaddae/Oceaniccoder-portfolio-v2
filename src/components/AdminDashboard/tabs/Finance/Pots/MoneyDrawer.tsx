@@ -2,7 +2,7 @@
 // hand or another pot), Take out (back to cash) or Move (to another pot).
 // Opened from a pot's + it starts on that pot; from Move money in the
 // header it asks which pot first.
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import { LuCheck } from "react-icons/lu";
 import type { Fund } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
@@ -24,6 +24,7 @@ import {
   useTheme,
 } from "../ui";
 import { moveAmounts, potFacts, type MoveMode } from "./potFacts";
+import type { PotPlan } from "./usePotPlan";
 
 const MODES: { key: MoveMode; label: string }[] = [
   { key: "add", label: "Add" },
@@ -45,16 +46,13 @@ export function MoneyDrawer({
   state,
   target,
   onClose,
-  perPayday,
-  emergencyTargetMinor,
+  potPlan,
 }: {
   state: FinanceState;
   /** Null while closed. */
   target: MoneyTarget | null;
   onClose: () => void;
-  /** What the next payday puts into each pot, by fund id. */
-  perPayday: Map<string, number>;
-  emergencyTargetMinor: number;
+  potPlan: PotPlan;
 }) {
   const theme = useTheme();
   return (
@@ -71,8 +69,7 @@ export function MoneyDrawer({
           state={state}
           target={target}
           onDone={onClose}
-          perPayday={perPayday}
-          emergencyTargetMinor={emergencyTargetMinor}
+          potPlan={potPlan}
         />
       )}
     </DetailDrawer>
@@ -88,14 +85,12 @@ function MoneyForm({
   state,
   target,
   onDone,
-  perPayday,
-  emergencyTargetMinor,
+  potPlan: { perPayday, emergencyTargetMinor, biggestWealthMinor },
 }: {
   state: FinanceState;
   target: MoneyTarget;
   onDone: () => void;
-  perPayday: Map<string, number>;
-  emergencyTargetMinor: number;
+  potPlan: PotPlan;
 }) {
   const formId = useId();
   const pots = state.activeFunds;
@@ -110,11 +105,6 @@ function MoneyForm({
 
   const fund = pots.find((f) => f.id === fundId) ?? null;
   const balanceOf = (id: string) => state.balances.get(id) ?? 0;
-  const biggestWealthMinor = useMemo(
-    () => Math.max(0, ...pots.filter((f) => f.group === "wealth").map((f) => balanceOf(f.id))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- balances change with pots
-    [pots, state.balances],
-  );
   const facts = fund
     ? potFacts(fund, {
         balanceMinor: balanceOf(fund.id),
@@ -139,7 +129,11 @@ function MoneyForm({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (saving || !fund) return;
+    if (saving) return;
+    if (!fund) {
+      setError("Choose the pot first.");
+      return;
+    }
     const form = e.currentTarget as HTMLFormElement;
     const parsed = inputToMinor(amount);
     if (parsed === null) {
@@ -153,6 +147,13 @@ function MoneyForm({
     if (mode === "move" && !other) {
       setError("Choose the pot to move it to.");
       return;
+    }
+    // The money leaves a pot: this one, or for Add the pot it comes from. The
+    // server refuses an overdraw too; this says so before asking it.
+    const from = mode === "add" ? pots.find((f) => f.id === other) : fund;
+    if (from && parsed > balanceOf(from.id)) {
+      setError(`${from.name} holds ${cedis(balanceOf(from.id))}, less than that.`);
+      return focusField(form, "amount");
     }
     // From cash it is a deposit; from another pot, a transfer into this one.
     const txn =
@@ -268,7 +269,8 @@ function MoneyForm({
           )}
           <DateField label="Date" value={date} onChange={setDate} required />
           <TextField label="Note" value={note} onChange={setNote} maxLength={200} />
-          {facts && (
+          {/* No preview of an overdraw: submitting says why it can't happen. */}
+          {facts && after >= 0 && (
             <div className="fin-money-preview">
               <p className="fin-money-preview-head">
                 <span className="fin-money-preview-name">{fund.name}</span>

@@ -122,10 +122,11 @@ export function BriefView({ state }: { state: FinanceState }) {
   const { data } = state;
   const briefs = data.briefs ?? [];
   const [latest, ...earlier] = briefs;
+  const writer = useBriefWriter(state);
   return (
     <div className="space-y-4">
       {latest ? (
-        <BriefArticle brief={latest} level={2} state={state} />
+        <BriefArticle brief={latest} level={2} state={state} writer={writer} />
       ) : (
         <section className="ov-panel fin-card fin-brief-head" aria-labelledby="fin-brief-none">
           <div className="fin-brief-head-text">
@@ -136,7 +137,7 @@ export function BriefView({ state }: { state: FinanceState }) {
               <p className="cw-meta">No brief yet. One is written on your payday each month.</p>
             )}
           </div>
-          <WriteControls state={state} />
+          <WriteControls state={state} writer={writer} />
         </section>
       )}
       {earlier.length > 0 && (
@@ -161,20 +162,19 @@ export function BriefView({ state }: { state: FinanceState }) {
 }
 
 /** Write a brief and how many are left, or why it can't be written. */
-function WriteControls({ state }: { state: FinanceState }) {
-  const { data } = state;
+interface Writer {
+  writing: boolean;
+  write: () => Promise<void>;
+}
+
+/**
+ * Writing a brief, kept in BriefView: the first brief moves Write a brief
+ * from the empty card into the new brief's header, and a hook in the button's
+ * own component would be gone before it could focus the new heading.
+ */
+function useBriefWriter(state: FinanceState): Writer {
   const [writing, setWriting] = useState(false);
   const focusAfter = useFocusAfterRender();
-  const left = data.briefsLeft ?? 0;
-
-  if (data.briefSetup)
-    return (
-      <div className="fin-brief-write">
-        <p className="fin-brief-setup">The brief isn&apos;t set up.</p>
-        <p className="cw-meta">{data.briefSetup}</p>
-      </div>
-    );
-
   async function write() {
     setWriting(true);
     state.announce("Writing your brief…");
@@ -189,6 +189,21 @@ function WriteControls({ state }: { state: FinanceState }) {
       setWriting(false);
     }
   }
+  return { writing, write };
+}
+
+function WriteControls({ state, writer }: { state: FinanceState; writer: Writer }) {
+  const { data } = state;
+  const { writing, write } = writer;
+  const left = data.briefsLeft ?? 0;
+
+  if (data.briefSetup)
+    return (
+      <div className="fin-brief-write">
+        <p className="fin-brief-setup">The brief isn&apos;t set up.</p>
+        <p className="cw-meta">{data.briefSetup}</p>
+      </div>
+    );
 
   return (
     <div className="fin-brief-write">
@@ -231,9 +246,12 @@ function BriefArticle({
   brief,
   level,
   state,
+  writer,
 }: {
   brief: Brief;
   level: 2 | 3;
+  /** The latest brief only: it carries Write a brief. */
+  writer?: Writer;
   state: FinanceState;
 }) {
   const id = headingId(brief);
@@ -275,7 +293,7 @@ function BriefArticle({
             </span>
           </p>
         </div>
-        {latest && <WriteControls state={state} />}
+        {writer && <WriteControls state={state} writer={writer} />}
       </header>
 
       <div className="fin-brief-row">

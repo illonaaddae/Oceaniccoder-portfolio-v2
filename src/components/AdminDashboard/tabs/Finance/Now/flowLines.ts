@@ -34,10 +34,10 @@ const dayMonth = (date: string) =>
     timeZone: "UTC",
   });
 
-/** One decimal, without a trailing ".0". */
-/** Lines a payday can't skip; the plan never cuts rent or bills, only the rest. */
-const NEEDS = new Set(["rent", "bills", "transport", "upkeep"]);
+/** Lines a payday can't skip: rent and spending, not savings or goals. The plan never cuts rent or bills, only the rest. */
+export const NEEDS: ReadonlySet<string> = new Set(["rent", "bills", "transport", "upkeep"]);
 
+/** One decimal, without a trailing ".0". */
 const oneDecimal = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export function flowLines(

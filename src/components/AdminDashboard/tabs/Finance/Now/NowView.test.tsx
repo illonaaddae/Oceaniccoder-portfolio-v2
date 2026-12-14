@@ -335,8 +335,10 @@ describe("Now", () => {
       const card = await screen.findByRole("region", { name: "Payday · 25 Dec" });
       const emergency = within(card).getByRole("switch", { name: /^Emergency savings/ });
       expect(within(card).getByText(/^Would use GH₵ 2,000.00, leaving/)).toBeInTheDocument();
+      expect(emergency).toHaveAccessibleDescription(/^Would use GH₵ 2,000.00, leaving/);
       await userEvent.click(emergency);
       expect(within(card).getByText(/^Uses GH₵ 2,000.00, leaving/)).toBeInTheDocument();
+      expect(screen.getByRole("status", { name: "" })).toHaveTextContent("This payday is covered.");
       const split = within(card).getByRole("list", { name: "This payday's split" });
       expect(within(split).queryByText(/not covered/)).not.toBeInTheDocument();
       expect(within(split).queryByText("Into pots")).not.toBeInTheDocument();

@@ -1,6 +1,7 @@
 // The payday as two bars on one scale: what comes in (the salary, and
 // anything she counts) and where it goes. What nothing covers is hatched.
 // Beside it, every line with its figure, and the ways to cover a gap.
+import { useId } from "react";
 import type React from "react";
 import { cedis } from "../ui";
 import type { Cover, CoverSource } from "./cover";
@@ -146,6 +147,7 @@ export function CoverOptions({
   onToggle: (key: string) => void;
   onChangeSplit: () => void;
 }) {
+  const noteId = useId();
   return (
     <section className="fin-cover" aria-labelledby="fin-cover-title">
       <h3 id="fin-cover-title" className="fin-cover-title">
@@ -157,6 +159,7 @@ export function CoverOptions({
             type="button"
             role="switch"
             aria-checked={o.on}
+            aria-describedby={`${noteId}-${o.source.key}`}
             className="fin-switch"
             onClick={() => onToggle(o.source.key)}
           >
@@ -165,7 +168,9 @@ export function CoverOptions({
               {`${o.source.label} · ${cedis(o.source.amountMinor)}`}
             </span>
           </button>
-          <p className="fin-cover-note">{o.note}</p>
+          <p id={`${noteId}-${o.source.key}`} className="fin-cover-note">
+            {o.note}
+          </p>
         </div>
       ))}
       <div className="fin-cover-way">

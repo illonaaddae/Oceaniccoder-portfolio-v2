@@ -26,6 +26,13 @@ interface Props {
 }
 
 /**
+ * Where a drawer that just closed gave focus back, for a drawer opening in the
+ * same commit (a pot's Add money closes the pot and opens the money drawer):
+ * its own opener was taken away with the first drawer. Cleared next task.
+ */
+let handedBack: HTMLElement | null = null;
+
+/**
  * The details of one record, in a panel that slides in from the right.
  *
  * Not a native <dialog>: showModal puts it in the top layer, and the
@@ -76,14 +83,15 @@ export function DetailDrawer({
     if (!open) return;
     let opener = openerRef.current;
     // Opened as another drawer closed: that drawer has just given focus back
-    // to what opened it, so that is where this one returns it too.
-    const active = document.activeElement as HTMLElement | null;
-    if (
-      (!opener || opener === document.body || !opener.isConnected) &&
-      active &&
-      !panelRef.current?.contains(active)
-    )
-      opener = active;
+    // to what opened it, so that is where this one returns it too. A field in
+    // here may already have taken that focus, so ask the closing drawer too.
+    if (!opener || opener === document.body || !opener.isConnected) {
+      const active = document.activeElement as HTMLElement | null;
+      opener =
+        active && active !== document.body && !panelRef.current?.contains(active)
+          ? active
+          : handedBack;
+    }
     const background = Array.from(document.body.children).filter(
       (el) =>
         el !== rootRef.current &&
@@ -106,8 +114,14 @@ export function DetailDrawer({
       document.removeEventListener("keydown", onKeyDown);
       background.forEach((el) => el.removeAttribute("inert"));
       document.documentElement.classList.remove("drawer-open");
-      if (opener?.isConnected) opener.focus();
-      if (document.activeElement !== opener) document.getElementById("dash-main")?.focus();
+      // The page itself is no opener: a click that focused nothing (Safari) leaves it there.
+      const back = opener && opener !== document.body && opener.isConnected ? opener : null;
+      back?.focus();
+      if (!back || document.activeElement !== back) document.getElementById("dash-main")?.focus();
+      handedBack = back;
+      setTimeout(() => {
+        if (handedBack === back) handedBack = null;
+      }, 0);
     };
   }, [open]);
 

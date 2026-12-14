@@ -197,14 +197,88 @@ describe("moving money between pots", () => {
   });
 
   it("keeps the drawer open with the server's refusal", async () => {
-    addTxn.mockRejectedValueOnce(new Error("Laptop only holds GH₵ 1,900.00."));
+    addTxn.mockRejectedValueOnce(new Error("Someone else changed your finances."));
     await openPots();
     await userEvent.click(screen.getByRole("button", { name: "Add money to Laptop" }));
     const form = screen.getByRole("form", { name: "Add money" });
     await userEvent.click(within(form).getByRole("button", { name: "Take out" }));
-    await userEvent.type(within(form).getByLabelText(/Amount/), "5000");
-    await userEvent.click(within(form).getByRole("button", { name: "Take out GH₵ 5,000" }));
-    expect(await within(form).findByRole("alert")).toHaveTextContent("only holds GH₵ 1,900.00");
+    await userEvent.type(within(form).getByLabelText(/Amount/), "50");
+    await userEvent.click(within(form).getByRole("button", { name: "Take out GH₵ 50" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "Someone else changed your finances.",
+    );
     expect(screen.getByRole("dialog", { name: "Money for Laptop" })).toBeInTheDocument();
+  });
+
+  it("won't take out or move more than the pot holds, and hides the overdrawn preview", async () => {
+    await openPots();
+    await userEvent.click(screen.getByRole("button", { name: "Add money to Laptop" }));
+    const form = screen.getByRole("form", { name: "Add money" });
+    await userEvent.click(within(form).getByRole("button", { name: "Move" }));
+    await userEvent.type(within(form).getByLabelText(/Amount/), "5000");
+    expect(within(form).queryByRole("progressbar")).toBeNull();
+    await userEvent.click(within(form).getByRole("button", { name: "Move GH₵ 5,000" }));
+    // The pot to move to is asked for first.
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "Choose the pot to move it to.",
+    );
+    await userEvent.click(within(form).getByRole("button", { name: "Take out" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Take out GH₵ 5,000" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "Laptop holds GH₵ 1,900.00, less than that.",
+    );
+    expect(addTxn).not.toHaveBeenCalled();
+  });
+
+  it("won't add more from another pot than that pot holds", async () => {
+    await openPots();
+    await userEvent.click(screen.getByRole("button", { name: "Add money to Emergency" }));
+    const form = screen.getByRole("form", { name: "Add money" });
+    await userEvent.click(within(form).getByRole("combobox", { name: /From/ }));
+    await userEvent.click(await screen.findByRole("option", { name: /^Laptop/ }));
+    await userEvent.type(within(form).getByLabelText(/Amount/), "2000");
+    await userEvent.click(within(form).getByRole("button", { name: "Add GH₵ 2,000" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "Laptop holds GH₵ 1,900.00, less than that.",
+    );
+    expect(addTxn).not.toHaveBeenCalled();
+  });
+
+  it("asks for a number more than zero", async () => {
+    await openPots();
+    await userEvent.click(screen.getByRole("button", { name: "Add money to Laptop" }));
+    const form = screen.getByRole("form", { name: "Add money" });
+    const amount = within(form).getByLabelText(/Amount/);
+    await userEvent.type(amount, "abc");
+    await userEvent.click(within(form).getByRole("button", { name: /^Add (money|GH)/ }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("Amounts must be numbers");
+    expect(amount).toHaveFocus();
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "0");
+    await userEvent.click(within(form).getByRole("button", { name: /^Add (money|GH)/ }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "Enter an amount more than zero.",
+    );
+    expect(addTxn).not.toHaveBeenCalled();
+  });
+
+  it("sends exactly today's date, the amount and the trimmed note", async () => {
+    await openPots();
+    await userEvent.click(screen.getByRole("button", { name: "Add money to Laptop" }));
+    const form = screen.getByRole("form", { name: "Add money" });
+    await userEvent.type(within(form).getByLabelText(/Amount/), "25");
+    await userEvent.type(within(form).getByLabelText(/^Note/), "  bonus  ");
+    await userEvent.click(within(form).getByRole("button", { name: "Add GH₵ 25" }));
+    await waitFor(() =>
+      expect(addTxn).toHaveBeenCalledWith({
+        type: "deposit",
+        fundId: "laptop",
+        toFundId: "",
+        date: "2026-12-14",
+        amountMinor: 2500,
+        category: "",
+        note: "bonus",
+      }),
+    );
   });
 });

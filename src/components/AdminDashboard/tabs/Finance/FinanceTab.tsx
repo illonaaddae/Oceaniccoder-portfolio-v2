@@ -128,7 +128,7 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
             aria-label={`Finance: ${VIEWS.find((v) => v.key === view)?.label ?? ""}`}
           >
             {view === "now" && <NowView state={state} onGo={go} />}
-            {view === "pots" && <PotsView state={state} />}
+            {view === "pots" && <PotsView state={state} potPlan={potPlan} onMoney={setMoney} />}
             {view === "activity" && (
               <ActivityView key={recordOpen} state={state} startRecording={recordOpen > 0} />
             )}
@@ -141,8 +141,7 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
           state={state}
           target={money}
           onClose={() => setMoney(null)}
-          perPayday={potPlan.perPayday}
-          emergencyTargetMinor={potPlan.emergencyTargetMinor}
+          potPlan={potPlan}
         />
       </div>
     </FinanceThemeContext.Provider>
