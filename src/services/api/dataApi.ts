@@ -33,9 +33,10 @@ export interface DocumentList<T> {
 
 /** How long a read may take before it gives up, so a page never waits on a hung request. */
 export const READ_TIMEOUT_MS = 8000;
+const MANAGE_READ_TIMEOUT_MS = 20_000;
 
 /** Aborts after `ms`, where AbortSignal.timeout is missing (Safari before 16). */
-function timeoutSignal(ms: number): AbortSignal {
+export function timeoutSignal(ms: number): AbortSignal {
   if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
   const controller = new AbortController();
   const reason = Object.assign(new Error("The read timed out."), { name: "TimeoutError" });
@@ -139,6 +140,9 @@ async function manage<T>(method: string, path: string, body?: unknown): Promise<
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
+    // Reads give up rather than hang (a whole collection can be large).
+    // Writes are left alone: aborting one doesn't undo it on the server.
+    signal: method === "GET" ? timeoutSignal(MANAGE_READ_TIMEOUT_MS) : undefined,
   });
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };

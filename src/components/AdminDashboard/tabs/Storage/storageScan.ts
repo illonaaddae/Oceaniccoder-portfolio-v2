@@ -6,6 +6,7 @@
 import { manageList } from "@/services/api/dataApi";
 import type { MediaFile } from "@/services/api/storage";
 import { readHeroImages, readPlatformLogoOverrides } from "@/services/api/settings";
+import { CODE_MEDIA_IDS } from "@/utils/codeMediaIds";
 import { IMAGES } from "@/utils/imageUrls";
 
 export interface StorageFile {
@@ -16,6 +17,8 @@ export interface StorageFile {
   $createdAt: string;
   url: string;
   isOrphan: boolean;
+  /** Uploaded in the last day (or at an unknown time): left out of a bulk clean-up. */
+  isRecent: boolean;
   /** Where the file is referenced: "Projects", "Platform logos", … */
   usedIn: string[];
 }
@@ -27,39 +30,59 @@ export interface PlatformEntry {
   source: "custom" | "bundled" | "cdn";
 }
 
-// Every field that can hold an uploaded file's URL. `fields` hold URLs (or
-// arrays of them); `textFields` hold prose with URLs inside it. Files are
-// matched by id anywhere in a reference, so prose is kept whole: a URL in
-// any form (relative, scheme-less, upper case) still counts.
-export const DB_COLLECTIONS: {
-  id: string;
-  label: string;
-  fields: string[];
-  textFields?: string[];
-}[] = [
-  { id: "projects", label: "Projects", fields: ["image", "screenshots"] },
-  { id: "project_videos", label: "Project videos", fields: ["demoVideoUrl"] },
-  {
-    id: "certifications",
-    label: "Certifications",
-    fields: ["image", "previewImage", "platformIconUrl"],
-  },
-  { id: "education", label: "Education", fields: ["universityLogo", "logo"] },
-  { id: "about", label: "About", fields: ["profileImage", "aboutPhoto", "resumeUrl"] },
-  { id: "gallery", label: "Gallery", fields: ["src"] },
-  // The editor inserts uploaded images into the body as ![Image](url).
-  { id: "blog_posts", label: "Blog posts", fields: ["image"], textFields: ["content"] },
-  { id: "journey", label: "Journey", fields: ["logo"] },
-  { id: "testimonials", label: "Testimonials", fields: ["image"] },
-  { id: "skills", label: "Skills", fields: ["icon"] },
+/**
+ * Every collection the admin can read (isCollection in api/shared/adminData.js)
+ * is scanned whole: every string in every field, nested ones included. A
+ * file is in use when any of them holds its id, so a new field or a URL in
+ * prose can never make a live file look unused. Only the visitor counters
+ * are left out: they hold visitor ids and counts, never a file.
+ * storageScan.test.ts fails when a container is added to api/shared/cosmos.js
+ * and not to one of these lists.
+ */
+export const SCANNED_COLLECTIONS: { id: string; label: string }[] = [
+  { id: "projects", label: "Projects" },
+  { id: "project_case_studies", label: "Case studies" },
+  { id: "project_videos", label: "Project videos" },
+  { id: "certifications", label: "Certifications" },
+  { id: "education", label: "Education" },
+  { id: "about", label: "About" },
+  { id: "gallery", label: "Gallery" },
+  { id: "blog_posts", label: "Blog posts" },
+  { id: "journey", label: "Journey" },
+  { id: "testimonials", label: "Testimonials" },
+  { id: "skills", label: "Skills" },
+  { id: "settings", label: "Settings" },
+  { id: "comments", label: "Comments" },
+  { id: "messages", label: "Messages" },
+  { id: "project_inquiries", label: "Project inquiries" },
+  { id: "bookings", label: "Bookings" },
+  { id: "invoices", label: "Invoices" },
+  { id: "payments", label: "Payments" },
+  { id: "expenses", label: "Expenses" },
 ];
+
+/** Visitor counters: ids and counts only, and the largest containers. */
+export const SKIPPED_COLLECTIONS = ["blog_reactions", "blog_views", "site_views"];
 
 /** Where a reference that isn't a collection row comes from. */
 export const SOURCE = {
   code: "Site code",
   logos: "Platform logos",
   hero: "Hero images",
+  drafts: "Unsaved forms",
 } as const;
+
+/** Every value this tab's sessionStorage holds: form drafts kept across a refresh. */
+function sessionTexts(): string[] {
+  try {
+    return Array.from({ length: sessionStorage.length }, (_, i) => {
+      const key = sessionStorage.key(i);
+      return (key && sessionStorage.getItem(key)) || "";
+    }).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
 
 export const ALL_PLATFORMS = [
   "Coursera",
@@ -111,32 +134,55 @@ async function listCollectionRows(collection: string): Promise<Record<string, un
   return (await manageList(collection)).documents;
 }
 
+/** Every string in a value, however deeply nested (arrays, objects, JSON text). */
+export function stringsIn(value: unknown, out: string[] = [], depth = 0): string[] {
+  if (typeof value === "string") {
+    if (value) out.push(value);
+  } else if (value && typeof value === "object") {
+    // Past any real row's depth, keep the rest whole as text rather than drop it.
+    if (depth >= 20) out.push(JSON.stringify(value));
+    else
+      for (const v of Array.isArray(value) ? value : Object.values(value)) {
+        stringsIn(v, out, depth + 1);
+      }
+  }
+  return out;
+}
+
+// Settings rows hold JSON text under a key; name the two the dashboard edits.
+const SETTING_SOURCE: Record<string, string> = {
+  platform_logos: "Platform logos",
+  hero_images: "Hero images",
+};
+
 export interface ScanResult {
-  /** Each referenced URL (or prose holding URLs) and where it is used. */
-  refs: Map<string, Set<string>>;
+  /** For each place files are used ("Projects", "Site code"…), the text it holds. */
+  refs: Map<string, string[]>;
   errors: string[];
   overrides: Record<string, string> | null;
 }
 
 /**
- * Reads every reference: the site's own images, each collection, the platform
- * logos and the hero images. The settings are read as part of the scan, not
- * beforehand, so a file is never judged before every reference to it is
- * known. A failed read is a scan error, which blocks delete.
+ * Reads every reference: the media ids the code links to, every collection,
+ * the platform logos and the hero images. The settings are read as part of
+ * the scan, not beforehand, so a file is never judged before every
+ * reference to it is known. A failed read is a scan error, which blocks
+ * delete.
  */
 export async function collectAllUrls(): Promise<ScanResult> {
-  const refs = new Map<string, Set<string>>();
-  const add = (url: unknown, source: string) => {
-    if (!url) return;
-    const key = String(url);
-    const sources = refs.get(key) ?? new Set<string>();
-    sources.add(source);
-    refs.set(key, sources);
+  const refs = new Map<string, string[]>();
+  const add = (source: string, texts: string[]) => {
+    if (texts.length === 0) return;
+    const list = refs.get(source) ?? [];
+    list.push(...texts);
+    refs.set(source, list);
   };
   const errors: string[] = [];
 
   // Images the site's own code shows (defaults, fallbacks, bundled data).
-  Object.values(IMAGES).forEach((u) => add(u, SOURCE.code));
+  add(SOURCE.code, [...CODE_MEDIA_IDS, ...Object.values(IMAGES)]);
+  // A form left open (a draft) may hold a file it hasn't saved yet.
+  add(SOURCE.drafts, sessionTexts());
 
   const readSetting = async <T>(label: string, read: () => Promise<T>): Promise<T | null> => {
     try {
@@ -152,20 +198,12 @@ export async function collectAllUrls(): Promise<ScanResult> {
     readSetting("platform logos", readPlatformLogoOverrides),
     readSetting("hero images", readHeroImages),
     Promise.allSettled(
-      DB_COLLECTIONS.map(async ({ id, label, fields, textFields = [] }) => {
+      SCANNED_COLLECTIONS.map(async ({ id, label }) => {
         try {
           const rows = await listCollectionRows(id);
-          for (const doc of rows) {
-            for (const field of fields) {
-              const val = doc[field];
-              if (!val) continue;
-              if (Array.isArray(val)) val.forEach((v: unknown) => add(v, label));
-              else add(val, label);
-            }
-            for (const field of textFields) {
-              const text = doc[field];
-              if (typeof text === "string" && text) add(text, label);
-            }
+          for (const row of rows) {
+            const key = id === "settings" && typeof row.key === "string" ? row.key : "";
+            add(SETTING_SOURCE[key] ?? label, stringsIn(row));
           }
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
@@ -175,23 +213,39 @@ export async function collectAllUrls(): Promise<ScanResult> {
     ),
   ]);
 
-  platformsWith(overrides ?? {}).forEach((p) => add(p.currentUrl, SOURCE.logos));
-  Object.values(heroImages ?? {}).forEach((u) => add(u, SOURCE.hero));
+  add(
+    SOURCE.logos,
+    platformsWith(overrides ?? {}).flatMap((p) => (p.currentUrl ? [p.currentUrl] : [])),
+  );
+  add(SOURCE.hero, stringsIn(heroImages ?? {}));
   return { refs, errors, overrides };
 }
+
+/** Files this new are never cleaned up in bulk: a form may still be open on one. */
+export const RECENT_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Each media file, in use when any reference holds its id. Matching is by
  * file id, which migrated files kept, so rows that still hold an Appwrite URL
  * count as using the Blob copy. Orphans first.
  */
-export function markFiles(media: MediaFile[], refs: Map<string, Set<string>>): StorageFile[] {
-  const order = [...DB_COLLECTIONS.map((c) => c.label), SOURCE.logos, SOURCE.hero, SOURCE.code];
+export function markFiles(
+  media: MediaFile[],
+  refs: Map<string, string[]>,
+  now = Date.now(),
+): StorageFile[] {
+  const order = [
+    ...SCANNED_COLLECTIONS.map((c) => c.label),
+    SOURCE.logos,
+    SOURCE.hero,
+    SOURCE.drafts,
+    SOURCE.code,
+  ];
+  // One block of text per source, so each file costs one search per source.
+  const haystacks = [...refs].map(([source, texts]) => [source, texts.join("\n")] as const);
   const mapped = media.map((f): StorageFile => {
-    const usedIn = new Set<string>();
-    for (const [ref, sources] of refs) {
-      if (ref.includes(f.fileId)) sources.forEach((s) => usedIn.add(s));
-    }
+    const usedIn = haystacks.filter(([, text]) => text.includes(f.fileId)).map(([s]) => s);
+    const created = f.createdAt ? Date.parse(f.createdAt) : NaN;
     return {
       $id: f.fileId,
       name: f.name,
@@ -200,8 +254,10 @@ export function markFiles(media: MediaFile[], refs: Map<string, Set<string>>): S
       mimeType: f.contentType || "application/octet-stream",
       $createdAt: f.createdAt || "",
       url: f.url,
-      isOrphan: usedIn.size === 0,
-      usedIn: [...usedIn].sort((a, b) => order.indexOf(a) - order.indexOf(b)),
+      isOrphan: usedIn.length === 0,
+      // An unknown upload time counts as new, so a bulk clean-up skips it.
+      isRecent: !Number.isFinite(created) || now - created < RECENT_MS,
+      usedIn: usedIn.sort((a, b) => order.indexOf(a) - order.indexOf(b)),
     };
   });
   return mapped.sort((a, b) => (a.isOrphan === b.isOrphan ? 0 : a.isOrphan ? -1 : 1));

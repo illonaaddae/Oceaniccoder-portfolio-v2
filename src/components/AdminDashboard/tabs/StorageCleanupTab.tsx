@@ -5,6 +5,7 @@ import {
   LuFileX,
   LuFiles,
   LuHardDrive,
+  LuSparkles,
   LuTriangleAlert,
 } from "react-icons/lu";
 import { Pagination } from "@/components/common/Pagination";
@@ -22,6 +23,7 @@ import {
   type PlatformEntry,
   type StorageFile,
 } from "./Storage/storageScan";
+import { deleteEach } from "./Storage/cleanUp";
 import { FileDrawer, FileImage, LOGO_SOURCE, LogoDrawer, LogoTile } from "./Storage/StorageDrawers";
 import "./Storage/storage.css";
 
@@ -41,6 +43,8 @@ export const StorageCleanupTab: React.FC<StorageCleanupTabProps> = ({ theme }) =
   const [files, setFiles] = useState<StorageFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState<string | null>(null);
+  // The bulk clean-up's progress, while it runs.
+  const [cleaning, setCleaning] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [collectionErrors, setCollectionErrors] = useState<string[]>([]);
   // True only while `files` comes from a scan whose reads all returned.
@@ -112,7 +116,7 @@ export const StorageCleanupTab: React.FC<StorageCleanupTabProps> = ({ theme }) =
   }, [loadFiles]);
 
   const handleDelete = async (file: StorageFile) => {
-    if (deleteBlocked || deleting) return;
+    if (deleteBlocked || deleting || cleaning) return;
     const ok = await confirm({
       message: `Delete ${file.name}?`,
       description: "The file and its resized copies are removed from storage.",
@@ -131,6 +135,69 @@ export const StorageCleanupTab: React.FC<StorageCleanupTabProps> = ({ theme }) =
       );
     } finally {
       setDeleting(null);
+    }
+  };
+
+  /**
+   * Deletes every unused file older than a day, after one confirm. The scan
+   * runs again first and only files still unused are deleted, in case a row
+   * started using one while the list was on screen.
+   */
+  const handleCleanUp = async () => {
+    if (deleteBlocked || deleting || cleaning || cleanable.length === 0) return;
+    const chosen = cleanable;
+    const n = chosen.length;
+    const size = formatBytes(chosen.reduce((s, f) => s + f.sizeOriginal, 0));
+    const kept = orphans.length - n;
+    const ok = await confirm({
+      message: `Delete ${plural(n, "unused file", "unused files")}?`,
+      description:
+        `This frees ${size}. Nothing on the site or in the dashboard links to ${n === 1 ? "it" : "them"}, ` +
+        `and each file goes with its resized copies.` +
+        (kept > 0
+          ? ` ${plural(kept, "newer file", "newer files")}, uploaded in the last day or at an unknown time, ${kept === 1 ? "stays" : "stay"}.`
+          : ""),
+      confirmLabel: `Delete ${plural(n, "file", "files")}`,
+    });
+    if (!ok || blockedRef.current) return;
+    setCleaning({ done: 0, total: n });
+    try {
+      const [mediaFiles, scan] = await Promise.all([listMediaFiles(), collectAllUrls()]);
+      if (scan.errors.length > 0) {
+        toast.error("Some collections couldn't be read, so nothing was deleted. Try again.");
+        return;
+      }
+      const stillUnused = new Set(
+        markFiles(mediaFiles, scan.refs)
+          .filter((f) => f.isOrphan && !f.isRecent)
+          .map((f) => f.$id),
+      );
+      const targets = chosen.filter((f) => stillUnused.has(f.$id));
+      setCleaning({ done: 0, total: targets.length });
+      const { deleted, failed } = await deleteEach(
+        targets.map((f) => f.$id),
+        deleteImage,
+        (done) => setCleaning({ done, total: targets.length }),
+      );
+      const gone = new Set(deleted);
+      const freed = formatBytes(
+        targets.filter((f) => gone.has(f.$id)).reduce((s, f) => s + f.sizeOriginal, 0),
+      );
+      if (failed.length > 0) {
+        toast.error(
+          `Deleted ${plural(deleted.length, "file", "files")}. ` +
+            `${plural(failed.length, "file", "files")} couldn't be deleted. Try again.`,
+        );
+      } else if (deleted.length > 0) {
+        toast.success(`Freed ${freed}: ${plural(deleted.length, "file", "files")} deleted.`);
+      } else {
+        toast.success("Nothing to delete: those files are in use now.");
+      }
+    } catch (err) {
+      toast.error(`Couldn't clean up. ${err instanceof Error ? err.message : "Try again."}`);
+    } finally {
+      setCleaning(null);
+      await loadFiles();
     }
   };
 
@@ -165,6 +232,8 @@ export const StorageCleanupTab: React.FC<StorageCleanupTabProps> = ({ theme }) =
     { orphans: [], inUse: [] },
   );
   const orphanSize = orphans.reduce((s, f) => s + f.sizeOriginal, 0);
+  // What a bulk clean-up deletes: unused files older than a day.
+  const cleanable = orphans.filter((f) => !f.isRecent);
   const counted = scanFinished && !loading;
 
   const listed = view === "orphans" ? orphans : inUse;
@@ -310,13 +379,27 @@ export const StorageCleanupTab: React.FC<StorageCleanupTabProps> = ({ theme }) =
           </p>
         </div>
         <div className="cw-head-actions">
+          {counted && (cleanable.length > 0 || cleaning) && (
+            <button
+              type="button"
+              className="rd-btn rd-btn-primary cw-btn"
+              aria-haspopup="dialog"
+              aria-disabled={deleteBlocked || !!cleaning || !!deleting || undefined}
+              onClick={() => void handleCleanUp()}
+            >
+              <LuSparkles aria-hidden="true" />
+              {cleaning
+                ? `Deleting ${cleaning.done} of ${cleaning.total}…`
+                : `Clean up ${plural(cleanable.length, "file", "files")}`}
+            </button>
+          )}
           <RefreshButton loading={loading} onRefresh={() => void loadFiles()} />
         </div>
       </header>
 
       {/* Always mounted, so screen readers announce its text when it changes. */}
       <p className="sr-only" role="status">
-        {loading ? "Scanning…" : scanSummary}
+        {cleaning ? "Cleaning up…" : loading ? "Scanning…" : scanSummary}
       </p>
 
       {error && <Alert onDismiss={() => setError(null)}>{error}</Alert>}
@@ -380,7 +463,7 @@ export const StorageCleanupTab: React.FC<StorageCleanupTabProps> = ({ theme }) =
         file={openFile}
         theme={theme}
         deleting={!!openFile && deleting === openFile.$id}
-        deleteBlocked={deleteBlocked}
+        deleteBlocked={deleteBlocked || !!cleaning}
         onClose={() => setOpenId(null)}
         onDelete={(f) => void handleDelete(f)}
       />
