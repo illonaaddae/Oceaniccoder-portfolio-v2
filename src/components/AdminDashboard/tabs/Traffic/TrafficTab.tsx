@@ -55,7 +55,7 @@ function storedDays(): Days {
 
 /**
  * Who came to the site, and from where: first-party page views from
- * /api/visit, counted by /api/admin-insights/traffic. No cookies; visitors
+ * /api/visit, counted by /api/insights/traffic. No cookies; visitors
  * are counted once a day each.
  */
 export default function TrafficTab({ now }: { now?: Date }) {

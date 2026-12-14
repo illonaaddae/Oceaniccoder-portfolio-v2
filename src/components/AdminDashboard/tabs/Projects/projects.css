@@ -11,7 +11,7 @@
 .rd .ql-icon.pj-thumb {
   background: var(--accent-tint);
 }
-.rd .pj-title {
+.rd .pjl-title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

@@ -1,4 +1,4 @@
-// GET /api/admin-insights/traffic?from=YYYY-MM-DD&to=YYYY-MM-DD: the site's
+// GET /api/insights/traffic?from=YYYY-MM-DD&to=YYYY-MM-DD: the site's
 // traffic for the admin dashboard, counted from the raw page views /api/visit
 // writes (api/shared/analytics/traffic.js has the definitions).
 //
@@ -94,11 +94,11 @@ function createHandler(deps) {
         readFirstDay(container, oldestKept(today, keep)),
         readEvents(container, prev.from, range.to),
       ]);
-      if (truncated) context.log.warn(`admin-insights: read capped at ${MAX_ROWS} rows`);
+      if (truncated) context.log.warn(`insights: read capped at ${MAX_ROWS} rows`);
       const body = buildTraffic(rows, range, { today, retentionDays: keep, firstDataDay });
       return send(context, 200, { ...body, truncated });
     } catch (err) {
-      context.log.error(`admin-insights: ${err && (err.stack || err.message)}`);
+      context.log.error(`insights: ${err && (err.stack || err.message)}`);
       return send(context, 503, { error: "Traffic data is unavailable right now." });
     }
   };
