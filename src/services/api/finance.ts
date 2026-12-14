@@ -107,6 +107,19 @@ export const financeApi = {
     },
     version: Version,
   ) => call<{ txn: Txn; fund: Fund }>("payRent", { ...input, version }),
+  /** The salary and every deposit into a pot, in one batch; once per payday month. */
+  recordPayday: (
+    input: {
+      month: string;
+      amountMinor: number;
+      date: string;
+      deposits: { fundId: string; amountMinor: number }[];
+    },
+    version: Version,
+  ) => call<{ txns: Txn[] }>("recordPayday", { ...input, version }),
+  /** Takes a recorded payday back out, salary and deposits together. */
+  undoPayday: (month: string, version: Version) =>
+    call<{ deleted: string[] }>("undoPayday", { month, version }),
   savePlanMonth: (plan: PlanMonthInput, version: Version) =>
     call<{ plan: PlanMonth }>("savePlanMonth", { ...plan, version }),
   /** Brings new client payments from the site's quotes and invoices into Expected. */
