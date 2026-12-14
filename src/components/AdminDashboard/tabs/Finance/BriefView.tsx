@@ -2,13 +2,17 @@
 // when she presses Write a brief, within the month's cap. The server checks
 // every option before it is kept (licensed institutions only, an https
 // source, a rate and the date it was checked), so this view only shows.
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
+import { LuBookOpen, LuExternalLink, LuLandmark, LuSparkles } from "react-icons/lu";
 import { financeApi } from "@/services/api/finance";
+import { today as todayOf } from "@/utils/finance/ledger";
+import { paydayPlan } from "@/utils/finance/plan";
 import type { Brief, BriefOption, Institution, InvestmentKind, Regulator } from "@/types/finance";
 import type { FinanceState } from "./useFinance";
 import {
   Button,
   Card,
+  cedis,
   FormError,
   Select,
   TextField,
@@ -58,22 +62,45 @@ const longMonth = (month: string) =>
 
 const headingId = (brief: Brief) => `${brief.id}-title`;
 
+/** "14 Dec". */
+const shortDay = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+
+const whole = (minor: number) => cedis(minor).replace(/\.00$/, "");
+
 /**
  * A link that opens in a new tab, saying so to screen readers. `more` is
  * read after the visible text, so the name starts with what is shown (for
  * voice control) and still says which page it is.
  */
-function OutLink({ href, more = "", children }: { href: string; more?: string; children: string }) {
+function OutLink({
+  href,
+  more = "",
+  accent = false,
+  children,
+}: {
+  href: string;
+  more?: string;
+  /** In the accent colour with an arrow out, for an option's Source and Provider. */
+  accent?: boolean;
+  children: string;
+}) {
   const theme = useTheme();
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`inline-flex min-h-11 items-center rounded underline underline-offset-2 ${focusRing(theme)}`}
-      style={strong}
+      className={`inline-flex min-h-11 items-center gap-1.5 rounded underline underline-offset-2 ${focusRing(theme)}`}
+      style={accent ? { color: "var(--accent)" } : strong}
     >
-      {children} <span className="sr-only">{`${more}(opens in a new tab)`}</span>
+      {children}
+      {accent && <LuExternalLink aria-hidden="true" />}{" "}
+      <span className="sr-only">{`${more}(opens in a new tab)`}</span>
     </a>
   );
 }
@@ -97,17 +124,20 @@ export function BriefView({ state }: { state: FinanceState }) {
   const [latest, ...earlier] = briefs;
   return (
     <div className="space-y-4">
-      <WriteCard state={state} />
       {latest ? (
-        <Card>
-          <BriefArticle brief={latest} level={2} />
-        </Card>
+        <BriefArticle brief={latest} level={2} state={state} />
       ) : (
-        <Card>
-          <p className="text-sm" style={muted}>
-            No brief yet. One is written on your payday each month.
-          </p>
-        </Card>
+        <section className="ov-panel fin-card fin-brief-head" aria-labelledby="fin-brief-none">
+          <div className="fin-brief-head-text">
+            <h2 id="fin-brief-none" className="fin-brief-title">
+              Payday brief
+            </h2>
+            {!data.briefSetup && (
+              <p className="cw-meta">No brief yet. One is written on your payday each month.</p>
+            )}
+          </div>
+          <WriteControls state={state} />
+        </section>
       )}
       {earlier.length > 0 && (
         <Card title="Earlier briefs">
@@ -117,7 +147,7 @@ export function BriefView({ state }: { state: FinanceState }) {
                 <details>
                   <Summary>{`Brief for ${longMonth(b.planMonth ?? b.month)}, written ${dayLabel(b.createdAt)}`}</Summary>
                   <div className="pt-2">
-                    <BriefArticle brief={b} level={3} />
+                    <BriefArticle brief={b} level={3} state={state} />
                   </div>
                 </details>
               </li>
@@ -130,7 +160,8 @@ export function BriefView({ state }: { state: FinanceState }) {
   );
 }
 
-function WriteCard({ state }: { state: FinanceState }) {
+/** Write a brief and how many are left, or why it can't be written. */
+function WriteControls({ state }: { state: FinanceState }) {
   const { data } = state;
   const [writing, setWriting] = useState(false);
   const focusAfter = useFocusAfterRender();
@@ -138,14 +169,10 @@ function WriteCard({ state }: { state: FinanceState }) {
 
   if (data.briefSetup)
     return (
-      <Card title="Payday brief">
-        <p className="text-sm font-semibold" style={strong}>
-          The brief isn&apos;t set up.
-        </p>
-        <p className="text-sm" style={muted}>
-          {data.briefSetup}
-        </p>
-      </Card>
+      <div className="fin-brief-write">
+        <p className="fin-brief-setup">The brief isn&apos;t set up.</p>
+        <p className="cw-meta">{data.briefSetup}</p>
+      </div>
     );
 
   async function write() {
@@ -164,135 +191,269 @@ function WriteCard({ state }: { state: FinanceState }) {
   }
 
   return (
-    <Card title="Payday brief">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="primary" disabled={writing || left === 0} onClick={() => void write()}>
+    <div className="fin-brief-write">
+      <div className="fin-brief-write-row">
+        <p className="cw-meta">{`${left} left this month`}</p>
+        <button
+          type="button"
+          className="rd-btn rd-btn-primary cw-btn"
+          aria-disabled={writing || left === 0 || undefined}
+          onClick={() => {
+            if (!writing && left > 0) void write();
+          }}
+        >
+          <LuSparkles aria-hidden="true" />
           Write a brief
-        </Button>
-        <p className="text-sm" style={muted}>
-          {`${left} left this month`}
-        </p>
+        </button>
       </div>
       {left === 0 && (
-        <p className="mt-2 text-sm" style={muted}>
+        <p className="cw-meta">
           You&apos;ve had this month&apos;s briefs. The next comes on payday next month.
         </p>
       )}
       {writing && (
-        <div className="mt-3 space-y-2" aria-hidden="true">
-          <p className="text-sm" style={muted}>
-            Writing your brief…
-          </p>
+        <div className="fin-brief-writing" aria-hidden="true">
+          <p className="cw-meta">Writing your brief…</p>
           {/* It searches the web first, so this can take up to a minute. */}
-          <div className="h-4 w-3/4 animate-pulse rounded bg-[var(--analytics-line)] motion-reduce:animate-none" />
-          <div className="h-4 w-1/2 animate-pulse rounded bg-[var(--analytics-line)] motion-reduce:animate-none" />
+          <span className="ov-skel" />
+          <span className="ov-skel" />
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 
-/** One brief. `level` is its heading's level: 2 for the latest, 3 under Earlier briefs. */
-function BriefArticle({ brief, level }: { brief: Brief; level: 2 | 3 }) {
+/**
+ * One brief. `level` is its heading's level: 2 for the latest, which also
+ * carries Write a brief; 3 under Earlier briefs, drawn without the cards.
+ */
+function BriefArticle({
+  brief,
+  level,
+  state,
+}: {
+  brief: Brief;
+  level: 2 | 3;
+  state: FinanceState;
+}) {
   const id = headingId(brief);
   const Title = `h${level}` as "h2" | "h3";
   const Part = `h${level + 1}` as "h3" | "h4";
+  const latest = level === 2;
+  const { data } = state;
+  const profile = data.profile;
+  const planMonth = brief.planMonth ?? brief.month;
+  // The payday this brief is for, as the plan has it now: its two pots and rent.
+  const plan = useMemo(
+    () => (profile ? paydayPlan(data, profile, planMonth, todayOf()) : null),
+    [data, profile, planMonth],
+  );
+  const potLine = (pot: "shortTerm" | "longTerm") =>
+    plan?.lines.find((l) => l.key === pot)?.amountMinor ?? 0;
+  const potBalance = (pot: "shortTerm" | "longTerm") => {
+    const fundId = pot === "shortTerm" ? profile?.shortTermFundId : profile?.longTermFundId;
+    return fundId ? (state.balances.get(fundId) ?? null) : null;
+  };
+  const shortMinor = potLine("shortTerm");
+  const longMinor = potLine("longTerm");
+  const rate = latest ? (data.rates ?? [])[(data.rates ?? []).length - 1] : undefined;
+
   return (
-    <article aria-labelledby={id} className="space-y-4">
-      <div className="space-y-1">
-        <Title id={id} tabIndex={-1} className="text-lg font-semibold outline-none" style={strong}>
-          {`Brief for ${longMonth(brief.planMonth ?? brief.month)}`}
-        </Title>
-        <p className="text-xs" style={muted}>
-          {`Written by AI (OpenAI) on ${dayLabel(brief.createdAt)}. Not licensed financial advice. Check the rate with the provider before you invest.`}
-        </p>
-      </div>
-      <section className="space-y-1">
-        <Part className="text-sm font-semibold" style={strong}>
-          This month&apos;s split
-        </Part>
-        <p className="text-sm" style={strong}>
-          {brief.split}
-        </p>
-      </section>
-      {brief.pots.map((p) => (
-        <section key={p.pot} className="space-y-2">
-          <Part className="text-sm font-semibold" style={strong}>
-            {POT_TITLES[p.pot]}
-          </Part>
-          {p.options.length === 0 ? (
-            <p className="text-sm" style={muted}>
-              No option could be checked for this pot this time.
-            </p>
-          ) : (
-            <ul className="space-y-3">
-              {p.options.map((o) => (
-                <OptionItem key={`${o.institutionId} ${o.product} ${o.sourceUrl}`} option={o} />
-              ))}
-            </ul>
+    <article aria-labelledby={id} className="fin-brief" data-compact={latest ? undefined : ""}>
+      <header className="fin-bcard fin-brief-head">
+        <div className="fin-brief-head-text">
+          <Title id={id} tabIndex={-1} className="fin-brief-title">
+            {`Brief for ${longMonth(planMonth)}`}
+          </Title>
+          <p className="fin-brief-by">
+            <span className="fin-ai-tag">
+              <LuSparkles aria-hidden="true" />
+              Written by AI (OpenAI)
+            </span>
+            <span className="cw-meta">
+              {`${dayLabel(brief.createdAt)} · Not licensed financial advice. Check the rate with the provider before you invest.`}
+            </span>
+          </p>
+        </div>
+        {latest && <WriteControls state={state} />}
+      </header>
+
+      <div className="fin-brief-row">
+        <section className="fin-bcard" aria-labelledby={`${id}-split`}>
+          <div className="fin-bcard-head">
+            <Part id={`${id}-split`} className="fin-bcard-title">
+              This month&apos;s split
+            </Part>
+            {latest && plan?.rent?.atRisk && (
+              <span className="cw-status fin-chip" data-tone="warn">
+                Rent at risk
+              </span>
+            )}
+          </div>
+          <p className="fin-brief-text">{brief.split}</p>
+          {latest && shortMinor + longMinor > 0 && (
+            <div className="fin-brief-split" aria-hidden="true">
+              {shortMinor > 0 && (
+                <span style={{ flexGrow: shortMinor }}>{`Short-term · ${whole(shortMinor)}`}</span>
+              )}
+              {longMinor > 0 && (
+                <span data-long="" style={{ flexGrow: longMinor }}>
+                  {`Long-term · ${whole(longMinor)}`}
+                </span>
+              )}
+            </div>
           )}
         </section>
-      ))}
-      {brief.learn.length > 0 && (
-        <section className="space-y-1">
-          <Part className="text-sm font-semibold" style={strong}>
-            To learn
-          </Part>
-          <ul className="text-sm">
-            {brief.learn.map((l) => (
-              <li key={l.url}>
-                <OutLink href={l.url}>{l.title}</OutLink>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {brief.cedi && (
-        <section className="space-y-1">
-          <Part className="text-sm font-semibold" style={strong}>
-            The cedi
-          </Part>
-          <p className="text-sm" style={strong}>
-            {brief.cedi}
-          </p>
-        </section>
-      )}
-      {brief.sources.length > 0 && (
-        // OpenAI asks that the pages behind a web-search answer stay visible as links.
-        <section className="space-y-1">
-          <Part className="text-sm font-semibold" style={strong}>
-            Pages the AI cited
-          </Part>
-          <ul className="text-sm">
-            {brief.sources.map((s) => (
-              <li key={s.uri}>
-                <OutLink href={s.uri}>{s.title}</OutLink>
-              </li>
-            ))}
-          </ul>
-        </section>
+        {(brief.cedi || rate) && (
+          <section className="fin-bcard" aria-labelledby={`${id}-cedi`}>
+            <div className="fin-bcard-head">
+              <Part id={`${id}-cedi`} className="fin-bcard-title">
+                The cedi
+              </Part>
+              {rate && <span className="cw-meta">{shortDay(rate.day)}</span>}
+            </div>
+            {rate && (
+              <dl className="fin-rates">
+                {(
+                  [
+                    ["USD", rate.usd],
+                    ["GBP", rate.gbp],
+                    ["EUR", rate.eur],
+                  ] as const
+                ).map(([code, v]) => (
+                  <div key={code}>
+                    <dt>{code}</dt>
+                    <dd>{v.toFixed(2)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {brief.cedi && <p className="fin-brief-text-sm">{brief.cedi}</p>}
+          </section>
+        )}
+      </div>
+
+      {brief.pots.map((p) => {
+        const top = Math.max(0, ...p.options.map((o) => o.ratePct));
+        const balance = latest ? potBalance(p.pot) : null;
+        const payday = latest ? potLine(p.pot) : 0;
+        const meta = [
+          balance !== null && `${whole(balance)} now`,
+          payday > 0 && `${whole(payday)} this payday`,
+          p.options.length > 0 && `${p.options.length} option${p.options.length === 1 ? "" : "s"}`,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        return (
+          <section key={p.pot} className="fin-bcard" aria-labelledby={`${id}-${p.pot}`}>
+            <div className="fin-bcard-head fin-bcard-head-start">
+              <Part id={`${id}-${p.pot}`} className="fin-bcard-title">
+                {POT_TITLES[p.pot]}
+              </Part>
+              {meta && <span className="cw-meta">{meta}</span>}
+            </div>
+            {p.options.length === 0 ? (
+              <p className="fin-brief-empty">
+                <LuLandmark aria-hidden="true" />
+                No option could be checked for this pot this time.
+              </p>
+            ) : (
+              <ul className="fin-opts">
+                {p.options.map((o) => (
+                  <OptionItem
+                    key={`${o.institutionId} ${o.product} ${o.sourceUrl}`}
+                    option={o}
+                    top={top}
+                    highest={p.options.length > 1 && o.ratePct === top}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+
+      {(brief.learn.length > 0 || brief.sources.length > 0) && (
+        <div className="fin-brief-row">
+          {brief.learn.length > 0 && (
+            <section className="fin-bcard" aria-labelledby={`${id}-learn`}>
+              <Part id={`${id}-learn`} className="fin-bcard-title">
+                To learn
+              </Part>
+              <ul className="fin-links">
+                {brief.learn.map((l) => (
+                  <li key={l.url}>
+                    <LuBookOpen aria-hidden="true" />
+                    <OutLink href={l.url}>{l.title}</OutLink>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {brief.sources.length > 0 && (
+            // OpenAI asks that the pages behind a web-search answer stay visible as links.
+            <section className="fin-bcard" aria-labelledby={`${id}-sources`}>
+              <div className="fin-bcard-head">
+                <Part id={`${id}-sources`} className="fin-bcard-title">
+                  Pages the AI cited
+                </Part>
+                <span className="cw-meta" aria-hidden="true">
+                  {brief.sources.length}
+                </span>
+              </div>
+              <ul className="fin-links">
+                {brief.sources.map((s) => (
+                  <li key={s.uri}>
+                    <LuExternalLink aria-hidden="true" />
+                    <OutLink href={s.uri}>{s.title}</OutLink>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       )}
     </article>
   );
 }
 
-function OptionItem({ option: o }: { option: BriefOption }) {
+function OptionItem({
+  option: o,
+  top,
+  highest,
+}: {
+  option: BriefOption;
+  /** The pot's best rate, for the compare bar. */
+  top: number;
+  highest: boolean;
+}) {
   return (
-    <li className="rounded-lg border p-3 text-sm" style={{ borderColor: "var(--border-subtle)" }}>
-      <p className="font-semibold" style={strong}>
-        {o.product}
+    <li className="fin-opt" data-top={highest || undefined}>
+      <p className="fin-opt-rate">
+        <span className="fin-opt-pct">{`${o.ratePct}%`}</span>{" "}
+        <span className="fin-opt-yr">a year</span>
       </p>
-      <p style={muted}>{`${o.institutionName} · licensed by ${regulatorName(o.regulator)}`}</p>
-      <p className="tabular-nums font-semibold" style={strong}>
-        {`${o.ratePct}% a year`}
-      </p>
-      <p style={muted}>{`Checked ${dayLabel(o.rateAsOf)}`}</p>
-      {o.fit && <p style={strong}>{o.fit}</p>}
-      <div className="flex flex-wrap gap-x-4">
-        <OutLink href={o.sourceUrl} more={`for ${o.product} `}>
+      <span className="fin-opt-bar" aria-hidden="true">
+        <span style={{ width: `${top > 0 ? (o.ratePct / top) * 100 : 0}%` }} />
+      </span>
+      <p className="fin-opt-name">{o.product}</p>
+      <p className="fin-opt-by">{o.institutionName}</p>
+      <ul className="fin-opt-tags" aria-label={`About ${o.product}`}>
+        {highest && (
+          <li className="cw-status" data-tone="ok">
+            Highest rate
+          </li>
+        )}
+        <li>{`${o.regulator} licensed`}</li>
+        <li>{KIND_LABELS[o.kind]}</li>
+        <li>{`Checked ${dayLabel(o.rateAsOf)}`}</li>
+      </ul>
+      {o.fit && <p className="fin-opt-fit">{o.fit}</p>}
+      <div className="fin-opt-links">
+        <OutLink href={o.sourceUrl} more={`for ${o.product} `} accent>
           Source
         </OutLink>
-        <OutLink href={o.providerUrl} more={`for ${o.institutionName}: their website `}>
+        <OutLink href={o.providerUrl} more={`for ${o.institutionName}: their website `} accent>
           Provider
         </OutLink>
       </div>

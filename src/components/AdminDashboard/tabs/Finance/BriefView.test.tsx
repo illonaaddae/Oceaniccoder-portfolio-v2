@@ -106,12 +106,91 @@ describe("BriefView", () => {
     deleteInstitution.mockReset().mockResolvedValue({ deleted: "x" });
   });
 
+  it("shows the latest cedi rates beside the brief's note on the cedi", async () => {
+    list.mockResolvedValue(
+      ledger({
+        rates: [
+          {
+            id: "r0",
+            day: "2026-12-13",
+            usd: 15.1,
+            gbp: 19.3,
+            eur: 16.5,
+            source: "BoG",
+            fetchedAt: "",
+          },
+          {
+            id: "r1",
+            day: "2026-12-14",
+            usd: 15.2,
+            gbp: 19.4,
+            eur: 16.6,
+            source: "BoG",
+            fetchedAt: "",
+          },
+        ],
+      }),
+    );
+    await openBrief();
+    const cedi = await screen.findByRole("region", { name: "The cedi" });
+    // Each code sits over its rate, from the newest day only.
+    const pairs = within(cedi)
+      .getAllByRole("term")
+      .map((dt) => `${dt.textContent} ${dt.nextElementSibling?.textContent}`);
+    expect(pairs).toEqual(["USD 15.20", "GBP 19.40", "EUR 16.60"]);
+    expect(within(cedi).getByText("14 Dec")).toBeInTheDocument();
+    expect(within(cedi).getByText("The cedi eased against the dollar.")).toBeInTheDocument();
+  });
+
+  it("marks only the pot's highest rate, and only when there is a choice", async () => {
+    const tbill = brief().pots[0].options[0];
+    list.mockResolvedValue(
+      ledger({
+        briefs: [
+          brief({
+            pots: [
+              {
+                pot: "shortTerm",
+                options: [
+                  tbill,
+                  {
+                    ...tbill,
+                    product: "182-day Treasury bill",
+                    ratePct: 12.4,
+                    sourceUrl: "https://www.bog.gov.gh/t182",
+                  },
+                ],
+              },
+              {
+                pot: "longTerm",
+                options: [{ ...tbill, product: "Bond", sourceUrl: "https://x.example/bond" }],
+              },
+            ],
+          }),
+        ],
+      }),
+    );
+    await openBrief();
+    const short = await screen.findByRole("region", { name: "Short-term pot" });
+    expect(within(short).getByText("2 options")).toBeInTheDocument();
+    const [first, second] = within(short)
+      .getAllByRole("listitem")
+      .filter((li) => li.classList.contains("fin-opt"));
+    expect(within(first).queryByText("Highest rate")).not.toBeInTheDocument();
+    expect(within(second).getByText("Highest rate")).toBeInTheDocument();
+    const long = screen.getByRole("region", { name: "Long-term pot" });
+    expect(within(long).queryByText("Highest rate")).not.toBeInTheDocument();
+  });
+
   it("labels the brief as AI-written and not advice, above the brief", async () => {
     await openBrief();
     const article = await screen.findByRole("article", { name: "Brief for December 2026" });
     expect(
       within(article).getByText(
-        "Written by AI (OpenAI) on 25 Dec 2026. Not licensed financial advice. Check the rate with the provider before you invest.",
+        (_, el) =>
+          el?.tagName === "P" &&
+          el.textContent ===
+            "Written by AI (OpenAI)25 Dec 2026 · Not licensed financial advice. Check the rate with the provider before you invest.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -126,7 +205,10 @@ describe("BriefView", () => {
       "section",
     )!;
     expect(within(pot).getByText("91-day Treasury bill")).toBeInTheDocument();
-    expect(within(pot).getByText("11.2% a year")).toBeInTheDocument();
+    // The rate is drawn large with "a year" beside it, in one paragraph.
+    expect(
+      within(pot).getByText((_, el) => el?.tagName === "P" && el.textContent === "11.2% a year"),
+    ).toBeInTheDocument();
     expect(within(pot).getByText("Checked 19 Dec 2026")).toBeInTheDocument();
     const source = within(pot).getByRole("link", { name: /^Source for 91-day Treasury bill/ });
     expect(source).toHaveAttribute("href", "https://www.bog.gov.gh/treasury");
