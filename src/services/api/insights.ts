@@ -20,7 +20,7 @@ export async function getTraffic(from: string, to: string): Promise<Traffic> {
   const qs = new URLSearchParams({ from, to });
   let res: Response;
   try {
-    res = await fetch(apiUrl(`/api/admin-insights/traffic?${qs}`), {
+    res = await fetch(apiUrl(`/api/insights/traffic?${qs}`), {
       headers: await adminHeaders(),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

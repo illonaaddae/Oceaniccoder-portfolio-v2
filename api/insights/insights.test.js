@@ -39,7 +39,7 @@ function run(handler, query = {}, action = "traffic") {
   }));
 }
 
-describe("GET /api/admin-insights/traffic", () => {
+describe("GET /api/insights/traffic", () => {
   it("refuses anyone who isn't the admin", async () => {
     const h = createHandler({
       requireAdmin: async () => ({ status: 401, error: "Sign in to the dashboard and try again." }),

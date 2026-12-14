@@ -1,4 +1,4 @@
-/** GET /api/admin-insights/traffic (api/shared/analytics/traffic.js). */
+/** GET /api/insights/traffic (api/shared/analytics/traffic.js). */
 
 export interface TrafficTotals {
   pageviews: number;

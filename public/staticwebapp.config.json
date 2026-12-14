@@ -135,7 +135,7 @@
       ]
     },
     {
-      "route": "/api/admin-insights*",
+      "route": "/api/insights*",
       "allowedRoles": [
         "admin"
       ]
