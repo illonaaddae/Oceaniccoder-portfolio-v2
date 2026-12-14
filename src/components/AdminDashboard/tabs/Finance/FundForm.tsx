@@ -68,15 +68,18 @@ function toDraft(item: FundItem): ItemDraft {
 /** Create or edit a fund. Amounts are typed in cedis and sent as pesewas. */
 export function FundForm({
   fund,
+  group: startGroup = "goal",
   onSave,
   onCancel,
 }: {
   fund?: Fund;
+  /** A new fund's kind to start on. */
+  group?: FundGroup;
   onSave: (input: FundInput) => Promise<void>;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(fund?.name ?? "");
-  const [group, setGroup] = useState<FundGroup>(fund?.group ?? "goal");
+  const [group, setGroup] = useState<FundGroup>(fund?.group ?? startGroup);
   const [target, setTarget] = useState(minorToInput(fund?.targetMinor ?? 0));
   const [targetDate, setTargetDate] = useState(fund?.targetDate ?? "");
   const [monthly, setMonthly] = useState(minorToInput(fund?.monthlyMinor ?? 0));

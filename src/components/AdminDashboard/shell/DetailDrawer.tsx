@@ -53,6 +53,12 @@ export function DetailDrawer({
   closeRef.current = onClose;
   // Where the body was scrolled, for the closing copy (read after removal it's 0).
   const scrollTop = useRef(0);
+  // What had focus as it opened, read before anything inside can take focus
+  // (a form focusing its first field), so Close can give focus back to it.
+  const openerRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (open) openerRef.current = document.activeElement as HTMLElement | null;
+  }, [open]);
 
   // However it closes, slide it back out.
   useLayoutEffect(() => {
@@ -68,7 +74,16 @@ export function DetailDrawer({
 
   useEffect(() => {
     if (!open) return;
-    const opener = document.activeElement as HTMLElement | null;
+    let opener = openerRef.current;
+    // Opened as another drawer closed: that drawer has just given focus back
+    // to what opened it, so that is where this one returns it too.
+    const active = document.activeElement as HTMLElement | null;
+    if (
+      (!opener || opener === document.body || !opener.isConnected) &&
+      active &&
+      !panelRef.current?.contains(active)
+    )
+      opener = active;
     const background = Array.from(document.body.children).filter(
       (el) =>
         el !== rootRef.current &&
@@ -78,7 +93,8 @@ export function DetailDrawer({
     );
     background.forEach((el) => el.setAttribute("inert", ""));
     document.documentElement.classList.add("drawer-open");
-    panelRef.current?.focus();
+    // A form inside that took focus as it opened keeps it.
+    if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus();
 
     // Bubble phase: a confirm opened from inside the drawer catches Escape
     // first (capture) and stops it, so one press closes only the confirm.

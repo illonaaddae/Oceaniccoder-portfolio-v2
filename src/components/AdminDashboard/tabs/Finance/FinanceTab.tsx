@@ -2,6 +2,7 @@
 // public read-only dashboard, TabContentExtra never renders it there, and
 // /api/finance refuses anyone without the admin session.
 import { useState } from "react";
+import { LuArrowLeftRight } from "react-icons/lu";
 import { Alert, RefreshButton, clockTime } from "../shared/listKit";
 import { useFinance } from "./useFinance";
 import { NowView, type GoTo } from "./Now/NowView";
@@ -10,6 +11,8 @@ import { ActivityView } from "./ActivityView";
 import { ComingInView } from "./ComingInView";
 import { BriefView } from "./BriefView";
 import { SetupView } from "./SetupView";
+import { MoneyDrawer, type MoneyTarget } from "./Pots/MoneyDrawer";
+import { usePotPlan } from "./Pots/usePotPlan";
 import { FinanceThemeContext } from "./ui";
 import "./finance.css";
 
@@ -30,6 +33,9 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
   // More options on Now opens Activity with the Record form already open.
   const [recordOpen, setRecordOpen] = useState(0);
   const expecting = state.data.expected.filter((e) => e.status === "expected").length;
+  const potPlan = usePotPlan(state);
+  // Move money in the header, on every view: it asks which pot first.
+  const [money, setMoney] = useState<MoneyTarget | null>(null);
 
   function go(to: GoTo) {
     // The Record form takes focus itself as it opens.
@@ -64,6 +70,16 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
             )}
           </div>
           <div className="cw-head-actions">
+            {state.loaded && state.activeFunds.length > 0 && (
+              <button
+                type="button"
+                className="rd-btn rd-btn-primary cw-btn"
+                onClick={() => setMoney({ fundId: "", mode: "add" })}
+              >
+                <LuArrowLeftRight aria-hidden="true" />
+                Move money
+              </button>
+            )}
             <RefreshButton loading={state.loading} onRefresh={() => void refresh()} />
           </div>
         </header>
@@ -121,6 +137,13 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
             {view === "setup" && <SetupView state={state} />}
           </div>
         )}
+        <MoneyDrawer
+          state={state}
+          target={money}
+          onClose={() => setMoney(null)}
+          perPayday={potPlan.perPayday}
+          emergencyTargetMinor={potPlan.emergencyTargetMinor}
+        />
       </div>
     </FinanceThemeContext.Provider>
   );
