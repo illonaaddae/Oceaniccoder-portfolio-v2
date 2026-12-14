@@ -1,7 +1,7 @@
 // Edits one CV entry, or adds a CV-only one: the section's field overrides
 // and, for work experience and projects, the approved role line and bullets
 // written by hand. Text written here counts as approved.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cvApi } from "@/services/api/cv";
 import type { CvEntryFields, CvEntryInput, CvSection } from "@/types/cv";
 import { Button, FormError, TextField, focusField, muted, useFocusFirstField } from "../Finance/ui";
@@ -25,12 +25,15 @@ export function EntryEditor({
   row,
   state,
   onDone,
+  onDirty,
 }: {
   section: CvSection;
   /** The item being edited; null adds a CV-only entry. */
   row: SectionRow | null;
   state: CvState;
   onDone: () => void;
+  /** Told whenever the form starts or stops differing from what it opened with. */
+  onDirty?: (dirty: boolean) => void;
 }) {
   const entry = row?.entry ?? null;
   const linked = Boolean(row?.record);
@@ -43,6 +46,13 @@ export function EntryEditor({
   const [sourceNotes, setSourceNotes] = useState(entry?.sourceNotes ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const snapshot = JSON.stringify([fields, roleLine, bullets, sourceNotes]);
+  const opened = useRef(snapshot);
+  const dirty = snapshot !== opened.current;
+  const dirtyRef = useRef(onDirty);
+  dirtyRef.current = onDirty;
+  useEffect(() => dirtyRef.current?.(dirty), [dirty]);
+  useEffect(() => () => dirtyRef.current?.(false), []);
   const formRef = useFocusFirstField<HTMLFormElement>();
   // The store version the form opened on; see `basedOn` in useCv.
   const basedOn = useRef(state.data.version);
@@ -101,7 +111,7 @@ export function EntryEditor({
     <form
       ref={formRef}
       onSubmit={submit}
-      className="mt-3 space-y-3 rounded-lg border p-4"
+      className="cv-editor space-y-3"
       style={{ borderColor: "var(--analytics-line)" }}
       aria-label={title}
     >

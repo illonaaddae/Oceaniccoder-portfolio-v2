@@ -4,7 +4,7 @@
 // discard. Nothing here reaches the CV until Approve; the server
 // keeps drafts apart from approved text.
 import type React from "react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cvApi } from "@/services/api/cv";
 import type { CvEntry } from "@/types/cv";
 import { useConfirm } from "../../ConfirmContext";
@@ -32,12 +32,14 @@ function DraftEditor({
   draft,
   state,
   focusLater,
+  onDirty,
 }: {
   row: SectionRow;
   draft: Draft;
   state: CvState;
   // From DraftPanel, which stays mounted after this editor goes with the draft.
   focusLater: FocusLater;
+  onDirty?: (dirty: boolean) => void;
 }) {
   // An imported project keeps the line under its name as its subtitle; an
   // empty role line starts with it, so the box shows what the CV prints.
@@ -45,6 +47,13 @@ function DraftEditor({
     draft.roleLine || (row.section === "projects" ? (row.values.subtitle ?? "") : ""),
   );
   const [bullets, setBullets] = useState(draft.bullets);
+  const snapshot = JSON.stringify([roleLine, bullets]);
+  const opened = useRef(snapshot);
+  const dirty = snapshot !== opened.current;
+  const dirtyRef = useRef(onDirty);
+  dirtyRef.current = onDirty;
+  useEffect(() => dirtyRef.current?.(dirty), [dirty]);
+  useEffect(() => () => dirtyRef.current?.(false), []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<{ name: string; message: string } | null>(null);
@@ -117,12 +126,7 @@ function DraftEditor({
   }
 
   return (
-    <section
-      id={panelId(row.id)}
-      aria-label={`AI draft for ${row.name}`}
-      className="mt-3 rounded-lg border p-3"
-      style={{ borderColor: "var(--border-subtle)" }}
-    >
+    <section id={panelId(row.id)} aria-label={`AI draft for ${row.name}`} className="cv-draft">
       <p className="mb-3 text-xs font-semibold" style={muted}>
         Written by AI. Check every line before approving.
       </p>
@@ -193,7 +197,16 @@ const TEXT_SECTIONS = new Set(["experience", "projects"]);
  * is on projects only, and only while AI is on; an imported draft shows on
  * either.
  */
-export function DraftPanel({ row, state }: { row: SectionRow; state: CvState }) {
+export function DraftPanel({
+  row,
+  state,
+  onDirty,
+}: {
+  row: SectionRow;
+  state: CvState;
+  /** Told whenever the draft's form starts or stops having unsaved edits. */
+  onDirty?: (dirty: boolean) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const focusLater = useFocusAfterRender();
@@ -209,6 +222,7 @@ export function DraftPanel({ row, state }: { row: SectionRow; state: CvState }) 
         draft={draft}
         state={state}
         focusLater={focusLater}
+        onDirty={onDirty}
       />
     );
 

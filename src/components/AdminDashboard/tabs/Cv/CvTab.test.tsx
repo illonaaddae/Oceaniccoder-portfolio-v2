@@ -168,6 +168,14 @@ const region = async (name: string) => {
 };
 const row = (list: HTMLElement, name: string) =>
   within(list).getByRole("listitem", { name: new RegExp(name) });
+// Each entry opens in a side drawer named after it: edits, AI drafts and delete live there.
+const openRow = async (name: string) => {
+  await userEvent.click(
+    await screen.findByRole("button", { name: new RegExp(`^(Edit|Open) ${name}$`) }),
+  );
+  return screen.findByRole("dialog", { name });
+};
+const closeDrawer = () => userEvent.keyboard("{Escape}");
 
 beforeEach(() => {
   for (const fn of [
@@ -209,9 +217,18 @@ describe("CvTab sections", () => {
     expect(within(harbour).getByText("CV only")).toBeInTheDocument();
     expect(within(harbour).queryByText("Needs CV text")).toBeNull();
 
-    // A live site item can only be hidden; a CV-only one can be deleted.
-    expect(within(clinic).queryByRole("button", { name: /Delete/ })).toBeNull();
-    expect(within(harbour).getByRole("button", { name: "Delete Harbour Tracker" })).toBeVisible();
+    // A live site item can only be hidden; a CV-only one can be deleted, from its drawer.
+    expect(within(harbour).queryByRole("button", { name: /Delete/ })).toBeNull();
+    expect(
+      within(await openRow("Harbour Tracker")).getByRole("button", {
+        name: "Delete Harbour Tracker",
+      }),
+    ).toBeVisible();
+    await closeDrawer();
+    expect(
+      within(await openRow("Clinic Scheduler")).queryByRole("button", { name: /Delete/ }),
+    ).toBeNull();
+    await closeDrawer();
 
     const jobs = await region("Work experience");
     expect(
@@ -347,7 +364,8 @@ describe("CvTab sections", () => {
   it("deletes a CV-only entry after confirming", async () => {
     renderTab();
     await openTab("Projects");
-    await userEvent.click(await screen.findByRole("button", { name: "Delete Harbour Tracker" }));
+    const drawer = await openRow("Harbour Tracker");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Delete Harbour Tracker" }));
     const dialog = await screen.findByRole("alertdialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(deleteEntry).toHaveBeenCalledWith("entry.projects.cv-1", '"v1"'));
@@ -356,7 +374,9 @@ describe("CvTab sections", () => {
   it("deletes an orphaned entry", async () => {
     renderTab();
     await openTab("Certifications");
-    await userEvent.click(await screen.findByRole("button", { name: "Delete Old Cloud Badge" }));
+    const drawer = await openRow("Old Cloud Badge");
+    expect(within(drawer).getByText(/Its site item was deleted/)).toBeInTheDocument();
+    await userEvent.click(within(drawer).getByRole("button", { name: "Delete Old Cloud Badge" }));
     await userEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
     );
@@ -384,6 +404,28 @@ describe("CvTab sections", () => {
       { id: expect.stringMatching(/^cv-/), title: "Hackathon winner", issuer: "", year: "2025" },
       PROFILE.awards[0],
     ]);
+  });
+
+  it("edits and deletes an award from its drawer", async () => {
+    renderTab();
+    await openTab("Awards");
+    const drawer = await openRow("Dean's List");
+    const form = within(drawer).getByRole("form", { name: "Edit Dean's List" });
+    await userEvent.clear(within(form).getByLabelText("Year"));
+    await userEvent.type(within(form).getByLabelText("Year"), "2023");
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    expect(saveProfile.mock.calls[0][0].awards).toEqual([{ ...PROFILE.awards[0], year: "2023" }]);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Edit Dean's List" })).toHaveFocus(),
+    );
+
+    await userEvent.click(
+      within(await openRow("Dean's List")).getByRole("button", { name: "Delete Dean's List" }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+    await waitFor(() => expect(saveProfile.mock.calls[1][0].awards).toEqual([]));
   });
 
   it("shows a refused change next to the item", async () => {
@@ -422,7 +464,7 @@ describe("CvTab sections", () => {
     const projects = await region("Projects and research");
     for (const button of within(projects).getAllByRole("button"))
       // rd-btn and fin-quiet are 44px or taller in the redesign CSS.
-      expect(button.className).toMatch(/\b(min-h-11|rd-btn|fin-quiet)\b/);
+      expect(button.className).toMatch(/\b(min-h-11|rd-btn|fin-quiet|cv-row-open)\b/);
   });
 
   it("shows a failed load with a way to retry", async () => {
@@ -475,14 +517,11 @@ describe("CvTab checklist and labels", () => {
     ).not.toBeVisible();
   });
 
-  it("explains From your site once per section", async () => {
+  it("says in a site item's drawer that edits change only the CV", async () => {
     renderTab();
-    const projects = await region("Projects and research");
-    expect(
-      within(projects).getAllByText(
-        "Items marked From your site come from your portfolio; edits here change only the CV.",
-      ),
-    ).toHaveLength(1);
+    await openTab("Experience");
+    const drawer = await openRow("Brightpath Software");
+    expect(within(drawer).getByText(/change only the CV/)).toBeInTheDocument();
   });
 
   it("gives Up, Down and Edit the bordered style", async () => {
@@ -744,7 +783,7 @@ describe("CvTab AI drafts", () => {
     renderTab();
     const projects = await region("Projects and research");
     expect(within(projects).getByText("AI drafts today: 0 of 30")).toBeInTheDocument();
-    const button = within(row(projects, "Clinic Scheduler")).getByRole("button", {
+    const button = within(await openRow("Clinic Scheduler")).getByRole("button", {
       name: "Draft with AI: Clinic Scheduler",
     });
     await userEvent.click(button);
@@ -771,14 +810,14 @@ describe("CvTab AI drafts", () => {
     renderTab();
     const projects = await region("Projects and research");
     load.mockResolvedValue({ ...DATA, version: '"v2"', ai: { enabled: true, used: 1, cap: 30 } });
+    const drawer = await openRow("Clinic Scheduler");
     await userEvent.click(
-      within(row(projects, "Clinic Scheduler")).getByRole("button", {
-        name: "Draft with AI: Clinic Scheduler",
-      }),
+      within(drawer).getByRole("button", { name: "Draft with AI: Clinic Scheduler" }),
     );
-    expect(await within(projects).findByRole("alert")).toHaveTextContent(
+    expect(await within(drawer).findByRole("alert")).toHaveTextContent(
       "The AI's answer couldn't be used. Try again.",
     );
+    await closeDrawer();
     expect(await within(projects).findByText("AI drafts today: 1 of 30")).toBeInTheDocument();
   });
 
@@ -797,9 +836,10 @@ describe("CvTab AI drafts", () => {
     load.mockResolvedValue({ ...DATA, entries: [...DATA.entries, imported] });
     approveDraft.mockResolvedValue({ entry: imported });
     renderTab();
-    const work = await region("Work experience");
-    expect(within(work).queryByRole("button", { name: /with AI/ })).toBeNull();
-    const panel = within(work).getByRole("region", { name: /AI draft for Brightpath/ });
+    await region("Work experience");
+    const drawer = await openRow("Brightpath Software");
+    expect(within(drawer).queryByRole("button", { name: /with AI/ })).toBeNull();
+    const panel = within(drawer).getByRole("region", { name: /AI draft for Brightpath/ });
     await userEvent.click(within(panel).getByRole("button", { name: "Approve" }));
     expect(approveDraft).toHaveBeenCalledWith(
       "entry.experience.j1",
@@ -812,18 +852,19 @@ describe("CvTab AI drafts", () => {
     load.mockResolvedValue({ ...DATA, ai: { enabled: false, used: 0, cap: 30 } });
     renderTab();
     const projects = await region("Projects and research");
-    expect(within(projects).queryByRole("button", { name: /with AI/ })).toBeNull();
     expect(within(projects).queryByText(/AI drafts today/)).toBeNull();
+    expect(
+      within(await openRow("Clinic Scheduler")).queryByRole("button", { name: /with AI/ }),
+    ).toBeNull();
   });
 
   it("says when today's drafts are used up", async () => {
     load.mockResolvedValue({ ...DATA, ai: { enabled: true, used: 30, cap: 30 } });
     renderTab();
-    const projects = await region("Projects and research");
-    expect(within(projects).queryByRole("button", { name: /with AI/ })).toBeNull();
-    expect(
-      within(row(projects, "Clinic Scheduler")).getByText("No AI drafts left today."),
-    ).toBeInTheDocument();
+    await region("Projects and research");
+    const drawer = await openRow("Clinic Scheduler");
+    expect(within(drawer).queryByRole("button", { name: /with AI/ })).toBeNull();
+    expect(within(drawer).getByText("No AI drafts left today.")).toBeInTheDocument();
   });
 
   it("starts an imported draft's empty role line with the line the CV prints", async () => {
@@ -847,8 +888,8 @@ describe("CvTab AI drafts", () => {
       },
     });
     renderTab();
-    const projects = await region("Projects and research");
-    const panel = within(projects).getByRole("region", {
+    await region("Projects and research");
+    const panel = within(await openRow("Craigtec Engineering")).getByRole("region", {
       name: "AI draft for Craigtec Engineering",
     });
     const roleLine = within(panel).getByLabelText("Role line");
@@ -861,7 +902,9 @@ describe("CvTab AI drafts", () => {
     renderTab();
     const projects = await region("Projects and research");
     expect(within(row(projects, "Clinic Scheduler")).getByText("Draft")).toBeInTheDocument();
-    const panel = within(projects).getByRole("region", { name: "AI draft for Clinic Scheduler" });
+    const panel = within(await openRow("Clinic Scheduler")).getByRole("region", {
+      name: "AI draft for Clinic Scheduler",
+    });
     expect(
       within(panel).getByText("Written by AI. Check every line before approving."),
     ).toBeInTheDocument();
@@ -889,6 +932,7 @@ describe("CvTab AI drafts", () => {
     load.mockResolvedValue(DRAFTED);
     renderTab();
     await openTab("Projects");
+    await openRow("Clinic Scheduler");
     const panel = await screen.findByRole("region", { name: "AI draft for Clinic Scheduler" });
     await userEvent.clear(within(panel).getByLabelText("Bullet 2"));
     await userEvent.click(within(panel).getByRole("button", { name: "Approve" }));
@@ -915,6 +959,7 @@ describe("CvTab AI drafts", () => {
     load.mockResolvedValue(DRAFTED);
     renderTab();
     await openTab("Projects");
+    await openRow("Clinic Scheduler");
     const panel = await screen.findByRole("region", { name: "AI draft for Clinic Scheduler" });
     await userEvent.click(within(panel).getByRole("button", { name: "Discard" }));
     const dialog = await screen.findByRole("alertdialog");
@@ -930,6 +975,7 @@ describe("CvTab AI drafts", () => {
     load.mockResolvedValue(DRAFTED);
     renderTab();
     await openTab("Projects");
+    await openRow("Clinic Scheduler");
     const panel = await screen.findByRole("region", { name: "AI draft for Clinic Scheduler" });
     load.mockResolvedValue(DATA);
     await userEvent.click(within(panel).getByRole("button", { name }));
@@ -942,24 +988,38 @@ describe("CvTab AI drafts", () => {
     );
   });
 
-  it("keeps unsaved draft edits when the row's editor opens and closes", async () => {
+  it("asks before closing a drawer with unsaved draft edits, even from the editor's Cancel", async () => {
     load.mockResolvedValue(DRAFTED);
     renderTab();
-    const projects = await region("Projects and research");
-    const panel = within(projects).getByRole("region", { name: "AI draft for Clinic Scheduler" });
+    await region("Projects and research");
+    const drawer = await openRow("Clinic Scheduler");
+    const panel = within(drawer).getByRole("region", { name: "AI draft for Clinic Scheduler" });
     await userEvent.type(within(panel).getByLabelText("Role line"), " edited");
-    await userEvent.click(
-      within(row(projects, "Clinic Scheduler")).getByRole("button", {
-        name: "Edit Clinic Scheduler",
-      }),
-    );
-    await userEvent.click(within(projects).getByRole("button", { name: "Cancel" }));
-    expect(
-      within(projects).getByRole("region", { name: "AI draft for Clinic Scheduler" }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Role line")).toHaveValue(
+
+    await userEvent.click(within(drawer).getByRole("button", { name: "Cancel" }));
+    const ask = await screen.findByRole("alertdialog");
+    expect(ask).toHaveTextContent("Discard your unsaved changes?");
+    await userEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
+    expect(within(panel).getByLabelText("Role line")).toHaveValue(
       "Personal project | Web app | Developer edited",
     );
+
+    await closeDrawer();
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(approveDraft).not.toHaveBeenCalled();
+  });
+
+  it("closes a drawer straight away when nothing was typed", async () => {
+    load.mockResolvedValue(DRAFTED);
+    renderTab();
+    await region("Projects and research");
+    await openRow("Clinic Scheduler");
+    await closeDrawer();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("shows why a draft was refused", async () => {
@@ -967,15 +1027,12 @@ describe("CvTab AI drafts", () => {
       new Error("You've used today's 30 AI drafts. Write this one by hand or try tomorrow."),
     );
     renderTab();
-    const projects = await region("Projects and research");
+    await region("Projects and research");
+    const drawer = await openRow("Clinic Scheduler");
     await userEvent.click(
-      within(row(projects, "Clinic Scheduler")).getByRole("button", {
-        name: "Draft with AI: Clinic Scheduler",
-      }),
+      within(drawer).getByRole("button", { name: "Draft with AI: Clinic Scheduler" }),
     );
-    expect(await within(row(projects, "Clinic Scheduler")).findByRole("alert")).toHaveTextContent(
-      "30 AI drafts",
-    );
+    expect(await within(drawer).findByRole("alert")).toHaveTextContent("30 AI drafts");
   });
 });
 
@@ -1016,10 +1073,12 @@ describe("CvTab AI project text", () => {
     renderTab();
     const projects = await region("Projects and research");
     const item = row(projects, "Clinic Scheduler");
-    expect(within(item).getByText("Written by AI")).toBeInTheDocument();
-    expect(within(row(projects, "Harbour Tracker")).queryByText("Written by AI")).toBeNull();
+    expect(within(item).getByText("Written by AI · check it")).toBeInTheDocument();
+    expect(within(row(projects, "Harbour Tracker")).queryByText(/Written by AI/)).toBeNull();
     await userEvent.click(
-      within(item).getByRole("button", { name: "Mark Clinic Scheduler as checked" }),
+      within(await openRow("Clinic Scheduler")).getByRole("button", {
+        name: "Mark Clinic Scheduler as checked",
+      }),
     );
     expect(confirmText).toHaveBeenCalledWith("entry.projects.p1", '"v1"');
     await waitFor(() => expect(announced()).toMatch(/Marked Clinic Scheduler as checked/));
@@ -1119,8 +1178,10 @@ describe("CvTab AI project text", () => {
       ],
     });
     renderTab();
-    const item = row(await region("Projects and research"), "Clinic Scheduler");
-    expect(within(item).getByText("No user numbers were given.")).toBeInTheDocument();
+    await region("Projects and research");
+    expect(
+      within(await openRow("Clinic Scheduler")).getByText("No user numbers were given."),
+    ).toBeInTheDocument();
   });
 
   it("keeps focus on the button when the first project fails", async () => {

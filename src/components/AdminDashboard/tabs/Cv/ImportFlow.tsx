@@ -200,7 +200,7 @@ export function ImportFlow({
   if (!preview) {
     const inputId = `${id}-pdf`;
     return (
-      <section aria-labelledby={`${id}-start`} className="glass-card mb-6 rounded-xl p-4 sm:p-5">
+      <section aria-labelledby={`${id}-start`} className="ov-panel fin-card cv-import">
         <h2 id={`${id}-start`} className="text-base font-semibold" style={strong}>
           Get started
         </h2>
@@ -255,7 +255,7 @@ export function ImportFlow({
   const header = preview.header;
   const headerNote = [header.title, ...header.lines].filter(Boolean).join(" · ");
   return (
-    <section aria-labelledby={`${id}-review`} className="glass-card mb-6 rounded-xl p-4 sm:p-5">
+    <section aria-labelledby={`${id}-review`} className="ov-panel fin-card cv-import">
       <h2
         id={`${id}-review`}
         tabIndex={-1}
