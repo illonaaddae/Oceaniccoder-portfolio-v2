@@ -181,6 +181,13 @@ describe("paydayMonth", () => {
     expect(paydayMonth(profile, rec, "2026-12-28")).toBe("2027-01");
   });
 
+  it("keeps a payday recorded late on screen for two days from the recording", () => {
+    const rec = [{ ...txn("payday-2026-12", "income", 1), createdAt: "2026-12-31T09:00:00.000Z" }];
+    expect(paydayMonth(profile, rec, "2026-12-31")).toBe("2026-12");
+    expect(paydayMonth(profile, rec, "2027-01-02")).toBe("2026-12");
+    expect(paydayMonth(profile, rec, "2027-01-03")).toBe("2027-01");
+  });
+
   it("counts a salary recorded by hand around the payday as recorded", () => {
     expect(paydayMonth(profile, [salary("s", "2026-12-24")], "2026-12-26")).toBe("2027-01");
     expect(paydayMonth(profile, [salary("s", "2026-12-24", "Bonus")], "2026-12-26")).toBe(

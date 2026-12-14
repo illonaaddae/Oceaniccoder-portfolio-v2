@@ -108,7 +108,8 @@ function salaryByHand(txns: Txn[], payday: string): boolean {
 
 /**
  * The payday Now is about: last month's or this month's while it waits to
- * be recorded (up to 10 days late) or was just recorded (2 days, for Undo);
+ * be recorded (up to 10 days late) or was just recorded (2 days from the
+ * later of the payday and the recording, for Undo);
  * otherwise this month's until it comes, then next month's.
  */
 export function paydayMonth(profile: Pick<Profile, "payday">, txns: Txn[], today: string): string {
@@ -117,7 +118,13 @@ export function paydayMonth(profile: Pick<Profile, "payday">, txns: Txn[], today
     const day = paydayOn(profile as Profile, month);
     if (day > today) return false;
     const late = daysFrom(day, today);
-    if (paydayRecord(txns, month)) return late <= RECORDED_DAYS;
+    const record = paydayRecord(txns, month);
+    if (record) {
+      // Counted from the later of the payday and the day it was recorded,
+      // so a payday recorded late still shows its Undo.
+      const recordedOn = (record.income ?? record.deposits[0])?.createdAt.slice(0, 10) ?? day;
+      return daysFrom(recordedOn > day ? recordedOn : day, today) <= RECORDED_DAYS;
+    }
     return !salaryByHand(txns, day) && late <= PAYDAY_GRACE_DAYS;
   };
   const prev = addMonths(cur, -1);

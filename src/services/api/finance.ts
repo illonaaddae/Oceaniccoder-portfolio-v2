@@ -6,8 +6,6 @@ import type {
   Brief,
   Institution,
   InstitutionInput,
-  Budget,
-  BudgetInput,
   ExpectedIncome,
   ExpectedInput,
   FinanceData,
@@ -74,10 +72,6 @@ export const financeApi = {
   addTxn: (txn: TxnInput, version: Version) => call<{ txn: Txn }>("addTxn", { ...txn, version }),
   deleteTxn: (id: string, version: Version) =>
     call<{ deleted: string }>("deleteTxn", { id, version }),
-  saveBudget: (budget: BudgetInput, version: Version) =>
-    call<{ budget: Budget }>("saveBudget", { ...budget, version }),
-  deleteBudget: (id: string, version: Version) =>
-    call<{ deleted: string }>("deleteBudget", { id, version }),
   saveExpected: (expected: ExpectedInput, version: Version) =>
     call<{ expected: ExpectedIncome }>("saveExpected", { ...expected, version }),
   setExpectedStatus: (id: string, status: "expected" | "cancelled", version: Version) =>

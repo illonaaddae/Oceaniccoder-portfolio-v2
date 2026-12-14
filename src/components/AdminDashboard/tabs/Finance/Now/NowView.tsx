@@ -191,7 +191,7 @@ export function NowView({ state, onGo }: { state: FinanceState; onGo: (to: GoTo)
           {coming.length === 0 ? (
             <p className="cw-meta">Nothing due in the next six weeks.</p>
           ) : (
-            <ul className="fin-feed" aria-label="Coming up">
+            <ul className="fin-feed">
               {coming.map((c) => {
                 const { day, month: mon } = dateParts(c.date);
                 return (
@@ -233,7 +233,7 @@ export function NowView({ state, onGo }: { state: FinanceState; onGo: (to: GoTo)
           {recent.length === 0 ? (
             <p className="cw-meta">Nothing recorded yet.</p>
           ) : (
-            <ul className="fin-feed" aria-label="Lately">
+            <ul className="fin-feed">
               {recent.map((t) => {
                 const row = lately(t, fundName, profile?.transportCategory || "Transport");
                 const Icon: IconType = row.icon;

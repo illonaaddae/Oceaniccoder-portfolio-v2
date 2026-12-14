@@ -72,7 +72,8 @@ export function PaydayPanel({
     try {
       await state.mutate((version) => financeApi.undoPayday(month, version));
       state.announce("Payday undone. Nothing moved into the pots.");
-      focusAfter(() => document.getElementById(PAID_ID));
+      // I got paid isn't there when this month has no salary set.
+      focusAfter(() => document.getElementById(PAID_ID) ?? document.getElementById(SPLIT_ID));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't undo the payday.");
     } finally {

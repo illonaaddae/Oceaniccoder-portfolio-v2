@@ -732,6 +732,9 @@ const isPaydayPart = (txnId, month) =>
  * batch, so it is never half recorded. The ids come from the payday's month,
  * so recording the same payday twice (or two overlapping requests) is refused.
  */
+/** Days either side of a payday a hand-entered salary counts as that payday (PAYDAY_GRACE_DAYS on the client). */
+const PAYDAY_HAND_DAYS = 10;
+
 async function recordPayday(repo, input, now) {
   const month = M.month(input.month, "Payday month");
   const amountMinor = M.minor(input.amountMinor, "Salary received", { positive: true });
@@ -741,6 +744,17 @@ async function recordPayday(repo, input, now) {
   const { funds, txns } = byKind(docs);
   if (txns.some((t) => isPaydayPart(t.id, month)))
     throw new HttpError(409, "This payday is already recorded. Refresh to see it.");
+  // A salary entered by hand near this date is this payday already: recording
+  // it again would count the income twice. Same window as Now uses.
+  const byHand = txns.find(
+    (t) =>
+      t.type === "income" &&
+      !String(t.id).startsWith("payday-") &&
+      String(t.category).trim().toLowerCase() === "salary" &&
+      Math.abs(Date.parse(t.date) - Date.parse(date)) <= PAYDAY_HAND_DAYS * 86_400_000,
+  );
+  if (byHand)
+    throw new HttpError(409, `A salary is already recorded on ${byHand.date}. Refresh to see it.`);
   const income = stamp(
     {
       id: paydayId(month),

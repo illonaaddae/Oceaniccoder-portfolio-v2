@@ -88,14 +88,15 @@ export function QuickRecord({
       inputRef.current?.focus();
       return;
     }
+    const sent = text;
     setSaving(true);
     setError(null);
     try {
       await state.mutate((version) => financeApi.addTxn(txn, version));
-      state.announce(
-        `Recorded ${TYPE_LABELS[txn.type].toLowerCase()} of ${cedis(txn.amountMinor)}`,
-      );
-      setText("");
+      // The whole reading, so a wrong guess is heard, not just the amount.
+      state.announce(`Recorded: ${summary}`);
+      // Keep anything typed while it saved.
+      setText((now) => (now === sent ? "" : now));
       inputRef.current?.focus();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't record that.");

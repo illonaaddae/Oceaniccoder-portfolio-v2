@@ -133,32 +133,40 @@ function addDays(date: string, days: number): string {
 const lower = (s: string) => s.trim().toLowerCase();
 
 /**
- * The fund a phrase names: the longest fund name found in it, else a fund
- * whose name starts with one of its words (3 letters or more).
+ * The fund a phrase starts with: the longest fund name it begins with, else
+ * a fund with a word its first word matches (3 letters or more). `whole`
+ * wants that word whole, not just its start, so "from shop" isn't read as
+ * a Shopping fund.
  */
-function fundIn(words: string[], funds: Fund[]): { fund: Fund; used: number } | null {
-  const phrase = words.join(" ");
+function fundIn(
+  words: string[],
+  funds: Fund[],
+  { whole = false }: { whole?: boolean } = {},
+): { fund: Fund; used: number } | null {
+  const phrase = ` ${words.join(" ")} `;
   const byName = [...funds]
     .sort((a, b) => b.name.length - a.name.length)
-    .find((f) => lower(f.name) && ` ${phrase} `.includes(` ${lower(f.name)} `));
+    .find((f) => lower(f.name) && phrase.startsWith(` ${lower(f.name)} `));
   if (byName) return { fund: byName, used: lower(byName.name).split(/\s+/).length };
-  for (const w of words) {
-    if (w.length < 3) continue;
-    const f = funds.find((x) =>
-      lower(x.name)
-        .split(/\s+/)
-        .some((part) => part.startsWith(w)),
-    );
-    if (f) return { fund: f, used: 1 };
-  }
-  return null;
+  const w = words[0];
+  if (!w || w.length < 3) return null;
+  const f = funds.find((x) =>
+    lower(x.name)
+      .split(/\s+/)
+      .some((part) => (whole ? part === w : part.startsWith(w))),
+  );
+  return f ? { fund: f, used: 1 } : null;
 }
+
+/** The words after a fund phrase's lead word, without filler like "my" or "the". */
+const phraseAfter = (words: string[], start: number) =>
+  words.slice(start).filter((x) => !FILLER.has(x) || x === "of");
 
 /** Reads one typed line into a transaction, or says what it still needs. */
 export function readQuick(input: string, ctx: QuickContext): QuickRecord {
   let words = input
     .toLowerCase()
-    .replace(/gh[s₵¢]|₵|cedis?\b/g, " ")
+    .replace(/(?<=^|[\s\d])(?:gh[s₵¢c]|₵|cedis?)(?=[\s\d]|$)/g, " ")
     .split(/\s+/)
     .filter(Boolean);
 
@@ -193,7 +201,7 @@ export function readQuick(input: string, ctx: QuickContext): QuickRecord {
   let fromName = "";
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
-    const after = words.slice(i + 1).filter((x) => !FILLER.has(x) || x === "of");
+    const after = phraseAfter(words, i + 1);
     if (w === "into" || (w === "to" && (verb === "move" || verb === "deposit"))) {
       const hit = fundIn(after, ctx.funds);
       if (hit) {
@@ -203,7 +211,7 @@ export function readQuick(input: string, ctx: QuickContext): QuickRecord {
       }
     }
     if (w === "out" && words[i + 1] === "of") {
-      const hit = fundIn(words.slice(i + 2), ctx.funds);
+      const hit = fundIn(phraseAfter(words, i + 2), ctx.funds);
       if (hit) {
         fromFund = hit.fund;
         i += 1 + countUsed(words, i + 2, hit.used);
@@ -211,7 +219,8 @@ export function readQuick(input: string, ctx: QuickContext): QuickRecord {
       }
     }
     if (w === "from") {
-      const hit = verb === "income" ? null : fundIn(words.slice(i + 1, i + 4), ctx.funds);
+      const hit =
+        verb === "income" ? null : fundIn(phraseAfter(words, i + 1), ctx.funds, { whole: true });
       if (hit) {
         fromFund = hit.fund;
         i += countUsed(words, i + 1, hit.used);

@@ -258,7 +258,9 @@ describe("Now", () => {
         date: "2026-12-06",
       });
       await waitFor(() =>
-        expect(screen.getByRole("status")).toHaveTextContent(/^Recorded .* of GH₵ 45\.00$/),
+        expect(screen.getByRole("status")).toHaveTextContent(
+          "Recorded: Spending, GH₵ 45.00, Transport, Today, From cash",
+        ),
       );
       expect(input).toHaveValue("");
     });

@@ -122,6 +122,22 @@ describe("readQuick", () => {
       toFundId: "rent",
     });
     expect(read("moved 300 from emergency").missing).toMatch(/both funds/);
+    // A shorter fund name first still reads in the order typed.
+    expect(read("moved 300 from rent to emergency").txn).toMatchObject({
+      type: "transfer",
+      fundId: "rent",
+      toFundId: "em",
+    });
+  });
+
+  it("reads 'from' as a fund only when a whole word names one", () => {
+    const shop = { ...ctx, funds: [...ctx.funds, fund("shop", "Shopping fund", "goal")] };
+    expect(readQuick("bought 45 airtime from shop", shop).txn).toMatchObject({
+      type: "expense",
+      fundId: "",
+    });
+    expect(read("paid 900 from laptop").txn).toMatchObject({ type: "fund_spend", fundId: "lap" });
+    expect(read("paid 50 from my rent").txn).toMatchObject({ type: "fund_spend", fundId: "rent" });
   });
 
   it("says what is missing", () => {
@@ -134,5 +150,7 @@ describe("readQuick", () => {
   it("ignores currency words around the amount", () => {
     expect(read("spent GH₵ 45 on trotro").txn.amountMinor).toBe(4500);
     expect(read("spent 45 cedis trotro").txn.amountMinor).toBe(4500);
+    expect(read("spent ghc45 trotro").txn.amountMinor).toBe(4500);
+    expect(read("spent 45 ghc trotro").txn.note).not.toMatch(/ghc/);
   });
 });

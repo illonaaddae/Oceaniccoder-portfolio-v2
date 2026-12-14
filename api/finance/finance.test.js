@@ -2304,6 +2304,37 @@ describe("recording a payday", () => {
     expect(docs.filter((d) => d.kind === "txn")).toHaveLength(2);
   });
 
+  it("refuses a payday when the salary was already entered by hand around that date", async () => {
+    const { call, repo } = await paydaySetup();
+    const hand = await call({
+      action: "addTxn",
+      type: "income",
+      date: "2026-11-23",
+      amountMinor: 650000,
+      category: "salary",
+      note: "",
+    });
+    expect(hand.status).toBe(200);
+    const res = await record(call, { deposits: [] });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe("A salary is already recorded on 2026-11-23. Refresh to see it.");
+    const { docs } = await repo.read();
+    expect(docs.filter((d) => d.kind === "txn")).toHaveLength(1);
+  });
+
+  it("still records a payday when the hand-entered salary is last month's", async () => {
+    const { call } = await paydaySetup();
+    await call({
+      action: "addTxn",
+      type: "income",
+      date: "2026-10-25",
+      amountMinor: 650000,
+      category: "Salary",
+      note: "",
+    });
+    expect((await record(call, { deposits: [] })).status).toBe(200);
+  });
+
   it("refuses deposits over the salary, the same fund twice, and an archived fund", async () => {
     const { call, rent, emergency } = await paydaySetup();
     expect(

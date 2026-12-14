@@ -104,7 +104,13 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
           </p>
         ) : (
           // Focus lands here when a change takes away the last row of a list.
-          <div data-finance-view tabIndex={-1} className="fin-view">
+          <div
+            data-finance-view
+            tabIndex={-1}
+            className="fin-view"
+            role="region"
+            aria-label={`Finance: ${VIEWS.find((v) => v.key === view)?.label ?? ""}`}
+          >
             {view === "now" && <NowView state={state} onGo={go} />}
             {view === "pots" && <PotsView state={state} />}
             {view === "activity" && (
