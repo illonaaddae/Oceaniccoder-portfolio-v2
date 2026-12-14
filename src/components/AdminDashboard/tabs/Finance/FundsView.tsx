@@ -188,7 +188,7 @@ const PRIORITY_BADGE: Record<number, string | null> = {
 function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-wide" style={muted}>
+      <p className="text-sm" style={muted}>
         {label}
       </p>
       <p className="text-lg font-bold tabular-nums" style={strong}>

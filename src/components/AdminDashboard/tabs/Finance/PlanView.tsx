@@ -606,7 +606,7 @@ export function PlanView({ state }: { state: FinanceState }) {
               ),
             )}
           </ul>
-          <h3 className="mt-3 text-xs font-semibold uppercase tracking-wide" style={muted}>
+          <h3 className="mt-3 text-sm font-semibold" style={muted}>
             Invest
           </h3>
           <ul className="divide-y divide-[var(--border-subtle)]">

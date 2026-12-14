@@ -1,8 +1,8 @@
 // Small building blocks shared by the Finance views: money formatting,
-// progress bars, labelled fields and buttons. Fields reuse the dashboard's
-// design-system controls (CustomSelect, DatePicker, MonthPicker) and the
-// input styling of the Analytics expense log, so Finance looks like the rest
-// of the admin.
+// progress bars, labelled fields and buttons. They use the redesigned
+// dashboard's panels, fields (dash-field), pills and buttons (rd-btn), and the
+// design-system pickers, so Finance looks like the rest of the admin.
+// finance.css maps the older colour names the views use onto the tokens.
 import type React from "react";
 import { createContext, useCallback, useContext, useEffect, useId, useRef } from "react";
 import { formatMinor, toMinor } from "@/utils/quoteMath";
@@ -16,8 +16,8 @@ type Theme = "light" | "dark";
 export const FinanceThemeContext = createContext<Theme>("dark");
 export const useTheme = () => useContext(FinanceThemeContext);
 
-export const muted: React.CSSProperties = { color: "var(--text-secondary)" };
-export const strong: React.CSSProperties = { color: "var(--text-primary)" };
+export const muted: React.CSSProperties = { color: "var(--text-2)" };
+export const strong: React.CSSProperties = { color: "var(--text)" };
 
 /** "GH₵ 1,250.00". */
 export const cedis = (minor: number) => formatMinor(minor, "GH₵");
@@ -57,14 +57,10 @@ export function Card({
   action?: React.ReactNode;
 }) {
   return (
-    <section className="glass-card rounded-xl p-4 sm:p-5" aria-label={title}>
+    <section className="ov-panel fin-card" aria-label={title}>
       {(title || action) && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {title && (
-            <h2 className="text-sm font-semibold uppercase tracking-wide" style={muted}>
-              {title}
-            </h2>
-          )}
+        <div className="fin-ph">
+          {title && <h2 className="ov-ph-title">{title}</h2>}
           {action}
         </div>
       )}
@@ -76,18 +72,10 @@ export function Card({
 /** A big figure with a label and an optional note under it. */
 export function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="glass-card rounded-xl p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide" style={muted}>
-        {label}
-      </p>
-      <p className="mt-1 text-xl font-bold tabular-nums" style={strong}>
-        {value}
-      </p>
-      {note && (
-        <p className="mt-0.5 text-xs" style={muted}>
-          {note}
-        </p>
-      )}
+    <div className="fin-stat">
+      <p className="fin-stat-label">{label}</p>
+      <p className="fin-stat-value">{value}</p>
+      {note && <p className="fin-stat-note">{note}</p>}
     </div>
   );
 }
@@ -101,29 +89,15 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={pct}
-      className="h-2 w-full overflow-hidden rounded-full"
-      style={{ background: "var(--analytics-line)" }}
+      className="fin-bar"
     >
-      <div
-        className="h-full rounded-full"
-        style={{ width: `${pct}%`, background: "var(--analytics-accent)" }}
-      />
+      <span className="fin-bar-fill" style={{ width: `${pct}%` }} />
     </div>
   );
 }
 
-/**
- * Sized like CustomSelect and DatePicker at size "sm", as the Analytics
- * expense log is. The border is darker than theirs so a text box stands out
- * from the card at 3:1 or more (gray-500 on the dark card is 3.7:1, slate-500
- * on white 4.8:1).
- */
-export const inputClass = (theme: Theme) =>
-  `block w-full rounded-lg border px-3 py-2 text-sm font-normal transition-all duration-200 focus:outline-none focus:ring-2 ${
-    theme === "dark"
-      ? "bg-gray-800/80 border-gray-500 text-white placeholder-gray-400 focus:border-oceanic-400 focus:ring-oceanic-400"
-      : "bg-white/50 border-slate-500 text-slate-900 placeholder-slate-500 focus:ring-oceanic-600"
-  }`;
+/** The dashboard's text field. The theme argument is kept for callers. */
+export const inputClass = (_theme?: Theme) => "dash-field";
 
 function FieldLabel({
   id,
@@ -139,7 +113,7 @@ function FieldLabel({
   const asterisk = required && <span aria-hidden="true"> *</span>;
   if (htmlFor)
     return (
-      <label id={id} htmlFor={htmlFor} className="text-xs font-semibold" style={muted}>
+      <label id={id} htmlFor={htmlFor} className="lp-label">
         {label}
         {asterisk}
       </label>
@@ -147,7 +121,7 @@ function FieldLabel({
   // The pickers are named through aria-labelledby, which reads hidden text
   // too, so the id goes on the words alone and the asterisk sits outside.
   return (
-    <span className="text-xs font-semibold" style={muted}>
+    <span className="lp-label">
       <span id={id}>
         {label}
         {/* A button can't carry aria-required; the name says it instead. */}
@@ -161,7 +135,7 @@ function FieldLabel({
 function Hint({ id, hint }: { id: string; hint?: string }) {
   if (!hint) return null;
   return (
-    <p id={id} className="text-xs" style={muted}>
+    <p id={id} className="lp-hint">
       {hint}
     </p>
   );
@@ -193,10 +167,9 @@ export function TextField({
   error?: string | null;
 }) {
   const id = useId();
-  const theme = useTheme();
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
-    <div className="flex flex-col gap-1">
+    <div className="fin-field">
       <FieldLabel htmlFor={id} label={label} required={required} />
       <input
         id={id}
@@ -210,16 +183,11 @@ export function TextField({
         aria-describedby={describedBy || undefined}
         aria-invalid={error ? true : undefined}
         onChange={(e) => onChange(e.target.value)}
-        className={`${inputClass(theme)}${inputMode === "decimal" ? " tabular-nums" : ""}`}
+        className={`dash-field${inputMode === "decimal" ? " fin-num" : ""}`}
       />
       <Hint id={`${id}-hint`} hint={hint} />
       {error && (
-        <p
-          id={`${id}-error`}
-          role="alert"
-          className="text-sm font-medium"
-          style={{ color: "var(--status-failed-text)" }}
-        >
+        <p id={`${id}-error`} role="alert" className="lp-field-error">
           {error}
         </p>
       )}
@@ -261,7 +229,7 @@ export function DateField({
   const id = useId();
   const theme = useTheme();
   return (
-    <div className="flex flex-col gap-1">
+    <div className="fin-field">
       <FieldLabel id={id} label={label} required={required} />
       <DatePicker
         value={value}
@@ -294,7 +262,7 @@ export function MonthField({
   const id = useId();
   const theme = useTheme();
   return (
-    <div className="flex flex-col gap-1">
+    <div className="fin-field">
       <FieldLabel id={id} label={label} />
       <MonthPicker
         value={value}
@@ -325,7 +293,7 @@ export function Select<T extends string>({
   const id = useId();
   const theme = useTheme();
   return (
-    <div className="flex flex-col gap-1">
+    <div className="fin-field">
       <FieldLabel id={id} label={label} required={required} />
       <CustomSelect
         value={value}
@@ -339,14 +307,8 @@ export function Select<T extends string>({
   );
 }
 
-/**
- * The focus ring for a control on a card: offset in the card's colour, and
- * a teal dark enough for 3:1 on the light card and light enough on the dark.
- */
-export const focusRing = (theme: Theme) =>
-  `focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--analytics-card)] ${
-    theme === "dark" ? "focus-visible:ring-oceanic-400" : "focus-visible:ring-oceanic-600"
-  }`;
+/** A visible focus ring for a small control on a panel (see finance.css). */
+export const focusRing = (_theme?: Theme) => "fin-ring";
 
 export function Button({
   children,
@@ -380,22 +342,12 @@ export function Button({
   /** For focus to come back to it, e.g. after an inline form it opened closes. */
   id?: string;
 }) {
-  const theme = useTheme();
-  // Offset in the card's colour, so the ring shows apart from a primary
-  // button's fill, which is the same teal as the light theme ring.
-  const ring = focusRing(theme);
   const look = {
-    primary: "border-oceanic-600 bg-oceanic-600 text-white hover:bg-oceanic-700",
-    secondary: "hover:bg-[var(--accent-teal-subtle)]",
-    danger: "hover:bg-[var(--status-failed-bg)]",
-    quiet: "border-transparent px-1.5 underline-offset-4 hover:underline",
+    primary: "rd-btn rd-btn-primary cw-btn",
+    secondary: "rd-btn rd-btn-secondary cw-btn",
+    danger: "rd-btn rd-btn-secondary cw-btn cw-delete",
+    quiet: "fin-quiet",
   }[variant];
-  const colours: Record<string, React.CSSProperties | undefined> = {
-    primary: undefined,
-    secondary: { borderColor: "var(--border-subtle)", color: "var(--text-primary)" },
-    danger: { borderColor: "var(--status-failed-border)", color: "var(--status-failed-text)" },
-    quiet: { color: "var(--text-secondary)" },
-  };
   return (
     <button
       ref={ref}
@@ -410,8 +362,7 @@ export function Button({
       aria-label={label}
       aria-expanded={expanded}
       aria-controls={controls}
-      className={`flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 ${ring} ${look}`}
-      style={colours[variant]}
+      className={look}
     >
       {children}
     </button>
@@ -422,7 +373,7 @@ export function Button({
 export function FormError({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <p role="alert" className="text-sm font-medium" style={{ color: "var(--status-failed-text)" }}>
+    <p role="alert" className="lp-field-error">
       {message}
     </p>
   );

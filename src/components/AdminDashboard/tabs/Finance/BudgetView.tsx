@@ -284,7 +284,7 @@ export function BudgetView({ state }: { state: FinanceState }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="w-60">
+        <div className="fin-month">
           <MonthField label="Month" value={month} onChange={(v) => v && setMonth(v)} />
         </div>
         {/* "this" is the main button whichever it says; "new" is the one after it. */}

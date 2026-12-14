@@ -210,3 +210,100 @@
     transition: none;
   }
 }
+
+/* ---------- MonthPicker: the same field and panel, a year of months ---------- */
+.rd.mp .mp-field {
+  display: flex;
+  align-items: stretch;
+  min-height: var(--tap);
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  background: var(--surface);
+  transition:
+    border-color var(--dur) var(--ease-emph),
+    background-color var(--dur) var(--ease-emph);
+}
+.rd.mp .mp-field:hover {
+  border-color: var(--text);
+}
+.rd.mp[data-open] .mp-field {
+  border-color: var(--accent);
+  background: var(--bg);
+}
+.rd.mp .mp-step,
+.rd.mp .mp-trigger {
+  display: flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.rd.mp .mp-step {
+  flex: none;
+  justify-content: center;
+  width: var(--tap);
+  color: var(--text-2);
+  font-size: 17px;
+}
+.rd.mp .mp-step:hover {
+  color: var(--text);
+  background: var(--sunken);
+}
+.rd.mp .mp-step:first-child {
+  border-right: 1px solid var(--line);
+  border-radius: 9px 0 0 9px;
+}
+.rd.mp .mp-step:last-child {
+  border-left: 1px solid var(--line);
+  border-radius: 0 9px 9px 0;
+}
+.rd.mp .mp-trigger {
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font: 500 15px / 1.4 var(--font-body);
+}
+.rd.mp[data-size="sm"] .mp-trigger {
+  font-size: 14px;
+}
+.rd.mp .mp-trigger .dp-value {
+  flex: 0 1 auto;
+}
+.rd.mp .mp-caret {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--text-2);
+  transition: transform var(--dur) var(--ease-emph);
+}
+.rd.mp[data-open] .mp-caret {
+  transform: rotate(180deg);
+}
+/* Each part shows its own ring, inset so the field's edge doesn't clip it. */
+.rd.mp .mp-step:focus-visible,
+.rd.mp .mp-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.rd.dp-layer .mp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.rd.dp-layer .dp-day.mp-month {
+  width: 100%;
+  border-radius: 999px;
+  font-size: 14px;
+}
+.rd.dp-layer .mp-foot {
+  justify-content: flex-end;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd.mp .mp-field,
+  .rd.mp .mp-caret {
+    transition: none;
+  }
+}

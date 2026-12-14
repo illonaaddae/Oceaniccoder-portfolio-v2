@@ -1,3 +1,11 @@
+import {
+  LuArrowUpDown,
+  LuClipboardList,
+  LuReceipt,
+  LuTriangleAlert,
+  LuWallet,
+} from "react-icons/lu";
+import { Kpi, KpiRow } from "../shared/listKit";
 // Where the money went in a month: living costs by category against the plan,
 // money paid out of funds kept apart, the last six months, and the biggest
 // single costs.
@@ -89,38 +97,6 @@ function CategoryRow({ row, total }: { row: CategorySpend; total: number }) {
   );
 }
 
-function HeroFigure({
-  label,
-  value,
-  note,
-  chip,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-  chip?: { text: string; tone: "good" | "bad" };
-}) {
-  return (
-    <div className="analytics-hero__fig">
-      {/* Not a heading: the hero sits between the h1 and the cards' h2s. */}
-      <p className="text-sm font-semibold">{label}</p>
-      <p className="text-2xl font-bold tabular-nums" style={strong}>
-        {value}
-      </p>
-      {chip && (
-        <span className="analytics-chip justify-self-start tabular-nums" data-tone={chip.tone}>
-          {chip.text}
-        </span>
-      )}
-      {note && (
-        <p className="text-xs" style={muted}>
-          {note}
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function SpendingView({ state }: { state: FinanceState }) {
   const [month, setMonth] = useState(currentMonth());
   const [adding, setAdding] = useState(false);
@@ -164,7 +140,7 @@ export function SpendingView({ state }: { state: FinanceState }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="w-60">
+        <div className="fin-month">
           <MonthField label="Month" value={month} onChange={(v) => v && setMonth(v)} />
         </div>
         {!adding && (
@@ -179,43 +155,56 @@ export function SpendingView({ state }: { state: FinanceState }) {
         </Card>
       )}
 
-      <div className="analytics-hero">
-        <div className="analytics-hero__grid">
-          <HeroFigure
-            label={`Living costs in ${monthLabel(month)}`}
-            value={cedis(view.spent)}
-            note="Spending only. Savings and money paid from funds are left out."
-          />
-          <HeroFigure
-            label="Living budget"
-            value={view.planned > 0 ? cedis(view.planned) : "No plan"}
-            note={view.planned > 0 ? "From your Budget" : "Set one under Budget"}
-          />
-          <HeroFigure
-            label={left < 0 ? "Over budget by" : "Left to spend"}
-            value={view.planned > 0 ? cedis(Math.abs(left)) : "No plan"}
-            chip={
-              view.planned > 0
-                ? left < 0
-                  ? { text: "Over", tone: "bad" }
-                  : { text: "Within plan", tone: "good" }
-                : undefined
-            }
-          />
-          <HeroFigure
-            label={`Against ${monthLabel(addMonths(month, -1))}`}
-            value={`${change > 0 ? "+" : change < 0 ? "−" : ""}${cedis(Math.abs(change))}`}
-            chip={
-              change === 0
-                ? undefined
-                : change > 0
-                  ? { text: "More spent", tone: "bad" }
-                  : { text: "Less spent", tone: "good" }
-            }
-            note={`${cedis(view.lastMonth)} last month`}
-          />
-        </div>
-      </div>
+      <KpiRow loading={false}>
+        <Kpi
+          icon={LuReceipt}
+          label={`Living costs in ${monthLabel(month)}`}
+          money
+          sub="Spending only. Savings and money paid from funds are left out."
+        >
+          {cedis(view.spent)}
+        </Kpi>
+        <Kpi
+          icon={LuClipboardList}
+          label="Living budget"
+          money={view.planned > 0}
+          sub={view.planned > 0 ? "From your Budget" : "Set one under Budget"}
+        >
+          {view.planned > 0 ? cedis(view.planned) : "No plan"}
+        </Kpi>
+        <Kpi
+          icon={left < 0 ? LuTriangleAlert : LuWallet}
+          tone={left < 0 && view.planned > 0 ? "danger" : undefined}
+          label={left < 0 ? "Over budget by" : "Left to spend"}
+          money={view.planned > 0}
+          sub={
+            view.planned > 0 ? (
+              <span className="cw-status fin-chip" data-tone={left < 0 ? "warn" : "ok"}>
+                {left < 0 ? "Over" : "Within plan"}
+              </span>
+            ) : undefined
+          }
+        >
+          {view.planned > 0 ? cedis(Math.abs(left)) : "No plan"}
+        </Kpi>
+        <Kpi
+          icon={LuArrowUpDown}
+          label={`Against ${monthLabel(addMonths(month, -1))}`}
+          money
+          sub={
+            <>
+              {change !== 0 && (
+                <span className="cw-status fin-chip" data-tone={change > 0 ? "warn" : "ok"}>
+                  {change > 0 ? "More spent" : "Less spent"}
+                </span>
+              )}
+              <span>{cedis(view.lastMonth)} last month</span>
+            </>
+          }
+        >
+          {`${change > 0 ? "+" : change < 0 ? "−" : ""}${cedis(Math.abs(change))}`}
+        </Kpi>
+      </KpiRow>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title="Where it went">

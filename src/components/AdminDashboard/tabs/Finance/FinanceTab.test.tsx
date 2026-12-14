@@ -136,10 +136,9 @@ describe("FinanceTab", () => {
       "30",
     );
 
-    // The hero labels aren't h3s under the h1, which would skip a level.
+    // The headline figures aren't h3s under the h1, which would skip a level.
     expect(screen.queryByRole("heading", { level: 3, name: "Cash on hand" })).toBeNull();
-    const cash = screen.getByText("Cash on hand").parentElement!;
-    expect(within(cash).getByText("GH₵ 160.00")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Cash on hand" })).toHaveTextContent("GH₵ 160.00");
   });
 
   it("shows the day's cedi rates on Overview", async () => {
@@ -600,10 +599,7 @@ describe("FinanceTab", () => {
     await userEvent.click(screen.getByRole("button", { name: "Edit House Fund" }));
     await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Refresh" })).toHaveAttribute(
-        "aria-disabled",
-        "false",
-      ),
+      expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAttribute("aria-disabled"),
     );
     await userEvent.click(screen.getByRole("button", { name: "Save fund" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
@@ -641,10 +637,7 @@ describe("FinanceTab", () => {
     await userEvent.click(screen.getByRole("button", { name: "Edit Client balance" }));
     await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Refresh" })).toHaveAttribute(
-        "aria-disabled",
-        "false",
-      ),
+      expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAttribute("aria-disabled"),
     );
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
@@ -662,10 +655,7 @@ describe("FinanceTab", () => {
     await userEvent.click(screen.getByRole("button", { name: "Edit this plan" }));
     await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Refresh" })).toHaveAttribute(
-        "aria-disabled",
-        "false",
-      ),
+      expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAttribute("aria-disabled"),
     );
     await userEvent.click(screen.getByRole("button", { name: "Save plan" }));
     await waitFor(() =>
@@ -839,7 +829,7 @@ describe("FinanceTab", () => {
     expect(refresh).toHaveFocus();
     await userEvent.click(refresh);
     finish();
-    await waitFor(() => expect(refresh).toHaveAttribute("aria-disabled", "false"));
+    await waitFor(() => expect(refresh).not.toHaveAttribute("aria-disabled"));
     expect(list).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("status")).toHaveTextContent(/^Updated \d\d:\d\d$/);
   });
