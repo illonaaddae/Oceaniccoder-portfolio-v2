@@ -586,4 +586,107 @@ describe("StorageCleanupTab", () => {
       },
     );
   });
+  describe("clean up", () => {
+    const OLD = "2026-01-01T00:00:00Z";
+    const aged = (fileId: string): MediaFile => ({ ...media(fileId), createdAt: OLD });
+    const cleanButton = () => screen.queryByRole("button", { name: /^Clean up/ });
+    async function confirmCleanUp(label: string) {
+      await userEvent.click(cleanButton() as HTMLElement);
+      const dialog = await screen.findByRole("alertdialog");
+      await userEvent.click(within(dialog).getByRole("button", { name: label }));
+    }
+
+    it("deletes every unused file older than a day in one go", async () => {
+      serveRows({ projects: [PROJECT] });
+      listMediaFiles.mockResolvedValue([
+        aged("live-file"),
+        aged("orphan-file"),
+        aged("orphan-two"),
+        media("fresh-orphan"), // no upload time: kept
+      ]);
+      deleteImage.mockResolvedValue(undefined);
+      await renderTab();
+
+      expect(cleanButton()).toHaveTextContent("Clean up 2 files");
+      await confirmCleanUp("Delete 2 files");
+
+      await waitFor(() => expect(deleteImage).toHaveBeenCalledTimes(2));
+      expect(deleteImage.mock.calls.map((c) => c[0]).sort()).toEqual(["orphan-file", "orphan-two"]);
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith("Freed 2.0 KB: 2 files deleted."),
+      );
+    });
+
+    it("says in the confirm that new uploads stay", async () => {
+      serveRows({});
+      listMediaFiles.mockResolvedValue([aged("orphan-file"), media("fresh-orphan")]);
+      await renderTab();
+
+      await userEvent.click(cleanButton() as HTMLElement);
+      const dialog = await screen.findByRole("alertdialog");
+      expect(within(dialog).getByText(/1 file uploaded in the last day stays/)).toBeInTheDocument();
+    });
+
+    it("checks again before deleting and keeps a file that is in use now", async () => {
+      serveRows({});
+      listMediaFiles.mockResolvedValue([aged("orphan-file"), aged("orphan-two")]);
+      deleteImage.mockResolvedValue(undefined);
+      await renderTab();
+      expect(cleanButton()).toHaveTextContent("Clean up 2 files");
+
+      // A project starts using orphan-two while the list is on screen.
+      serveRows({ projects: [{ $id: "p9", image: `${BASE}/orphan-two/orphan-two.png` }] });
+      await confirmCleanUp("Delete 2 files");
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalled());
+      expect(deleteImage.mock.calls).toEqual([["orphan-file"]]);
+    });
+
+    it("deletes nothing when the check before deleting can't read a collection", async () => {
+      serveRows({});
+      listMediaFiles.mockResolvedValue([aged("orphan-file")]);
+      await renderTab();
+
+      serveRows({ blog_posts: new Error("Forbidden") });
+      await confirmCleanUp("Delete 1 file");
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          "Some collections couldn't be read, so nothing was deleted. Try again.",
+        ),
+      );
+      expect(deleteImage).not.toHaveBeenCalled();
+    });
+
+    it("reports files it couldn't delete", async () => {
+      serveRows({});
+      listMediaFiles.mockResolvedValue([aged("orphan-file"), aged("orphan-two")]);
+      deleteImage.mockImplementation(async (id: string) => {
+        if (id === "orphan-two") throw new Error("busy");
+      });
+      await renderTab();
+      await confirmCleanUp("Delete 2 files");
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          "Deleted 1 file. 1 file couldn't be deleted. Try again.",
+        ),
+      );
+    });
+
+    it("is off while a collection can't be read, and hidden with nothing to clean", async () => {
+      serveRows({ blog_posts: new Error("Forbidden") });
+      listMediaFiles.mockResolvedValue([aged("orphan-file")]);
+      await renderTab();
+      expect(cleanButton()).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(cleanButton() as HTMLElement);
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+
+    it("is hidden when the only unused files are new", async () => {
+      serveRows({ projects: [PROJECT] });
+      await renderTab();
+      expect(cleanButton()).not.toBeInTheDocument();
+    });
+  });
 });

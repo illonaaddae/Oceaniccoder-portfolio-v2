@@ -10,6 +10,7 @@
 // Every call goes as the signed-in admin (the Static Web Apps session), which
 // the function checks.
 import { adminHeaders } from "./adminHeaders";
+import { timeoutSignal } from "./dataApi";
 import { apiUrl } from "@/utils/apiUrl";
 import { getFileIdFromUrl as getMediaFileId } from "@/utils/imageOptimizer";
 
@@ -47,6 +48,8 @@ const DEFAULT_STATS: StorageStats = {
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // matches api/shared/media.js
 
+const MEDIA_TIMEOUT_MS = 60_000;
+
 async function mediaRequest<T>(
   path: string,
   init: { method?: string; body?: string; headers?: Record<string, string> } = {},
@@ -54,6 +57,9 @@ async function mediaRequest<T>(
   const res = await fetch(apiUrl(`/api/media${path}`), {
     ...init,
     headers: { ...(await adminHeaders()), ...(init.headers || {}) },
+    // Listing walks the whole container and /complete resizes a photo, so
+    // the limit is generous; it only stops a request that hangs.
+    signal: timeoutSignal(MEDIA_TIMEOUT_MS),
   });
   const body = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(body.error || `Media request failed (${res.status})`);
