@@ -58,6 +58,8 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitGallery}
       theme={p.theme}
       editingImage={p.editingGalleryImage}
+      totalImages={p.galleryCount}
+      onDelete={p.onDeleteGallery}
     />
     <TestimonialFormModal
       isOpen={p.showTestimonialModal}

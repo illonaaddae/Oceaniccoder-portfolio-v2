@@ -56,18 +56,21 @@ export function createContentSubmitHandlers(deps: ContentSubmitDeps) {
   };
 
   const handleGallerySubmit = async (data: Omit<GalleryImage, "$id">) => {
+    const what = data.alt?.trim() || "the image";
     try {
       if (deps.editingGalleryImage) {
         await deps.handleUpdateGalleryImage(deps.editingGalleryImage.$id, data);
-        deps.showSuccess("Gallery image updated successfully!");
+        deps.showSuccess(`Saved "${what}".`);
       } else {
         await deps.handleAddGalleryImage(data);
-        deps.showSuccess("Gallery image added successfully!");
+        deps.showSuccess(`Added "${what}".`);
       }
       deps.closeGalleryModal();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unknown error";
-      deps.showError(`Failed to save gallery image: ${msg}`);
+      deps.showError(`Couldn't save the image: ${msg}`);
+      // The drawer stays open with the edits.
+      throw err;
     }
   };
 

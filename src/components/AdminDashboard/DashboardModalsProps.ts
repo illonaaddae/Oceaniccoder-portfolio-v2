@@ -40,6 +40,9 @@ export interface DashboardModalsProps {
   editingGalleryImage: GalleryImage | null;
   onCloseGallery: () => void;
   onSubmitGallery: (data: Omit<GalleryImage, "$id">) => Promise<void>;
+  onDeleteGallery?: (id: string) => Promise<void>;
+  /** How many images there are, so a new one goes last. */
+  galleryCount?: number;
   showTestimonialModal: boolean;
   editingTestimonial: Testimonial | null;
   onCloseTestimonial: () => void;

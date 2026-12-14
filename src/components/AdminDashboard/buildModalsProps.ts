@@ -33,6 +33,8 @@ export function buildModalsProps(s: DashboardState): DashboardModalsProps {
     editingGalleryImage: s.modals.editingGalleryImage,
     onCloseGallery: s.modals.closeGalleryModal,
     onSubmitGallery: s.submitHandlers.handleGallerySubmit,
+    onDeleteGallery: s.adminData.handleDeleteGalleryImage,
+    galleryCount: s.adminData.gallery?.length,
     showTestimonialModal: s.modals.showTestimonialModal,
     editingTestimonial: s.modals.editingTestimonial,
     onCloseTestimonial: s.modals.closeTestimonialModal,

@@ -1,97 +1,56 @@
 import { useState } from "react";
 import type { GalleryImage } from "@/types";
 
-interface UseGalleryActionsParams {
-  sortedGallery: GalleryImage[];
+interface Params {
+  sorted: GalleryImage[];
   onUpdateOrder?: (id: string, newOrder: number) => Promise<void>;
   onToggleVisibility?: (id: string, isPublic: boolean) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
   toast: { success: (msg: string) => void; error: (msg: string) => void };
-  confirm?: (opts: { message: string; description?: string } | string) => Promise<boolean | string>;
 }
 
-export function useGalleryActions({
-  sortedGallery,
-  onUpdateOrder,
-  onToggleVisibility,
-  onDelete,
-  toast,
-  confirm,
-}: UseGalleryActionsParams) {
-  const [updatingOrder, setUpdatingOrder] = useState<string | null>(null);
-  const [updatingVisibility, setUpdatingVisibility] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+export const imageName = (image: GalleryImage) => image.alt?.trim() || "Untitled image";
 
-  const handleMoveUp = async (image: GalleryImage, currentIndex: number) => {
-    if (currentIndex === 0 || !onUpdateOrder) return;
-    setUpdatingOrder(image.$id);
+/**
+ * Moving and hiding gallery images. A move renumbers the whole list 0, 1, 2…
+ * so images that share an order number still change places.
+ */
+export function useGalleryActions({ sorted, onUpdateOrder, onToggleVisibility, toast }: Params) {
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const move = async (from: number, to: number) => {
+    if (!onUpdateOrder || busyId || from === to || to < 0 || to >= sorted.length) return false;
+    const image = sorted[from];
+    const next = [...sorted];
+    next.splice(from, 1);
+    next.splice(to, 0, image);
+    setBusyId(image.$id);
     try {
-      const prev = sortedGallery[currentIndex - 1];
-      await onUpdateOrder(image.$id, prev.order ?? currentIndex - 1);
-      await onUpdateOrder(prev.$id, image.order ?? currentIndex);
-      toast.success("Image moved up successfully!");
+      await Promise.all(
+        next.map((item, i) => (item.order !== i ? onUpdateOrder(item.$id, i) : undefined)),
+      );
+      toast.success(`Moved ${imageName(image)} to position ${to + 1}`);
+      return true;
     } catch {
-      toast.error("Failed to move image. Please try again.");
+      toast.error("Couldn't move the image. Try again.");
+      return false;
     } finally {
-      setUpdatingOrder(null);
+      setBusyId(null);
     }
   };
 
-  const handleMoveDown = async (image: GalleryImage, currentIndex: number) => {
-    if (currentIndex === sortedGallery.length - 1 || !onUpdateOrder) return;
-    setUpdatingOrder(image.$id);
+  const toggle = async (image: GalleryImage) => {
+    if (!onToggleVisibility || busyId) return;
+    const show = image.isPublic === false;
+    setBusyId(image.$id);
     try {
-      const next = sortedGallery[currentIndex + 1];
-      await onUpdateOrder(image.$id, next.order ?? currentIndex + 1);
-      await onUpdateOrder(next.$id, image.order ?? currentIndex);
-      toast.success("Image moved down successfully!");
+      await onToggleVisibility(image.$id, show);
+      toast.success(show ? `${imageName(image)} is on the site` : `${imageName(image)} is hidden`);
     } catch {
-      toast.error("Failed to move image. Please try again.");
+      toast.error("Couldn't change that. Try again.");
     } finally {
-      setUpdatingOrder(null);
+      setBusyId(null);
     }
   };
 
-  const handleToggleVisibility = async (image: GalleryImage) => {
-    if (!onToggleVisibility) return;
-    setUpdatingVisibility(image.$id);
-    try {
-      const newVis = !(image.isPublic ?? true);
-      await onToggleVisibility(image.$id, newVis);
-      toast.success(newVis ? "Image is now public!" : "Image is now hidden.");
-    } catch {
-      toast.error("Failed to update visibility. Please try again.");
-    } finally {
-      setUpdatingVisibility(null);
-    }
-  };
-
-  const handleDeleteImage = async (image: GalleryImage) => {
-    const ok = confirm
-      ? await confirm({
-          message: "Delete image?",
-          description: "This will permanently remove the image.",
-        })
-      : window.confirm("Delete this image?");
-    if (!ok) return;
-    setDeletingId(image.$id);
-    try {
-      await onDelete(image.$id);
-      toast.success(`Image "${image.alt || "Untitled"}" deleted successfully!`);
-    } catch {
-      toast.error("Failed to delete image. Please try again.");
-    } finally {
-      setDeletingId(null);
-    }
-  };
-
-  return {
-    updatingOrder,
-    updatingVisibility,
-    deletingId,
-    handleMoveUp,
-    handleMoveDown,
-    handleToggleVisibility,
-    handleDeleteImage,
-  };
+  return { busyId, move, toggle };
 }
