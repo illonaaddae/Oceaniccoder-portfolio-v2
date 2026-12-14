@@ -421,7 +421,8 @@ describe("CvTab sections", () => {
     renderTab();
     const projects = await region("Projects and research");
     for (const button of within(projects).getAllByRole("button"))
-      expect(button.className).toMatch(/\bmin-h-11\b/);
+      // rd-btn and fin-quiet are 44px or taller in the redesign CSS.
+      expect(button.className).toMatch(/\b(min-h-11|rd-btn|fin-quiet)\b/);
   });
 
   it("shows a failed load with a way to retry", async () => {
