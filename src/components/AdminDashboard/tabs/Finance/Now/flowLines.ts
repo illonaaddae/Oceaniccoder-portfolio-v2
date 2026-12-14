@@ -9,6 +9,11 @@ export interface FlowLine {
   key: string;
   label: string;
   amountMinor: number;
+  /**
+   * What the line asks for. Rent and spending keep their full need even when
+   * the salary can't cover them; pots ask for what the plan gives them.
+   */
+  needMinor: number;
   /** A line about where it stands, such as "now 9,000 of 10,800". */
   sub: string;
   /** Saved into a pot, or kept as cash to spend. */
@@ -30,6 +35,9 @@ const dayMonth = (date: string) =>
   });
 
 /** One decimal, without a trailing ".0". */
+/** Lines a payday can't skip; the plan never cuts rent or bills, only the rest. */
+const NEEDS = new Set(["rent", "bills", "transport", "upkeep"]);
+
 const oneDecimal = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export function flowLines(
@@ -43,7 +51,10 @@ export function flowLines(
   const out: FlowLine[] = [];
   const startingFigure = plan.basedOnMonths < 2;
   for (const l of plan.lines) {
-    if (l.amountMinor <= 0 || l.key === "shortTerm" || l.key === "longTerm") continue;
+    if (l.key === "shortTerm" || l.key === "longTerm") continue;
+    // A cut spending line still needs its full amount; a cut pot just gets less.
+    const needMinor = NEEDS.has(l.key) ? (l.reducedFromMinor ?? l.amountMinor) : l.amountMinor;
+    if (needMinor <= 0) continue;
     switch (l.key) {
       case "rent": {
         const rent = plan.rent;
@@ -51,6 +62,7 @@ export function flowLines(
           key: l.key,
           label: l.label,
           amountMinor: l.amountMinor,
+          needMinor,
           sub: rent
             ? `now ${short(rent.balanceMinor)} of ${short(rent.targetMinor)}${rent.renewsOn ? ` · renews ${dayMonth(rent.renewsOn)}` : ""}`
             : "",
@@ -63,6 +75,7 @@ export function flowLines(
           key: l.key,
           label: "Bills",
           amountMinor: l.amountMinor,
+          needMinor,
           sub: bills
             .filter((b) => !b.archived)
             .map((b) => b.name)
@@ -77,6 +90,7 @@ export function flowLines(
           key: l.key,
           label: l.label,
           amountMinor: l.amountMinor,
+          needMinor,
           sub: startingFigure
             ? "starting figure"
             : `average of the last ${plan.basedOnMonths} months`,
@@ -88,6 +102,7 @@ export function flowLines(
           key: l.key,
           label: l.fundId ? "Emergency" : "Savings",
           amountMinor: l.amountMinor,
+          needMinor,
           sub:
             plan.emergency.targetMinor > 0
               ? `now ${oneDecimal(plan.emergency.monthsCovered)} of ${emergencyGoalMonths} months`
@@ -104,6 +119,7 @@ export function flowLines(
             key: `goal-${p.fundId}`,
             label: p.label,
             amountMinor: p.amountMinor,
+            needMinor: p.amountMinor,
             sub:
               target > 0
                 ? `now ${short(balances.get(p.fundId) ?? 0)} of ${short(target)}`
@@ -121,6 +137,7 @@ export function flowLines(
       key: "invest",
       label: "Invest",
       amountMinor: shortTerm + longTerm,
+      needMinor: shortTerm + longTerm,
       sub: `short-term ${short(shortTerm)} · long-term ${short(longTerm)}`,
       kind: "pot",
     });

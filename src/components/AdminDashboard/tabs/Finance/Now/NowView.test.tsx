@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { FinanceData, Fund, Profile, Txn } from "@/types/finance";
+import type { ExpectedIncome, FinanceData, Fund, Profile, Txn } from "@/types/finance";
 import { ConfirmProvider } from "../../../ConfirmContext";
 
 const list = vi.fn();
@@ -139,6 +139,7 @@ describe("Now", () => {
     addTxn.mockReset().mockResolvedValue({ txn: {} });
     recordPayday.mockReset().mockResolvedValue({ txns: [] });
     undoPayday.mockReset().mockResolvedValue({ deleted: 5 });
+    localStorage.clear();
   });
 
   afterEach(() => {
@@ -240,6 +241,132 @@ describe("Now", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Change the split" })).toHaveFocus(),
     );
+  });
+
+  describe("the payday picture", () => {
+    // GH₵ 1,000 against rent 1,400, transport 400 and upkeep 1,200: GH₵ 2,000 short.
+    const short = (fields: Partial<FinanceData> = {}) =>
+      ledger({
+        profile: { ...profile, salaries: [{ from: "2026-12", amountMinor: 100000 }] },
+        txns: [
+          rentSaved,
+          txn("e", {
+            type: "opening",
+            date: "2026-11-01",
+            amountMinor: 900000,
+            fundId: "emergency",
+          }),
+        ],
+        expected: [
+          {
+            ...stamp,
+            id: "ama",
+            kind: "expected",
+            source: "Ama Mensah",
+            amountMinor: 500000,
+            expectedDate: "2026-12-20",
+            note: "",
+            depositFundId: "",
+            status: "expected",
+            receivedTxnIds: [],
+          } satisfies ExpectedIncome,
+        ],
+        ...fields,
+      });
+
+    it("draws a covered payday as a flow, a short one as bars, and remembers her pick", async () => {
+      renderTab();
+      const card = await screen.findByRole("region", { name: "Payday · 25 Dec" });
+      const views = within(card).getByRole("group", { name: "Show the payday as" });
+      expect(within(views).getByRole("button", { name: "Flow" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect(within(card).queryByRole("switch")).not.toBeInTheDocument();
+      await userEvent.click(within(views).getByRole("button", { name: "Bars" }));
+      expect(within(views).getByRole("button", { name: "Bars" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect(localStorage.getItem("finance-payday-view")).toBe("bars");
+    });
+
+    it("opens a short payday on bars, with what isn't covered", async () => {
+      list.mockResolvedValue(short());
+      renderTab();
+      const card = await screen.findByRole("region", { name: "Payday · 25 Dec" });
+      expect(within(card).getByRole("button", { name: "Bars" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect(within(card).getByRole("heading", { name: "Cover the GH₵ 2,000.00" })).toBeVisible();
+      const split = within(card).getByRole("list", { name: "This payday's split" });
+      // Rent's last GH₵ 400 and all of transport's GH₵ 400.
+      expect(within(split).getAllByText("GH₵ 400.00 not covered")).toHaveLength(2);
+      expect(within(split).getByText("GH₵ 1,200.00 not covered")).toBeInTheDocument();
+    });
+
+    it("counts a client payment toward the payday without recording anything", async () => {
+      list.mockResolvedValue(short());
+      renderTab();
+      const card = await screen.findByRole("region", { name: "Payday · 25 Dec" });
+      const ama = within(card).getByRole("switch", { name: "Ama Mensah · GH₵ 5,000.00" });
+      expect(ama).toHaveAttribute("aria-checked", "false");
+      await userEvent.click(ama);
+      expect(ama).toHaveAttribute("aria-checked", "true");
+      const split = within(card).getByRole("list", { name: "This payday's split" });
+      expect(within(split).queryByText(/not covered/)).not.toBeInTheDocument();
+      expect(within(split).getByText("Into pots")).toBeInTheDocument();
+      expect(within(split).getByText("GH₵ 3,000.00")).toBeInTheDocument();
+      // The same picture as a flow.
+      await userEvent.click(within(card).getByRole("button", { name: "Flow" }));
+      expect(within(card).getByRole("switch", { name: /^Ama Mensah/ })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+      expect(within(card).queryByText(/not covered/)).not.toBeInTheDocument();
+      expect(addTxn).not.toHaveBeenCalled();
+      expect(recordPayday).not.toHaveBeenCalled();
+    });
+
+    it("takes only what is missing from emergency savings, and says what it leaves", async () => {
+      list.mockResolvedValue(short());
+      renderTab();
+      const card = await screen.findByRole("region", { name: "Payday · 25 Dec" });
+      const emergency = within(card).getByRole("switch", { name: /^Emergency savings/ });
+      expect(within(card).getByText(/^Would use GH₵ 2,000.00, leaving/)).toBeInTheDocument();
+      await userEvent.click(emergency);
+      expect(within(card).getByText(/^Uses GH₵ 2,000.00, leaving/)).toBeInTheDocument();
+      const split = within(card).getByRole("list", { name: "This payday's split" });
+      expect(within(split).queryByText(/not covered/)).not.toBeInTheDocument();
+      expect(within(split).queryByText("Into pots")).not.toBeInTheDocument();
+    });
+
+    it("leaves out client payments going into the rent fund or due after the next payday", async () => {
+      const base = short();
+      list.mockResolvedValue(
+        short({
+          expected: [
+            { ...base.expected[0], id: "r", source: "For rent", depositFundId: "rent" },
+            { ...base.expected[0], id: "l", source: "Later", expectedDate: "2027-01-26" },
+          ],
+        }),
+      );
+      renderTab();
+      const card = await screen.findByRole("region", { name: "Payday · 25 Dec" });
+      expect(
+        within(card)
+          .getAllByRole("switch")
+          .map((s) => s.textContent),
+      ).toEqual(["Emergency savings · GH₵ 9,000.00"]);
+    });
+
+    it("opens the split from Lower spending", async () => {
+      list.mockResolvedValue(short());
+      renderTab();
+      await userEvent.click(await screen.findByRole("button", { name: "Lower spending" }));
+      expect(screen.getByRole("list", { name: "The split" })).toBeInTheDocument();
+    });
   });
 
   describe("quick record", () => {
