@@ -155,7 +155,7 @@ export const StorageCleanupTab: React.FC<StorageCleanupTabProps> = ({ theme }) =
         `This frees ${size}. Nothing on the site or in the dashboard links to ${n === 1 ? "it" : "them"}, ` +
         `and each file goes with its resized copies.` +
         (kept > 0
-          ? ` ${plural(kept, "file", "files")} uploaded in the last day ${kept === 1 ? "stays" : "stay"}.`
+          ? ` ${plural(kept, "newer file", "newer files")}, uploaded in the last day or at an unknown time, ${kept === 1 ? "stays" : "stay"}.`
           : ""),
       confirmLabel: `Delete ${plural(n, "file", "files")}`,
     });

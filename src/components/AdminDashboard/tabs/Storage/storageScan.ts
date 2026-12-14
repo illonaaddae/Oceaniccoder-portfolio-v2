@@ -69,7 +69,20 @@ export const SOURCE = {
   code: "Site code",
   logos: "Platform logos",
   hero: "Hero images",
+  drafts: "Unsaved forms",
 } as const;
+
+/** Every value this tab's sessionStorage holds: form drafts kept across a refresh. */
+function sessionTexts(): string[] {
+  try {
+    return Array.from({ length: sessionStorage.length }, (_, i) => {
+      const key = sessionStorage.key(i);
+      return (key && sessionStorage.getItem(key)) || "";
+    }).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
 
 export const ALL_PLATFORMS = [
   "Coursera",
@@ -125,10 +138,13 @@ async function listCollectionRows(collection: string): Promise<Record<string, un
 export function stringsIn(value: unknown, out: string[] = [], depth = 0): string[] {
   if (typeof value === "string") {
     if (value) out.push(value);
-  } else if (depth < 20 && value && typeof value === "object") {
-    for (const v of Array.isArray(value) ? value : Object.values(value)) {
-      stringsIn(v, out, depth + 1);
-    }
+  } else if (value && typeof value === "object") {
+    // Past any real row's depth, keep the rest whole as text rather than drop it.
+    if (depth >= 20) out.push(JSON.stringify(value));
+    else
+      for (const v of Array.isArray(value) ? value : Object.values(value)) {
+        stringsIn(v, out, depth + 1);
+      }
   }
   return out;
 }
@@ -165,6 +181,8 @@ export async function collectAllUrls(): Promise<ScanResult> {
 
   // Images the site's own code shows (defaults, fallbacks, bundled data).
   add(SOURCE.code, [...CODE_MEDIA_IDS, ...Object.values(IMAGES)]);
+  // A form left open (a draft) may hold a file it hasn't saved yet.
+  add(SOURCE.drafts, sessionTexts());
 
   const readSetting = async <T>(label: string, read: () => Promise<T>): Promise<T | null> => {
     try {
@@ -220,6 +238,7 @@ export function markFiles(
     ...SCANNED_COLLECTIONS.map((c) => c.label),
     SOURCE.logos,
     SOURCE.hero,
+    SOURCE.drafts,
     SOURCE.code,
   ];
   // One block of text per source, so each file costs one search per source.

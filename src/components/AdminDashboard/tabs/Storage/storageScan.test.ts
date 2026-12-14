@@ -42,6 +42,12 @@ describe("stringsIn", () => {
       stringsIn({ a: "x", b: ["y", { c: "z", d: 3, e: null }], f: { g: { h: "w" } } }),
     ).toEqual(["x", "y", "z", "w"]);
   });
+
+  it("keeps anything nested past 20 levels as text", () => {
+    let deep: unknown = { url: "media/abc/x.png" };
+    for (let i = 0; i < 25; i++) deep = { next: deep };
+    expect(stringsIn(deep).join()).toContain("media/abc/x.png");
+  });
 });
 
 describe("markFiles", () => {

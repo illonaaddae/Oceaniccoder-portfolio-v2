@@ -624,7 +624,11 @@ describe("StorageCleanupTab", () => {
 
       await userEvent.click(cleanButton() as HTMLElement);
       const dialog = await screen.findByRole("alertdialog");
-      expect(within(dialog).getByText(/1 file uploaded in the last day stays/)).toBeInTheDocument();
+      expect(
+        within(dialog).getByText(
+          /1 newer file, uploaded in the last day or at an unknown time, stays/,
+        ),
+      ).toBeInTheDocument();
     });
 
     it("checks again before deleting and keeps a file that is in use now", async () => {
@@ -681,6 +685,23 @@ describe("StorageCleanupTab", () => {
       expect(cleanButton()).toHaveAttribute("aria-disabled", "true");
       await userEvent.click(cleanButton() as HTMLElement);
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+
+    it("keeps a file an unsaved form draft holds", async () => {
+      sessionStorage.setItem(
+        "draft:project",
+        JSON.stringify({ image: `${BASE}/orphan-two/x.png` }),
+      );
+      try {
+        serveRows({});
+        listMediaFiles.mockResolvedValue([aged("orphan-file"), aged("orphan-two")]);
+        await renderTab();
+        expect(cleanButton()).toHaveTextContent("Clean up 1 file");
+        await userEvent.click(pill("In use"));
+        expect(screen.getByText("Used in Unsaved forms")).toBeInTheDocument();
+      } finally {
+        sessionStorage.clear();
+      }
     });
 
     it("is hidden when the only unused files are new", async () => {
