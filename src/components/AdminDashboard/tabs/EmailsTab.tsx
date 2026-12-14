@@ -286,8 +286,9 @@ export default function EmailsTab(_props: { theme: string }) {
         <div className="cw-head-text">
           <h1>Emails</h1>
           <p className="cw-lede">
-            Every email the site sends, shown with sample details. Send yourself a test to see it in
-            your own inbox.
+            {templates
+              ? `${templates.length} ${templates.length === 1 ? "email" : "emails"}`
+              : "Loading emails…"}
           </p>
         </div>
       </header>

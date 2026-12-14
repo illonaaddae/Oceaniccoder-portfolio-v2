@@ -206,7 +206,6 @@ export function ExpenseLog({
           </span>
         }
         title="Add expense"
-        subtitle="Domains, hosting, tools and other costs"
         footer={
           <>
             <button

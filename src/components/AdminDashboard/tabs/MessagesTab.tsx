@@ -147,7 +147,7 @@ export const MessagesTab: React.FC<MessagesTabProps> = ({
   const lede = firstLoad
     ? "Loading messages…"
     : messages.length === 0
-      ? "From the contact form"
+      ? "No messages yet"
       : waiting === 0
         ? "All answered"
         : `${waiting} waiting for a reply`;

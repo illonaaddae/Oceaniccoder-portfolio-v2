@@ -128,7 +128,7 @@ export function ExpensesSection({
         </div>
         <ChartCard
           title="Largest this range"
-          description="Each in its own currency. Full log below."
+          description="Each in its own currency"
           loading={waiting}
           error={failed}
         >

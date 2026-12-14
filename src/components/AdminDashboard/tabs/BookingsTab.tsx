@@ -253,9 +253,6 @@ export const BookingsTab: React.FC<BookingsTabProps> = ({ theme }) => {
                   ? "No calls coming up"
                   : `No ${FILTER_LABELS[filter].toLowerCase()} bookings`}
           </p>
-          {bookings.length === 0 && (
-            <p className="lp-hint">Calls booked on the site&rsquo;s Book page show here.</p>
-          )}
         </div>
       ) : (
         <>

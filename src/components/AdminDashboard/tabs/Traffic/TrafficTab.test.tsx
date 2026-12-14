@@ -81,7 +81,7 @@ describe("TrafficTab", () => {
     expect(screen.getByRole("region", { name: "What they did" })).toHaveTextContent(
       "Booked a call3 times",
     );
-    expect(screen.getByText(/Counting since 1 Oct\./)).not.toHaveAttribute("role");
+    expect(screen.getByText(/^Counting since 1 Oct$/)).not.toHaveAttribute("role");
     expect(screen.getByRole("status")).toHaveTextContent("Showing the last 30 days.");
   });
 

@@ -72,9 +72,7 @@ export default function TrafficTab({ now }: { now?: Date }) {
     }
   }, [days]);
 
-  const lede = data?.firstDataDay
-    ? `Who came to oceaniccoder.dev, and from where. Counting since ${shortDay(data.firstDataDay)}.`
-    : "Who came to oceaniccoder.dev, and from where.";
+  const lede = data?.firstDataDay ? `Counting since ${shortDay(data.firstDataDay)}` : null;
   // One short line for screen readers when a range loads; the lede stays quiet.
   const status = t.loading ? "" : t.data ? `Showing the last ${days} days.` : "";
   // Retry unmounts its own button, so focus goes to the heading first.
@@ -90,7 +88,7 @@ export default function TrafficTab({ now }: { now?: Date }) {
           <h1 ref={title} tabIndex={-1}>
             Traffic
           </h1>
-          <p className="ov-lede">{lede}</p>
+          {lede && <p className="ov-lede">{lede}</p>}
           <p className="sr-only" role="status">
             {status}
           </p>

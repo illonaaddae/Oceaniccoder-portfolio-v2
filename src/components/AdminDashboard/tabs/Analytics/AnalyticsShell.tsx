@@ -137,7 +137,6 @@ export default function AnalyticsShell({ theme, now }: AnalyticsShellProps) {
       <header className="cw-head">
         <div className="cw-head-text">
           <h1>Money report</h1>
-          <p className="cw-lede">Money in and out over the range you choose.</p>
           {updatedAt && (
             <p className="cw-meta lp-updated">
               {errorText

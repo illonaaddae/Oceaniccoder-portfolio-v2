@@ -105,7 +105,6 @@ export function RequestDrawer({ open, theme, onClose, onSent }: Props) {
         </span>
       }
       title="Request a testimonial"
-      subtitle="Email someone the Kind words form"
       footer={
         <button
           type="submit"
