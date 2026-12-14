@@ -82,7 +82,7 @@ const invoiceSample = {
   total: 5100,
   dueDate: "2026-10-25T12:00:00.000Z",
   estimatedDelivery: "2026-11-20T12:00:00.000Z",
-  notes: "Pay by card or Mobile Money from the link above.",
+  notes: "Pay by card or Mobile Money with Pay now below.",
 };
 
 const inquiry = { status: "", clientName: "Kofi", projectType: "E-commerce Website" };
