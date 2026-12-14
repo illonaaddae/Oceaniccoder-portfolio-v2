@@ -17,6 +17,8 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
   maxSizeMB = 5,
   allowPdf = false,
   isPdfValue = false,
+  pdfPreview,
+  note,
 }) => {
   const id = useId();
   const {
@@ -55,7 +57,15 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         <div className="iu-preview">
           {isPdf ? (
             <div className="iu-pdf">
-              <LuFileText aria-hidden="true" />
+              {pdfPreview ? (
+                <img
+                  src={pdfPreview}
+                  alt={label ? `First page of the ${label.toLowerCase()}` : "First page of the PDF"}
+                  className="iu-pdf-page"
+                />
+              ) : (
+                <LuFileText aria-hidden="true" />
+              )}
               <a href={value} target="_blank" rel="noopener noreferrer" className="iu-pdf-link">
                 View the PDF <LuExternalLink aria-hidden="true" />
                 <span className="sr-only"> (opens in a new tab)</span>
@@ -74,6 +84,11 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
             <LuX aria-hidden="true" /> Remove
           </button>
         </div>
+      )}
+      {value && note && (
+        <p className="lp-hint iu-note" aria-live="polite">
+          {note}
+        </p>
       )}
 
       <input

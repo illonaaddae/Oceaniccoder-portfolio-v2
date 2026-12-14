@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import type { Certification } from "@/types";
 import type { CertificationFormState } from "./types";
+import { isPdfUrl, pdfFirstPage } from "@/utils/pdfPreview";
+import { uploadImage } from "@/services/api";
 
 const MONTH_NAMES = [
   "January",
@@ -54,8 +56,15 @@ const DEFAULT_FORM: CertificationFormState = {
   verifyLink: "",
   platformColor: "#3b82f6",
   image: "",
+  previewImage: "",
+  previewWidth: 0,
+  previewHeight: 0,
+  previewOf: "",
   platformIconUrl: "",
 };
+
+/** Drawing the PDF's first page: idle, under way, or it couldn't be done. */
+export type PreviewStatus = "idle" | "making" | "failed";
 
 export function useCertificationForm(
   editingCertification: Certification | null | undefined,
@@ -87,6 +96,10 @@ export function useCertificationForm(
         verifyLink: editingCertification.verifyLink || "",
         platformColor: editingCertification.platformColor || "#3b82f6",
         image: editingCertification.image || "",
+        previewImage: editingCertification.previewImage || "",
+        previewWidth: editingCertification.previewWidth || 0,
+        previewHeight: editingCertification.previewHeight || 0,
+        previewOf: editingCertification.previewOf || "",
         platformIconUrl: editingCertification.platformIconUrl || "",
       };
     } else {
@@ -103,6 +116,50 @@ export function useCertificationForm(
 
   const updateForm = (updates: Partial<CertificationFormState>) =>
     setForm((prev) => ({ ...prev, ...updates }));
+
+  // A PDF certificate gets a picture of its first page for the site (hover
+  // stack, "See the certificate"). Drawn whenever the PDF has none, or a
+  // different one: a new upload, a pasted link, or one saved before this.
+  const [previewStatus, setPreviewStatus] = useState<PreviewStatus>("idle");
+  const making = useRef<Promise<void> | null>(null);
+  // The last preview drawn, read at save time: the state may not have caught up.
+  const drawn = useRef<Partial<CertificationFormState>>({});
+  const { image, previewOf } = form;
+  useEffect(() => {
+    if (!isOpen) return;
+    drawn.current = {};
+    if (!isPdfUrl(image)) {
+      setPreviewStatus("idle");
+      making.current = null;
+      if (previewOf)
+        updateForm({ previewImage: "", previewWidth: 0, previewHeight: 0, previewOf: "" });
+      return;
+    }
+    if (previewOf === image) return;
+    let alive = true;
+    setPreviewStatus("making");
+    const run = pdfFirstPage(image)
+      .then(async ({ file, width, height }) => {
+        const url = await uploadImage(file);
+        if (!alive) return;
+        const fields = {
+          previewImage: url,
+          previewWidth: width,
+          previewHeight: height,
+          previewOf: image,
+        };
+        drawn.current = fields;
+        updateForm(fields);
+        setPreviewStatus("idle");
+      })
+      .catch(() => {
+        if (alive) setPreviewStatus("failed");
+      });
+    making.current = run;
+    return () => {
+      alive = false;
+    };
+  }, [image, previewOf, isOpen]);
 
   const handleAddSkill = () => {
     const trimmed = newSkill.trim();
@@ -121,7 +178,9 @@ export function useCertificationForm(
     if (loading) return;
     setLoading(true);
     try {
-      const { dateMonth, dateYear, certificationType, ...rest } = form;
+      // Saving waits for a preview being drawn, so it isn't left behind.
+      if (making.current) await making.current;
+      const { dateMonth, dateYear, certificationType, ...rest } = { ...form, ...drawn.current };
       await onSubmit({
         ...rest,
         // The dropdown's "custom" sentinel is never a real type.
@@ -147,5 +206,6 @@ export function useCertificationForm(
     handleRemoveSkill,
     handleSubmit,
     isDirty,
+    previewStatus,
   };
 }

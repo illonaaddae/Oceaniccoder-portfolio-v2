@@ -4,6 +4,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { ImageUpload } from "../../ImageUpload";
 import { CERTIFICATION_TYPES, PLATFORMS } from "./constants";
 import type { CertificationFormState } from "./types";
+import type { PreviewStatus } from "./useCertificationForm";
 
 export interface CertFieldProps {
   form: CertificationFormState;
@@ -11,6 +12,8 @@ export interface CertFieldProps {
   theme: "light" | "dark";
   /** Prefix for this drawer's field ids. */
   idp: string;
+  /** Drawing a PDF's first page for the site. */
+  previewStatus?: PreviewStatus;
 }
 
 const CUSTOM = "__custom__";
@@ -219,7 +222,13 @@ export const DetailsFields: React.FC<CertFieldProps> = ({ form, updateForm, them
 };
 
 /** Where to check it and download it, and the certificate itself. */
-export const LinksFileFields: React.FC<CertFieldProps> = ({ form, updateForm, theme, idp }) => (
+export const LinksFileFields: React.FC<CertFieldProps> = ({
+  form,
+  updateForm,
+  theme,
+  idp,
+  previewStatus = "idle",
+}) => (
   <>
     <div className="lp-form-field">
       <label htmlFor={`${idp}-verify`} className="lp-label">
@@ -255,6 +264,16 @@ export const LinksFileFields: React.FC<CertFieldProps> = ({ form, updateForm, th
         theme={theme}
         allowPdf
         maxSizeMB={10}
+        pdfPreview={form.previewOf === form.image ? form.previewImage : undefined}
+        note={
+          previewStatus === "making"
+            ? "Making a picture of the first page for the site…"
+            : previewStatus === "failed"
+              ? "Couldn't make a picture of this PDF. The site links to the file instead."
+              : form.previewOf === form.image && form.previewImage
+                ? "The site shows this page and links to the PDF."
+                : null
+        }
       />
     </div>
   </>

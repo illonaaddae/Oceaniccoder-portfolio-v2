@@ -52,6 +52,12 @@ export interface Certification {
   verifyLink?: string;
   platformColor?: string;
   image?: string;
+  /** Page 1 of a PDF `image`, drawn in the dashboard, for the site's views. */
+  previewImage?: string;
+  previewWidth?: number;
+  previewHeight?: number;
+  /** The `image` the preview was drawn from, so a new PDF gets a new one. */
+  previewOf?: string;
   platformIconUrl?: string;
 }
 
@@ -95,6 +101,8 @@ export interface About {
   aboutSignOff?: string;
   aboutBasedIn?: string;
   aboutBio?: string;
+  /** The About page's photo; empty keeps the site's own. */
+  aboutPhoto?: string;
 }
 
 // Gallery Types

@@ -39,9 +39,13 @@ export const DB_COLLECTIONS: {
 }[] = [
   { id: "projects", label: "Projects", fields: ["image", "screenshots"] },
   { id: "project_videos", label: "Project videos", fields: ["demoVideoUrl"] },
-  { id: "certifications", label: "Certifications", fields: ["image", "platformIconUrl"] },
+  {
+    id: "certifications",
+    label: "Certifications",
+    fields: ["image", "previewImage", "platformIconUrl"],
+  },
   { id: "education", label: "Education", fields: ["universityLogo", "logo"] },
-  { id: "about", label: "About", fields: ["profileImage", "resumeUrl"] },
+  { id: "about", label: "About", fields: ["profileImage", "aboutPhoto", "resumeUrl"] },
   { id: "gallery", label: "Gallery", fields: ["src"] },
   // The editor inserts uploaded images into the body as ![Image](url).
   { id: "blog_posts", label: "Blog posts", fields: ["image"], textFields: ["content"] },

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { getCertifications } from "@/services/api/certifications";
 import type { Certification } from "@/types";
-import { CERTS, type Cert } from "./data";
+import { CERTS, type Cert, type Shot } from "./data";
+import { isPdfUrl } from "@/utils/pdfPreview";
 
 /**
  * The certificates from the dashboard's Certifications tab, newest first, so
@@ -15,9 +16,32 @@ let pending: Promise<Cert[]> | null = null;
 
 const byTitle = new Map(CERTS.map((c) => [c.title.trim().toLowerCase(), c]));
 
+// Certificates are landscape A4 or close to it; used until an upload's own
+// size is known (the browser then keeps the image's real shape).
+const LANDSCAPE = { width: 1600, height: 1131 };
+
+/** The picture the dashboard holds for a row: a PDF's drawn first page, or the image itself. */
+function uploadedShot(r: Certification): Shot | undefined {
+  const alt = `Certificate for ${r.title.trim()}, made out to Illona Addae`;
+  const image = r.image?.trim();
+  if (!image) return undefined;
+  if (isPdfUrl(image)) {
+    if (!r.previewImage || r.previewOf !== image) return undefined;
+    return {
+      src: r.previewImage,
+      alt,
+      width: r.previewWidth || LANDSCAPE.width,
+      height: r.previewHeight || LANDSCAPE.height,
+    };
+  }
+  return { src: image, alt, ...LANDSCAPE };
+}
+
 /** Maps dashboard rows to site certificates, reusing the copy in CERTS where it matches. */
 export function mapCertRows(rows: Certification[]): Cert[] {
   return rows.map((r): Cert => {
+    const uploaded = uploadedShot(r);
+    const file = isPdfUrl(r.image) ? r.image?.trim() : undefined;
     // The dashboard can save stray spaces (" Scrimba"), which miss the logo map.
     const issuer = r.issuer.trim();
     const copy = byTitle.get(r.title.trim().toLowerCase());
@@ -25,9 +49,10 @@ export function mapCertRows(rows: Certification[]): Cert[] {
       copy &&
       copy.issuer === issuer &&
       copy.date === r.date &&
-      copy.verifyLink === (r.verifyLink ?? "")
+      copy.verifyLink === (r.verifyLink ?? "") &&
+      (copy.image || !uploaded)
     )
-      return copy;
+      return file ? { ...copy, file } : copy;
     return {
       title: r.title,
       issuer,
@@ -35,7 +60,9 @@ export function mapCertRows(rows: Certification[]): Cert[] {
       type: r.certificationType ?? copy?.type ?? "",
       credential: r.credential ?? copy?.credential,
       verifyLink: r.verifyLink ?? copy?.verifyLink ?? "",
-      image: copy?.image,
+      // A file uploaded in the dashboard fills in where the copy has none.
+      image: uploaded ?? copy?.image,
+      file,
     };
   });
 }
