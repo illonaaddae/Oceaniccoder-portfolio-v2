@@ -94,7 +94,7 @@ export function DataTable<T>({
   return (
     <>
       <div className="glass-card hidden overflow-x-auto rounded-xl md:block">
-        <table className="w-full text-sm">
+        <table className="dash-table w-full text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead>
             <tr className="border-b text-left" style={{ borderColor: "var(--border-subtle)" }}>
@@ -105,7 +105,6 @@ export function DataTable<T>({
                   className={`px-4 py-3 text-xs font-semibold uppercase tracking-wide ${
                     c.align === "right" ? "text-right" : ""
                   }`}
-                  style={muted}
                 >
                   {c.header}
                 </th>

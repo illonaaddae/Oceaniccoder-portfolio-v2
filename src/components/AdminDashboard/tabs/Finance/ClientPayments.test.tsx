@@ -97,7 +97,7 @@ async function openExpected(expected: ExpectedIncome[], rates: FinanceData["rate
       <FinanceTab theme="light" />
     </ConfirmProvider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Expected" }));
+  await userEvent.click(await screen.findByRole("button", { name: /^Coming in/ }));
 }
 
 const row = (name: string) => screen.getByRole("listitem", { name });
@@ -254,8 +254,8 @@ describe("client payments in Expected", () => {
     ).toBeInTheDocument();
     expect(within(r).queryByText("Add the cedi amount to count it.")).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Waiting for" })).toHaveTextContent("GH₵ 5,953.30");
-    await userEvent.click(screen.getByRole("button", { name: "Overview" }));
-    expect(screen.getByRole("region", { name: "Expected, not counted yet" })).toHaveTextContent(
+    await userEvent.click(screen.getByRole("button", { name: "Now" }));
+    expect(screen.getByRole("region", { name: "Coming up" })).toHaveTextContent(
       "US$ 500.00 ≈ GH₵ 5,953.30",
     );
   });
@@ -292,7 +292,7 @@ describe("client payments in Expected", () => {
         <FinanceTab theme="light" />
       </ConfirmProvider>,
     );
-    await userEvent.click(await screen.findByRole("button", { name: "Expected" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Coming in/ }));
     await userEvent.click(screen.getByRole("button", { name: "Same as…: West Africa balance" }));
     await userEvent.click(screen.getByRole("combobox", { name: /^Same as/ }));
     await userEvent.click(screen.getByRole("option", { name: `${SOURCE} · GH₵ 8,000.00` }));
@@ -386,7 +386,7 @@ describe("suggested split for client money with no fund", () => {
         <FinanceTab theme="light" />
       </ConfirmProvider>,
     );
-    await userEvent.click(await screen.findByRole("button", { name: "Expected" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Coming in/ }));
     await userEvent.click(
       within(row(SOURCE)).getByRole("button", { name: `It arrived: ${SOURCE}` }),
     );
@@ -478,7 +478,7 @@ describe("suggested split for client money with no fund", () => {
         <FinanceTab theme="light" />
       </ConfirmProvider>,
     );
-    await userEvent.click(await screen.findByRole("button", { name: "Expected" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Coming in/ }));
     await userEvent.click(
       within(row(SOURCE)).getByRole("button", { name: `It arrived: ${SOURCE}` }),
     );
@@ -499,7 +499,7 @@ describe("suggested split for client money with no fund", () => {
         <FinanceTab theme="light" />
       </ConfirmProvider>,
     );
-    await userEvent.click(await screen.findByRole("button", { name: "Expected" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Coming in/ }));
     await userEvent.click(
       within(row(SOURCE)).getByRole("button", { name: `It arrived: ${SOURCE}` }),
     );

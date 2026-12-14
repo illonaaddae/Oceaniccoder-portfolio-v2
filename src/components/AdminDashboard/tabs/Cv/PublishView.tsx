@@ -82,14 +82,7 @@ export function BehindBanner({ state }: { state: CvState }) {
   const p = state.data.publish;
   if (!p || (!p.behind && p.current === p.synced)) return null;
   return (
-    <div
-      className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-4"
-      style={{
-        background: "var(--status-pending-bg)",
-        borderColor: "var(--status-pending-border)",
-        color: "var(--status-pending-text)",
-      }}
-    >
+    <div className="cv-banner">
       <p className="text-sm">
         <strong>Your public CV is behind.</strong>{" "}
         <span>The link still serves an older version.</span>

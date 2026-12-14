@@ -23,4 +23,6 @@ export interface CertificationFormModalProps {
   onSubmit: (cert: Omit<Certification, "$id" | "$createdAt">) => Promise<void>;
   theme: "light" | "dark";
   editingCertification?: Certification | null;
+  /** Deletes after its own confirm; throws "cancelled" when she backs out. */
+  onDelete?: (id: string) => Promise<void>;
 }

@@ -8,7 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import { Helmet } from "react-helmet-async";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { LuArrowRight, LuCheck, LuCircleAlert, LuLoaderCircle, LuX } from "react-icons/lu";
 import { useTurnstile } from "@/hooks/useTurnstile";
 import { createTestimonial } from "@/services/api/testimonials";
@@ -133,6 +133,20 @@ const PHOTO_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 type Field = "name" | "role" | "content" | "consent";
 type Values = { name: string; role: string; company: string; content: string };
 const EMPTY: Values = { name: "", role: "", company: "", content: "" };
+const REQUEST_ID = /^[a-f0-9]{20}$/;
+
+/**
+ * What an emailed request link carries (/kind-words?r=<id>&name=<their name>):
+ * the request's id, sent back with the words so the dashboard can mark it
+ * received, and their name to start the form with.
+ */
+function fromRequestLink(params: URLSearchParams) {
+  const r = params.get("r") ?? "";
+  return {
+    requestId: REQUEST_ID.test(r) ? r : undefined,
+    name: (params.get("name") ?? "").trim().slice(0, MAX.name),
+  };
+}
 
 function check(field: Field, values: Values, consent: boolean): string | undefined {
   if (field === "name" && !values.name.trim()) return "Please add your name.";
@@ -149,7 +163,9 @@ function check(field: Field, values: Values, consent: boolean): string | undefin
 export function KindWordsPage() {
   const id = useId();
   const turnstile = useTurnstile();
-  const [values, setValues] = useState<Values>(EMPTY);
+  const [params] = useSearchParams();
+  const [request] = useState(() => fromRequestLink(params));
+  const [values, setValues] = useState<Values>({ ...EMPTY, name: request.name });
   const [consent, setConsent] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState("");
@@ -216,6 +232,7 @@ export function KindWordsPage() {
           role: values.role.trim(),
           ...(values.company.trim() && { company: values.company.trim() }),
           content: values.content.trim(),
+          ...(request.requestId && { requestId: request.requestId }),
         },
         turnstile.token,
         photo ?? undefined,

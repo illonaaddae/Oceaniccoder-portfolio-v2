@@ -14,6 +14,12 @@ export interface DashboardModalsProps {
   editingProject: Project | null;
   onCloseProject: () => void;
   onSubmitProject: (data: Omit<Project, "$id">) => Promise<void>;
+  /** Deletes a project after asking; throws "cancelled" when she says no. */
+  onDeleteProject?: (id: string) => Promise<void>;
+  onDeleteCert?: (id: string) => Promise<void>;
+  onDeleteSkill?: (id: string) => Promise<void>;
+  onDeleteEducation?: (id: string) => Promise<void>;
+  onDeleteJourney?: (id: string) => Promise<void>;
   showSkillModal: boolean;
   editingSkill: Skill | null;
   onCloseSkill: () => void;
@@ -34,8 +40,13 @@ export interface DashboardModalsProps {
   editingGalleryImage: GalleryImage | null;
   onCloseGallery: () => void;
   onSubmitGallery: (data: Omit<GalleryImage, "$id">) => Promise<void>;
+  onDeleteGallery?: (id: string) => Promise<void>;
+  /** How many images there are, so a new one goes last. */
+  galleryCount?: number;
   showTestimonialModal: boolean;
   editingTestimonial: Testimonial | null;
   onCloseTestimonial: () => void;
   onSubmitTestimonial: (data: Omit<Testimonial, "$id">) => Promise<void>;
+  onApproveTestimonial?: (id: string) => Promise<void>;
+  onDeleteTestimonial?: (id: string) => Promise<void>;
 }

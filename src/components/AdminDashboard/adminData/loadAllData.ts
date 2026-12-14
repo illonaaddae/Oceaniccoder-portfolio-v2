@@ -64,7 +64,7 @@ export function createLoadData(setters: DataSetters): LoadDataFn {
         safeFetch(getAbout, null as About | null, "about"),
         safeFetch(getBlogPosts, [] as BlogPost[], "blog posts"),
         safeFetch(getTestimonials, [] as Testimonial[], "testimonials"),
-        safeFetch(getSiteViews, 0, "site views"),
+        safeFetch(getSiteViews, null as number | null, "site views"),
       ]);
 
       setters.setMessages(messagesData);

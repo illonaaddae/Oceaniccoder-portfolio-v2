@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, type Mock } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 
 // The public /dashboard has no admin session, and messages, bookings,
 // inquiries and comments hold visitors' contact details, so it must not ask
@@ -22,8 +23,13 @@ describe("dashboard reads", () => {
   }, 60_000);
 
   const renderDashboard = (path: string, isReadOnly: boolean) => {
+    // dataApi reads the real path to choose /api/data or /api/manage.
     window.history.replaceState({}, "", path);
-    render(<AdminDashboard isReadOnly={isReadOnly} />);
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <AdminDashboard isReadOnly={isReadOnly} />
+      </MemoryRouter>,
+    );
   };
 
   beforeEach(() => {
@@ -47,8 +53,9 @@ describe("dashboard reads", () => {
     // The overview has loaded once the public collections were read.
     await waitFor(() => expect(requested("/api/data/testimonials")).toBe(true), SLOW);
 
-    fireEvent.click(screen.getAllByRole("button", { name: /^Messages/ })[0]);
-    fireEvent.click(screen.getAllByRole("button", { name: /^Comments/ })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: /^Messages/ })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: /^Site/ })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: /^Comments/ })[0]);
     await screen.findByRole("heading", { name: /comments/i }, SLOW);
 
     expect(manageCalls()).toEqual([]);

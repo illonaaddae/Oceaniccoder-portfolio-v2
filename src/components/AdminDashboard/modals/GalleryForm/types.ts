@@ -15,4 +15,5 @@ export interface GalleryFormModalProps {
   theme: "light" | "dark";
   editingImage?: GalleryImage | null;
   totalImages?: number;
+  onDelete?: (id: string) => Promise<void>;
 }

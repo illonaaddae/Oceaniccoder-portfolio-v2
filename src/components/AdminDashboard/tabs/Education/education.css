@@ -1,0 +1,119 @@
+/* Education (EducationTab.tsx, EducationFormModal.tsx): the school badge, the
+   list columns and the drawer's preview. The page, rows and fields come from
+   listPage.css and clientWork.css. Tokens only. */
+.rd .ql-icon.eu-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sunken);
+}
+.rd .eu-badge img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+/* School crests are drawn for light paper, so a logo keeps a light tile. */
+.rd[data-mode="dark"] .ql-icon.eu-badge:has(img) {
+  border-color: transparent;
+  background: var(--text);
+}
+.rd .eu-initials {
+  color: var(--text);
+  font: 600 13px / 1 var(--font-mono);
+  letter-spacing: 0.02em;
+}
+@media (min-width: 900px) {
+  .rd .eu-cols,
+  .rd .eu-row {
+    grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr) 120px 18px;
+  }
+  .rd .ql-icon.eu-badge {
+    width: 44px;
+    height: 44px;
+  }
+  .rd .eu-badge img {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+/* ---------- the programme drawer ---------- */
+.rd .eu-ongoing {
+  justify-self: start;
+  align-self: start;
+  width: auto;
+}
+.rd .eu-gpa {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.rd .eu-gpa-of {
+  color: var(--text-2);
+  font-size: 14px;
+}
+.rd .eu-prev {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--sunken);
+}
+.rd .eu-prev p {
+  margin: 0;
+}
+.rd .eu-prev-when {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd .eu-prev-live {
+  color: var(--accent);
+}
+.rd .eu-prev-title {
+  color: var(--text);
+  font: 600 18px / 1.3 var(--font-display);
+  letter-spacing: -0.01em;
+}
+.rd .eu-prev-field {
+  color: var(--text-2);
+  font-weight: 500;
+}
+.rd .eu-prev-extras,
+.rd .eu-prev-desc {
+  color: var(--text-2);
+  font-size: 14px;
+}
+.rd .eu-prev-focus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .eu-prev-focus li {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 13px;
+}
+.rd .eu-prev-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.rd .eu-prev-result strong {
+  color: var(--text);
+}

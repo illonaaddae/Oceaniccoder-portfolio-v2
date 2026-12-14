@@ -1,16 +1,6 @@
 import React from "react";
 import { BlogPost } from "@/types";
 
-export function filterPosts(posts: BlogPost[], query: string): BlogPost[] {
-  const q = query.toLowerCase();
-  return posts.filter(
-    (p) =>
-      p.title.toLowerCase().includes(q) ||
-      p.excerpt?.toLowerCase().includes(q) ||
-      p.category?.toLowerCase().includes(q),
-  );
-}
-
 export function postToFormData(post: BlogPost): Partial<BlogPost> {
   return {
     title: post.title,

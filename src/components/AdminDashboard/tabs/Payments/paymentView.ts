@@ -23,6 +23,15 @@ export function toRows(payments: Payment[], nowMs: number): PaymentRow[] {
   }));
 }
 
+export const STATUS_LABEL: Record<DisplayStatus, string> = {
+  paid: "Paid",
+  pending: "Pending",
+  failed: "Failed",
+  abandoned: "Abandoned",
+  duplicate: "Duplicate",
+  refunded: "Refunded",
+};
+
 export type PaymentFilter = "all" | "paid" | "pending" | "failed" | "abandoned" | "archived";
 
 export const FILTER_LABELS: Record<PaymentFilter, string> = {

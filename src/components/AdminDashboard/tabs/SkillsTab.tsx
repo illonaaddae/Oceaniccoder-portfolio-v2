@@ -1,212 +1,306 @@
-import { useMemo, useState } from "react";
-import { FaCode, FaPlus, FaEdit, FaTrash } from "react-icons/fa";
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import { LuChevronRight, LuCode, LuLayoutGrid, LuPlus, LuEye, LuEyeOff } from "react-icons/lu";
 import type { Skill } from "@/types";
-import { CATEGORY_ORDER } from "@/utils/data/skillsTransformer";
 import { renderIconByComponent } from "@/utils/data/skillIconRegistry.jsx";
-import { FilterPills } from "@/components/ui/FilterPills";
+import { Pagination } from "@/components/common/Pagination";
+import { CustomSelect } from "@/components/ui/CustomSelect";
+import { usePagination } from "@/hooks/usePagination";
+import {
+  ALL,
+  compareSkills,
+  groupOf,
+  matchesSearch,
+  orderGroups,
+  siteOrder,
+  siteStatus,
+  type SortKey,
+} from "./Skills/skillView";
+import {
+  Kpi,
+  KpiRow,
+  Pills,
+  SearchBox,
+  useDebounced,
+  useListSort,
+  type SortCol,
+} from "./shared/listKit";
+import "./Skills/skills.css";
+
+const PAGE_SIZE = 15;
+
+type SiteFilter = "" | "shown" | "hidden";
+const SITE_FILTERS: { value: SiteFilter; label: string }[] = [
+  { value: "", label: "On the site or hidden" },
+  { value: "shown", label: "On the site" },
+  { value: "hidden", label: "Hidden" },
+];
+
+const COLS: SortCol<SortKey>[] = [
+  { key: "name", label: "Skill", asc: "A to Z", desc: "Z to A" },
+  { key: "status", label: "On the site", asc: "shown first", desc: "hidden first" },
+];
 
 interface SkillsTabProps {
   theme: "light" | "dark";
   loading: boolean;
+  /** Every skill (the name is older than this tab's own search). */
   filteredSkills: Skill[];
-  onDelete: (skillId: string) => void;
-  onEdit: (skill: Skill) => void;
-  onShowForm: () => void;
+  /** Kept for callers; deleting is in the skill's drawer now. */
+  onDelete?: (skillId: string, name?: string) => void;
+  onEdit?: (skill: Skill) => void;
+  onShowForm?: () => void;
   isReadOnly?: boolean;
 }
 
-const OTHER_CATEGORY = "Other";
-
-// Same ordering rule the public site uses: known categories in preferred
-// order, unknown ones alphabetically after.
-const orderCategories = (categories: string[]): string[] =>
-  [...categories].sort((a, b) => {
-    const ai = CATEGORY_ORDER.indexOf(a);
-    const bi = CATEGORY_ORDER.indexOf(b);
-    if (ai !== -1 && bi !== -1) return ai - bi;
-    if (ai !== -1) return -1;
-    if (bi !== -1) return 1;
-    return a.localeCompare(b);
-  });
+/** The skill's icon, or a quiet code icon. Decorative: the name is beside it. */
+function Badge({ skill }: { skill: Skill }) {
+  return (
+    <span className="ql-icon sk-badge" aria-hidden="true">
+      {renderIconByComponent(skill.icon ?? "", "sk-icon") ?? <LuCode />}
+    </span>
+  );
+}
 
 export const SkillsTab: React.FC<SkillsTabProps> = ({
   theme,
   loading,
-  filteredSkills,
-  onDelete,
+  filteredSkills: skills,
   onEdit,
   onShowForm,
   isReadOnly = false,
 }) => {
-  // Group the flat skills list by category, ordered like the public site.
-  const groups = useMemo(() => {
-    const grouped: Record<string, Skill[]> = {};
-    for (const skill of filteredSkills) {
-      const cat = skill.category || OTHER_CATEGORY;
-      (grouped[cat] ||= []).push(skill);
-    }
-    for (const cat of Object.keys(grouped)) {
-      grouped[cat].sort((a, b) => b.percentage - a.percentage);
-    }
-    return orderCategories(Object.keys(grouped)).map((category) => ({
-      category,
-      skills: grouped[category],
-    }));
-  }, [filteredSkills]);
+  const [group, setGroup] = useState<string>(ALL);
+  const [search, setSearch] = useState("");
+  const [onSite, setOnSite] = useState<SiteFilter>("");
 
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  // Until a column is sorted, the list reads like the home page.
+  const ordered = useMemo(() => siteOrder(skills), [skills]);
+  const groups = useMemo(() => orderGroups([...new Set(skills.map(groupOf))]), [skills]);
+  const searched = useMemo(
+    () =>
+      ordered.filter(
+        (s) =>
+          matchesSearch(s, search) && (!onSite || siteStatus(s).shown === (onSite === "shown")),
+      ),
+    [ordered, search, onSite],
+  );
+  const filtered = useMemo(
+    () => searched.filter((s) => !group || groupOf(s) === group),
+    [searched, group],
+  );
 
-  // Keep the active tab valid as the underlying data (search/CRUD) changes.
-  const activeGroup = groups.find((g) => g.category === activeCategory) ?? groups[0] ?? null;
-  const activeSkills = activeGroup?.skills ?? [];
+  const toFirstPage = useRef<() => void>(() => {});
+  const sorting = useListSort({
+    rows: filtered,
+    cols: COLS,
+    compare: compareSkills,
+    initial: { key: "status", dir: "asc" },
+    startsAsc: ["name", "status"],
+    onChange: useCallback(() => toFirstPage.current(), []),
+    theme,
+  });
+  const shown = sorting.list;
+  const { page, setPage, pageItems, totalItems } = usePagination(shown, PAGE_SIZE);
+  toFirstPage.current = () => setPage(1);
+
+  const changeGroup = (g: string) => {
+    setGroup(g);
+    setPage(1);
+  };
+  const changeSearch = (v: string) => {
+    setSearch(v);
+    setPage(1);
+  };
+  const changeOnSite = (v: string) => {
+    setOnSite(v as SiteFilter);
+    setPage(1);
+  };
+  const clearFilters = () => {
+    setGroup(ALL);
+    setSearch("");
+    setOnSite("");
+    setPage(1);
+  };
+
+  const shownOnSite = skills.filter((s) => siteStatus(s).shown).length;
+  const narrowed = !!(group || search.trim() || onSite);
+  const shownCount = useDebounced(narrowed ? `${shown.length} shown.` : "", 700);
+  const firstLoad = loading && skills.length === 0;
+  const canEdit = !isReadOnly && !!onEdit;
+
+  const rowBody = (s: Skill) => (
+    <>
+      <span className="cw-who">
+        <Badge skill={s} />
+        <span className="cw-who-text">
+          <span className="cw-name">{s.name}</span>
+          {/* The group repeats the pill when one is picked: only say it on All. */}
+          {!group && (
+            <span className="cw-meta">
+              <span className="sr-only">, in </span>
+              {groupOf(s)}
+            </span>
+          )}
+        </span>
+      </span>
+      {siteStatus(s).shown ? (
+        <span className="cw-status" data-tone="ok">
+          <span className="sr-only">, </span>On the site
+        </span>
+      ) : (
+        <span className="cw-status" data-tone="muted">
+          <span className="sr-only">, </span>Hidden
+        </span>
+      )}
+    </>
+  );
+
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-0">
-        <div>
-          <h1
-            className={`text-2xl sm:text-3xl font-bold transition-colors duration-300 ${
-              theme === "dark" ? "text-white" : "text-slate-900"
-            }`}
-          >
-            Skills
-          </h1>
-          <p
-            className={`text-sm sm:text-base transition-colors duration-300 ${
-              theme === "dark" ? "text-slate-200/90" : "text-slate-700/80"
-            }`}
-          >
-            Manage your technical skills
+    <div className="cw lp sk">
+      <header className="cw-head">
+        <div className="cw-head-text">
+          <h1>Skills</h1>
+          <p className="cw-lede">
+            {firstLoad
+              ? "Loading skills…"
+              : `${skills.length} ${skills.length === 1 ? "skill" : "skills"} in ${groups.length} ${groups.length === 1 ? "group" : "groups"}`}
           </p>
         </div>
-        {!isReadOnly && (
-          <button
-            onClick={onShowForm}
-            className={`flex items-center justify-center gap-2 px-4 sm:px-6 py-2 rounded-xl font-bold text-sm sm:text-base transition duration-200 border shadow-lg ${
-              theme === "dark"
-                ? "bg-gradient-to-r from-oceanic-600 to-oceanic-900 border-oceanic-500/50 text-white hover:from-oceanic-500 hover:to-oceanic-900 shadow-oceanic-500/20"
-                : "bg-gradient-to-r from-oceanic-500 to-oceanic-900 border-oceanic-500/50 text-white hover:from-oceanic-400 hover:to-oceanic-800 shadow-oceanic-500/20"
-            }`}
-          >
-            <FaPlus className="text-sm" />
-            Add Skill
-          </button>
+        {!isReadOnly && onShowForm && (
+          <div className="cw-head-actions">
+            <button
+              type="button"
+              className="rd-btn rd-btn-primary cw-btn"
+              aria-haspopup="dialog"
+              onClick={onShowForm}
+            >
+              <LuPlus aria-hidden="true" /> New skill
+            </button>
+          </div>
         )}
+      </header>
+
+      {/* Two regions: a search re-reads only the count, not the sort. */}
+      <p className="sr-only" role="status">
+        {sorting.status}
+      </p>
+      <p className="sr-only" role="status">
+        {shownCount}
+      </p>
+
+      <KpiRow loading={firstLoad}>
+        <Kpi icon={LuCode} label="Skills">
+          {skills.length}
+        </Kpi>
+        <Kpi icon={LuLayoutGrid} label="Groups">
+          {groups.length}
+        </Kpi>
+        <Kpi icon={LuEye} label="On the site">
+          {shownOnSite}
+        </Kpi>
+        <Kpi icon={LuEyeOff} label="Hidden">
+          {skills.length - shownOnSite}
+        </Kpi>
+      </KpiRow>
+
+      <Pills
+        label="Show skills"
+        pills={[
+          { key: ALL, label: "All", n: searched.length },
+          ...groups.map((g) => ({
+            key: g,
+            label: g,
+            n: searched.filter((s) => groupOf(s) === g).length,
+          })),
+        ]}
+        value={group}
+        onChange={changeGroup}
+      />
+
+      <div className="lp-tools">
+        <SearchBox
+          label="Search skills"
+          value={search}
+          onChange={changeSearch}
+          placeholder="Skill or group"
+        />
+        <div className="lp-filter">
+          <CustomSelect
+            value={onSite}
+            onChange={changeOnSite}
+            options={SITE_FILTERS}
+            theme={theme}
+            ariaLabel="Visibility"
+          />
+        </div>
+        {sorting.bar}
       </div>
 
-      {loading ? (
-        <div className="text-center py-12">
-          <p
-            className={`transition-colors duration-300 ${
-              theme === "dark" ? "text-slate-300" : "text-slate-600"
-            }`}
-          >
-            Loading skills...
-          </p>
+      {firstLoad ? (
+        <div className="cw-list" aria-hidden="true" data-busy>
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="cw-skel" />
+          ))}
         </div>
-      ) : filteredSkills.length === 0 ? (
-        <div className="glass-card p-12 text-center">
-          <FaCode
-            className={`text-4xl mx-auto mb-4 transition-colors duration-300 ${
-              theme === "dark" ? "text-gray-600" : "text-slate-400/60"
-            }`}
-          />
-          <p
-            className={`transition-colors duration-300 ${
-              theme === "dark" ? "text-slate-300" : "text-slate-600"
-            }`}
-          >
-            No skills added yet
+      ) : shown.length === 0 ? (
+        <div className="cw-empty">
+          <span className="cw-empty-icon" aria-hidden="true">
+            <LuCode />
+          </span>
+          <p className="cw-empty-title">
+            {skills.length === 0 ? "No skills yet" : "No skills match these filters"}
           </p>
+          {skills.length === 0 && !isReadOnly && onShowForm && (
+            <button
+              type="button"
+              className="rd-btn rd-btn-secondary cw-btn"
+              aria-haspopup="dialog"
+              onClick={onShowForm}
+            >
+              <LuPlus aria-hidden="true" /> Add your first skill
+            </button>
+          )}
+          {skills.length > 0 && narrowed && (
+            <button type="button" className="rd-btn rd-btn-secondary cw-btn" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
         </div>
       ) : (
         <>
-          <FilterPills
-            tabs={groups.map((group) => ({
-              key: group.category,
-              label: group.category,
-              count: group.skills.length,
-            }))}
-            active={activeGroup?.category ?? ""}
-            onChange={setActiveCategory}
+          <div className="cw-list">
+            <div className="cw-cols lp-cols sk-cols" role="group" aria-label="Sort skills">
+              {sorting.head("name")}
+              {sorting.head("status")}
+            </div>
+            {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+            <ul role="list" aria-label="Skills">
+              {pageItems.map((s) => (
+                <li key={s.$id}>
+                  {canEdit ? (
+                    <button
+                      type="button"
+                      className="cw-row lp-row sk-row"
+                      aria-haspopup="dialog"
+                      onClick={() => onEdit?.(s)}
+                    >
+                      {rowBody(s)}
+                      <LuChevronRight className="cw-go" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <div className="cw-row lp-row sk-row">{rowBody(s)}</div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Pagination
+            page={page}
+            totalItems={totalItems}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
             theme={theme}
           />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            {activeSkills.map((skill) => (
-              <div key={skill.$id} className="glass-card card-hover p-4 sm:p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <p
-                      className={`flex items-center gap-2 text-sm font-bold transition-colors duration-300 ${
-                        theme === "dark" ? "text-white" : "text-slate-900"
-                      }`}
-                    >
-                      {renderIconByComponent(skill.icon) && (
-                        <span aria-hidden="true">{renderIconByComponent(skill.icon)}</span>
-                      )}
-                      {skill.name}
-                    </p>
-                    <p
-                      className={`text-xs transition-colors duration-300 ${
-                        theme === "dark" ? "text-slate-400" : "text-slate-600"
-                      }`}
-                    >
-                      {skill.category}
-                    </p>
-                  </div>
-                  <span
-                    className={`text-xs font-bold px-2 py-1 rounded-lg ${
-                      theme === "dark"
-                        ? "bg-oceanic-500/30 text-oceanic-100"
-                        : "bg-oceanic-400/20 text-oceanic-700"
-                    }`}
-                  >
-                    {skill.percentage}%
-                  </span>
-                </div>
-
-                <div className="mb-4">
-                  <div
-                    className={`w-full h-2 rounded-full overflow-hidden transition-colors duration-300 ${
-                      theme === "dark" ? "bg-white/10" : "bg-oceanic-100"
-                    }`}
-                  >
-                    <div
-                      className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-oceanic-500 to-oceanic-400"
-                      style={{ width: `${skill.percentage}%` }}
-                    />
-                  </div>
-                </div>
-
-                {!isReadOnly && (
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => onEdit(skill)}
-                      className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 border rounded-lg transition text-sm ${
-                        theme === "dark"
-                          ? "bg-oceanic-500/20 border-oceanic-500/30 text-oceanic-200 hover:bg-oceanic-500/30"
-                          : "bg-oceanic-400/20 border-oceanic-300/30 text-oceanic-700 hover:bg-oceanic-400/30"
-                      }`}
-                    >
-                      <FaEdit className="text-sm" />
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => onDelete(skill.$id)}
-                      className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 border rounded-lg transition text-sm ${
-                        theme === "dark"
-                          ? "bg-red-500/20 border-red-400/30 text-red-200 hover:bg-red-500/30"
-                          : "bg-red-400/20 border-red-300/30 text-red-700 hover:bg-red-400/30"
-                      }`}
-                    >
-                      <FaTrash className="text-sm" />
-                      Delete
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
         </>
       )}
     </div>

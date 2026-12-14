@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Budget, Profile, Txn, TxnType } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
 import { activeBudget, categoryKey, currentMonth, monthOf, today } from "@/utils/finance/ledger";
@@ -11,7 +11,6 @@ import {
   MoneyField,
   Select,
   TextField,
-  MonthField,
   DateField,
   cedis,
   focusField,
@@ -19,7 +18,6 @@ import {
   monthLabel,
   muted,
   strong,
-  useFocusAfterRender,
   useFocusFirstField,
 } from "./ui";
 
@@ -181,10 +179,8 @@ export function TxnForm({ state, onDone }: { state: FinanceState; onDone: () => 
     if (amountMinor === null) return refuseAmount("Amounts must be numbers like 300 or 1,250.50.");
     if (!amountMinor) return refuseAmount("Enter an amount more than zero.");
     if (type === "fund_spend" && !fundId)
-      return setError(
-        "Only rent, goal and emergency funds pay for things. Create one under Funds.",
-      );
-    if (NEEDS_FUND.has(type) && !fundId) return setError("Create a fund first, under Funds.");
+      return setError("Only rent, goal and emergency funds pay for things. Create one under Pots.");
+    if (NEEDS_FUND.has(type) && !fundId) return setError("Create a fund first, under Pots.");
     setSaving(true);
     setError(null);
     try {
@@ -294,21 +290,12 @@ function describe(t: Txn, fundName: (id: string) => string): string {
 const CASH_IN = new Set<TxnType>(["income", "withdrawal"]);
 const CASH_OUT = new Set<TxnType>(["expense", "deposit"]);
 
-export function TransactionsView({ state }: { state: FinanceState }) {
-  const [adding, setAdding] = useState(false);
-  const [month, setMonth] = useState(currentMonth());
+export function TransactionsView({ state, month }: { state: FinanceState; month: string }) {
   // The transaction whose delete is running, so its button can't send it twice.
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const confirm = useConfirm();
   const fundName = (id: string) =>
     state.data.funds.find((f) => f.id === id)?.name ?? "Deleted fund";
-  const addRef = useRef<HTMLButtonElement>(null);
-  const focusLater = useFocusAfterRender();
-  const closeAdd = () => {
-    setAdding(false);
-    focusLater(() => addRef.current);
-  };
-
   const rows = useMemo(
     () =>
       state.data.txns
@@ -340,22 +327,7 @@ export function TransactionsView({ state }: { state: FinanceState }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-60">
-          <MonthField label="Month" value={month} onChange={(v) => v && setMonth(v)} />
-        </div>
-        {!adding && (
-          <Button ref={addRef} variant="primary" onClick={() => setAdding(true)}>
-            Record a transaction
-          </Button>
-        )}
-      </div>
-      {adding && (
-        <Card title="Record a transaction">
-          <TxnForm state={state} onDone={closeAdd} />
-        </Card>
-      )}
-      <Card title={monthLabel(month)}>
+      <Card title={`Every entry in ${monthLabel(month)}`}>
         {rows.length === 0 ? (
           <p className="text-sm" style={muted}>
             Nothing recorded in {monthLabel(month)}.
@@ -365,7 +337,7 @@ export function TransactionsView({ state }: { state: FinanceState }) {
             <table data-row-list tabIndex={-1} className="w-full text-sm">
               <caption className="sr-only">Transactions in {monthLabel(month)}</caption>
               <thead>
-                <tr style={muted}>
+                <tr>
                   <th
                     scope="col"
                     className="px-2 py-2 first:pl-0 last:pr-0 text-left font-semibold"

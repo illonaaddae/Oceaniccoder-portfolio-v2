@@ -118,6 +118,11 @@ describe("sortRows", () => {
 });
 
 describe("stripPrivate", () => {
+  it("hides the request a testimonial answered", () => {
+    const row = { $id: "t1", name: "Kofi", requestId: "0123456789abcdef0123" };
+    expect(stripPrivate("testimonials", row)).toEqual({ $id: "t1", name: "Kofi" });
+  });
+
   it("removes commenter emails", () => {
     const row = { $id: "c1", authorName: "Ada", authorEmail: "ada@example.com" };
     expect(stripPrivate("comments", row)).toEqual({ $id: "c1", authorName: "Ada" });

@@ -81,13 +81,35 @@ describe("DatePicker", () => {
     expect(screen.getByRole("dialog", { name: "Date" })).toBeInTheDocument();
   });
 
-  test("uses the compact padding for size sm and the default otherwise", () => {
+  test("marks the compact size for size sm and the default otherwise", () => {
     const { rerender } = render(
       <DatePicker value="" onChange={vi.fn()} theme="light" ariaLabel="Preferred date" size="sm" />,
     );
-    expect(screen.getByLabelText("Preferred date").className).toContain("py-2 ");
+    const root = () => screen.getByLabelText("Preferred date").parentElement;
+    expect(root()).toHaveAttribute("data-size", "sm");
     rerender(<DatePicker value="" onChange={vi.fn()} theme="light" ariaLabel="Preferred date" />);
-    expect(screen.getByLabelText("Preferred date").className).toContain("py-2.5");
+    expect(root()).toHaveAttribute("data-size", "md");
+  });
+
+  test("Today picks today's date and closes", async () => {
+    const onChange = vi.fn();
+    render(<DatePicker value="" onChange={onChange} theme="dark" ariaLabel="Date" />);
+    fireEvent.click(screen.getByRole("button", { name: "Date" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Today" }));
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    expect(onChange).toHaveBeenCalledWith(
+      `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  test("Today is off when today is outside the allowed range", async () => {
+    render(
+      <DatePicker value="" onChange={vi.fn()} theme="light" ariaLabel="Date" min="2099-01-01" />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Date" }));
+    expect(await screen.findByRole("button", { name: "Today" })).toBeDisabled();
   });
 
   test("moves focus into the calendar, arrows between days, and returns it on pick", async () => {

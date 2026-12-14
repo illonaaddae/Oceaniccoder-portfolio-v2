@@ -32,14 +32,16 @@ export interface ProjectFormModalProps {
   onSubmit: (project: Omit<Project, "$id" | "$createdAt">) => Promise<void>;
   theme: "light" | "dark";
   editingProject?: Project | null;
+  /** Deletes the project being edited (it asks first); the drawer closes after. */
+  onDelete?: (id: string) => Promise<void>;
 }
 
 export interface FormFieldProps {
   form: ProjectFormData;
   setForm: React.Dispatch<React.SetStateAction<ProjectFormData>>;
   theme: "light" | "dark";
-  inputClass: string;
-  labelClass: string;
+  /** Prefix for the fields' ids, unique to this form. */
+  idp: string;
 }
 
 export const DEFAULT_FORM_DATA: ProjectFormData = {

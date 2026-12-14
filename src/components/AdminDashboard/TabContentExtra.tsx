@@ -3,6 +3,7 @@ import ClientWorkTab from "./tabs/ClientWorkTab";
 import InvoicesTab from "./tabs/InvoicesTab";
 import PaymentsTab from "./tabs/PaymentsTab";
 import AnalyticsTab from "./tabs/AnalyticsTab";
+import TrafficTab from "./tabs/Traffic/TrafficTab";
 import FinanceTab from "./tabs/Finance/FinanceTab";
 import CvTab from "./tabs/Cv/CvTab";
 import { BookingsTab } from "./tabs/BookingsTab";
@@ -68,8 +69,6 @@ export const TabContentExtra: React.FC<TabContentProps> = (props) => {
           about={props.about}
           onSave={props.handleSaveAbout}
           isReadOnly={isReadOnly}
-          onSuccess={props.showSuccess}
-          onError={props.showError}
         />
       )}
       {activeTab === "blog" && (
@@ -88,30 +87,8 @@ export const TabContentExtra: React.FC<TabContentProps> = (props) => {
           theme={theme}
           loading={loading}
           testimonials={props.testimonials}
-          onApprove={async (id) => {
-            try {
-              await props.handleUpdateTestimonial(id, { approved: true });
-              props.showSuccess("Testimonial approved");
-            } catch {
-              props.showError("Failed to approve testimonial");
-            }
-          }}
-          onDelete={async (id) => {
-            try {
-              await props.handleDeleteTestimonial(id);
-              props.showSuccess("Testimonial deleted");
-            } catch {
-              props.showError("Failed to delete testimonial");
-            }
-          }}
-          onEdit={(t) => {
-            props.setEditingTestimonial(t);
-            props.setShowTestimonialModal(true);
-          }}
-          onShowForm={() => {
-            props.setEditingTestimonial(null);
-            props.setShowTestimonialModal(true);
-          }}
+          onEdit={props.openEditTestimonial}
+          onShowForm={props.openNewTestimonial}
           isReadOnly={isReadOnly}
         />
       )}
@@ -147,6 +124,7 @@ export const TabContentExtra: React.FC<TabContentProps> = (props) => {
         />
       )}
       {activeTab === "analytics" && !isReadOnly && <AnalyticsTab theme={theme} />}
+      {activeTab === "traffic" && !isReadOnly && <TrafficTab />}
       {activeTab === "finance" && !isReadOnly && <FinanceTab theme={theme} />}
       {activeTab === "cv" && !isReadOnly && <CvTab theme={theme} />}
       {activeTab === "settings" && !isReadOnly && <SettingsTab theme={theme} />}

@@ -64,7 +64,7 @@ async function openBills() {
       <FinanceTab theme="light" />
     </ConfirmProvider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Bills" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Setup" }));
 }
 
 describe("BillsView", () => {

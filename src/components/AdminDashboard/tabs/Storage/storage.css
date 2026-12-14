@@ -1,0 +1,145 @@
+/* Storage (StorageCleanupTab.tsx) and Settings (SettingsTab.tsx): thumbnails,
+   logo tiles, the list columns and the drawers' previews. The page, rows,
+   cards and pills come from listPage.css, clientWork.css and dash.css.
+   Tokens only. */
+
+/* ---------- thumbnails ---------- */
+.rd .sto-thumb {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--sunken);
+}
+.rd .sto-noimg {
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  font-size: 18px;
+}
+
+/* A logo keeps a light tile in both themes: most are drawn for light paper. */
+.rd .sto-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text-2);
+  font-size: 18px;
+}
+.rd[data-mode="dark"] .sto-logo:has(img),
+.rd[data-mode="dark"] .sto-logo-form .iu-preview {
+  border-color: transparent;
+  background: var(--text);
+}
+.rd .sto-logo img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+.rd .sto-logo[data-large] {
+  width: 48px;
+  height: 48px;
+}
+.rd .sto-logo[data-large] img {
+  width: 34px;
+  height: 34px;
+}
+
+/* ---------- the lists ---------- */
+.rd .sto-row .cw-who-text {
+  min-width: 0;
+}
+.rd .sto-logo-row {
+  cursor: default;
+}
+.rd .sto-logo-row:hover {
+  background: transparent;
+}
+.rd .sto-logo-row .cw-btn {
+  grid-area: status;
+  justify-self: end;
+}
+.rd .sto-logo-row {
+  grid-template-areas: "who status";
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+@media (min-width: 900px) {
+  .rd .sto-cols,
+  .rd .sto-row {
+    grid-template-columns: minmax(0, 2.6fr) 104px 120px 18px;
+  }
+  .rd .sto-logo-row {
+    grid-template-areas: "who status";
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .rd .sto-thumb,
+  .rd .sto-logo {
+    width: 44px;
+    height: 44px;
+  }
+  .rd .sto-logo img {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+/* The scan warning lists what couldn't be read. */
+.rd .sto-errors {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rd .sto-errors ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-2);
+  font: 400 13px / 1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- drawers ---------- */
+.rd .sto-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.rd .sto-preview {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-height: 160px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--sunken);
+}
+.rd .sto-preview-img {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+}
+.rd .sto-preview .sto-noimg {
+  width: 100%;
+  min-height: 160px;
+  font-size: 32px;
+}
+/* A logo sits small in the middle, clear of the Remove button. */
+.rd .sto-logo-form .iu-preview img {
+  box-sizing: border-box;
+  height: 180px;
+  padding: 64px 96px 32px;
+  object-fit: contain;
+}
+
+/* ---------- settings ---------- */
+.rd .sto-set .ov-panel {
+  max-width: 640px;
+}

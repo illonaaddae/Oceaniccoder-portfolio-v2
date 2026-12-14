@@ -5,10 +5,8 @@ import { useFilteredData } from "./useFilteredData";
 import { useNotifications } from "./useNotifications";
 import { useToast } from "./Toast";
 import { getBookings } from "@/services/api/bookings";
-import type { TabType } from "./types";
 
 export function useDashboardCore() {
-  const [activeTab, setActiveTab] = useState<TabType>("overview");
   const [searchQuery, setSearchQuery] = useState("");
   const { toasts, removeToast, success: showSuccess, error: showError } = useToast();
   const { theme: rawTheme, toggleTheme } = useTheme();
@@ -32,7 +30,11 @@ export function useDashboardCore() {
 
   const newMessages = messages.filter((m) => !m.status || m.status === "new").length;
 
-  const { items: notifications, count: notificationCount } = useNotifications(messages);
+  const {
+    items: notifications,
+    count: notificationCount,
+    reload: reloadNotifications,
+  } = useNotifications(messages);
 
   const [pendingBookings, setPendingBookings] = useState(0);
   const prevPendingRef = useRef<number | null>(null);
@@ -57,8 +59,6 @@ export function useDashboardCore() {
   }, []);
 
   return {
-    activeTab,
-    setActiveTab,
     searchQuery,
     setSearchQuery,
     toasts,
@@ -77,6 +77,7 @@ export function useDashboardCore() {
     newMessages,
     notifications,
     notificationCount,
+    reloadNotifications,
     pendingBookings,
   };
 }

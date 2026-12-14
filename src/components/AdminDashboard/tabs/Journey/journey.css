@@ -1,0 +1,41 @@
+/* Journey (JourneyTab.tsx, JourneyFormModal.tsx): the company badge, the list
+   columns and the drawer's extras. The page, rows and fields come from
+   listPage.css and clientWork.css; the preview box from education.css. Tokens only. */
+.rd .ql-icon.jr-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sunken);
+  color: var(--text);
+  font: 600 13px / 1 var(--font-mono);
+  letter-spacing: 0.02em;
+}
+@media (min-width: 900px) {
+  .rd .jr-cols,
+  .rd .jr-row {
+    grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr) 120px 18px;
+  }
+  .rd .ql-icon.jr-badge {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ---------- the role drawer ---------- */
+.rd .jr-ongoing {
+  justify-self: start;
+  align-self: start;
+  width: auto;
+}
+.rd .jr-prev-points {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--text-2);
+  font-size: 14px;
+}

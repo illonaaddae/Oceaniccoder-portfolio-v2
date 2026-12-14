@@ -9,7 +9,7 @@ import {
   YAxis,
 } from "recharts";
 import type { Rate } from "@/types/finance";
-import { Card, focusRing, muted, strong, useTheme } from "./ui";
+import { Card, muted, strong } from "./ui";
 
 /** The chart covers the 8 weeks up to the latest kept day, in calendar days. */
 const CHART_DAYS = 56;
@@ -101,30 +101,20 @@ function RatesChart({
   shown: Currency;
   onShow: (c: Currency) => void;
 }) {
-  const theme = useTheme();
   const caption = `Cedis per ${shown.name}, since ${dayLabel(days[0].day)}`;
   // A time axis, so a gap of missed days takes its true width on the chart.
   const points = days.map((d) => ({ t: dayMs(d.day), cedis: d[shown.key] }));
   const tickDay = (t: number) => dayLabel(new Date(t).toISOString().slice(0, 10), false);
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Currency in the chart">
+      <div className="dash-pills" role="group" aria-label="Currency in the chart">
         {CURRENCIES.map((c) => (
           <button
             key={c.key}
             type="button"
             aria-pressed={c.key === shown.key}
             onClick={() => onShow(c)}
-            className={`min-h-11 min-w-11 rounded-lg border px-3 text-sm font-semibold ${focusRing(theme)}`}
-            style={
-              c.key === shown.key
-                ? {
-                    background: "var(--accent-teal-subtle)",
-                    borderColor: "var(--accent-teal)",
-                    color: "var(--text-primary)",
-                  }
-                : { borderColor: "var(--analytics-line)", color: "var(--text-secondary)" }
-            }
+            className="dash-pill"
           >
             {c.code}
           </button>

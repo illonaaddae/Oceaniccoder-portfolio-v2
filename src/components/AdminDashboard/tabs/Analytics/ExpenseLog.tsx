@@ -1,6 +1,6 @@
 import type React from "react";
-import { useId, useState } from "react";
-import { FaPlus, FaTimes, FaTrash } from "react-icons/fa";
+import { useId, useRef, useState } from "react";
+import { LuPlus, LuReceipt, LuTrash2 } from "react-icons/lu";
 import { createExpense, deleteExpense } from "@/services/api/expenses";
 import type { Expense } from "@/types";
 import { Pagination } from "@/components/common/Pagination";
@@ -9,13 +9,12 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { useConfirm } from "../../ConfirmContext";
 import { formatMoney } from "../shared/money";
-import { ErrorBanner } from "../shared/controls";
+import { DetailDrawer } from "../../shell/DetailDrawer";
+import { useDash } from "../../shell/DashContext";
+import { Alert, focusNext } from "../shared/listKit";
 import { EXPENSE_CATEGORY_LABELS } from "./metrics/revenue";
 import { formatDay } from "./metrics/format";
 import { dayOf, todayUTC } from "./metrics/range";
-
-const muted: React.CSSProperties = { color: "var(--text-secondary)" };
-const strong: React.CSSProperties = { color: "var(--text-primary)" };
 
 const PAGE_SIZE = 15;
 const CURRENCIES = ["GHS", "USD", "EUR", "GBP", "NGN", "KES"];
@@ -55,11 +54,13 @@ export function ExpenseLog({
   const [form, setForm] = useState(blankForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState("");
+  const { toast } = useDash();
+  const addBtn = useRef<HTMLButtonElement>(null);
   const { page, setPage, pageItems, totalItems } = usePagination(expenses, PAGE_SIZE);
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     const amount = Number(form.amount);
     if (!form.description.trim() || !Number.isFinite(amount) || amount <= 0 || !form.date) {
       setError("Enter a description, an amount above zero and a date.");
@@ -81,7 +82,8 @@ export function ExpenseLog({
       setForm(blankForm());
       setShowForm(false);
       setPage(1);
-      setNotice(`Logged ${created.description}.`);
+      toast.success(`Logged ${created.description}.`);
+      focusNext(addBtn);
     } catch (err) {
       setError(
         err instanceof Error
@@ -106,148 +108,48 @@ export function ExpenseLog({
       await deleteExpense(exp.$id);
       setExpenses((prev) => prev.filter((e) => e.$id !== exp.$id));
       setPage(1);
-      setNotice(`Deleted ${exp.description}.`);
+      toast.success(`Deleted ${exp.description}.`);
+      focusNext(addBtn);
     } catch (err) {
       setError(err instanceof Error ? `Couldn't delete: ${err.message}` : "Couldn't delete.");
     }
   };
-
-  // Matches CustomSelect and DatePicker at size "sm", so the row lines up.
-  const inputClass = `mt-1 block w-full rounded-lg border px-3 py-2 text-sm font-normal transition-all duration-200 focus:outline-none focus:ring-2 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
-    theme === "dark"
-      ? "bg-gray-800/80 border-gray-700 text-white placeholder-gray-400 focus:border-oceanic-400 focus:ring-oceanic-400"
-      : "bg-white/50 border-oceanic-200/50 text-slate-900 placeholder-slate-500 focus:ring-oceanic-600"
-  }`;
 
   const set =
     <K extends keyof ReturnType<typeof blankForm>>(key: K) =>
     (value: ReturnType<typeof blankForm>[K]) =>
       setForm((f) => ({ ...f, [key]: value }));
 
+  const close = () => {
+    setShowForm(false);
+    setError(null);
+  };
+
   return (
-    <section className="glass-card rounded-xl" aria-labelledby={`${formId}-title`}>
-      <div
-        className="flex items-center justify-between gap-3 px-5 py-4"
-        style={{ borderBottom: "1px solid var(--analytics-line)" }}
-      >
-        <h3 id={`${formId}-title`} className="text-base font-bold" style={strong}>
-          Expense log{" "}
-          <span className="text-xs font-normal" style={muted}>
-            ({expenses.length}, all dates)
-          </span>
+    <section className="mr-log" aria-labelledby={`${formId}-title`}>
+      <div className="mr-log-head">
+        <h3 id={`${formId}-title`} className="mr-card-title">
+          Expense log <span className="cw-meta">({expenses.length}, all dates)</span>
         </h3>
         <button
+          ref={addBtn}
           type="button"
-          onClick={() => setShowForm((v) => !v)}
-          aria-expanded={showForm}
-          aria-controls={`${formId}-form`}
-          className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold transition hover:bg-[var(--accent-teal-subtle)]"
-          style={{ borderColor: "var(--border-subtle)", color: "var(--text-primary)" }}
+          onClick={() => {
+            // An old delete error belongs to the list, not to the new form.
+            setError(null);
+            setShowForm(true);
+          }}
+          aria-haspopup="dialog"
+          className="rd-btn rd-btn-secondary cw-btn"
         >
-          {showForm ? <FaTimes aria-hidden="true" /> : <FaPlus aria-hidden="true" />}
-          {showForm ? "Cancel" : "Add expense"}
+          <LuPlus aria-hidden="true" /> Add expense
         </button>
       </div>
 
-      <p className="sr-only" role="status" aria-live="polite">
-        {notice}
-      </p>
-      {error && (
-        <div className="px-5 pt-3">
-          <ErrorBanner message={error} onDismiss={() => setError(null)} />
-        </div>
-      )}
-
-      {showForm && (
-        <form
-          id={`${formId}-form`}
-          onSubmit={add}
-          className="space-y-3 px-5 py-4"
-          style={{ borderBottom: "1px solid var(--analytics-line)" }}
-        >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-semibold sm:col-span-2" style={muted}>
-              Description
-              <input
-                type="text"
-                value={form.description}
-                onChange={(e) => set("description")(e.target.value)}
-                placeholder="e.g. Domain renewal for client.com"
-                required
-                className={inputClass}
-              />
-            </label>
-            <label className="block text-xs font-semibold" style={muted}>
-              Amount
-              <input
-                type="number"
-                min="0.01"
-                step="0.01"
-                inputMode="decimal"
-                value={form.amount}
-                onChange={(e) => set("amount")(e.target.value)}
-                placeholder="0.00"
-                required
-                className={`${inputClass} tabular-nums`}
-              />
-            </label>
-            <div className="text-xs font-semibold" style={muted}>
-              <span id={`${formId}-currency`}>Currency</span>
-              <CustomSelect
-                value={form.currency}
-                onChange={set("currency")}
-                options={CURRENCY_OPTIONS}
-                theme={theme}
-                labelId={`${formId}-currency`}
-                size="sm"
-                className="mt-1 font-normal"
-              />
-            </div>
-            <div className="text-xs font-semibold" style={muted}>
-              <span id={`${formId}-category`}>Category</span>
-              <CustomSelect
-                value={form.category}
-                onChange={(v) => set("category")(v as Expense["category"])}
-                options={CATEGORY_OPTIONS}
-                theme={theme}
-                labelId={`${formId}-category`}
-                size="sm"
-                className="mt-1 font-normal"
-              />
-            </div>
-            <div className="text-xs font-semibold" style={muted}>
-              <span id={`${formId}-date`}>
-                Date
-                {/* A button can't carry aria-required; the name says it instead. */}
-                <span className="sr-only">{" (required)"}</span>
-              </span>
-              <DatePicker
-                value={form.date}
-                onChange={set("date")}
-                theme={theme}
-                labelId={`${formId}-date`}
-                size="sm"
-                placeholder="Pick a date"
-                className="mt-1 font-normal"
-              />
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={saving}
-              className={`flex items-center gap-2 rounded-lg bg-oceanic-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-oceanic-700 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-60 ${
-                theme === "dark" ? "focus:ring-oceanic-400" : "focus:ring-oceanic-600"
-              }`}
-            >
-              <FaPlus aria-hidden="true" /> {saving ? "Saving…" : "Log expense"}
-            </button>
-          </div>
-        </form>
-      )}
+      {error && !showForm && <Alert onDismiss={() => setError(null)}>{error}</Alert>}
 
       {expenses.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm" style={muted}>
+        <p className="mr-log-empty cw-meta">
           {loading
             ? "Loading expenses…"
             : loadFailed
@@ -255,39 +157,35 @@ export function ExpenseLog({
               : "No expenses logged yet. Track domains, hosting, tools and other costs here."}
         </p>
       ) : (
-        <ul className="divide-y divide-[var(--analytics-line)]">
+        // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none
+        <ul role="list" className="mr-log-list">
           {pageItems.map((exp) => (
-            <li key={exp.$id} className="flex items-center gap-3 px-5 py-3">
-              <div className="min-w-0 flex-1">
-                <p
-                  className="text-sm font-medium [overflow-wrap:anywhere] sm:truncate"
-                  style={strong}
-                >
-                  {exp.description}
-                </p>
-                <p className="mt-0.5 text-xs" style={muted}>
+            <li key={exp.$id} className="mr-log-row">
+              <span className="ql-icon" aria-hidden="true">
+                <LuReceipt />
+              </span>
+              <div className="mr-log-text">
+                <p className="mr-log-name">{exp.description}</p>
+                <p className="cw-meta">
                   {EXPENSE_CATEGORY_LABELS[exp.category] ?? exp.category} ·{" "}
                   {formatDay(dayOf(exp.date) ?? exp.date)}
                 </p>
               </div>
-              <p className="flex-shrink-0 text-sm font-semibold tabular-nums" style={strong}>
-                {formatMoney(exp.amount, exp.currency)}
-              </p>
+              <p className="mr-log-amt">{formatMoney(exp.amount, exp.currency)}</p>
               <button
                 type="button"
                 onClick={() => void remove(exp)}
                 aria-label={`Delete ${exp.description}`}
-                className="flex-shrink-0 rounded-lg p-2 transition hover:bg-[var(--status-failed-bg)]"
-                style={{ color: "var(--status-failed-text)" }}
+                className="cw-delete cw-icon-btn"
               >
-                <FaTrash aria-hidden="true" className="text-xs" />
+                <LuTrash2 aria-hidden="true" />
               </button>
             </li>
           ))}
         </ul>
       )}
       {totalItems > PAGE_SIZE && (
-        <div className="px-5 pb-4">
+        <div className="mr-log-pages">
           <Pagination
             page={page}
             totalItems={totalItems}
@@ -297,6 +195,112 @@ export function ExpenseLog({
           />
         </div>
       )}
+
+      <DetailDrawer
+        open={showForm}
+        onClose={close}
+        theme={theme}
+        lead={
+          <span className="qw-chip" aria-hidden="true">
+            <LuReceipt />
+          </span>
+        }
+        title="Add expense"
+        footer={
+          <>
+            <button
+              type="submit"
+              form={`${formId}-form`}
+              className="rd-btn rd-btn-primary cw-btn"
+              aria-disabled={saving || undefined}
+            >
+              <LuPlus aria-hidden="true" /> {saving ? "Saving…" : "Log expense"}
+            </button>
+            <button type="button" className="rd-btn rd-btn-secondary cw-btn" onClick={close}>
+              Cancel
+            </button>
+          </>
+        }
+      >
+        {error && (
+          <Alert focus onDismiss={() => setError(null)}>
+            {error}
+          </Alert>
+        )}
+        <form id={`${formId}-form`} onSubmit={add} className="mr-exp-form" noValidate>
+          <div className="lp-form-field mr-span">
+            <label htmlFor={`${formId}-desc`} className="lp-label">
+              Description
+            </label>
+            <input
+              id={`${formId}-desc`}
+              type="text"
+              className="dash-field"
+              value={form.description}
+              onChange={(e) => set("description")(e.target.value)}
+              placeholder="e.g. Domain renewal for client.com"
+              required
+              aria-required="true"
+            />
+          </div>
+          <div className="lp-form-field">
+            <label htmlFor={`${formId}-amount`} className="lp-label">
+              Amount
+            </label>
+            <input
+              id={`${formId}-amount`}
+              type="number"
+              min="0.01"
+              step="0.01"
+              inputMode="decimal"
+              className="dash-field"
+              value={form.amount}
+              onChange={(e) => set("amount")(e.target.value)}
+              placeholder="0.00"
+              required
+              aria-required="true"
+            />
+          </div>
+          <div className="lp-form-field">
+            <span id={`${formId}-currency`} className="lp-label">
+              Currency
+            </span>
+            <CustomSelect
+              value={form.currency}
+              onChange={set("currency")}
+              options={CURRENCY_OPTIONS}
+              theme={theme}
+              labelId={`${formId}-currency`}
+            />
+          </div>
+          <div className="lp-form-field">
+            <span id={`${formId}-category`} className="lp-label">
+              Category
+            </span>
+            <CustomSelect
+              value={form.category}
+              onChange={(v) => set("category")(v as Expense["category"])}
+              options={CATEGORY_OPTIONS}
+              theme={theme}
+              labelId={`${formId}-category`}
+            />
+          </div>
+          <div className="lp-form-field">
+            <span id={`${formId}-date`} className="lp-label">
+              Date
+              {/* A button can't carry aria-required; the name says it instead. */}
+              <span className="sr-only">{" (required)"}</span>
+            </span>
+            <DatePicker
+              value={form.date}
+              onChange={set("date")}
+              theme={theme}
+              labelId={`${formId}-date`}
+              placeholder="Pick a date"
+            />
+          </div>
+        </form>
+      </DetailDrawer>
     </section>
   );
 }

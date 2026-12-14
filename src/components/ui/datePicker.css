@@ -1,0 +1,309 @@
+/* DatePicker: the field matches CustomSelect's quiet dropdown, and the
+   calendar matches the booking page's (round days, the chosen one filled).
+   Tokens from src/redesign/redesign.css only. The root and the portalled
+   layer are each their own .rd scope (data-mode set by the component). */
+
+/* .rd paints a full page; here it is only a token scope. */
+.rd.dp,
+.rd.dp-layer {
+  min-height: 0;
+  overflow: visible;
+  background: none;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.rd.dp {
+  position: relative;
+}
+
+/* ---------- the field ---------- */
+.rd.dp .dp-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 8px 12px 8px 14px;
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 15px / 1.4 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease-emph),
+    background-color var(--dur) var(--ease-emph),
+    box-shadow var(--dur) var(--ease-emph);
+}
+.rd.dp[data-size="sm"] .dp-trigger {
+  font-size: 14px;
+}
+.rd.dp .dp-trigger:hover {
+  border-color: var(--text);
+}
+.rd.dp .dp-trigger:focus-visible,
+.rd.dp[data-open] .dp-trigger {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--bg);
+}
+.rd.dp .dp-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rd.dp .dp-value[data-placeholder] {
+  color: var(--text-2);
+}
+.rd.dp .dp-icon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--text-2);
+}
+
+/* ---------- the calendar ---------- */
+.rd.dp-layer .dp-panel {
+  position: fixed;
+  z-index: 110;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow:
+    0 16px 40px -14px color-mix(in srgb, var(--code-bg) 40%, transparent),
+    0 2px 6px -2px color-mix(in srgb, var(--code-bg) 12%, transparent);
+  animation: dp-in 160ms var(--ease-out) both;
+  transform-origin: top left;
+}
+@keyframes dp-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+.rd.dp-layer .dp-head {
+  display: grid;
+  grid-template-columns: var(--tap) 1fr var(--tap);
+  align-items: center;
+  margin-bottom: 6px;
+}
+.rd.dp-layer .dp-month {
+  text-align: center;
+  color: var(--text);
+  font: 550 16px / 1.3 var(--font-display);
+}
+.rd.dp-layer .dp-nav {
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 1px solid var(--control-line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font-size: 18px;
+  cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease-emph),
+    background-color var(--dur) var(--ease-emph);
+}
+.rd.dp-layer .dp-nav:hover:not(:disabled) {
+  border-color: var(--text);
+  background: var(--sunken);
+}
+.rd.dp-layer .dp-nav:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.rd.dp-layer .dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-items: center;
+}
+.rd.dp-layer .dp-weekdays span {
+  padding: 6px 0;
+  color: var(--text-2);
+  font: 500 13px / 1.4 var(--font-body);
+}
+.rd.dp-layer .dp-day {
+  width: min(100%, var(--tap));
+  height: var(--tap);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font: 500 15px / 1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease-emph),
+    background-color var(--dur) var(--ease-emph),
+    color var(--dur) var(--ease-emph);
+}
+.rd.dp-layer .dp-day:hover:not(:disabled, [aria-pressed="true"]) {
+  background: var(--sunken);
+}
+/* Today: a ring, so it stays readable whether or not it is chosen. */
+.rd.dp-layer .dp-day[aria-current="date"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 650;
+}
+/* Chosen: the primary button's fill, as on the booking page. */
+.rd.dp-layer .dp-day[aria-pressed="true"] {
+  border-color: var(--btn);
+  background: var(--btn);
+  color: var(--btn-text);
+  font-weight: 650;
+}
+.rd.dp-layer .dp-day:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+.rd.dp-layer .dp-nav:focus-visible,
+.rd.dp-layer .dp-day:focus-visible,
+.rd.dp-layer .dp-text-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd.dp-layer .dp-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.rd.dp-layer .dp-text-btn {
+  min-height: var(--tap);
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: 600 14px / 1 var(--font-body);
+  cursor: pointer;
+}
+.rd.dp-layer .dp-text-btn:hover:not(:disabled) {
+  background: var(--accent-tint);
+}
+.rd.dp-layer .dp-text-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd.dp-layer .dp-panel {
+    animation: none;
+  }
+  .rd.dp .dp-trigger,
+  .rd.dp-layer .dp-day,
+  .rd.dp-layer .dp-nav {
+    transition: none;
+  }
+}
+
+/* ---------- MonthPicker: the same field and panel, a year of months ---------- */
+.rd.mp .mp-field {
+  display: flex;
+  align-items: stretch;
+  min-height: var(--tap);
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  background: var(--surface);
+  transition:
+    border-color var(--dur) var(--ease-emph),
+    background-color var(--dur) var(--ease-emph);
+}
+.rd.mp .mp-field:hover {
+  border-color: var(--text);
+}
+.rd.mp[data-open] .mp-field {
+  border-color: var(--accent);
+  background: var(--bg);
+}
+.rd.mp .mp-step,
+.rd.mp .mp-trigger {
+  display: flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.rd.mp .mp-step {
+  flex: none;
+  justify-content: center;
+  width: var(--tap);
+  color: var(--text-2);
+  font-size: 17px;
+}
+.rd.mp .mp-step:hover {
+  color: var(--text);
+  background: var(--sunken);
+}
+.rd.mp .mp-step:first-child {
+  border-right: 1px solid var(--line);
+  border-radius: 9px 0 0 9px;
+}
+.rd.mp .mp-step:last-child {
+  border-left: 1px solid var(--line);
+  border-radius: 0 9px 9px 0;
+}
+.rd.mp .mp-trigger {
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font: 500 15px / 1.4 var(--font-body);
+}
+.rd.mp[data-size="sm"] .mp-trigger {
+  font-size: 14px;
+}
+.rd.mp .mp-trigger .dp-value {
+  flex: 0 1 auto;
+}
+.rd.mp .mp-caret {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--text-2);
+  transition: transform var(--dur) var(--ease-emph);
+}
+.rd.mp[data-open] .mp-caret {
+  transform: rotate(180deg);
+}
+/* Each part shows its own ring, inset so the field's edge doesn't clip it. */
+.rd.mp .mp-step:focus-visible,
+.rd.mp .mp-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.rd.dp-layer .mp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.rd.dp-layer .dp-day.mp-month {
+  width: 100%;
+  border-radius: 999px;
+  font-size: 14px;
+}
+.rd.dp-layer .mp-foot {
+  justify-content: flex-end;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd.mp .mp-field,
+  .rd.mp .mp-caret {
+    transition: none;
+  }
+}

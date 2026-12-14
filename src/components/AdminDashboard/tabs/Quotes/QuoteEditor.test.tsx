@@ -14,7 +14,10 @@ vi.mock("@/services/api/quotes", async () => {
 });
 
 // Treat any confirmation as cancelled; these tests never accept one.
-vi.mock("../../ConfirmContext", () => ({ useConfirm: () => async () => false }));
+vi.mock("../../ConfirmContext", async (orig) => ({
+  ...(await orig<object>()),
+  useConfirm: () => async () => false,
+}));
 
 import QuoteEditor from "./QuoteEditor";
 import { QuoteApiError } from "@/services/api/quotes";
@@ -71,7 +74,11 @@ describe("QuoteEditor", () => {
     await userEvent.type(screen.getByLabelText(/description for item 1/i), "Store build");
     await userEvent.clear(screen.getByLabelText(/price for item 1/i));
     await userEvent.type(screen.getByLabelText(/price for item 1/i), "10000");
-    expect(screen.getByText(/Total GHS 10,000.00/)).toBeInTheDocument();
+    expect(document.querySelector(".qe-total")).toHaveTextContent("TotalGHS 10,000.00");
+    // Each row shows its own line total.
+    expect(screen.getByText(/Line total for item 1/).parentElement).toHaveTextContent(
+      "GHS 10,000.00",
+    );
     await userEvent.click(screen.getByRole("button", { name: /next/i }));
     const form = screen.getByRole("region", { name: /payment stages/i });
     expect(within(form).getByText("GHS 6,000.00")).toBeInTheDocument();
@@ -150,7 +157,11 @@ describe("QuoteEditor", () => {
 
   it("explains At a glance and where Phase 2 goes", async () => {
     render(<QuoteEditor theme="dark" onClose={vi.fn()} onSaved={vi.fn()} />);
-    expect(screen.getByText("Running costs, Phase 2")).toBeInTheDocument();
+    // Each step's hint is its tooltip, and shows under the step's heading.
+    expect(screen.getByRole("button", { name: /^5\. Extras/ })).toHaveAttribute(
+      "title",
+      "Running costs, Phase 2",
+    );
     await fillClient();
     await userEvent.click(screen.getByRole("button", { name: /next/i }));
     expect(

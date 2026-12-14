@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import type { Certification } from "@/types";
 import type { CertificationFormState } from "./types";
@@ -18,8 +18,10 @@ const MONTH_NAMES = [
   "December",
 ];
 
-const parseCertDate = (dateStr: string): { month: string; year: string } => {
+export const parseCertDate = (dateStr: string): { month: string; year: string } => {
   if (!dateStr) return { month: "", year: "" };
+  // A bare year, like most of the older certificates.
+  if (/^\d{4}$/.test(dateStr.trim())) return { month: "", year: dateStr.trim() };
   // Try "Month YYYY" format e.g. "December 2024"
   const parts = dateStr.trim().split(" ");
   if (parts.length === 2) {
@@ -31,8 +33,9 @@ const parseCertDate = (dateStr: string): { month: string; year: string } => {
   return { month: "", year: "" };
 };
 
-const formatCertDate = (month: string, year: string): string => {
-  if (!month || !year) return "";
+export const formatCertDate = (month: string, year: string): string => {
+  if (!year) return "";
+  if (!month) return year;
   const idx = parseInt(month, 10) - 1;
   return `${MONTH_NAMES[idx]} ${year}`;
 };
@@ -59,16 +62,18 @@ export function useCertificationForm(
   isOpen: boolean,
   onSubmit: (cert: Omit<Certification, "$id" | "$createdAt">) => Promise<void>,
   onClose: () => void,
-  theme: "light" | "dark",
 ) {
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState<CertificationFormState>({ ...DEFAULT_FORM });
   const [newSkill, setNewSkill] = useState("");
+  // What the drawer opened with, to tell whether closing would lose anything.
+  const opened = useRef<CertificationFormState>({ ...DEFAULT_FORM });
 
   useEffect(() => {
+    let next: CertificationFormState;
     if (editingCertification) {
       const { month, year } = parseCertDate(editingCertification.date || "");
-      setForm({
+      next = {
         title: editingCertification.title || "",
         issuer: editingCertification.issuer || "",
         date: editingCertification.date || "",
@@ -83,11 +88,18 @@ export function useCertificationForm(
         platformColor: editingCertification.platformColor || "#3b82f6",
         image: editingCertification.image || "",
         platformIconUrl: editingCertification.platformIconUrl || "",
-      });
+      };
     } else {
-      setForm({ ...DEFAULT_FORM });
+      next = { ...DEFAULT_FORM };
     }
+    opened.current = next;
+    setForm(next);
+    setNewSkill("");
   }, [editingCertification, isOpen]);
+
+  /** Whether closing now would lose something, a half-typed skill included. */
+  const isDirty = () =>
+    JSON.stringify(form) !== JSON.stringify(opened.current) || !!newSkill.trim();
 
   const updateForm = (updates: Partial<CertificationFormState>) =>
     setForm((prev) => ({ ...prev, ...updates }));
@@ -106,6 +118,7 @@ export function useCertificationForm(
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     try {
       const { dateMonth, dateYear, certificationType, ...rest } = form;
@@ -116,22 +129,13 @@ export function useCertificationForm(
         date: formatCertDate(dateMonth, dateYear) || form.date,
       });
       onClose();
-    } catch (err) {
-      console.error("Error submitting certification:", err);
+    } catch {
+      // The save said what went wrong (a toast); the drawer stays open with
+      // the edits, so nothing typed is lost.
     } finally {
       setLoading(false);
     }
   };
-
-  const inputClass = `w-full px-4 py-3 rounded-xl border transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-oceanic-500/50 ${
-    theme === "dark"
-      ? "bg-gray-800/80 border-gray-700 text-white placeholder-gray-500 focus:border-oceanic-500/60"
-      : "bg-white/50 border-oceanic-200/50 text-slate-900 placeholder-slate-500"
-  }`;
-
-  const labelClass = `block text-sm font-semibold mb-2 ${
-    theme === "dark" ? "text-slate-200" : "text-slate-700"
-  }`;
 
   return {
     form,
@@ -142,7 +146,6 @@ export function useCertificationForm(
     handleAddSkill,
     handleRemoveSkill,
     handleSubmit,
-    inputClass,
-    labelClass,
+    isDirty,
   };
 }

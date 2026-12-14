@@ -1,0 +1,129 @@
+/* The area chart (AreaChart.tsx). Tokens only; the fill fades the accent. */
+
+.rd .ac {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.rd .ac-plot {
+  position: relative;
+  height: 200px;
+  border-radius: 10px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.rd .ac[data-compact] .ac-plot {
+  height: 140px;
+}
+.rd .ac-plot:focus-visible {
+  outline: 2px solid var(--accent-deco);
+  outline-offset: 4px;
+}
+.rd .ac-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.rd .ac-grad-top {
+  stop-color: var(--accent-deco);
+  stop-opacity: 0.32;
+}
+.rd .ac-grad-bottom {
+  stop-color: var(--accent-deco);
+  stop-opacity: 0;
+}
+.rd .ac-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.rd .ac-grid {
+  stroke: var(--line);
+  stroke-dasharray: 3 5;
+  vector-effect: non-scaling-stroke;
+}
+.rd .ac-cross {
+  stroke: var(--text-2);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.rd .ac-max {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  padding-right: 6px;
+  background: var(--raised);
+  color: var(--text-2);
+  font: 500 13px / 1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.rd .ac-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--raised);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.rd .ac-tip {
+  position: absolute;
+  top: 0;
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--btn);
+  color: var(--btn-text);
+  font: 500 14px / 1.3 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(12px);
+}
+.rd .ac-tip[data-side="left"] {
+  transform: translateX(calc(-100% - 12px));
+}
+.rd .ac-tip strong {
+  font-size: 18px;
+  font-weight: 650;
+}
+.rd .ac-tip span {
+  color: color-mix(in srgb, var(--btn-text) 80%, transparent);
+  font-size: 13px;
+}
+.rd .ac-x {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-2);
+  font: 500 13px / 1 var(--font-body);
+}
+
+/* Entrance on the Traffic page: the chart wipes in left to right, once. */
+.rd .ac[data-enter] svg {
+  animation: ac-reveal 280ms var(--ease-out) both;
+}
+@keyframes ac-reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd .ac[data-enter] svg {
+    animation: ac-fade 150ms ease both;
+  }
+}
+@keyframes ac-fade {
+  from {
+    opacity: 0;
+  }
+}

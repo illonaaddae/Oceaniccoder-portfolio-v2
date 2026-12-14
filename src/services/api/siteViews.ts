@@ -1,11 +1,12 @@
 import { privacySignalSet } from "@/utils/analytics/consent";
 import { getJson, postJson } from "./dataApi";
 
-export async function getSiteViews(): Promise<number> {
+/** Sessions so far, or null when the counter couldn't be read (never a false 0). */
+export async function getSiteViews(): Promise<number | null> {
   try {
     return (await getJson<{ count: number }>("/api/counters/site-views")).count;
   } catch {
-    return 0;
+    return null;
   }
 }
 

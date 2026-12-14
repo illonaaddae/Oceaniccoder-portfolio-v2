@@ -3,34 +3,37 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { ImageUpload } from "../../ImageUpload";
 import type { FormFieldProps } from "./types";
 
-export const ImageYearFields: React.FC<FormFieldProps> = ({ form, setForm, theme, labelClass }) => (
+const YEARS = (() => {
+  const current = new Date().getFullYear();
+  const years: { value: string; label: string }[] = [];
+  for (let y = current; y >= current - 20; y--) years.push({ value: String(y), label: String(y) });
+  return years;
+})();
+
+/** The cover image and the year. */
+export const ImageYearFields: React.FC<FormFieldProps> = ({ form, setForm, theme, idp }) => (
   <>
-    <div>
+    <div className="lp-form-field lp-span">
       <ImageUpload
         value={form.image}
         onChange={(url) => setForm({ ...form, image: url })}
-        label="Project Image"
+        label="Project image"
         theme={theme}
       />
     </div>
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-      <div>
-        <label className={labelClass}>Year</label>
-        <CustomSelect
-          value={form.year}
-          onChange={(value) => setForm({ ...form, year: value })}
-          options={(() => {
-            const current = new Date().getFullYear();
-            const years: number[] = [];
-            for (let y = current; y >= current - 20; y--) years.push(y);
-            return years.map((y) => ({ value: String(y), label: String(y) }));
-          })()}
-          theme={theme}
-          ariaLabel="Project year"
-          placeholder="Select Year"
-          searchable
-        />
-      </div>
+    <div className="lp-form-field">
+      <span id={`${idp}-year`} className="lp-label">
+        Year
+      </span>
+      <CustomSelect
+        value={form.year}
+        onChange={(value) => setForm({ ...form, year: value })}
+        options={YEARS}
+        theme={theme}
+        labelId={`${idp}-year`}
+        placeholder="Select year"
+        searchable
+      />
     </div>
   </>
 );

@@ -2249,3 +2249,157 @@ describe("goal fields: edges", () => {
     expect(JSON.stringify(res.body)).not.toContain("bill-reminder");
   });
 });
+
+describe("recording a payday", () => {
+  async function paydaySetup() {
+    const s = setup({ ticking: true });
+    const rent = await makeFund(s.call, { name: "Rent", group: "rent" });
+    const emergency = await makeFund(s.call, { name: "Emergency", group: "emergency" });
+    return { ...s, rent, emergency };
+  }
+  const record = (call, fields) =>
+    call({
+      action: "recordPayday",
+      month: "2026-11",
+      date: "2026-11-25",
+      amountMinor: 650000,
+      ...fields,
+    });
+
+  it("records the salary and every deposit in one batch, under the payday's ids", async () => {
+    const { call, repo, rent, emergency } = await paydaySetup();
+    const res = await record(call, {
+      deposits: [
+        { fundId: rent.id, amountMinor: 180000 },
+        { fundId: emergency.id, amountMinor: 74000 },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.txns.map((t) => [t.id, t.type, t.amountMinor, t.fundId])).toEqual([
+      ["payday-2026-11", "income", 650000, ""],
+      ["payday-2026-11-1", "deposit", 180000, rent.id],
+      ["payday-2026-11-2", "deposit", 74000, emergency.id],
+    ]);
+    expect(res.body.txns[0]).toMatchObject({ category: "Salary", date: "2026-11-25" });
+    const { docs } = await repo.read();
+    expect(docs.filter((d) => d.kind === "txn")).toHaveLength(3);
+  });
+
+  it("records a salary with nothing put into pots", async () => {
+    const { call } = await paydaySetup();
+    const res = await record(call, { deposits: [] });
+    expect(res.status).toBe(200);
+    expect(res.body.txns).toHaveLength(1);
+  });
+
+  it("refuses the same payday twice, and writes nothing the second time", async () => {
+    const { call, repo, rent } = await paydaySetup();
+    expect(
+      (await record(call, { deposits: [{ fundId: rent.id, amountMinor: 1000 }] })).status,
+    ).toBe(200);
+    const res = await record(call, { deposits: [] });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/already recorded/);
+    const { docs } = await repo.read();
+    expect(docs.filter((d) => d.kind === "txn")).toHaveLength(2);
+  });
+
+  it("refuses a payday when the salary was already entered by hand around that date", async () => {
+    const { call, repo } = await paydaySetup();
+    const hand = await call({
+      action: "addTxn",
+      type: "income",
+      date: "2026-11-23",
+      amountMinor: 650000,
+      category: "salary",
+      note: "",
+    });
+    expect(hand.status).toBe(200);
+    const res = await record(call, { deposits: [] });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe("A salary is already recorded on 2026-11-23. Refresh to see it.");
+    const { docs } = await repo.read();
+    expect(docs.filter((d) => d.kind === "txn")).toHaveLength(1);
+  });
+
+  it("still records a payday when the hand-entered salary is last month's", async () => {
+    const { call } = await paydaySetup();
+    await call({
+      action: "addTxn",
+      type: "income",
+      date: "2026-10-25",
+      amountMinor: 650000,
+      category: "Salary",
+      note: "",
+    });
+    expect((await record(call, { deposits: [] })).status).toBe(200);
+  });
+
+  it("refuses deposits over the salary, the same fund twice, and an archived fund", async () => {
+    const { call, rent, emergency } = await paydaySetup();
+    expect(
+      (await record(call, { deposits: [{ fundId: rent.id, amountMinor: 650001 }] })).status,
+    ).toBe(400);
+    expect(
+      (
+        await record(call, {
+          deposits: [
+            { fundId: rent.id, amountMinor: 100 },
+            { fundId: rent.id, amountMinor: 100 },
+          ],
+        })
+      ).status,
+    ).toBe(400);
+    await call({ action: "saveFund", ...emergency, id: emergency.id, archived: true });
+    const res = await record(call, { deposits: [{ fundId: emergency.id, amountMinor: 100 }] });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/archived/);
+  });
+
+  it("refuses a bad month, date or amount", async () => {
+    const { call } = await paydaySetup();
+    expect((await record(call, { month: "2026-13", deposits: [] })).status).toBe(400);
+    expect((await record(call, { date: "2026-11-31", deposits: [] })).status).toBe(400);
+    expect((await record(call, { amountMinor: 0, deposits: [] })).status).toBe(400);
+  });
+
+  it("refuses a payday from a screen that is behind the ledger", async () => {
+    const { call } = await paydaySetup();
+    const res = await record(call, { deposits: [], version: '"old"' });
+    expect(res.status).toBe(409);
+  });
+
+  it("undoes every part of a payday in one batch, so it can be recorded again", async () => {
+    const { call, repo, rent } = await paydaySetup();
+    await record(call, { deposits: [{ fundId: rent.id, amountMinor: 1000 }] });
+    const res = await call({ action: "undoPayday", month: "2026-11" });
+    expect(res.status).toBe(200);
+    expect(res.body.deleted.sort()).toEqual(["payday-2026-11", "payday-2026-11-1"]);
+    const { docs } = await repo.read();
+    expect(docs.filter((d) => d.kind === "txn")).toHaveLength(0);
+    expect((await record(call, { deposits: [] })).status).toBe(200);
+  });
+
+  it("won't undo a payday whose money a later withdrawal used", async () => {
+    const { call, rent } = await paydaySetup();
+    await record(call, { deposits: [{ fundId: rent.id, amountMinor: 1000 }] });
+    const out = await call({
+      action: "addTxn",
+      type: "withdrawal",
+      date: "2026-11-26",
+      amountMinor: 1000,
+      fundId: rent.id,
+      toFundId: "",
+      category: "",
+      note: "",
+    });
+    expect(out.status).toBe(200);
+    const res = await call({ action: "undoPayday", month: "2026-11" });
+    expect(res.status).toBe(409);
+  });
+
+  it("says when there is no payday to undo", async () => {
+    const { call } = await paydaySetup();
+    expect((await call({ action: "undoPayday", month: "2026-11" })).status).toBe(404);
+  });
+});

@@ -11,7 +11,10 @@ vi.mock("@/services/api/quotes", async () => {
     await vi.importActual<typeof import("@/services/api/quotes")>("@/services/api/quotes");
   return { ...actual, quoteAdmin: (...a: unknown[]) => quoteAdmin(...a) };
 });
-vi.mock("../../ConfirmContext", () => ({ useConfirm: () => confirm }));
+vi.mock("../../ConfirmContext", async (orig) => ({
+  ...(await orig<object>()),
+  useConfirm: () => confirm,
+}));
 
 import QuoteSidebar from "./QuoteSidebar";
 

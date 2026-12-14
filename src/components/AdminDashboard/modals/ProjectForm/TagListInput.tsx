@@ -1,6 +1,5 @@
-import React from "react";
-import { FaPlus, FaTimes } from "react-icons/fa";
-import { getAddButtonClass } from "./constants";
+import React, { useId } from "react";
+import { LuPlus, LuX } from "react-icons/lu";
 
 interface TagListInputProps {
   items: string[];
@@ -8,74 +7,75 @@ interface TagListInputProps {
   onInputChange: (value: string) => void;
   onAdd: () => void;
   onRemove: (item: string) => void;
-  theme: "light" | "dark";
-  inputClass: string;
-  labelClass: string;
   label: string;
   placeholder: string;
   inputType?: string;
-  tagColor: { dark: string; light: string };
-  truncateItems?: boolean;
+  /** What a remove button names: the item by default. */
   getRemoveLabel?: (item: string) => string;
 }
 
+/** A list you add to one item at a time: the field and its +, then the items as chips. */
 export const TagListInput: React.FC<TagListInputProps> = ({
   items,
   inputValue,
   onInputChange,
   onAdd,
   onRemove,
-  theme,
-  inputClass,
-  labelClass,
   label,
   placeholder,
   inputType = "text",
-  tagColor,
-  truncateItems,
   getRemoveLabel = (item) => item,
-}) => (
-  <div>
-    <label className={labelClass}>{label}</label>
-    <div className="flex gap-2 mb-2">
-      <input
-        type={inputType}
-        value={inputValue}
-        onChange={(e) => onInputChange(e.target.value)}
-        onKeyPress={(e) => e.key === "Enter" && (e.preventDefault(), onAdd())}
-        className={inputClass}
-        placeholder={placeholder}
-      />
-      <button
-        type="button"
-        onClick={onAdd}
-        title={`Add ${label.toLowerCase()}`}
-        aria-label={`Add ${label.toLowerCase()}`}
-        className={getAddButtonClass(theme)}
-      >
-        <FaPlus />
-      </button>
-    </div>
-    <div className="flex flex-wrap gap-2">
-      {items.map((item, idx) => (
-        <span
-          key={idx}
-          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm${
-            truncateItems ? " max-w-xs truncate" : ""
-          } ${theme === "dark" ? tagColor.dark : tagColor.light}`}
+}) => {
+  const id = useId();
+  return (
+    <div className="lp-form-field lp-span">
+      <label htmlFor={id} className="lp-label">
+        {label}
+      </label>
+      <div className="lp-tag-add">
+        <input
+          id={id}
+          type={inputType}
+          value={inputValue}
+          onChange={(e) => onInputChange(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter adds the item instead of saving the whole project.
+            if (e.key === "Enter") {
+              e.preventDefault();
+              onAdd();
+            }
+          }}
+          className="dash-field"
+          placeholder={placeholder}
+        />
+        <button
+          type="button"
+          onClick={onAdd}
+          aria-label={`Add to ${label.toLowerCase()}`}
+          className="rd-btn rd-btn-secondary cw-icon-btn"
         >
-          {truncateItems && item.length > 30 ? `${item.slice(0, 30)}...` : item}
-          <button
-            type="button"
-            onClick={() => onRemove(item)}
-            className={`hover:text-red-400${truncateItems ? " flex-shrink-0" : ""}`}
-            title={`Remove ${getRemoveLabel(item)}`}
-            aria-label={`Remove ${getRemoveLabel(item)}`}
-          >
-            <FaTimes className="text-xs" />
-          </button>
-        </span>
-      ))}
+          <LuPlus aria-hidden="true" />
+        </button>
+      </div>
+      {items.length > 0 && (
+        // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none
+        <ul role="list" className="lp-tags" aria-label={label}>
+          {items.map((item) => (
+            <li key={item} className="lp-tag">
+              <span className="lp-tag-text" title={item}>
+                {item}
+              </span>
+              <button
+                type="button"
+                onClick={() => onRemove(item)}
+                aria-label={`Remove ${getRemoveLabel(item)}`}
+              >
+                <LuX aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
-  </div>
-);
+  );
+};

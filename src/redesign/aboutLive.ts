@@ -3,10 +3,11 @@ import { COLLECTIONS } from "@/services/api/collections";
 import { getJson } from "@/services/api/dataApi";
 import type { About, Education, Journey } from "@/types";
 import snapshot from "./aboutSnapshot.json";
+import { aboutTextFrom, defaultAboutText, type AboutText } from "./aboutText";
 
 /**
  * The About page's data from the admin dashboard: the About tab (stats, CV
- * link), Career Journey and Education. aboutSnapshot.json and the defaults
+ * link, words), Career Journey and Education. aboutSnapshot.json and the defaults
  * below are copies taken on 2026-12-11, so the page renders straight away and
  * in local dev, where /api isn't served. The two AmaliTech rows follow her
  * published CV, which is newer than the Career Journey tab. On the live site
@@ -17,6 +18,8 @@ export interface AboutLive {
   techTalks: number;
   yearsExperience: number;
   resumeUrl: string;
+  /** The page's words, the dashboard's where it has them (aboutText.ts). */
+  text: AboutText;
   career: Journey[];
   education: Education[];
 }
@@ -42,6 +45,7 @@ const SNAPSHOT: AboutLive = {
   techTalks: 2,
   yearsExperience: 3,
   resumeUrl: PUBLISHED_CV,
+  text: defaultAboutText(20),
   career: [...(snapshot.journey as Journey[])].sort(byOrder),
   education: visible(snapshot.education as Education[]),
 };
@@ -67,6 +71,7 @@ function merge(
     next.techTalks = pick(row.techTalks, prev.techTalks);
     next.yearsExperience = pick(row.yearsExperience, prev.yearsExperience);
     next.resumeUrl = cvLink(row.resumeUrl);
+    next.text = aboutTextFrom(row as unknown as Record<string, unknown>, next.studentsMentored);
   }
   if (journey.status === "fulfilled" && journey.value.length) {
     next.career = [...journey.value].sort(byOrder);

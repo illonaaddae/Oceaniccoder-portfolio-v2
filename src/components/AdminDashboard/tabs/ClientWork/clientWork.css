@@ -1,0 +1,684 @@
+/* Client work (ClientWorkTab.tsx): a list of briefs, each opening in the
+   DetailDrawer. Tokens from src/redesign/redesign.css only. */
+
+/* The drawer renders in its own .rd root, outside .cw. */
+.rd .cw,
+.rd.dd-root {
+  --cw-soft: color-mix(in srgb, var(--text) 5%, var(--raised));
+}
+.rd .cw {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1200px;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.rd .cw ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rd .cw-meta {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rd .cw-btn {
+  min-height: var(--tap);
+  padding: 0 16px;
+  gap: 8px;
+  font-size: 14px;
+  box-shadow: none;
+}
+.rd .cw-icon-btn {
+  width: var(--tap);
+  padding: 0;
+}
+.rd .cw-spin {
+  animation: cw-spin 0.9s linear infinite;
+}
+@keyframes cw-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- heading ---------- */
+.rd .cw-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+.rd .cw-head h1 {
+  font: 600 clamp(28px, 4vw, 36px) / 1.1 var(--font-body);
+  letter-spacing: -0.025em;
+}
+.rd .cw-lede {
+  margin-top: 6px;
+  color: var(--text-2);
+}
+.rd .cw-head-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* ---------- the brief link ---------- */
+.rd .cw-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+}
+.rd .cw-share-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 18px;
+}
+.rd .cw-share-text {
+  flex: 1;
+  min-width: 180px;
+}
+.rd .cw-share-title {
+  font-weight: 600;
+}
+.rd .cw-share-url {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--cw-soft);
+  color: var(--text);
+  font: 500 14px / 1.2 var(--font-mono);
+  user-select: all;
+}
+
+/* ---------- alerts ---------- */
+.rd .cw-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--danger) 10%, var(--raised));
+}
+.rd .cw-alert p {
+  flex: 1;
+  min-width: 14ch;
+}
+.rd .cw-alert-icon {
+  flex: none;
+  color: var(--danger);
+  font-size: 20px;
+}
+.rd .cw-alert-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font-size: 18px;
+  cursor: pointer;
+}
+.rd .cw-alert-x:hover {
+  background: var(--cw-soft);
+}
+
+/* ---------- filters: one row of pills with counts ---------- */
+
+/* ---------- the list ---------- */
+.rd .cw-list {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--raised);
+}
+.rd .cw-list li + li {
+  border-top: 1px solid var(--line);
+}
+.rd .cw-cols {
+  display: none;
+}
+.rd .cw-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "who status go"
+    "who date go";
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease-emph);
+}
+.rd .cw-row:hover {
+  background: var(--cw-soft);
+}
+.rd .cw-row:focus-visible {
+  outline-offset: -3px;
+  border-radius: 0;
+}
+.rd .cw-who {
+  grid-area: who;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.rd .cw-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font: 600 14px / 1 var(--font-body);
+}
+.rd .cw-avatar-lg {
+  width: 48px;
+  height: 48px;
+  font-size: 17px;
+}
+.rd .cw-who-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.rd .cw-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A new brief reads bold until it's looked at, like unread mail. */
+.rd .cw-row:not([data-new]) .cw-name {
+  font-weight: 500;
+}
+.rd .cw-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd .cw-cell {
+  display: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd .cw-date {
+  grid-area: date;
+  display: block;
+  justify-self: end;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd .cw-status {
+  grid-area: status;
+  justify-self: end;
+}
+.rd .cw-go {
+  grid-area: go;
+  color: var(--text-2);
+  font-size: 18px;
+}
+
+/* Status: a word with a dot. */
+.rd .cw-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--cw-soft);
+  color: var(--text);
+  font: 600 13px / 1 var(--font-body);
+  white-space: nowrap;
+}
+.rd .cw-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-2);
+}
+.rd .cw-status[data-tone="info"]::before {
+  background: var(--accent);
+}
+.rd .cw-status[data-tone="ok"]::before {
+  background: var(--ok);
+}
+.rd .cw-status[data-tone="warn"]::before {
+  background: var(--warn);
+}
+.rd .cw-status[data-tone="danger"]::before {
+  background: var(--danger);
+}
+
+@media (min-width: 900px) {
+  .rd .cw-cols,
+  .rd .cw-row {
+    grid-template-columns:
+      minmax(0, 1.8fr) minmax(0, 1.3fr) minmax(0, 1.4fr) minmax(0, 1fr)
+      112px 104px 18px;
+    grid-template-areas: none;
+    gap: 16px;
+  }
+  /* "Clean" header: 52px, no band, darker labels, a firm rule under them. */
+  .rd .cw-cols {
+    display: grid;
+    align-items: center;
+    min-height: 52px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--control-line);
+    background: var(--raised);
+    color: var(--text);
+    font: 600 14px / 1.25 var(--font-body);
+  }
+  .rd .cw-row {
+    min-height: 64px;
+  }
+  .rd .cw-who,
+  .rd .cw-status,
+  .rd .cw-date,
+  .rd .cw-go {
+    grid-area: auto;
+  }
+  .rd .cw-sub {
+    display: none;
+  }
+  .rd .cw-cell {
+    display: block;
+  }
+  .rd .cw-status {
+    justify-self: start;
+  }
+  .rd .cw-date {
+    justify-self: start;
+  }
+}
+
+/* ---------- empty and loading ---------- */
+.rd .cw-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  text-align: center;
+}
+.rd .cw-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 24px;
+}
+.rd .cw-empty-title {
+  font-weight: 600;
+}
+.rd .cw-skel {
+  display: block;
+  height: 68px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, var(--raised), var(--cw-soft), var(--raised));
+  background-size: 200% 100%;
+  animation: cw-shimmer 1.4s linear infinite;
+}
+@keyframes cw-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ---------- inside the drawer ---------- */
+.rd .cw-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.rd .cw-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.rd .cw-fact dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font: 500 13px / 1.2 var(--font-body);
+}
+.rd .cw-fact dt svg {
+  color: var(--accent);
+}
+.rd .cw-fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.rd .cw-desc,
+.rd .cw-note {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+.rd .cw-note {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--cw-soft);
+  color: var(--text);
+}
+.rd .cw-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rd .cw-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--text);
+  font-size: 14px;
+}
+.rd .cw-chip svg {
+  color: var(--accent);
+}
+.rd .cw-extras {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.rd .cw-extras > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+.rd .cw-extras > div + div {
+  border-top: 1px solid var(--line);
+}
+.rd .cw-extras dt {
+  color: var(--text-2);
+}
+.rd .cw-extras dd {
+  margin: 0;
+  font-weight: 600;
+}
+.rd .cw-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rd .cw-contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.rd .cw-contact-link svg {
+  flex: none;
+  color: var(--text-2);
+}
+.rd .cw-invoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.rd .cw-invoice-no {
+  font: 600 14px / 1.2 var(--font-mono);
+}
+.rd .cw-invoice-btn {
+  margin-left: auto;
+}
+.rd .cw-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  margin-left: auto;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--danger);
+  font: 600 14px / 1 var(--font-body);
+  cursor: pointer;
+}
+.rd .cw-delete:hover {
+  background: color-mix(in srgb, var(--danger) 10%, var(--bg));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd .cw-spin,
+  .rd .cw-skel {
+    animation: none;
+  }
+  .rd .cw-row {
+    transition: none;
+  }
+}
+
+/* ---------- status stepper (StatusStepper.tsx) ---------- */
+.rd .st {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--raised);
+}
+.rd .st-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rd .st-item {
+  position: relative;
+  min-width: 0;
+}
+/* The line into each step, from the centre of the one before. */
+.rd .st-item + .st-item::before {
+  content: "";
+  position: absolute;
+  top: 21px;
+  right: calc(50% + 24px);
+  left: calc(-50% + 24px);
+  height: 2px;
+  border-radius: 2px;
+  background: var(--line);
+}
+/* Filled up to where the brief is now. */
+.rd .st-item:is([data-state="done"], [data-state="current"])::before {
+  background: var(--accent);
+}
+.rd .st-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 2px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.rd .st-item[data-state="current"] .st-step {
+  cursor: default;
+}
+.rd .st-dot {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--text-2);
+  font-size: 19px;
+  transition:
+    border-color var(--dur) var(--ease-emph),
+    background-color var(--dur) var(--ease-emph),
+    box-shadow var(--dur) var(--ease-emph);
+}
+.rd .st-item[data-state="done"] .st-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+.rd .st-item[data-state="current"] .st-dot {
+  border: 2px solid var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.rd
+  .st-item:is([data-state="todo"], [data-state="done"], [data-state="off"])
+  .st-step:hover
+  .st-dot {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.rd .st-item[data-state="done"] .st-step:hover .st-dot {
+  color: var(--bg);
+}
+.rd .st-label {
+  font: 600 14px / 1.2 var(--font-body);
+}
+.rd .st-item:is([data-state="todo"], [data-state="off"]) .st-label {
+  color: var(--text-2);
+  font-weight: 500;
+}
+.rd .st-hint {
+  max-width: 100%;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+/* Under the steps: the note, and Decline as the way out. */
+.rd .st-out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 4px 0;
+  border-top: 1px solid var(--line);
+}
+.rd .st-note {
+  flex: 1;
+  min-width: 16ch;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd .st-out-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  margin-left: auto;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font: 600 14px / 1 var(--font-body);
+  cursor: pointer;
+}
+.rd .st-out-btn:hover {
+  border-color: var(--control-line);
+}
+.rd .st-decline {
+  color: var(--danger);
+}
+.rd .st-decline:hover {
+  border-color: var(--danger);
+}
+.rd .st-out[data-on] {
+  margin: 2px -4px 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--danger) 9%, var(--raised));
+}
+.rd .st-out-icon {
+  flex: none;
+  color: var(--danger);
+  font-size: 20px;
+}
+.rd .st-out-text {
+  flex: 1;
+  min-width: 12ch;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd .st-dot {
+    transition: none;
+  }
+}

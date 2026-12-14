@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { FaBookReader } from "react-icons/fa";
-import { getAllBlogViewStats } from "@/services/api/blogViews";
+import { LuBookOpen } from "react-icons/lu";
+import { fetchAllBlogViewStats } from "@/services/api/blogViews";
 import { getBlogPosts } from "@/services/api/blog";
 import { formatCount, pluralize } from "@/utils/formatCount";
 import type { BlogPost, BlogViewStats } from "@/types";
@@ -23,20 +23,25 @@ const TOP_POSTS = 5;
  * "which posts are actually being read". Readers is the primary number
  * everywhere — reads only says how often the same people came back.
  */
-export const BlogReadershipSection: React.FC<Props> = ({ theme }) => {
+// `theme` is kept for callers; the redesign styles follow the page theme.
+export const BlogReadershipSection: React.FC<Props> = () => {
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [stats, setStats] = useState<Record<string, BlogViewStats>>({});
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getBlogPosts(), getAllBlogViewStats()])
+    Promise.all([getBlogPosts(), fetchAllBlogViewStats()])
       .then(([allPosts, viewStats]) => {
         if (!active) return;
         setPosts(allPosts);
         setStats(viewStats);
       })
-      .catch(() => {})
+      // A failed load says so, instead of passing for a blog nobody reads.
+      .catch(() => {
+        if (active) setFailed(true);
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -66,74 +71,69 @@ export const BlogReadershipSection: React.FC<Props> = ({ theme }) => {
 
   const top = ranked.slice(0, TOP_POSTS);
   const busiest = top[0]?.readers ?? 0;
-  const muted = theme === "dark" ? "text-slate-400" : "text-slate-500";
-  const strong = theme === "dark" ? "text-white" : "text-slate-900";
-
   return (
-    <div className="glass-card p-6">
-      <div className="mb-5">
-        <h3 className={`text-lg font-bold flex items-center gap-2 ${strong}`}>
-          <FaBookReader className="text-brand-link dark:text-oceanic-400" />
-          Blog Readership
-        </h3>
-        <p className={`mt-1 text-sm ${muted}`}>
-          Unique readers per post, and how often they come back. A refresh by the same person counts
-          as a read, not a new reader.
-        </p>
+    <div className="glass-card mr-card">
+      <div className="mr-card-head">
+        <span className="ql-icon" aria-hidden="true">
+          <LuBookOpen />
+        </span>
+        <div>
+          <h3 className="mr-card-title">Blog readership</h3>
+          <p className="cw-meta">
+            Unique readers per post, and how often they come back. A refresh by the same person
+            counts as a read, not a new reader.
+          </p>
+        </div>
       </div>
 
       {loading ? (
-        <p className={muted}>Loading readership…</p>
+        <>
+          <p className="sr-only">Loading readership…</p>
+          <div className="mr-read-skel" aria-hidden="true">
+            <span className="ov-skel" />
+            <span className="ov-skel" />
+            <span className="ov-skel" />
+          </div>
+        </>
+      ) : failed ? (
+        <p className="cw-meta">Readership couldn&apos;t load. Refresh to try again.</p>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <dl className="mr-stats">
             {[
               { label: "Unique readers", value: totalReaders },
               { label: "Total reads", value: totalReads },
               { label: "Avg readers / post", value: avgReaders },
             ].map((stat) => (
-              <div
-                key={stat.label}
-                className={`rounded-xl border p-4 ${
-                  theme === "dark"
-                    ? "border-white/10 bg-white/5"
-                    : "border-oceanic-200/40 bg-white/50"
-                }`}
-              >
-                <p className={`text-2xl font-bold ${strong}`}>{formatCount(stat.value)}</p>
-                <p className={`text-xs mt-1 ${muted}`}>{stat.label}</p>
+              <div key={stat.label} className="mr-stat">
+                <dt className="cw-meta">{stat.label}</dt>
+                <dd className="mr-stat-value">{formatCount(stat.value)}</dd>
               </div>
             ))}
-          </div>
+          </dl>
 
-          <h4 className={`text-sm font-bold mb-3 ${strong}`}>Most read posts</h4>
+          <h4 className="mr-sub-title">Most read posts</h4>
           {top.length === 0 || busiest === 0 ? (
-            <p className={`text-sm ${muted}`}>
+            <p className="cw-meta">
               No reads recorded yet. Counts start the moment someone opens a post.
             </p>
           ) : (
-            <ol className="space-y-3">
+            // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none
+            <ol role="list" className="mr-reads">
               {top.map((post, index) => (
                 <li key={post.id}>
-                  <div className="flex items-baseline justify-between gap-3 mb-1">
-                    <span className={`text-sm truncate ${strong}`}>
-                      <span className={`font-mono text-xs mr-2 ${muted}`}>{index + 1}.</span>
+                  <div className="mr-read-line">
+                    <span className="mr-read-title">
+                      <span className="mr-read-n">{index + 1}.</span>
                       {post.title}
                     </span>
-                    <span className={`text-xs whitespace-nowrap ${muted}`}>
+                    <span className="cw-meta mr-read-count">
                       {formatCount(post.readers)} {pluralize(post.readers, "reader")}
                       {post.reads > post.readers && ` · ${formatCount(post.reads)} reads`}
                     </span>
                   </div>
-                  <div
-                    className={`h-1.5 rounded-full overflow-hidden ${
-                      theme === "dark" ? "bg-white/10" : "bg-slate-200"
-                    }`}
-                  >
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-oceanic-600 to-oceanic-400"
-                      style={{ width: `${Math.max(4, (post.readers / busiest) * 100)}%` }}
-                    />
+                  <div className="mr-bar" aria-hidden="true">
+                    <span style={{ width: `${Math.max(4, (post.readers / busiest) * 100)}%` }} />
                   </div>
                 </li>
               ))}

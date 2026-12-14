@@ -10,7 +10,7 @@ import {
 import { useConfirm } from "../../ConfirmContext";
 import { PriceInput } from "./PriceInput";
 
-const inputCls = "glass-input w-full rounded-lg px-3 py-2 min-h-11";
+const inputCls = "dash-field";
 const labelCls = "block text-sm font-medium mb-1";
 const iconBtn =
   "min-h-11 min-w-11 flex shrink-0 items-center justify-center rounded-lg disabled:opacity-30";

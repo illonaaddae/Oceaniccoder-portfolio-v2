@@ -249,6 +249,26 @@ function parseSplits(raw, amountMinor) {
   return splits;
 }
 
+/**
+ * A payday's deposits into its pots: rent, emergency, each goal and the two
+ * investment pots, so up to 12 lines. Each fund once; together no more than
+ * the salary, and what isn't put into a pot stays as cash.
+ */
+function parsePaydayDeposits(raw, amountMinor) {
+  const deposits = list(raw, "Deposit", 12).map((line, i) => {
+    if (!line || typeof line !== "object") throw invalid(`Deposit ${i + 1} is not valid.`);
+    return {
+      fundId: id(line.fundId, `Deposit ${i + 1} fund`),
+      amountMinor: minor(line.amountMinor, `Deposit ${i + 1}`, { positive: true }),
+    };
+  });
+  if (new Set(deposits.map((d) => d.fundId)).size !== deposits.length)
+    throw invalid("Each fund can take one deposit per payday.");
+  if (deposits.reduce((sum, d) => sum + d.amountMinor, 0) > amountMinor)
+    throw invalid("The pots add up to more than the salary.");
+  return deposits;
+}
+
 function wholeNumber(value, label, lo, hi) {
   if (!Number.isInteger(value) || value < lo || value > hi)
     throw invalid(`${label} must be a whole number from ${lo} to ${hi}.`);
@@ -503,6 +523,8 @@ module.exports = {
   parseBudget,
   parseExpected,
   parseSplits,
+  parsePaydayDeposits,
+  month,
   parseProfile,
   parseNewFunds,
   parsePlanMonth,

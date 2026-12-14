@@ -6,8 +6,6 @@ import type {
   Brief,
   Institution,
   InstitutionInput,
-  Budget,
-  BudgetInput,
   ExpectedIncome,
   ExpectedInput,
   FinanceData,
@@ -74,10 +72,6 @@ export const financeApi = {
   addTxn: (txn: TxnInput, version: Version) => call<{ txn: Txn }>("addTxn", { ...txn, version }),
   deleteTxn: (id: string, version: Version) =>
     call<{ deleted: string }>("deleteTxn", { id, version }),
-  saveBudget: (budget: BudgetInput, version: Version) =>
-    call<{ budget: Budget }>("saveBudget", { ...budget, version }),
-  deleteBudget: (id: string, version: Version) =>
-    call<{ deleted: string }>("deleteBudget", { id, version }),
   saveExpected: (expected: ExpectedInput, version: Version) =>
     call<{ expected: ExpectedIncome }>("saveExpected", { ...expected, version }),
   setExpectedStatus: (id: string, status: "expected" | "cancelled", version: Version) =>
@@ -107,6 +101,19 @@ export const financeApi = {
     },
     version: Version,
   ) => call<{ txn: Txn; fund: Fund }>("payRent", { ...input, version }),
+  /** The salary and every deposit into a pot, in one batch; once per payday month. */
+  recordPayday: (
+    input: {
+      month: string;
+      amountMinor: number;
+      date: string;
+      deposits: { fundId: string; amountMinor: number }[];
+    },
+    version: Version,
+  ) => call<{ txns: Txn[] }>("recordPayday", { ...input, version }),
+  /** Takes a recorded payday back out, salary and deposits together. */
+  undoPayday: (month: string, version: Version) =>
+    call<{ deleted: string[] }>("undoPayday", { month, version }),
   savePlanMonth: (plan: PlanMonthInput, version: Version) =>
     call<{ plan: PlanMonth }>("savePlanMonth", { ...plan, version }),
   /** Brings new client payments from the site's quotes and invoices into Expected. */

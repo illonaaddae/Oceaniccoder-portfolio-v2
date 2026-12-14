@@ -1,0 +1,319 @@
+/* Blog (BlogTab.tsx): its list columns and the post drawer's form. The page,
+   cards, tools and drawer come from listPage.css. Tokens only. */
+
+/* ---------- the list ---------- */
+.rd .blt-thumb {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--sunken);
+}
+/* Titles are long: two lines, then an ellipsis, with the star after the words. */
+.rd .bl-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+.rd .bl-star {
+  display: inline-flex;
+  margin-left: 6px;
+  color: var(--warn);
+  vertical-align: -2px;
+}
+.rd .bl-star svg {
+  fill: currentColor;
+}
+/* Phones lead with the date and readers; the excerpt and the Readers column
+   wait for the wider list. A published post is the norm there, so only a
+   draft gets a chip. */
+.rd .blt-excerpt {
+  display: none;
+}
+@media (max-width: 899px) {
+  .rd .bl-readers,
+  .rd .blt-row .cw-status[data-tone="ok"] {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .rd .bl-cols,
+  .rd .blt-row {
+    grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr) 96px 112px 96px 18px;
+  }
+  .rd .blt-excerpt {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rd .blt-thumb {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* ---------- the post drawer ---------- */
+/* One part of the form at a time (Details, Content, Publishing). */
+.rd .bl-part {
+  display: grid;
+  gap: 18px;
+}
+.rd .bl-part[hidden] {
+  display: none;
+}
+@media (min-width: 720px) {
+  .rd .bl-part {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .rd .bl-part .bl-span {
+    grid-column: 1 / -1;
+  }
+}
+.rd .bl-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* A text button the size of a tap target, without making the label row taller. */
+.rd .bl-link-btn {
+  min-height: var(--tap);
+  margin-block: -12px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--accent);
+  font: 600 14px / 1 var(--font-body);
+}
+.rd .bl-link-btn:hover {
+  background: var(--accent-tint);
+}
+.rd .bl-link-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd .bl-textarea {
+  height: auto;
+  min-height: 88px;
+  padding-block: 10px;
+  resize: vertical;
+}
+
+/* Content: the pills, then the toolbar joined to the textarea. */
+.rd .bl-editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rd .bl-editor-head .dash-pills {
+  flex-wrap: wrap;
+}
+.rd .bl-insert {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sunken);
+}
+.rd .bl-write {
+  display: flex;
+  flex-direction: column;
+}
+/* Kept mounted while previewing (it is the required field); out of sight then. */
+.rd .bl-write[hidden] {
+  display: none;
+}
+.rd .bl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--control-line);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--sunken);
+}
+.rd .bl-tool {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 10px;
+  color: var(--text-2);
+  font-size: 17px;
+}
+.rd .bl-tool:hover:not(:disabled) {
+  background: var(--accent-tint);
+  color: var(--text);
+}
+.rd .bl-tool:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.rd .bl-tool:disabled {
+  opacity: 0.45;
+}
+.rd .bl-tool-sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--line);
+}
+.rd .bl-write .bl-content {
+  min-height: 420px;
+  padding: 16px 18px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  background: var(--bg);
+  font: 400 16px / 1.7 var(--font-body);
+}
+/* The head and toolbar stay at the top of the drawer while a long post
+   scrolls under them (sticky to the drawer body, its scroll box). */
+/* It sticks into the drawer body's top padding (20px, 16px on phones), so
+   nothing scrolling under it shows above it. */
+.rd .bl-editor-bar {
+  position: sticky;
+  top: -20px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: -12px;
+  padding-top: 20px;
+  background: var(--bg);
+}
+@media (max-width: 599px) {
+  .rd .bl-editor-bar {
+    top: -16px;
+    padding-top: 16px;
+  }
+}
+/* Preview: the post as it will read, in a reading column. No box of its own
+   scrolls; the drawer does. */
+.rd .bl-preview {
+  padding: clamp(20px, 4vw, 40px) clamp(18px, 5vw, 56px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.rd .bl-preview > * {
+  max-width: 680px;
+  margin-inline: auto;
+}
+.rd .bl-preview-cover {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  margin-bottom: 28px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.rd .bl-preview-head {
+  margin-bottom: 28px;
+}
+.rd .bl-preview-kicker {
+  margin-bottom: 10px;
+  color: var(--accent);
+  font: 600 13px / 1.3 var(--font-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rd .bl-preview-title {
+  color: var(--text);
+  font: 600 clamp(26px, 3.4vw, 34px) / 1.2 var(--font-body);
+  letter-spacing: -0.02em;
+}
+.rd .bl-preview-excerpt {
+  margin-top: 12px;
+  color: var(--text-2);
+  font: 400 18px / 1.55 var(--font-body);
+}
+.rd .bl-preview-empty {
+  padding: 32px;
+  text-align: center;
+}
+
+/* Tags */
+.rd .bl-tag-add {
+  display: flex;
+  gap: 8px;
+}
+.rd .bl-tag-add .dash-field {
+  flex: 1;
+  min-width: 0;
+}
+.rd .bl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .bl-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding-left: 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--text);
+  font: 500 14px / 1 var(--font-body);
+}
+.rd .bl-tag button {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 999px;
+  color: var(--text-2);
+}
+.rd .bl-tag button:hover {
+  color: var(--danger);
+}
+.rd .bl-tag button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+/* Status and featured */
+.rd .bl-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.rd .bl-feature[aria-pressed="true"] svg {
+  color: var(--warn);
+  fill: currentColor;
+}
+.rd .ql-icon.blt-thumb {
+  background: var(--accent-tint);
+}
+
+/* Phones: the footer's secondary actions shrink to icons on one row. Their
+   names stay for screen readers. */
+@media (max-width: 639px) {
+  .rd .bl-squeeze {
+    position: relative;
+    min-width: var(--tap);
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .rd .bl-squeeze .bl-btn-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}

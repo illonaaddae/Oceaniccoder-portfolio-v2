@@ -1,5 +1,7 @@
 import type React from "react";
 import { useId, useMemo } from "react";
+import type { IconType } from "react-icons";
+import { LuClock, LuReceipt, LuScale, LuWallet } from "react-icons/lu";
 import type { Expense } from "@/types";
 import { formatMoney, type CurrencyTotals } from "../../shared/money";
 import {
@@ -48,18 +50,25 @@ interface SummarySectionProps {
 /** One figure on the band; its heading names the group for screen readers. */
 function Figure({
   label,
+  icon: Icon,
+  tone,
   info,
   children,
 }: {
   label: string;
+  icon: IconType;
+  tone?: "warn";
   info: string;
   children: React.ReactNode;
 }) {
   const headingId = useId();
   return (
     <div role="group" className="analytics-hero__fig" aria-labelledby={headingId}>
-      <div className="flex items-center gap-1">
-        <h3 id={headingId} className="text-sm font-semibold">
+      <div className="mr-fig-top">
+        <span className="ov-chip" data-tone={tone} aria-hidden="true">
+          <Icon />
+        </span>
+        <h3 id={headingId} className="mr-fig-label">
           {label}
         </h3>
         <InfoTip label={`About ${label.toLowerCase()}`}>{info}</InfoTip>
@@ -72,9 +81,14 @@ function Figure({
 /** The chosen currency large, any others smaller under it, biggest first. */
 function Totals({ totals, lead }: { totals: CurrencyTotals; lead: string }) {
   if (totals.length === 0)
-    return <p className="text-[28px] font-extrabold leading-tight tabular-nums">0.00</p>;
+    return (
+      <p className="text-[28px] font-extrabold leading-tight tabular-nums">
+        {formatMoney(0, lead)}
+      </p>
+    );
   return (
-    <ul className="min-w-0">
+    // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none
+    <ul role="list" className="min-w-0">
       {orderTotals(totals, lead).map((t, i) => (
         <li
           key={t.currency}
@@ -112,11 +126,7 @@ function Headline({
 function Pending() {
   return (
     <>
-      <span
-        aria-hidden="true"
-        className="block h-8 w-40 max-w-full animate-pulse rounded-md"
-        style={{ background: "rgba(255, 255, 255, 0.14)" }}
-      />
+      <span aria-hidden="true" className="ov-skel mr-fig-skel" />
       <Note>Loading…</Note>
     </>
   );
@@ -124,7 +134,7 @@ function Pending() {
 
 function Note({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-xs tabular-nums" style={sub}>
+    <p className="text-[13px] tabular-nums" style={sub}>
       {children}
     </p>
   );
@@ -221,6 +231,7 @@ export function SummarySection({
       <div className="analytics-hero__grid">
         <Figure
           label="Cash collected"
+          icon={LuWallet}
           info="Successful invoice and quote payments in the range, dated when the money arrived."
         >
           {errors.payments ? (
@@ -247,6 +258,8 @@ export function SummarySection({
         </Figure>
         <Figure
           label="Owed to you"
+          icon={LuClock}
+          tone={outstanding.overdueCount ? "warn" : undefined}
           info="Sent invoices and requested quote stages that aren't paid yet. Today's position, whatever the range."
         >
           {owedMissing?.all ? (
@@ -271,6 +284,7 @@ export function SummarySection({
         </Figure>
         <Figure
           label="Expenses"
+          icon={LuReceipt}
           info="Expenses dated in the range. Lower than the previous period shows as good."
         >
           {errors.expenses ? (
@@ -290,7 +304,7 @@ export function SummarySection({
             </>
           )}
         </Figure>
-        <Figure label="Net" info="Cash collected minus expenses, in each currency.">
+        <Figure label="Net" icon={LuScale} info="Cash collected minus expenses, in each currency.">
           {errors.payments || errors.expenses ? (
             <Note>
               Needs {errors.payments ? "payments" : "expenses"}, which couldn&rsquo;t load.

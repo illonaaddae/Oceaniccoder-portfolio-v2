@@ -722,6 +722,95 @@ async function payRent(repo, input, now) {
   return { txn, fund };
 }
 
+/** The ids a payday's records take: the salary, then one per deposit. */
+const paydayId = (month) => `payday-${month}`;
+const isPaydayPart = (txnId, month) =>
+  txnId === paydayId(month) || txnId.startsWith(`${paydayId(month)}-`);
+
+/**
+ * Records a payday: the salary as income and each deposit into a pot, in one
+ * batch, so it is never half recorded. The ids come from the payday's month,
+ * so recording the same payday twice (or two overlapping requests) is refused.
+ */
+/** Days either side of a payday a hand-entered salary counts as that payday (PAYDAY_GRACE_DAYS on the client). */
+const PAYDAY_HAND_DAYS = 10;
+
+async function recordPayday(repo, input, now) {
+  const month = M.month(input.month, "Payday month");
+  const amountMinor = M.minor(input.amountMinor, "Salary received", { positive: true });
+  const date = M.date(input.date, "Arrived on");
+  const lines = M.parsePaydayDeposits(input.deposits, amountMinor);
+  const { docs, version } = await readForWrite(repo, input);
+  const { funds, txns } = byKind(docs);
+  if (txns.some((t) => isPaydayPart(t.id, month)))
+    throw new HttpError(409, "This payday is already recorded. Refresh to see it.");
+  // A salary entered by hand near this date is this payday already: recording
+  // it again would count the income twice. Same window as Now uses.
+  const byHand = txns.find(
+    (t) =>
+      t.type === "income" &&
+      !String(t.id).startsWith("payday-") &&
+      String(t.category).trim().toLowerCase() === "salary" &&
+      Math.abs(Date.parse(t.date) - Date.parse(date)) <= PAYDAY_HAND_DAYS * 86_400_000,
+  );
+  if (byHand)
+    throw new HttpError(409, `A salary is already recorded on ${byHand.date}. Refresh to see it.`);
+  const income = stamp(
+    {
+      id: paydayId(month),
+      kind: "txn",
+      type: "income",
+      date,
+      amountMinor,
+      fundId: "",
+      toFundId: "",
+      category: "Salary",
+      note: "Payday",
+    },
+    now,
+  );
+  const deposits = lines.map((line, i) =>
+    stamp(
+      {
+        id: `${paydayId(month)}-${i + 1}`,
+        kind: "txn",
+        type: "deposit",
+        date,
+        amountMinor: line.amountMinor,
+        fundId: line.fundId,
+        toFundId: "",
+        category: "",
+        note: "Payday",
+      },
+      now,
+    ),
+  );
+  for (const deposit of deposits) M.checkTxnAgainstLedger(deposit, funds, txns);
+  const create = [income, ...deposits];
+  await repo.write({ create }, version);
+  return { txns: create };
+}
+
+/**
+ * Undoes a recorded payday, salary and deposits together, with the checks a
+ * delete has: no fund left below zero, no archived fund changed.
+ */
+async function undoPayday(repo, input) {
+  const month = M.month(input.month, "Payday month");
+  const { docs, version } = await readForWrite(repo, input);
+  const { funds, txns } = byKind(docs);
+  const parts = txns.filter((t) => isPaydayPart(t.id, month));
+  if (!parts.length) throw new HttpError(404, "That payday isn't recorded. Refresh and try again.");
+  M.checkDeleteTouchesNoArchivedFund(parts, funds);
+  M.checkDeleteAgainstLedger(
+    parts.map((t) => t.id),
+    txns,
+  );
+  const ids = parts.map((t) => t.id);
+  await repo.write({ remove: ids }, version);
+  return { deleted: ids };
+}
+
 /** Writes this month's next payday brief by hand (shared/finance/briefRun.js). */
 async function writeBrief(repo, _input, now, deps) {
   const { docs } = await repo.read();
@@ -768,6 +857,8 @@ module.exports = {
   saveInstitution,
   deleteInstitution,
   payRent,
+  recordPayday,
+  undoPayday,
   saveProfile,
   savePlanMonth,
   saveFund,

@@ -15,6 +15,15 @@ export const payingBy = (p: AdminPlan) =>
       ? `Card ending ${p.card.last4}`
       : "Card (none saved yet)";
 
+/** The redesign's status chip tone for each pill tone. */
+export const TONE: Record<PillTone, "ok" | "warn" | "danger" | undefined> = {
+  success: "ok",
+  pending: "warn",
+  failed: "danger",
+  neutral: undefined,
+  "neutral-dashed": undefined,
+};
+
 /** The status pill: what the owner needs to notice first. */
 export function statusOf(row: PlanRow): { tone: PillTone; label: string } {
   const p = row.plan;

@@ -13,6 +13,7 @@ const webhook = require("../../paystack-webhook/emails.js");
 const { buildStatusEmail } = require("../../send-inquiry-status/index.js");
 const { renderInvoiceEmail } = require("../../send-invoice/index.js");
 const { buildReplyEmail } = require("../../send-message-reply/index.js");
+const { buildRequestEmail } = require("../../testimonial-request/email.js");
 const { newsletterEmailHtml } = require("../../send-newsletter/index.js");
 const { renderPaymentConfirmation } = require("../../send-payment-confirmation/index.js");
 
@@ -331,6 +332,18 @@ const CATALOG = [
         }),
       };
     },
+  },
+  {
+    id: "testimonialRequest",
+    group: "clients",
+    name: "Testimonial request",
+    when: "You ask someone for a testimonial",
+    render: () =>
+      buildRequestEmail({
+        name: "Kofi",
+        note: "It was great working with you on the booking system this year.",
+        link: "https://oceaniccoder.dev/kind-words?r=0123456789abcdef0123&name=Kofi",
+      }),
   },
   {
     id: "newsletterWelcome",

@@ -3,16 +3,15 @@ import type { Journey } from "@/types";
 export interface JourneyFormState {
   role: string;
   company: string;
-  period: string;
+  location: string;
+  /** "01" to "12", or "" when only the year is known. */
   startMonth: string;
   startYear: string;
   endMonth: string;
   endYear: string;
   isOngoing: boolean;
-  location: string;
   description: string;
   achievements: string[];
-  color: string;
 }
 
 export interface JourneyFormModalProps {
@@ -21,4 +20,6 @@ export interface JourneyFormModalProps {
   onSubmit: (item: Omit<Journey, "$id">) => Promise<void>;
   theme: "light" | "dark";
   editingJourney?: Journey | null;
+  /** Deletes the role; the drawer asks first. */
+  onDelete?: (id: string) => Promise<void>;
 }

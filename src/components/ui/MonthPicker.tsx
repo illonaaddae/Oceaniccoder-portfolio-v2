@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FaChevronDown, FaChevronLeft, FaChevronRight } from "react-icons/fa";
+import { LuChevronDown, LuChevronLeft, LuChevronRight } from "react-icons/lu";
+import "@/redesign/redesign.css";
+import "./datePicker.css";
 
 interface MonthPickerProps {
   /** "YYYY-MM". */
@@ -12,7 +14,7 @@ interface MonthPickerProps {
   labelId?: string;
   /** Id of a hint shown with the field; the month button is then described by it. */
   describedBy?: string;
-  /** "sm" matches CustomSelect and DatePicker at size "sm" (py-2, rounded-lg). */
+  /** "sm" matches CustomSelect and DatePicker at size "sm" (14px text). */
   size?: "md" | "sm";
   className?: string;
 }
@@ -75,7 +77,6 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
   size = "md",
   className = "",
 }) => {
-  const dark = theme === "dark";
   const valueId = useId();
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number; width: number } | null>(null);
@@ -219,34 +220,20 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
   const display = parsed ? `${MONTHS[parsed.m]} ${parsed.y}` : "Select month";
   const current = thisMonth();
 
-  const radius = size === "sm" ? "rounded-lg" : "rounded-xl";
-  const shell = `flex items-stretch ${radius} border text-sm transition-all duration-200 ${
-    dark
-      ? "bg-gray-800/80 border-gray-700 text-white"
-      : "bg-white border-oceanic-500/20 text-slate-900"
-  }`;
-  // Each of the three buttons shows its own ring, inset so the shell's edge
-  // doesn't clip it; a ring round the whole shell didn't say which had focus.
-  const ownRing = `focus:outline-none focus-visible:ring-2 focus-visible:ring-inset ${
-    dark ? "focus-visible:ring-oceanic-400" : "focus-visible:ring-oceanic-600"
-  }`;
-  const stepBtn = `px-3 transition ${ownRing} ${
-    dark ? "text-slate-300 hover:bg-white/10" : "text-slate-600 hover:bg-slate-100"
-  }`;
-  const navBtn = `p-2 rounded-lg transition focus:outline-none focus-visible:ring-2 ${
-    dark
-      ? "text-slate-300 hover:bg-white/10 focus-visible:ring-oceanic-400"
-      : "text-slate-600 hover:bg-slate-100 focus-visible:ring-oceanic-600"
-  }`;
-  const divider = dark ? "border-gray-700" : "border-oceanic-500/20";
   const named = (action: string) =>
     labelId ? { "aria-label": undefined, "aria-labelledby": `${labelId} ${action}` } : {};
   const prevId = `${valueId}-prev`;
   const nextId = `${valueId}-next`;
 
   return (
-    <div className={`relative ${className}`}>
-      <div className={shell}>
+    <div
+      className={`rd dp mp ${className}`}
+      data-niche="code"
+      data-mode={theme}
+      data-size={size}
+      data-open={open || undefined}
+    >
+      <div className="mp-field">
         <button
           type="button"
           onClick={() => {
@@ -254,37 +241,30 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
             setStepped(true);
             onChange(shift(value, -1));
           }}
-          className={`${stepBtn} ${size === "sm" ? "rounded-l-lg" : "rounded-l-xl"} border-r ${divider}`}
+          className="mp-step"
           aria-label={`Previous month${ariaLabel ? `, ${ariaLabel}` : ""}`}
           {...named(prevId)}
         >
           <span id={prevId} hidden>
             previous month
           </span>
-          <FaChevronLeft className="text-xs" aria-hidden="true" />
+          <LuChevronLeft aria-hidden="true" />
         </button>
         <button
           ref={triggerRef}
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className={`flex flex-1 items-center justify-center gap-2 px-3 font-semibold tabular-nums ${ownRing} ${
-            size === "sm" ? "py-2" : "py-2.5"
-          }`}
+          className="mp-trigger"
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-label={labelId ? undefined : ariaLabel}
           aria-labelledby={labelId ? `${labelId} ${valueId}` : undefined}
           aria-describedby={describedBy}
         >
-          <span id={valueId} className="whitespace-nowrap">
+          <span id={valueId} className="dp-value" data-placeholder={parsed ? undefined : ""}>
             {display}
           </span>
-          <FaChevronDown
-            aria-hidden="true"
-            className={`text-[10px] transition-transform ${open ? "rotate-180" : ""} ${
-              dark ? "text-slate-400" : "text-slate-500"
-            }`}
-          />
+          <LuChevronDown className="mp-caret" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -293,14 +273,14 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
             setStepped(true);
             onChange(shift(value, 1));
           }}
-          className={`${stepBtn} ${size === "sm" ? "rounded-r-lg" : "rounded-r-xl"} border-l ${divider}`}
+          className="mp-step"
           aria-label={`Next month${ariaLabel ? `, ${ariaLabel}` : ""}`}
           {...named(nextId)}
         >
           <span id={nextId} hidden>
             next month
           </span>
-          <FaChevronRight className="text-xs" aria-hidden="true" />
+          <LuChevronRight aria-hidden="true" />
         </button>
       </div>
       <span className="sr-only" aria-live="polite">
@@ -310,96 +290,68 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
       {open &&
         coords &&
         createPortal(
-          // The dialog listens for Tab only to keep focus inside it (APG dialog pattern).
-          // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-          <div
-            ref={panelRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={labelId ? undefined : ariaLabel}
-            aria-labelledby={labelId}
-            onKeyDown={onPanelKeyDown}
-            style={{ position: "fixed", top: coords.top, left: coords.left, width: coords.width }}
-            className={`z-[110] rounded-xl border shadow-2xl p-3 ${
-              dark ? "bg-gray-800 border-gray-700" : "bg-white border-slate-200"
-            }`}
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => showYear(-1)}
-                className={navBtn}
-                aria-label="Previous year"
-              >
-                <FaChevronLeft className="text-xs" aria-hidden="true" />
-              </button>
-              <span
-                className={`text-sm font-semibold tabular-nums ${dark ? "text-white" : "text-slate-900"}`}
-                aria-live="polite"
-              >
-                {year}
-              </span>
-              <button
-                type="button"
-                onClick={() => showYear(1)}
-                className={navBtn}
-                aria-label="Next year"
-              >
-                <FaChevronRight className="text-xs" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-4 gap-1" onKeyDown={onGridKeyDown}>
-              {MONTHS_SHORT.map((label, m) => {
-                const month = toMonth(year, m);
-                const selected = month === value;
-                const isCurrent = month === current;
-                return (
-                  <button
-                    key={month}
-                    type="button"
-                    data-month={month}
-                    tabIndex={month === focusMonth ? 0 : -1}
-                    aria-label={`${MONTHS[m]} ${year}`}
-                    aria-pressed={selected}
-                    aria-current={isCurrent ? "date" : undefined}
-                    onClick={() => pick(month)}
-                    className={`h-10 rounded-lg text-sm transition focus:outline-none focus-visible:ring-2 ${
-                      dark ? "focus-visible:ring-oceanic-400" : "focus-visible:ring-oceanic-600"
-                    } ${
-                      selected
-                        ? "bg-gradient-to-r from-oceanic-500 to-oceanic-900 text-white font-semibold"
-                        : isCurrent
-                          ? dark
-                            ? "text-oceanic-300 ring-1 ring-oceanic-500/40"
-                            : "text-oceanic-700 ring-1 ring-oceanic-500/40"
-                          : dark
-                            ? "text-slate-200 hover:bg-white/10"
-                            : "text-slate-700 hover:bg-slate-100"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-
+          // A token scope only: the panel lives in <body>, outside the page's .rd.
+          <div className="rd dp-layer" data-niche="code" data-mode={theme}>
+            {/* The dialog listens for Tab only to keep focus inside it (APG dialog pattern). */}
+            {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
             <div
-              className={`mt-2 flex justify-end border-t pt-2 ${
-                dark ? "border-gray-700" : "border-slate-200"
-              }`}
+              ref={panelRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={labelId ? undefined : ariaLabel}
+              aria-labelledby={labelId}
+              onKeyDown={onPanelKeyDown}
+              style={{ top: coords.top, left: coords.left, width: coords.width }}
+              className="dp-panel"
             >
-              <button
-                type="button"
-                onClick={() => pick(current)}
-                className={`rounded-lg px-2 py-1 text-xs font-medium transition ${
-                  dark
-                    ? "text-oceanic-300 hover:bg-white/10"
-                    : "text-oceanic-700 hover:bg-slate-100"
-                }`}
-              >
-                This month
-              </button>
+              <div className="dp-head">
+                <button
+                  type="button"
+                  onClick={() => showYear(-1)}
+                  className="dp-nav"
+                  aria-label="Previous year"
+                >
+                  <LuChevronLeft aria-hidden="true" />
+                </button>
+                <strong className="dp-month" aria-live="polite">
+                  {year}
+                </strong>
+                <button
+                  type="button"
+                  onClick={() => showYear(1)}
+                  className="dp-nav"
+                  aria-label="Next year"
+                >
+                  <LuChevronRight aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="mp-grid" onKeyDown={onGridKeyDown}>
+                {MONTHS_SHORT.map((label, m) => {
+                  const month = toMonth(year, m);
+                  return (
+                    <button
+                      key={month}
+                      type="button"
+                      data-month={month}
+                      tabIndex={month === focusMonth ? 0 : -1}
+                      aria-label={`${MONTHS[m]} ${year}`}
+                      aria-pressed={month === value}
+                      aria-current={month === current ? "date" : undefined}
+                      onClick={() => pick(month)}
+                      className="dp-day mp-month"
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="dp-foot mp-foot">
+                <button type="button" onClick={() => pick(current)} className="dp-text-btn">
+                  This month
+                </button>
+              </div>
             </div>
           </div>,
           document.body,

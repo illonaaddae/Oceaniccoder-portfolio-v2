@@ -2,7 +2,7 @@ import React, { useState, useRef } from "react";
 import { BlogPost } from "@/types";
 import { useBlogActions } from "./useBlogActions";
 import { useBlogModal } from "./useBlogModal";
-import { createTagHandlers, createImageInserter, filterPosts } from "./formHelpers";
+import { createTagHandlers, createImageInserter } from "./formHelpers";
 
 export function useBlogForm(
   blogPosts: BlogPost[],
@@ -10,7 +10,6 @@ export function useBlogForm(
   onEdit: (id: string, post: Partial<BlogPost>) => Promise<void>,
   onDelete: (id: string) => Promise<void>,
 ) {
-  const [searchQuery, setSearchQuery] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const contentTextareaRef = useRef<HTMLTextAreaElement>(null);
   const modal = useBlogModal();
@@ -21,8 +20,6 @@ export function useBlogForm(
     handleDelete,
     sendTestNewsletter,
   } = useBlogActions({ blogPosts, onAdd, onEdit, onDelete });
-
-  const filteredPosts = filterPosts(blogPosts, searchQuery);
 
   const handleSubmit = (e: React.FormEvent) =>
     submitAction(e, modal.formData, modal.editingPost, modal.closeModal, setSubmitting);
@@ -42,13 +39,10 @@ export function useBlogForm(
   );
 
   return {
-    searchQuery,
-    setSearchQuery,
     ...modal,
     submitting,
     contentTextareaRef,
     toast,
-    filteredPosts,
     handleSubmit,
     handleDelete,
     sendTestNewsletter: () => sendTestNewsletter(modal.formData),

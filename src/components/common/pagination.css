@@ -1,0 +1,31 @@
+/* The dashboard's pager (Pagination.tsx): the site's bar (pager.css), with
+   which rows are showing under the page number. */
+.rd.code .dash-pager {
+  margin-top: 20px;
+}
+.rd.code .dash-pager .pager-at {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.rd.code .dash-pager-rows {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.rd.code .dash-pager .pager-at {
+  min-width: 0;
+  white-space: normal;
+}
+.rd.code .dash-pager .rd-btn {
+  flex: none;
+}
+/* Phones: Previous and Next keep their words, with less padding. */
+@media (max-width: 479px) {
+  .rd.code .dash-pager {
+    gap: 8px;
+  }
+  .rd.code .dash-pager .rd-btn {
+    padding-inline: 14px;
+  }
+}

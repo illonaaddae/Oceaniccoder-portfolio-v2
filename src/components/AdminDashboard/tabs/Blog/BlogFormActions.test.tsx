@@ -21,7 +21,7 @@ const setup = (props: Partial<React.ComponentProps<typeof BlogFormActions>> = {}
 };
 
 describe("BlogFormActions", () => {
-  it("offers a test send alongside save and cancel", () => {
+  it("offers a test send alongside save", () => {
     setup();
 
     expect(screen.getByRole("button", { name: /send test email/i })).toBeInTheDocument();
@@ -68,18 +68,29 @@ describe("BlogFormActions", () => {
     fireEvent.click(btn);
 
     const busy = await screen.findByRole("button", { name: /sending test/i });
-    expect(busy).toBeDisabled();
+    // Marked busy but still focusable: a disabled button would drop focus.
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(busy);
 
     release();
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /send test email/i })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: /send test email/i })).not.toHaveAttribute(
+        "aria-disabled",
+      ),
     );
     expect(onSendTest).toHaveBeenCalledTimes(1);
   });
 
   it("disables the test send while the post itself is saving", () => {
-    setup({ submitting: true });
+    const { onSendTest } = setup({ submitting: true });
+    const test = screen.getByRole("button", { name: /send test email/i });
 
-    expect(screen.getByRole("button", { name: /send test email/i })).toBeDisabled();
+    expect(test).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(test);
+    expect(onSendTest).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /saving/i })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 });

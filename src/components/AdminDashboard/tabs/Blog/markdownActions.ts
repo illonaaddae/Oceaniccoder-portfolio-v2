@@ -274,6 +274,19 @@ export function isOnListLine(value: string, caret: number): boolean {
   return /^\s*(?:[-*+]|\d+\.)\s/.test(line);
 }
 
+/**
+ * Whether Tab should nest a list item here rather than move focus: only with
+ * text selected on a list line, or with the caret right after the marker
+ * ("- |", "1. |"), where a new item is being started. Anywhere else in the
+ * item, Tab leaves the editor, so it is never a keyboard trap.
+ */
+export function tabIndentsHere(value: string, start: number, end: number): boolean {
+  if (!isOnListLine(value, start)) return false;
+  if (start !== end) return true;
+  const from = value.lastIndexOf("\n", start - 1) + 1;
+  return /^\s*(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?$/.test(value.slice(from, start));
+}
+
 export function insertLink(sel: EditorSelection, rawUrl: string): EditorSelection {
   const { value, selectionStart: start, selectionEnd: end } = sel;
   const selected = value.slice(start, end);

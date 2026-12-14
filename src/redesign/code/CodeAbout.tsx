@@ -1,4 +1,5 @@
 import { groupCareer } from "./about/career";
+import { bySchool, focusAreas, gpaOf, honoursOf, splitField, type School } from "./about/education";
 import { useEffect, useId, useRef, useState, type ComponentRef, type CSSProperties } from "react";
 import type { Education, Journey } from "@/types";
 import { mediaImageProps } from "@/utils/imageOptimizer";
@@ -17,19 +18,6 @@ import AboutOpening from "./AboutOpening";
  * (Career Journey and Education tabs), laid out after Webflow Careers and
  * Varsity on Mobbin: a big label on the left, quiet rows on the right.
  */
-
-function bioText(mentored: number) {
-  return (
-    `Illona Addae is a software and AI engineer based in Accra, Ghana, and the founder and ` +
-    `executive director of SLINT Tech, a youth-led organisation that helps young Africans learn, ` +
-    `build and give back. She is a software engineer at AmaliTech, ` +
-    `where she completed the AWS re/Start programme and became an AWS Certified Cloud ` +
-    `Practitioner. She graduated from Accra Technical University with a Higher National Diploma ` +
-    `in Computer Science with First Class Honours, is now studying there for a BTech, and is ` +
-    `studying for a BSc in Applied Artificial Intelligence at IU International University of ` +
-    `Applied Sciences. She has mentored more than ${mentored} students.`
-  );
-}
 
 function CopyBio({ text }: { text: string }) {
   const [status, setStatus] = useState("");
@@ -61,11 +49,6 @@ function CopyBio({ text }: { text: string }) {
 
 const isNow = (period: string) => /present|now/i.test(period);
 /** Dashboard text uses "N/A" for empty fields. */
-const real = (v?: string | null) => {
-  const t = v?.trim();
-  return t && !/n\/a/i.test(t) ? t : undefined;
-};
-
 /** One role: the line is always visible, the details open on request. Inside
  *  a company group the company is already named above, so the row drops it. */
 function CareerRow({ job, grouped = false }: { job: Journey; grouped?: boolean }) {
@@ -170,71 +153,6 @@ function CompanyBlock({ jobs }: { jobs: Journey[] }) {
   );
 }
 
-/** Focus areas from the dashboard description ("Specializing in A, B and C."). */
-function focusAreas(description?: string | null) {
-  const d = description?.trim();
-  if (!d) return [];
-  const m =
-    d.match(/focusing on\s+(.+?)(?:,\s*with\b|\.\s*$|$)/i) ||
-    d.match(/speciali[sz](?:ing|ed)\s+in\s+(.+?)(?:,\s*(?:with|focusing)\b|\.\s*$|$)/i);
-  if (!m) return [];
-  return m[1]
-    .split(/,\s*(?:and\s+)?|\s+and\s+/)
-    .map((t) => t.trim())
-    .filter(Boolean);
-}
-
-/** "B.Sc. Applied AI - 180 ECTS - en" -> field "Applied AI", extras ["180 ECTS"]. */
-function splitField(field?: string | null) {
-  const parts = (field ?? "").split(/\s+-\s+/).map((t) => t.trim());
-  const main = (parts[0] ?? "").replace(/^(?:B\.?\s?Sc|M\.?\s?Sc|BTech|HND)\.?\s+/i, "");
-  const extras = parts.slice(1).filter((t) => t && !/^[a-z]{2}$/i.test(t));
-  return { main, extras };
-}
-
-interface School {
-  key: string;
-  name: string;
-  logo?: string;
-  initials: string;
-  location?: string;
-  latest: string;
-  programmes: Education[];
-}
-
-/** One block per school, newest school first, newest programme first. */
-function bySchool(list: Education[]): School[] {
-  const map = new Map<string, School>();
-  for (const edu of list) {
-    const key = edu.institution.trim().toLowerCase();
-    const start = edu.startDate ?? "";
-    const school = map.get(key) ?? {
-      key,
-      name: edu.institution.trim(),
-      logo: edu.universityLogo || edu.logo || undefined,
-      initials:
-        edu.initials ||
-        edu.institution
-          .split(/\s+/)
-          .filter((w) => /^[A-Z]/.test(w))
-          .map((w) => w[0])
-          .join("")
-          .slice(0, 4),
-      location: edu.location ?? undefined,
-      latest: start,
-      programmes: [],
-    };
-    school.programmes.push(edu);
-    if (start > school.latest) school.latest = start;
-    map.set(key, school);
-  }
-  const schools = [...map.values()];
-  for (const s of schools) {
-    s.programmes.sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? ""));
-  }
-  return schools.sort((a, b) => b.latest.localeCompare(a.latest));
-}
-
 function Crest({ school }: { school: School }) {
   const [failed, setFailed] = useState(false);
   return (
@@ -256,10 +174,8 @@ function Crest({ school }: { school: School }) {
 }
 
 function Programme({ edu }: { edu: Education }) {
-  const honours =
-    real(edu.achievement) ?? real(edu.classHonours === "In Progress" ? "" : edu.classHonours);
-  const gpa = real(edu.gpa);
-  const [score, scale] = gpa ? gpa.split("/").map((t) => t.trim()) : [];
+  const honours = honoursOf(edu);
+  const { score, scale } = gpaOf(edu.gpa);
   // How far along the scale the GPA sits, for the thin meter under it.
   const ratio = Number(score) / Number(scale);
   const share = ratio > 0 && ratio <= 1 ? ratio : undefined;
@@ -346,7 +262,8 @@ function SchoolBlock({ school }: { school: School }) {
 export default function CodeAbout() {
   const live = useAboutLive();
   const kindWords = useKindWords();
-  const bio = bioText(live.studentsMentored);
+  const { text } = live;
+  const bio = text.bio;
 
   return (
     <>
@@ -363,10 +280,7 @@ export default function CodeAbout() {
               .
             </span>
           </h1>
-          <p className="ab-sum">
-            Software and AI engineer in Accra, Ghana. Founder of SLINT Tech, and a mentor to the
-            next generation of African innovators.
-          </p>
+          <p className="ab-sum">{text.summary}</p>
         </div>
 
         <div className="ab-intro">
@@ -380,28 +294,15 @@ export default function CodeAbout() {
           </figure>
 
           <div className="ab-words">
-            <p>
-              At Accra Technical University I found technology: a language I could build, solve and
-              empower with. From my first real project to leading teams and mentoring peers, I
-              realised I wasn&rsquo;t just coding, I was creating impact. That became SLINT Tech, a
-              youth-led organisation I founded to empower the next generation of African innovators.
-            </p>
-            <p>
-              Today I&rsquo;m a software engineer at AmaliTech, and I&rsquo;m studying Applied
-              Artificial Intelligence.
-            </p>
-            <p>
-              Under my brand, Oceaniccoder, I work as a developer, designer and leader. Whether
-              I&rsquo;m writing code, designing an experience or helping someone new to tech, I
-              build with empathy, intention and vision. One project, one person, one purpose at a
-              time.
-            </p>
-            <p className="ab-sign mono">Illona Addae, founder of SLINT Tech.</p>
+            {text.story.map((p, i) => (
+              <p key={i}>{p}</p>
+            ))}
+            <p className="ab-sign mono">{text.signOff}</p>
 
             <dl className="ab-facts">
               <div>
                 <dt>Based in</dt>
-                <dd>Accra, Ghana</dd>
+                <dd>{text.basedIn}</dd>
               </div>
               <div>
                 <dt>Building for</dt>

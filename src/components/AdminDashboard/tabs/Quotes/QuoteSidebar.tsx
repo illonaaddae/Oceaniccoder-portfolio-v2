@@ -9,16 +9,10 @@ import { waLink } from "./waLink";
 import QuoteClientPreview from "./QuoteClientPreview";
 import { INVALID_AMOUNT } from "./PriceInput";
 
-const btn =
-  "px-3 py-2 rounded-lg text-sm font-medium border transition hover:opacity-90 disabled:opacity-50";
-const btnStyle = { borderColor: "var(--border-subtle)", color: "var(--text-primary)" };
-// oceanic-600 to oceanic-700: white text is 5.9-8.1:1. The old start colour,
-// --accent-teal, is #26a9c5 in dark theme, where white text was only 2.8:1.
-const primary = {
-  background: "linear-gradient(135deg, #0a6e7d 0%, #085866 100%)",
-  color: "#fff",
-  borderColor: "transparent",
-};
+// The redesign's pill buttons (src/redesign/redesign.css), as everywhere else
+// in the dashboard.
+const btn = "rd-btn rd-btn-secondary qs-btn";
+const btnPrimary = "rd-btn rd-btn-primary qs-btn";
 
 /**
  * The quote page's sidebar: status, what the client did, the client link,
@@ -70,6 +64,29 @@ export default function QuoteSidebar({
     method: ManualMethod;
     note: string;
   } | null>(null);
+  const manualRef = useRef<HTMLFormElement>(null);
+  const manualOpener = useRef<HTMLButtonElement | null>(null);
+  // Bring the form into view and put focus on its first field.
+  useLayoutEffect(() => {
+    if (!manual) return;
+    const form = manualRef.current;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    form?.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
+    form?.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
+    // Only when it opens or moves to another stage, not on every keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manual?.stageId]);
+  // Back to the button that opened it; once the stage is paid that button is
+  // gone, so the stage itself takes focus instead of <body>.
+  const closeManual = () => {
+    const stageId = manual?.stageId;
+    setManual(null);
+    requestAnimationFrame(() => {
+      const opener = manualOpener.current;
+      if (opener?.isConnected && !opener.disabled) opener.focus();
+      else document.querySelector<HTMLElement>(`[data-stage="${stageId}"]`)?.focus();
+    });
+  };
 
   const run = async (
     action: string,
@@ -151,16 +168,10 @@ export default function QuoteSidebar({
 
   return (
     <aside aria-label="Quote status and actions" className="glass-card rounded-2xl p-5 space-y-5">
-      <div>
-        <p className="font-mono text-xs" style={{ color: "var(--text-secondary)" }}>
-          {quote.quoteNumber} · rev {quote.revision} · {quote.status}
-        </p>
-        <p className="text-sm break-words" style={{ color: "var(--text-secondary)" }}>
-          {quote.clientName} · {quote.clientEmail ?? ""} · {money(quote.totalMinor)}
-        </p>
-      </div>
-
+      {/* The number, client, status and total are in the drawer's header and
+          the totals above; this starts with what happened to the quote. */}
       <ul className="text-sm space-y-1" style={{ color: "var(--text-secondary)" }}>
+        {quote.revision > 1 && <li>Revision {quote.revision}</li>}
         {quote.sentAt && (
           <li>
             Sent {formatDate(quote.sentAt)} · valid until {formatDate(quote.validUntil)}
@@ -181,7 +192,6 @@ export default function QuoteSidebar({
         <button
           type="button"
           className={`${btn} inline-flex items-center gap-2`}
-          style={btnStyle}
           onClick={() => setPreviewing(true)}
         >
           <FaEye aria-hidden />
@@ -234,16 +244,16 @@ export default function QuoteSidebar({
             aria-label="Quote link"
             readOnly
             value={link}
-            className="glass-input w-full min-w-0 rounded-lg px-3 py-2 text-sm font-mono"
+            className="dash-field"
+            data-mono=""
             onFocus={(e) => e.target.select()}
           />
-          <button type="button" className={btn} style={btnStyle} onClick={() => void copyLink()}>
+          <button type="button" className={btn} onClick={() => void copyLink()}>
             <FaCopy className="inline mr-1" />
             Copy
           </button>
           <a
             className={btn}
-            style={btnStyle}
             target="_blank"
             rel="noopener noreferrer"
             href={waLink(
@@ -256,7 +266,6 @@ export default function QuoteSidebar({
           </a>
           <a
             className={btn}
-            style={btnStyle}
             target="_blank"
             rel="noopener noreferrer"
             href={adminPreviewLink(link)}
@@ -275,6 +284,8 @@ export default function QuoteSidebar({
           {stages.map((s) => (
             <li
               key={s.id}
+              data-stage={s.id}
+              tabIndex={-1}
               className="flex flex-wrap items-center gap-3 rounded-xl border p-3"
               style={{ borderColor: "var(--border-subtle)" }}
             >
@@ -305,8 +316,7 @@ export default function QuoteSidebar({
                 <button
                   type="button"
                   disabled={busy}
-                  className={btn}
-                  style={primary}
+                  className={btnPrimary}
                   onClick={() =>
                     void run("requestStage", { stageId: s.id }, `${s.label} requested and emailed.`)
                   }
@@ -320,7 +330,6 @@ export default function QuoteSidebar({
                   disabled={busy}
                   aria-label={`Resend request for ${s.label}`}
                   className={btn}
-                  style={btnStyle}
                   onClick={() =>
                     void run("requestStage", { stageId: s.id }, "Reminder sent with a fresh link.")
                   }
@@ -334,11 +343,69 @@ export default function QuoteSidebar({
                   disabled={busy}
                   aria-label={`Record payment for ${s.label}`}
                   className={btn}
-                  style={btnStyle}
-                  onClick={() => setManual({ stageId: s.id, method: "bank", note: "" })}
+                  aria-expanded={manual?.stageId === s.id}
+                  onClick={(e) => {
+                    manualOpener.current = e.currentTarget;
+                    setManual({ stageId: s.id, method: "bank", note: "" });
+                  }}
                 >
                   Record payment
                 </button>
+              )}
+              {/* Opens under the stage it's for, not at the foot of the column. */}
+              {manual?.stageId === s.id && (
+                <form
+                  ref={manualRef}
+                  aria-label={`Record a payment for ${s.label}`}
+                  className="qs-manual rounded-xl border p-4 space-y-3"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (busy) return;
+                    void run("recordManual", manual, "Payment recorded and receipt emailed.").then(
+                      (ok) => {
+                        if (ok) closeManual();
+                      },
+                    );
+                  }}
+                >
+                  <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+                    Record a payment received outside Paystack (amount is fixed to the stage amount)
+                  </p>
+                  <CustomSelect
+                    value={manual.method}
+                    onChange={(value) => setManual({ ...manual, method: value as ManualMethod })}
+                    options={[
+                      { value: "bank", label: "Bank transfer" },
+                      { value: "momo", label: "Mobile Money (direct)" },
+                      { value: "cash", label: "Cash" },
+                    ]}
+                    theme={theme === "light" ? "light" : "dark"}
+                    ariaLabel="Method"
+                  />
+                  <input
+                    aria-label="Note"
+                    placeholder="Note, e.g. bank reference"
+                    maxLength={300}
+                    value={manual.note}
+                    onChange={(e) => setManual({ ...manual, note: e.target.value })}
+                    className="dash-field"
+                  />
+                  <div className="flex gap-2">
+                    {/* aria-disabled, not disabled: disabling the focused button
+                        would drop focus to <body> while the payment saves. */}
+                    <button
+                      type="submit"
+                      aria-disabled={busy}
+                      className={`${btnPrimary} aria-disabled:opacity-50`}
+                    >
+                      Record payment
+                    </button>
+                    <button type="button" className={btn} onClick={closeManual}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
               )}
             </li>
           ))}
@@ -369,7 +436,6 @@ export default function QuoteSidebar({
             type="button"
             disabled={busy}
             className={btn}
-            style={btnStyle}
             onClick={async () => {
               const resend = Boolean(data.maintenance?.sentAt);
               if (
@@ -444,7 +510,7 @@ export default function QuoteSidebar({
                   saveAddress: e.target.value.trim() ? again.saveAddress : false,
                 })
               }
-              className="glass-input mt-1 w-full rounded-lg px-3 py-2"
+              className="dash-field mt-1"
             />
           </label>
           <label
@@ -475,8 +541,7 @@ export default function QuoteSidebar({
             <button
               type="submit"
               aria-disabled={busy}
-              className={`${btn} aria-disabled:opacity-50`}
-              style={primary}
+              className={`${btnPrimary} aria-disabled:opacity-50`}
             >
               Send email
             </button>
@@ -486,55 +551,10 @@ export default function QuoteSidebar({
               type="button"
               aria-disabled={busy}
               className={`${btn} aria-disabled:opacity-50`}
-              style={btnStyle}
               onClick={() => {
                 if (!busy) closeAgain();
               }}
             >
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-
-      {manual && (
-        <form
-          className="rounded-xl border p-4 space-y-3"
-          style={{ borderColor: "var(--border-subtle)" }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run("recordManual", manual, "Payment recorded and receipt emailed.").then((ok) => {
-              if (ok) setManual(null);
-            });
-          }}
-        >
-          <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
-            Record a payment received outside Paystack (amount is fixed to the stage amount)
-          </p>
-          <CustomSelect
-            value={manual.method}
-            onChange={(value) => setManual({ ...manual, method: value as ManualMethod })}
-            options={[
-              { value: "bank", label: "Bank transfer" },
-              { value: "momo", label: "Mobile Money (direct)" },
-              { value: "cash", label: "Cash" },
-            ]}
-            theme={theme === "light" ? "light" : "dark"}
-            ariaLabel="Method"
-          />
-          <input
-            aria-label="Note"
-            placeholder="Note, e.g. bank reference"
-            maxLength={300}
-            value={manual.note}
-            onChange={(e) => setManual({ ...manual, note: e.target.value })}
-            className="glass-input w-full rounded-lg px-3 py-2"
-          />
-          <div className="flex gap-2">
-            <button type="submit" disabled={busy} className={btn} style={primary}>
-              Record payment
-            </button>
-            <button type="button" className={btn} style={btnStyle} onClick={() => setManual(null)}>
               Cancel
             </button>
           </div>
@@ -569,8 +589,7 @@ export default function QuoteSidebar({
             <button
               type="button"
               disabled={busy || sendBlocked}
-              className={btn}
-              style={primary}
+              className={btnPrimary}
               aria-describedby={sendBlocked ? "quote-send-blocked" : undefined}
               onClick={() => void run("send", {}, "Quote sent to the client.")}
             >
@@ -595,7 +614,6 @@ export default function QuoteSidebar({
             type="button"
             disabled={busy}
             className={btn}
-            style={btnStyle}
             aria-expanded={againOpen}
             aria-controls="quote-email-again"
             onClick={() => {
@@ -612,7 +630,6 @@ export default function QuoteSidebar({
             type="button"
             disabled={busy}
             className={btn}
-            style={btnStyle}
             onClick={async () => {
               if (
                 await confirm({
@@ -633,7 +650,6 @@ export default function QuoteSidebar({
             type="button"
             disabled={busy}
             className={btn}
-            style={btnStyle}
             onClick={async () => {
               if (
                 await confirm({
@@ -654,7 +670,7 @@ export default function QuoteSidebar({
             type="button"
             disabled={busy}
             className={btn}
-            style={{ ...btnStyle, color: "var(--status-failed-text)" }}
+            style={{ color: "var(--status-failed-text)" }}
             onClick={async () => {
               if (
                 await confirm({

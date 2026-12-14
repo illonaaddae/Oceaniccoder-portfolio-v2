@@ -1,0 +1,99 @@
+/* Dashboard toasts (Toast.tsx). Tokens from src/redesign/redesign.css only. */
+
+/* Top right, just under the dashboard's 64px header, where her eyes are. */
+.rd.tt-root {
+  position: fixed;
+  top: 76px;
+  right: 24px;
+  z-index: 200;
+  min-height: 0;
+  background: none;
+  font-family: var(--font-body);
+  font-size: 15px;
+  pointer-events: none;
+}
+@media (max-width: 1023px) {
+  /* Phones: full width under the header. */
+  .rd.tt-root {
+    top: 72px;
+    left: 12px;
+    right: 12px;
+  }
+}
+.rd .tt-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.rd .tt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(420px, 100%);
+  padding: 8px 6px 8px 16px;
+  border-radius: 14px;
+  background: var(--btn);
+  color: var(--btn-text);
+  box-shadow: 0 16px 40px -16px color-mix(in srgb, var(--code-bg) 70%, transparent);
+  pointer-events: auto;
+  animation: tt-in 260ms var(--ease-out) both;
+}
+@keyframes tt-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+.rd .tt-icon {
+  flex: none;
+  font-size: 20px;
+}
+/* The icon sits on the dark (light mode) or light (dark mode) toast, so it
+   takes the toast's own text colour with the word carrying the type. */
+.rd .tt-text {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.rd .tt-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+.rd .tt-x:hover {
+  background: color-mix(in srgb, var(--btn-text) 14%, transparent);
+}
+.rd .tt-x:focus-visible {
+  outline: 2px solid var(--btn-text);
+  outline-offset: -4px;
+}
+/* With a drawer open, keep clear of it so nothing focused in it is covered
+   (WCAG 2.4.11): over the dimmed page on desktop, over the drawer's own
+   title bar on smaller screens. */
+@media (min-width: 1024px) {
+  html.drawer-open .rd.tt-root {
+    right: auto;
+    left: 24px;
+  }
+}
+@media (max-width: 1023px) {
+  html.drawer-open .rd.tt-root {
+    top: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd .tt {
+    animation: none;
+  }
+}

@@ -4,7 +4,7 @@ import { fromMinor, toMinor } from "@/utils/quoteMath";
 /** Shown under a price box holding text that isn't an amount; the sidebar reuses it. */
 export const INVALID_AMOUNT = "Enter a valid amount, e.g. 1,250.00.";
 
-const inputCls = "glass-input w-full rounded-lg px-3 py-2 min-h-11";
+const inputCls = "dash-field";
 
 /**
  * Money box: keeps the typed text and reports whether it is a valid amount
@@ -42,7 +42,7 @@ export function PriceInput({
   return (
     <div>
       {caption && (
-        <span aria-hidden className="block text-xs mb-1" style={{ color: "var(--text-secondary)" }}>
+        <span aria-hidden className="qe-caption">
           {caption}
         </span>
       )}
@@ -51,7 +51,7 @@ export function PriceInput({
         aria-invalid={shown ? true : undefined}
         aria-describedby={describedBy || undefined}
         inputMode="decimal"
-        placeholder={label === "Discount" ? "Discount" : "0.00"}
+        placeholder="0.00"
         className={inputCls}
         value={text}
         onChange={(e) => {

@@ -2,7 +2,7 @@
 // projects, preview, publish. Each step opens the view where it is done.
 import type React from "react";
 import { createContext, useContext, useId } from "react";
-import { FinanceThemeContext, focusRing, muted, strong } from "../Finance/ui";
+import { LuCheck } from "react-icons/lu";
 import { Badge } from "./fields";
 import { sectionRows } from "./cvItems";
 import type { CvState } from "./useCv";
@@ -34,29 +34,17 @@ function Step({
   /** Another way to do the step, after the label. */
   extra?: React.ReactNode;
 }) {
-  const theme = useContext(FinanceThemeContext);
   return (
-    <li className="flex min-h-11 items-center gap-3">
-      <span
-        aria-hidden="true"
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums"
-        style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}
-      >
-        {n}
+    <li className="cv-step" data-done={status === "Done" || undefined}>
+      <span aria-hidden="true" className="cv-step-n">
+        {status === "Done" ? <LuCheck /> : n}
       </span>
       {onOpen ? (
-        <button
-          type="button"
-          onClick={onOpen}
-          className={`min-h-11 rounded text-left text-sm font-semibold underline underline-offset-4 ${focusRing(theme)}`}
-          style={strong}
-        >
+        <button type="button" onClick={onOpen} className="cv-step-link">
           {label}
         </button>
       ) : (
-        <span className="text-sm font-semibold" style={strong}>
-          {label}
-        </span>
+        <span className="cv-step-label">{label}</span>
       )}
       {status && <span className="sr-only">: </span>}
       {status && <Badge tone={status === "Done" ? "neutral" : "warning"}>{status}</Badge>}
@@ -76,16 +64,15 @@ export function Checklist({
   onImport?: () => void;
 }) {
   const id = useId();
-  const theme = useContext(FinanceThemeContext);
   const named = Boolean(state.data.profile?.header.name);
   const waiting = sectionRows(state.data, "projects").filter((r) => r.waiting);
   return (
-    <section aria-labelledby={id} className="glass-card mb-6 rounded-xl p-4 sm:p-5">
-      <h2 id={id} className="mb-2 text-sm font-semibold uppercase tracking-wide" style={muted}>
+    <section aria-labelledby={id} className="ov-panel cv-steps">
+      <h2 id={id} className="cv-steps-title">
         Your CV, step by step
       </h2>
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
-      <ol role="list" aria-labelledby={id} className="grid gap-1 sm:grid-cols-2">
+      <ol role="list" aria-labelledby={id} className="cv-steps-list">
         <Step
           n={1}
           label="Your header"
@@ -93,17 +80,8 @@ export function Checklist({
           extra={
             onImport && (
               <>
-                {!named && (
-                  <span className="text-sm" style={muted}>
-                    or
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={onImport}
-                  className={`min-h-11 rounded text-left text-sm font-semibold underline underline-offset-4 ${focusRing(theme)}`}
-                  style={strong}
-                >
+                {!named && <span className="cw-meta">or</span>}
+                <button type="button" onClick={onImport} className="cv-step-link">
                   {named ? "Import my CV again" : "Import my CV"}
                 </button>
               </>

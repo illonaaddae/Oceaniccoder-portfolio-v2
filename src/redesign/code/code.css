@@ -124,40 +124,9 @@
   }
 }
 
-/* theme icon: moon on light, sun on dark */
-.rd .c-theme {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-width: var(--tap);
-  min-height: var(--tap);
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--text-2);
-  font: inherit;
-  cursor: pointer;
-  transition:
-    color var(--dur) var(--ease-emph),
-    background-color var(--dur) var(--ease-emph);
-}
-.rd .c-theme:hover {
-  color: var(--text);
-  background: var(--surface);
-}
-.rd .c-theme-labelled {
-  justify-content: flex-start;
-  padding: 0 12px;
-  color: var(--text);
-  font-size: 15px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .rd.code .c-head,
-  .rd.code .c-head-nav a,
-  .rd .c-theme {
+  .rd.code .c-head-nav a {
     transition: none;
   }
 }

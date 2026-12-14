@@ -1,0 +1,30 @@
+/* Bookings (BookingsTab.tsx, BookingDrawer.tsx): calls people booked. The
+   page, cards, tools and rows come from listPage.css and clientWork.css.
+   Tokens only. */
+.rd .bd-row .bd-when {
+  font-variant-numeric: tabular-nums;
+}
+/* A call that has already happened reads quieter. */
+.rd .bd-row[data-past] .bd-when {
+  color: var(--text-2);
+}
+@media (min-width: 900px) {
+  .rd .bd-cols,
+  .rd .bd-row {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) 124px 96px 18px;
+  }
+}
+
+/* ---------- the drawer ---------- */
+.rd .bd-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rd .bd-row .bd-phone-when {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.rd .bd-row[data-past] .bd-phone-when {
+  color: var(--text-2);
+}

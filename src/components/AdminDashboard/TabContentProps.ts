@@ -27,11 +27,14 @@ export interface TabContentProps {
   filteredJourney: Journey[];
   filteredBlogPosts: BlogPost[];
   newMessages: number;
+  /** What waits in each tab: new messages and briefs, bookings, comments. */
+  waiting: Partial<Record<TabType, number>>;
   totalMessages: number;
   totalProjects: number;
   totalCertifications: number;
   totalGallery: number;
-  siteViews: number;
+  /** Null when the counter couldn't be read. */
+  siteViews: number | null;
   onSearchChange: (q: string) => void;
   onTabChange: (tab: TabType) => void;
   openNewProject: () => void;
@@ -46,7 +49,13 @@ export interface TabContentProps {
   openEditJourney: (j: Journey) => void;
   openNewGalleryImage: () => void;
   openEditGalleryImage: (img: GalleryImage) => void;
-  handleMessageStatusChange: (id: string, status: "new" | "read" | "replied") => void;
+  handleMessageStatusChange: (
+    id: string,
+    status: "new" | "read" | "replied",
+    opts?: { quiet?: boolean },
+  ) => Promise<void> | void;
+  /** Deletes a message without asking (the Messages tab asks). */
+  handleDeleteMessage: (id: string) => Promise<void>;
   requestDeleteMessage: (id: string) => void;
   requestDeleteSkill: (id: string, name?: string) => void;
   handleDeleteProject: (id: string) => Promise<void>;
@@ -66,8 +75,8 @@ export interface TabContentProps {
   handleDeleteTestimonial: (id: string) => Promise<void>;
   handleUpdateTestimonial: (id: string, data: Partial<Omit<Testimonial, "$id">>) => Promise<void>;
   handleAddTestimonial: (data: Omit<Testimonial, "$id">) => Promise<void>;
-  setEditingTestimonial: (t: Testimonial | null) => void;
-  setShowTestimonialModal: (show: boolean) => void;
+  openNewTestimonial: () => void;
+  openEditTestimonial: (t: Testimonial) => void;
   showSuccess: (msg: string) => void;
   showError: (msg: string) => void;
 }

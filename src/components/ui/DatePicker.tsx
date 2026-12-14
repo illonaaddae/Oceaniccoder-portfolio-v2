@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FaRegCalendarAlt, FaChevronLeft, FaChevronRight } from "react-icons/fa";
+import { LuCalendar, LuChevronLeft, LuChevronRight } from "react-icons/lu";
+import "@/redesign/redesign.css";
+import "./datePicker.css";
 
 interface DatePickerProps {
   /** ISO date string "YYYY-MM-DD" or "" when empty. */
@@ -13,7 +15,7 @@ interface DatePickerProps {
   labelId?: string;
   /** Id of a hint shown with the field; the trigger is then described by it. */
   describedBy?: string;
-  /** "sm" matches CustomSelect's compact size (py-2, rounded-lg). */
+  /** "sm" matches CustomSelect's compact size (14px text). */
   size?: "md" | "sm";
   className?: string;
   /** Earliest selectable date, ISO "YYYY-MM-DD". Mirrors `<input type="date" min>`. */
@@ -37,10 +39,10 @@ const MONTHS = [
   "December",
 ];
 const MONTHS_SHORT = MONTHS.map((m) => m.slice(0, 3));
-const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-const PANEL_W = 288; // 18rem
-const PANEL_H = 336; // approx, for flip calc
+const PANEL_W = 336; // seven 44px days plus padding
+const PANEL_H = 430; // approx, for flip calc
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const toISO = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
@@ -91,7 +93,6 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   min,
   max,
 }) => {
-  const dark = theme === "dark";
   const [open, setOpen] = useState(false);
   const valueId = useId();
   const [coords, setCoords] = useState<{ top: number; left: number; width: number } | null>(null);
@@ -275,17 +276,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   const nextMonth = () => showMonth(1);
 
   const display = parsed ? `${MONTHS_SHORT[parsed.m]} ${parsed.d}, ${parsed.y}` : "";
-
-  const sizeClass = size === "sm" ? "px-3 py-2 rounded-lg" : "px-3.5 py-2.5 rounded-xl";
-  const triggerClass = `w-full flex items-center justify-between gap-2 ${sizeClass} border transition-all duration-200 focus:outline-none focus:ring-2 text-sm ${
-    dark
-      ? "bg-gray-800/80 border-gray-700 text-white focus:border-oceanic-400 focus:ring-oceanic-400"
-      : "bg-white border-oceanic-500/20 text-slate-900 focus:ring-oceanic-600"
-  }`;
-
-  const navBtn = `p-2 rounded-lg transition ${
-    dark ? "text-slate-300 hover:bg-white/10" : "text-slate-600 hover:bg-slate-100"
-  }`;
+  const todayISO = toISO(today.getFullYear(), today.getMonth(), today.getDate());
 
   const isToday = (d: number) =>
     d === today.getDate() && view.m === today.getMonth() && view.y === today.getFullYear();
@@ -294,12 +285,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
 
   // Range checks compare ISO strings, which sort correctly by date and avoid
   // the timezone drift that comes from round-tripping through Date objects.
-  const isOutOfRange = (d: number) => {
-    const iso = toISO(view.y, view.m, d);
-    if (min && iso < min) return true;
-    if (max && iso > max) return true;
-    return false;
-  };
+  const isOutOfRange = (d: number) => !inRange(toISO(view.y, view.m, d));
 
   // Month navigation stops at the month holding min/max: every earlier (later)
   // month would have no selectable day.
@@ -307,141 +293,127 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   const monthFullyAfter = !!max && toISO(view.y, view.m, daysInMonth) >= max;
 
   return (
-    <div className={`relative ${className}`}>
+    <div
+      className={`rd dp ${className}`}
+      data-niche="code"
+      data-mode={theme}
+      data-size={size}
+      data-open={open || undefined}
+    >
       <button
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={triggerClass}
+        className="dp-trigger"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={labelId ? undefined : ariaLabel}
         aria-labelledby={labelId ? `${labelId} ${valueId}` : undefined}
         aria-describedby={describedBy}
       >
-        <span id={valueId} className={display ? "" : dark ? "text-gray-400" : "text-slate-500"}>
+        <span id={valueId} className="dp-value" data-placeholder={display ? undefined : ""}>
           {display || placeholder}
         </span>
-        <FaRegCalendarAlt className={`text-sm ${dark ? "text-slate-400" : "text-slate-500"}`} />
+        <LuCalendar className="dp-icon" aria-hidden="true" />
       </button>
 
       {open &&
         coords &&
         createPortal(
-          // The dialog listens for Tab only to keep focus inside it (APG dialog pattern).
-          // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-          <div
-            ref={panelRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={labelId ? undefined : ariaLabel}
-            aria-labelledby={labelId}
-            onKeyDown={onPanelKeyDown}
-            style={{ position: "fixed", top: coords.top, left: coords.left, width: coords.width }}
-            className={`z-[110] rounded-xl border shadow-2xl p-3 ${
-              dark ? "bg-gray-800 border-gray-700" : "bg-white border-slate-200"
-            }`}
-          >
-            <div className="flex items-center justify-between mb-2">
-              <button
-                type="button"
-                onClick={prevMonth}
-                className={navBtn}
-                aria-label="Previous month"
-                disabled={monthFullyBefore}
-                style={monthFullyBefore ? { opacity: 0.3, cursor: "not-allowed" } : undefined}
-              >
-                <FaChevronLeft className="text-xs" />
-              </button>
-              <span className={`text-sm font-semibold ${dark ? "text-white" : "text-slate-900"}`}>
-                {MONTHS[view.m]} {view.y}
-              </span>
-              <button
-                type="button"
-                onClick={nextMonth}
-                className={navBtn}
-                aria-label="Next month"
-                disabled={monthFullyAfter}
-                style={monthFullyAfter ? { opacity: 0.3, cursor: "not-allowed" } : undefined}
-              >
-                <FaChevronRight className="text-xs" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-7 gap-0.5 mb-1">
-              {WEEKDAYS.map((w) => (
-                <div
-                  key={w}
-                  className={`text-center text-[11px] font-semibold py-1 ${
-                    dark ? "text-slate-400" : "text-slate-600"
-                  }`}
-                >
-                  {w}
-                </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-7 gap-0.5" onKeyDown={onGridKeyDown}>
-              {cells.map((d, i) =>
-                d === null ? (
-                  <span key={`e${i}`} />
-                ) : (
-                  <button
-                    key={d}
-                    type="button"
-                    data-iso={toISO(view.y, view.m, d)}
-                    tabIndex={toISO(view.y, view.m, d) === focusDay ? 0 : -1}
-                    aria-label={`${MONTHS[view.m]} ${d}, ${view.y}`}
-                    aria-pressed={isSelected(d)}
-                    aria-current={isToday(d) ? "date" : undefined}
-                    disabled={isOutOfRange(d)}
-                    aria-disabled={isOutOfRange(d)}
-                    onClick={() => {
-                      if (isOutOfRange(d)) return;
-                      onChange(toISO(view.y, view.m, d));
-                      close(true);
-                    }}
-                    className={`h-9 rounded-lg text-sm transition focus:outline-none focus-visible:ring-2 ${
-                      dark ? "focus-visible:ring-oceanic-400" : "focus-visible:ring-oceanic-600"
-                    } ${
-                      isOutOfRange(d)
-                        ? dark
-                          ? "text-slate-600 cursor-not-allowed"
-                          : "text-slate-300 cursor-not-allowed"
-                        : isSelected(d)
-                          ? "bg-gradient-to-r from-oceanic-500 to-oceanic-900 text-white font-semibold"
-                          : isToday(d)
-                            ? dark
-                              ? "text-oceanic-300 ring-1 ring-oceanic-500/40"
-                              : "text-oceanic-700 ring-1 ring-oceanic-500/40"
-                            : dark
-                              ? "text-slate-200 hover:bg-white/10"
-                              : "text-slate-700 hover:bg-slate-100"
-                    }`}
-                  >
-                    {d}
-                  </button>
-                ),
-              )}
-            </div>
-
+          // A token scope only: the panel lives in <body>, outside the page's .rd.
+          <div className="rd dp-layer" data-niche="code" data-mode={theme}>
+            {/* The dialog listens for Tab only to keep focus inside it (APG dialog pattern). */}
+            {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
             <div
-              className={`flex justify-end mt-2 pt-2 border-t ${
-                dark ? "border-gray-700" : "border-slate-200"
-              }`}
+              ref={panelRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={labelId ? undefined : ariaLabel}
+              aria-labelledby={labelId}
+              onKeyDown={onPanelKeyDown}
+              style={{ top: coords.top, left: coords.left, width: coords.width }}
+              className="dp-panel"
             >
-              <button
-                type="button"
-                onClick={() => {
-                  onChange("");
-                  close(true);
-                }}
-                className={`text-xs font-medium px-2 py-1 rounded-lg transition ${
-                  dark ? "text-slate-400 hover:bg-white/10" : "text-slate-500 hover:bg-slate-100"
-                }`}
-              >
-                Clear
-              </button>
+              <div className="dp-head">
+                <button
+                  type="button"
+                  onClick={prevMonth}
+                  className="dp-nav"
+                  aria-label="Previous month"
+                  disabled={monthFullyBefore}
+                >
+                  <LuChevronLeft aria-hidden="true" />
+                </button>
+                <strong className="dp-month" aria-live="polite">
+                  {MONTHS[view.m]} {view.y}
+                </strong>
+                <button
+                  type="button"
+                  onClick={nextMonth}
+                  className="dp-nav"
+                  aria-label="Next month"
+                  disabled={monthFullyAfter}
+                >
+                  <LuChevronRight aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="dp-grid dp-weekdays" aria-hidden="true">
+                {WEEKDAYS.map((w) => (
+                  <span key={w}>{w}</span>
+                ))}
+              </div>
+
+              <div className="dp-grid" onKeyDown={onGridKeyDown}>
+                {cells.map((d, i) =>
+                  d === null ? (
+                    <span key={`e${i}`} />
+                  ) : (
+                    <button
+                      key={d}
+                      type="button"
+                      className="dp-day"
+                      data-iso={toISO(view.y, view.m, d)}
+                      tabIndex={toISO(view.y, view.m, d) === focusDay ? 0 : -1}
+                      aria-label={`${MONTHS[view.m]} ${d}, ${view.y}`}
+                      aria-pressed={isSelected(d)}
+                      aria-current={isToday(d) ? "date" : undefined}
+                      disabled={isOutOfRange(d)}
+                      onClick={() => {
+                        if (isOutOfRange(d)) return;
+                        onChange(toISO(view.y, view.m, d));
+                        close(true);
+                      }}
+                    >
+                      {d}
+                    </button>
+                  ),
+                )}
+              </div>
+
+              <div className="dp-foot">
+                <button
+                  type="button"
+                  className="dp-text-btn"
+                  disabled={!inRange(todayISO)}
+                  onClick={() => {
+                    onChange(todayISO);
+                    close(true);
+                  }}
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  className="dp-text-btn"
+                  onClick={() => {
+                    onChange("");
+                    close(true);
+                  }}
+                >
+                  Clear
+                </button>
+              </div>
             </div>
           </div>,
           document.body,

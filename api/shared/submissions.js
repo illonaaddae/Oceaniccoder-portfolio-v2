@@ -9,6 +9,7 @@
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DOC_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const REQUEST_ID = /^[a-f0-9]{20}$/;
 
 const text = (max, extra = {}) => ({ type: "string", max, ...extra });
 const required = (spec) => ({ ...spec, required: true });
@@ -89,6 +90,8 @@ const SCHEMAS = {
       content: required(text(2000)),
       rating: { type: "integer", min: 1, max: 5 },
       image: link(MEDIA_HOSTS),
+      // The request it answers, from the emailed link (/api/testimonial-request).
+      requestId: text(20, { pattern: REQUEST_ID }),
     },
     // Hidden from the site until the admin approves it.
     server: { approved: false, featured: false, order: 999 },

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { getBookings } from "@/services/api/bookings";
 import { getInquiries } from "@/services/api/inquiries";
 import { getAllComments } from "@/services/api/comments";
@@ -8,7 +8,9 @@ import type { TabType } from "./types";
 export interface NotificationItem {
   id: string;
   type: "message" | "booking" | "inquiry" | "comment";
+  /** Who: the person who wrote, booked or sent the brief. */
   label: string;
+  /** What: the subject, call type, project or comment. */
   sublabel?: string;
   time: string;
   tab: TabType;
@@ -22,8 +24,11 @@ export interface NotificationItem {
 export function useNotifications(messages: Message[]): {
   items: NotificationItem[];
   count: number;
+  /** Fetch again now, after something changed (a brief marked reviewed). */
+  reload: () => void;
 } {
   const [others, setOthers] = useState<NotificationItem[]>([]);
+  const [run, setRun] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -43,8 +48,8 @@ export function useNotifications(messages: Message[]): {
           items.push({
             id: `booking-${b.$id}`,
             type: "booking",
-            label: `Booking · ${b.meetingType || "Meeting"}`,
-            sublabel: b.name,
+            label: b.name || "Someone",
+            sublabel: b.meetingType || "A call",
             time: b.$createdAt || "",
             tab: "bookings",
           });
@@ -56,8 +61,8 @@ export function useNotifications(messages: Message[]): {
           items.push({
             id: `inquiry-${i.$id}`,
             type: "inquiry",
-            label: `Inquiry · ${i.projectType || "Project"}`,
-            sublabel: i.name,
+            label: i.name || "Someone",
+            sublabel: i.projectType || "A project brief",
             time: i.$createdAt || "",
             tab: "client-work",
           });
@@ -69,7 +74,7 @@ export function useNotifications(messages: Message[]): {
           items.push({
             id: `comment-${c.$id}`,
             type: "comment",
-            label: `Comment by ${c.authorName}`,
+            label: c.authorName || "Someone",
             sublabel: c.content,
             time: c.$createdAt || "",
             tab: "comments",
@@ -86,20 +91,28 @@ export function useNotifications(messages: Message[]): {
       active = false;
       clearInterval(id);
     };
-  }, []);
+  }, [run]);
 
   const messageItems: NotificationItem[] = messages
     .filter((m) => !m.status || m.status === "new")
     .map((m) => ({
       id: `message-${m.$id}`,
       type: "message",
-      label: m.subject || "New message",
-      sublabel: `From ${m.name}`,
+      label: m.name || "Someone",
+      sublabel: m.subject || "New message",
       time: m.$createdAt || "",
       tab: "messages",
     }));
 
   const items = [...messageItems, ...others].sort((a, b) => b.time.localeCompare(a.time));
 
-  return { items, count: items.length };
+  const reload = useCallback(() => setRun((n) => n + 1), []);
+  return { items, count: items.length, reload };
+}
+
+/** How many items wait in each tab, from the notification feed. */
+export function waitingCounts(items: NotificationItem[]): Partial<Record<TabType, number>> {
+  const counts: Partial<Record<TabType, number>> = {};
+  for (const n of items) counts[n.tab] = (counts[n.tab] ?? 0) + 1;
+  return counts;
 }

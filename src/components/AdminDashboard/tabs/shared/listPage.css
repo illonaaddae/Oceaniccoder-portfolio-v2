@@ -1,0 +1,498 @@
+/* The list page every redesigned tab shares (listKit.tsx): totals cards, the
+   search and filter row, the amount cell, and the drawer's summary and facts.
+   Built on Client work (clientWork.css: .cw page, list, rows, status), Quotes
+   (quotes.css: .ql-sort headers, .ql-icon chips) and the Overview's cards
+   (overview.css: .ov-flow, .ov-step). Tokens only. The drawer renders in its
+   own .rd root, so drawer rules don't sit under .lp. */
+
+.rd .lp {
+  /* The Overview's card and chip tints, for the totals. */
+  --ov-radius: 16px;
+  --ov-tint-danger: color-mix(in srgb, var(--danger) 12%, var(--raised));
+  --ov-tint-warn: color-mix(in srgb, var(--warn) 14%, var(--raised));
+}
+.rd .lp ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* ---------- heading ---------- */
+.rd .lp-updated {
+  margin-top: 4px;
+}
+
+/* ---------- totals ---------- */
+.rd .lp-kpi-value {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rd .lp-kpi-line {
+  display: block;
+  white-space: nowrap;
+}
+/* Cedis lead; a dollar total under them is smaller. The sub line is already small. */
+.rd .lp-kpi-value .lp-kpi-line[data-minor] {
+  font-size: 16px;
+  font-weight: 500;
+}
+@media (max-width: 639px) {
+  .rd .lp-kpi-value .lp-kpi-line[data-minor] {
+    font-size: 14px;
+  }
+}
+/* Two cards a row on phones: a smaller figure keeps each amount on one line. */
+@media (max-width: 639px) {
+  .rd .lp .lp-kpi-value[data-money] {
+    font-size: 17px;
+  }
+}
+.rd .lp-kpi-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.rd .lp-kpi-skel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.rd .lp-kpi-skel .ov-skel {
+  height: 156px;
+  border-radius: var(--ov-radius);
+}
+@media (min-width: 1024px) {
+  .rd .lp-kpi-skel {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+/* ---------- search, filters and Sort by ---------- */
+.rd .lp-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rd .lp-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.rd .lp-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-2);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.rd .lp-search .dash-field {
+  padding-left: 40px;
+}
+.rd .lp-search .dash-field::placeholder {
+  color: var(--text-2);
+}
+@media (min-width: 640px) {
+  .rd .lp-tools {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .rd .lp-search {
+    flex-basis: 240px;
+  }
+  .rd .lp-filter {
+    flex: none;
+    width: 200px;
+  }
+}
+
+/* ---------- the list ---------- */
+/* Names wrap rather than cut off; the meta line stays one line. */
+.rd .lp-row .cw-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rd .lp-row .cw-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Phones: the amount sits under the status, where the date would be. */
+.rd .lp-amt {
+  grid-area: date;
+  justify-self: end;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rd .lp-row .lp-date {
+  display: none;
+}
+@media (min-width: 900px) {
+  .rd .lp-row .lp-amt {
+    grid-area: auto;
+    padding-right: 20px;
+    text-align: right;
+  }
+  /* The sort button's own 8px padding plus 12px of margin: the same 20px. */
+  .rd .lp-cols > .ql-num {
+    margin-right: 12px;
+  }
+  .rd .lp-row .lp-date {
+    display: block;
+  }
+  .rd .lp-phone {
+    display: none;
+  }
+}
+/* A column name that doesn't sort, lined up with the sort buttons' text. */
+.rd .lp-col {
+  padding-left: 8px;
+}
+
+/* ---------- the drawer ---------- */
+.rd .lp-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 8px;
+}
+.rd .lp-sum:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd .lp-sum-amount {
+  font: 600 32px / 1.1 var(--font-body);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.rd .lp-sum-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.rd .lp-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--cw-soft);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rd .lp-note svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent);
+}
+.rd .lp-link {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.rd .lp-mono {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+/* Pushes a footer's last action (Archive, Delete) to the far end. */
+.rd .lp-end {
+  margin-left: auto;
+}
+
+/* ---------- a standing notice (a setting that pauses something) ---------- */
+.rd .lp-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--control-line);
+  border-left: 3px solid var(--warn);
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--text);
+  font: 500 14px / 1.5 var(--font-body);
+}
+.rd .lp-banner > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--warn);
+}
+
+/* ---------- a form inside a drawer ---------- */
+.rd .lp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--control-line);
+  border-radius: 14px;
+  background: var(--raised);
+}
+.rd .lp-form:focus-visible,
+.rd .cw-alert:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd .lp-form-title {
+  font: 600 17px / 1.3 var(--font-body);
+}
+.rd .lp-form-text {
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.rd .lp-form-row {
+  display: grid;
+  gap: 14px;
+}
+@media (min-width: 640px) {
+  .rd .lp-form-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.rd .lp-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.rd .lp-label {
+  color: var(--text);
+  font: 500 14px / 1.2 var(--font-body);
+}
+.rd .lp-field-error {
+  color: var(--danger);
+  font: 500 13px / 1.4 var(--font-body);
+}
+.rd .lp-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ---------- a record's form in the side drawer (projects, skills, …) ----------
+   Sections stacked; inside each, two columns from 720px and .lp-span takes
+   the full row. */
+.rd .lp-dform {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.rd .lp-dsec {
+  display: grid;
+  gap: 18px;
+}
+@media (min-width: 720px) {
+  .rd .lp-dsec {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .rd .lp-dsec > .lp-span,
+  .rd .lp-dsec-title {
+    grid-column: 1 / -1;
+  }
+}
+/* Sections shown together get a rule between them (not when one shows at a time). */
+.rd .lp-dform:not(:has(> .lp-dsec[hidden])) > .lp-dsec + .lp-dsec {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.rd .lp-dsec-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--text);
+  font: 600 16px / 1.3 var(--font-body);
+}
+.rd .lp-dsec-title svg {
+  color: var(--accent);
+}
+.rd .lp-dsec-title small {
+  color: var(--text-2);
+  font: 500 14px / 1.3 var(--font-body);
+}
+.rd .lp-hint {
+  color: var(--text-2);
+  font: 400 14px / 1.5 var(--font-body);
+}
+.rd .lp-textarea {
+  height: auto;
+  min-height: 88px;
+  padding-block: 10px;
+  resize: vertical;
+}
+.rd .lp-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* A text button the size of a tap target, without making the label row taller. */
+.rd .lp-link-btn {
+  min-height: var(--tap);
+  margin-block: -12px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--accent);
+  font: 600 14px / 1 var(--font-body);
+}
+.rd .lp-link-btn:hover {
+  background: var(--accent-tint);
+}
+.rd .lp-link-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd .lp-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.rd .lp-toggles .dash-pills {
+  flex-wrap: wrap;
+}
+.rd .lp-star[aria-pressed="true"] svg {
+  color: var(--warn);
+  fill: currentColor;
+}
+/* A list you add to: the field and its + button, then the items as chips. */
+.rd .lp-tag-add {
+  display: flex;
+  gap: 8px;
+}
+.rd .lp-tag-add .dash-field {
+  flex: 1;
+  min-width: 0;
+}
+.rd .lp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .lp-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding-left: 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--sunken);
+  color: var(--text);
+  font: 500 14px / 1.2 var(--font-body);
+}
+/* Long items (a key feature, a link) wrap inside the chip, never cut off. */
+.rd .lp-tag-text {
+  min-width: 0;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.rd .lp-tag button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 999px;
+  color: var(--text-2);
+}
+.rd .lp-tag button:hover {
+  color: var(--danger);
+}
+.rd .lp-tag button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+/* AutoTextarea: grows with its text, so it never scrolls inside the drawer. */
+.rd .lp-autogrow {
+  overflow-y: hidden;
+  resize: none;
+}
+/* The drawer's section switch (a long form, one part at a time). */
+.rd .lp-dform-nav {
+  flex-wrap: wrap;
+}
+.rd .lp-dsec[hidden] {
+  display: none;
+}
+/* A one-line field that wraps when its text runs long. */
+.rd .lp-textarea.lp-oneline {
+  min-height: 0;
+}
+.rd .lp-spin {
+  animation: lp-spin 0.9s linear infinite;
+}
+@keyframes lp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd .lp-spin {
+    animation: none;
+  }
+}
+
+/* Long writing (a case study's story): a titled block, the text at reading size. */
+.rd .lp-story {
+  gap: 6px;
+  padding-top: 6px;
+}
+.rd .lp-story-title {
+  color: var(--text);
+  font: 600 17px / 1.3 var(--font-body);
+}
+.rd .lp-story .lp-hint {
+  margin-bottom: 6px;
+}
+.rd .lp-textarea.lp-prose {
+  padding: 14px 16px;
+  background: var(--bg);
+  font-size: 16px;
+  line-height: 1.65;
+}
+.rd .lp-story {
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+
+/* A link to write or call someone, and a message they sent, in a drawer. */
+.rd .lp-mail {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.rd .lp-letter {
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 16px / 1.65 var(--font-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rd .lp-optional {
+  color: var(--text-2);
+  font-weight: 400;
+}

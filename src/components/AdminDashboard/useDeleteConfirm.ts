@@ -18,6 +18,7 @@ export function useDeleteConfirm(
   const handleMessageStatusChange = async (
     messageId: string,
     status: "new" | "read" | "replied",
+    opts?: { quiet?: boolean },
   ) => {
     if (isReadOnly) {
       showError(READONLY_MSG);
@@ -30,7 +31,8 @@ export function useDeleteConfirm(
         read: "Message marked as read",
         replied: "Message marked as replied",
       };
-      showSuccess(msgs[status] || "Message status updated");
+      // Opening a message marks it read; that needs no toast.
+      if (!opts?.quiet) showSuccess(msgs[status] || "Message status updated");
     } catch (err) {
       console.error("Failed to update message status:", err);
       showError("Failed to update message status");

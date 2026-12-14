@@ -8,9 +8,13 @@ const confirm = vi.fn();
 vi.mock("@/services/api/quotes", () => ({
   quoteAdmin: (...a: unknown[]) => quoteAdmin(...a),
 }));
-vi.mock("../../ConfirmContext", () => ({ useConfirm: () => confirm }));
+vi.mock("../../ConfirmContext", async (orig) => ({
+  ...(await orig<object>()),
+  useConfirm: () => confirm,
+}));
 
 import MaintenanceTab from "./MaintenanceTab";
+import { DashContext, type DashActions } from "../../shell/DashContext";
 
 const row = (over: Partial<PlanRow> = {}, plan: Partial<PlanRow["plan"]> = {}): PlanRow =>
   ({
@@ -83,9 +87,28 @@ function answer(
   });
 }
 
-const openDetails = async (name: RegExp) => {
-  await userEvent.click(await screen.findByRole("button", { name }));
+let dash: DashActions;
+function renderTab(theme: "light" | "dark" = "light") {
+  dash = { toast: { success: vi.fn(), error: vi.fn() }, refreshWaiting: vi.fn() };
+  return render(
+    <DashContext.Provider value={dash}>
+      <MaintenanceTab theme={theme} />
+    </DashContext.Provider>,
+  );
+}
+
+const list = () => screen.findByRole("list", { name: "Plans" });
+const rowOf = async (client: string) =>
+  within(await list()).getByRole("button", { name: new RegExp(`^${client},`) });
+/** Opens a plan's drawer from its row, waits for its detail, and returns the drawer. */
+const openPlan = async (client: string) => {
+  await userEvent.click(await rowOf(client));
+  const drawer = screen.getByRole("dialog", { name: client });
+  await within(drawer).findByText(/Period 1 · GHS/);
+  return drawer;
 };
+const pill = (name: RegExp) =>
+  within(screen.getByRole("group", { name: "Show plans" })).getByRole("button", { name });
 
 beforeEach(() => {
   quoteAdmin.mockReset();
@@ -93,80 +116,163 @@ beforeEach(() => {
 });
 
 describe("MaintenanceTab", () => {
-  it("lists current plans with overdue first, and ended plans apart", async () => {
+  it("lists plans overdue first, with each one's plan, price, status and next date", async () => {
     answer();
-    render(<MaintenanceTab theme="light" />);
-    const current = await screen.findByRole("region", { name: /Current plans \(2\)/ });
-    const items = within(current).getAllByRole("listitem");
+    renderTab();
+    const items = within(await list()).getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("Ama Owusu");
     expect(items[0]).toHaveTextContent("Overdue");
-    expect(items[0]).toHaveTextContent(/Stops on 4 Mar 2027/);
     expect(items[1]).toHaveTextContent("Card ending 4081");
-    expect(items[1]).toHaveTextContent(/Next payment 25 Mar 2027/);
-    const past = screen.getByRole("region", { name: /Ended plans \(1\)/ });
-    expect(past).toHaveTextContent("Yaw Boateng");
-    expect(past).toHaveTextContent("Cancelled");
+    expect(items[1]).toHaveTextContent("GHS 400.00 a month");
+    expect(items[1]).toHaveTextContent("Due 25 Mar 2027");
+    expect(items[2]).toHaveTextContent("Yaw Boateng");
+    expect(items[2]).toHaveTextContent("Cancelled");
+    expect(screen.getByRole("heading", { level: 1, name: "Maintenance" })).toBeInTheDocument();
+    expect(screen.getByText("2 current plans, 1 overdue")).toBeInTheDocument();
+  });
+
+  it("counts current, overdue and ended plans as bare numbers", async () => {
+    answer();
+    renderTab();
+    await list();
+    expect(
+      within(screen.getByRole("group", { name: "Current plans" })).getByText("2"),
+    ).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Overdue" })).getByText("1")).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Ended" })).getByText("1")).toBeTruthy();
+    const next = within(screen.getByRole("group", { name: "Next payment" }));
+    expect(next.getByText("25 Mar 2027")).toBeInTheDocument();
+    expect(next.getByText("Kofi Mensah · GHS 400.00")).toBeInTheDocument();
+  });
+
+  it("filters by current, overdue and ended, and by search", async () => {
+    answer();
+    renderTab();
+    await list();
+    expect(pill(/^All\s*3$/)).toBeInTheDocument();
+    await userEvent.click(pill(/^Ended\s*1$/));
+    expect(within(await list()).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(await list()).getByText("Yaw Boateng")).toBeInTheDocument();
+    await userEvent.click(pill(/^Overdue\s*1$/));
+    expect(within(await list()).getByText("Ama Owusu")).toBeInTheDocument();
+    await userEvent.click(pill(/^All/));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search plans" }), "kofi");
+    expect(within(await list()).getAllByRole("listitem")).toHaveLength(1);
+    expect(pill(/^All\s*1$/)).toBeInTheDocument();
+  });
+
+  it("sorts by a column name, and from the phone Sort by", async () => {
+    answer();
+    renderTab();
+    await list();
+    await userEvent.click(screen.getByRole("button", { name: /^Client, sort$/ }));
+    const names = () =>
+      within(screen.getByRole("list", { name: "Plans" }))
+        .getAllByRole("listitem")
+        .map((li) => li.querySelector(".cw-name")?.textContent);
+    expect(names()).toEqual(["Ama Owusu", "Kofi Mensah", "Yaw Boateng"]);
+    expect(screen.getByText(/Sorted by client, A to Z\./)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("combobox", { name: /Sort by/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Sort: Next" }));
+    expect(names()).toEqual(["Ama Owusu", "Kofi Mensah", "Yaw Boateng"]);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Order: soonest first. Change to latest first" }),
+    );
+    expect(names()[0]).toBe("Yaw Boateng");
   });
 
   it("says when billing is paused", async () => {
     answer({ billing: "off" });
-    render(<MaintenanceTab theme="dark" />);
+    renderTab("dark");
     expect(await screen.findByText(/Billing is paused/)).toBeInTheDocument();
+  });
+
+  it("says when the billing setting has a value that pauses billing", async () => {
+    answer({ billing: "invalid" });
+    renderTab();
+    expect(await screen.findByText(/MAINTENANCE_BILLING has a value/)).toBeInTheDocument();
   });
 
   it("shows an empty state, and a load error", async () => {
     answer({ rows: [] });
-    const { unmount } = render(<MaintenanceTab theme="light" />);
-    expect(await screen.findByText(/No maintenance plans yet/)).toBeInTheDocument();
+    const { unmount } = renderTab();
+    expect(await screen.findByText("No maintenance plans yet")).toBeInTheDocument();
+    expect(screen.getByText(/offer email after launch/)).toBeInTheDocument();
     unmount();
     quoteAdmin.mockRejectedValue(new Error("Server down"));
-    render(<MaintenanceTab theme="light" />);
-    expect(await screen.findByText("Server down")).toBeInTheDocument();
+    renderTab();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Server down");
   });
 
-  it("opens a plan's payments and what happened", async () => {
+  it("opens a plan in the drawer with its details, payments and what happened", async () => {
     answer();
-    render(<MaintenanceTab theme="light" />);
-    await openDetails(/Details for Ama Owusu/);
-    const toggle = screen.getByRole("button", { name: /Hide details for Ama Owusu/ });
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(await screen.findByText(/Period 1 · GHS/)).toBeInTheDocument();
-    expect(screen.getByText("Payment missed (period 3)")).toBeInTheDocument();
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    expect(drawer).toHaveTextContent("GHS 400.00 a month");
+    expect(drawer).toHaveTextContent(/Stops on 4 Mar 2027/);
+    expect(within(drawer).getByText("Payment missed (period 3)")).toBeInTheDocument();
+    expect(within(drawer).getByRole("link", { name: "plan@example.com" })).toHaveAttribute(
+      "href",
+      "mailto:plan@example.com",
+    );
     expect(quoteAdmin).toHaveBeenCalledWith("planDetail", { quoteId: "q2", planRecordId: "mp-2" });
   });
 
-  it("sends the pay link again and announces it", async () => {
+  it("sends the pay link again, reads out progress and toasts the result", async () => {
     const send = vi.fn(() => detailOf(overdue, { emailed: true }));
     answer({}, { planSendLink: send });
-    render(<MaintenanceTab theme="light" />);
-    await openDetails(/Details for Ama Owusu/);
-    await userEvent.click(await screen.findByRole("button", { name: "Send pay link again" }));
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    await userEvent.click(within(drawer).getByRole("button", { name: /Send pay link again/ }));
     expect(send).toHaveBeenCalledWith({ quoteId: "q2", planRecordId: "mp-2" });
-    const panel = await screen.findByRole("group", { name: "Ama Owusu" });
-    expect(await within(panel).findByText("Pay link sent to the client.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(dash.toast.success).toHaveBeenCalledWith("Pay link sent to the client."),
+    );
+    // The result is the toast's to announce; the drawer's status only reads progress.
+    expect(within(drawer).getByRole("status")).toHaveTextContent("");
   });
 
   it("records a bank transfer with its reference", async () => {
     const mark = vi.fn(() => detailOf(row()));
     answer({}, { planMarkPaid: mark });
-    render(<MaintenanceTab theme="light" />);
-    await openDetails(/Details for Ama Owusu/);
-    await userEvent.click(await screen.findByRole("button", { name: "Mark paid" }));
-    await userEvent.click(screen.getByRole("button", { name: /Record GHS/ }));
-    expect(screen.getByLabelText("Reference")).toHaveAccessibleDescription(
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    const toggle = within(drawer).getByRole("button", { name: /^Mark paid/ });
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const form = within(drawer).getByRole("form", { name: "Record a payment for period 3" });
+    expect(form).toHaveFocus();
+    await userEvent.click(within(form).getByRole("button", { name: /Record GHS/ }));
+    expect(within(form).getByLabelText("Reference")).toHaveAccessibleDescription(
       "Enter the transfer reference.",
     );
     expect(mark).not.toHaveBeenCalled();
-    await userEvent.type(screen.getByLabelText("Reference"), "GCB-12345");
-    await userEvent.click(screen.getByRole("button", { name: /Record GHS 400\.00 for period 3/ }));
+    await userEvent.type(within(form).getByLabelText("Reference"), "GCB-12345");
+    await userEvent.click(
+      within(form).getByRole("button", { name: /Record GHS 400\.00 for period 3/ }),
+    );
     expect(mark).toHaveBeenCalledWith({
       quoteId: "q2",
       planRecordId: "mp-2",
       method: "bank",
       reference: "GCB-12345",
     });
-    const panel = await screen.findByRole("group", { name: "Ama Owusu" });
-    expect(await within(panel).findByText(/Payment recorded/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(dash.toast.success).toHaveBeenCalledWith("Payment recorded and the plan restarted."),
+    );
+  });
+
+  it("records Mobile Money when picked", async () => {
+    const mark = vi.fn(() => detailOf(row()));
+    answer({}, { planMarkPaid: mark });
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    await userEvent.click(within(drawer).getByRole("button", { name: /^Mark paid/ }));
+    await userEvent.click(within(drawer).getByRole("combobox", { name: /Paid by/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Mobile Money" }));
+    await userEvent.type(within(drawer).getByLabelText("Reference"), "MM-1");
+    await userEvent.click(within(drawer).getByRole("button", { name: /Record GHS/ }));
+    expect(mark).toHaveBeenCalledWith(expect.objectContaining({ method: "momo" }));
   });
 
   it("keeps the reference when recording fails, and focuses the error", async () => {
@@ -178,63 +284,75 @@ describe("MaintenanceTab", () => {
         },
       },
     );
-    render(<MaintenanceTab theme="light" />);
-    await openDetails(/Details for Ama Owusu/);
-    await userEvent.click(await screen.findByRole("button", { name: "Mark paid" }));
-    await userEvent.type(screen.getByLabelText("Reference"), "R1");
-    await userEvent.click(screen.getByRole("button", { name: /Record GHS/ }));
-    const alert = await screen.findByText("This period is already paid.");
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    await userEvent.click(within(drawer).getByRole("button", { name: /^Mark paid/ }));
+    await userEvent.type(within(drawer).getByLabelText("Reference"), "R1");
+    await userEvent.click(within(drawer).getByRole("button", { name: /Record GHS/ }));
+    const alert = await within(drawer).findByRole("alert");
+    expect(alert).toHaveTextContent("This period is already paid.");
     await waitFor(() => expect(alert).toHaveFocus());
-    expect(screen.getByLabelText("Reference")).toHaveValue("R1");
+    expect(within(drawer).getByLabelText("Reference")).toHaveValue("R1");
+  });
+
+  it("after Mark paid, closes the form and puts focus on the plan's summary", async () => {
+    answer({}, { planMarkPaid: () => detailOf(row()) });
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    await userEvent.click(within(drawer).getByRole("button", { name: /^Mark paid/ }));
+    await userEvent.type(within(drawer).getByLabelText("Reference"), "GCB-1");
+    await userEvent.click(within(drawer).getByRole("button", { name: /Record GHS/ }));
+    await waitFor(() => expect(drawer.querySelector(".lp-sum")).toHaveFocus());
+    expect(within(drawer).queryByRole("form")).toBeNull();
+    expect(dash.toast.success).toHaveBeenCalledWith("Payment recorded and the plan restarted.");
+  });
+
+  it("puts focus back on Mark paid when the form is cancelled", async () => {
+    answer();
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    const toggle = within(drawer).getByRole("button", { name: /^Mark paid/ });
+    await userEvent.click(toggle);
+    await userEvent.click(within(drawer).getByRole("button", { name: "Cancel" }));
+    expect(within(drawer).queryByRole("form")).toBeNull();
+    await waitFor(() => expect(toggle).toHaveFocus());
+  });
+
+  it("reads out that an action is under way", async () => {
+    let finish: (v: unknown) => void = () => {};
+    answer({}, { planSendLink: () => new Promise((r) => (finish = r)) });
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    await userEvent.click(within(drawer).getByRole("button", { name: /Send pay link again/ }));
+    expect(within(drawer).getByRole("status")).toHaveTextContent("Sending the pay link…");
+    finish(detailOf(overdue));
+    await waitFor(() => expect(within(drawer).getByRole("status")).toHaveTextContent(""));
   });
 
   it("cancels only after the owner confirms", async () => {
     const cancel = vi.fn(() => detailOf(row({}, { status: "cancelled" })));
     answer({}, { planCancel: cancel });
-    render(<MaintenanceTab theme="light" />);
-    await openDetails(/Details for Ama Owusu/);
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
     confirm.mockResolvedValueOnce(false);
-    await userEvent.click(await screen.findByRole("button", { name: "Cancel plan" }));
+    await userEvent.click(within(drawer).getByRole("button", { name: /Cancel plan/ }));
     expect(cancel).not.toHaveBeenCalled();
     confirm.mockResolvedValueOnce(true);
-    await userEvent.click(screen.getByRole("button", { name: "Cancel plan" }));
+    await userEvent.click(within(drawer).getByRole("button", { name: /Cancel plan/ }));
     expect(confirm).toHaveBeenLastCalledWith(
-      expect.objectContaining({ variant: "danger", message: "Cancel Ama Owusu's Care plan?" }),
+      expect.objectContaining({
+        variant: "danger",
+        message: "Cancel Ama Owusu's Care plan?",
+        cancelLabel: "Keep plan",
+      }),
     );
     expect(cancel).toHaveBeenCalledTimes(1);
-    const panel = await screen.findByRole("group", { name: "Ama Owusu" });
-    expect(await within(panel).findByText(/Plan cancelled/)).toBeInTheDocument();
-  });
-
-  it("offers no actions on an ended plan", async () => {
-    answer({}, { planDetail: () => detailOf(ended) });
-    render(<MaintenanceTab theme="light" />);
-    await openDetails(/Details for Yaw Boateng/);
-    await screen.findByText(/Period 1 · GHS/);
-    expect(screen.queryByRole("button", { name: "Cancel plan" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Send pay link again" })).toBeNull();
-  });
-
-  it("says when the billing setting has a value that pauses billing", async () => {
-    answer({ billing: "invalid" });
-    render(<MaintenanceTab theme="light" />);
-    expect(await screen.findByText(/MAINTENANCE_BILLING has a value/)).toBeInTheDocument();
-  });
-
-  it("after Mark paid, announces it and puts focus back on the plan", async () => {
-    answer({}, { planMarkPaid: () => detailOf(row()) });
-    render(<MaintenanceTab theme="light" />);
-    await openDetails(/Details for Ama Owusu/);
-    await userEvent.click(await screen.findByRole("button", { name: "Mark paid" }));
-    await userEvent.type(screen.getByLabelText("Reference"), "GCB-1");
-    await userEvent.click(screen.getByRole("button", { name: /Record GHS/ }));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /details for Ama Owusu/i })).toHaveFocus(),
+      expect(dash.toast.success).toHaveBeenCalledWith("Plan cancelled. The client was emailed."),
     );
-    expect(screen.getByTestId("plans-announcer")).toHaveTextContent(/Payment recorded/);
   });
 
-  it("keeps the message and focus when a cancelled plan moves to Ended", async () => {
+  it("keeps the drawer on a cancelled plan as it moves to Ended", async () => {
     const cancelled = row(
       { ...overdue, current: true },
       { ...overdue.plan, status: "cancelled", cancelledAt: "2027-02-26T09:00:00Z" },
@@ -249,37 +367,45 @@ describe("MaintenanceTab", () => {
       return detailOf(rows.find((r) => r.clientName === "Ama Owusu") || overdue);
     });
     confirm.mockResolvedValue(true);
-    render(<MaintenanceTab theme="light" />);
-    await openDetails(/Details for Ama Owusu/);
-    await userEvent.click(await screen.findByRole("button", { name: "Cancel plan" }));
-    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ cancelLabel: "Keep plan" }));
-    const endedList = await screen.findByRole("region", { name: /Ended plans \(2\)/ });
-    expect(within(endedList).getByText(/Plan cancelled/)).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: /details for Ama Owusu/i })).toHaveFocus(),
-    );
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    await userEvent.click(within(drawer).getByRole("button", { name: /Cancel plan/ }));
+    await waitFor(() => expect(pill(/^Ended\s*2$/)).toBeInTheDocument());
+    const still = screen.getByRole("dialog", { name: "Ama Owusu" });
+    expect(still).toHaveTextContent("Cancelled");
+    expect(within(still).queryByRole("button", { name: /Cancel plan/ })).toBeNull();
+    await waitFor(() => expect(still.querySelector(".lp-sum")).toHaveFocus());
   });
 
   it("says so when the cancel email didn't send", async () => {
     answer({}, { planCancel: () => ({ ...detailOf(overdue), emailed: false }) });
     confirm.mockResolvedValue(true);
-    render(<MaintenanceTab theme="light" />);
-    await openDetails(/Details for Ama Owusu/);
-    await userEvent.click(await screen.findByRole("button", { name: "Cancel plan" }));
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    await userEvent.click(within(drawer).getByRole("button", { name: /Cancel plan/ }));
     await waitFor(() =>
-      expect(screen.getByTestId("plans-announcer")).toHaveTextContent(
-        /email to the client didn't send/,
+      expect(dash.toast.error).toHaveBeenCalledWith(
+        expect.stringMatching(/email to the client didn't send/),
       ),
     );
   });
 
+  it("offers no actions on an ended plan", async () => {
+    answer({}, { planDetail: () => detailOf(ended) });
+    renderTab();
+    const drawer = await openPlan("Yaw Boateng");
+    expect(within(drawer).queryByRole("button", { name: /Cancel plan/ })).toBeNull();
+    expect(within(drawer).queryByRole("button", { name: /Send pay link again/ })).toBeNull();
+    expect(within(drawer).queryByRole("button", { name: /^Mark paid/ })).toBeNull();
+  });
+
   it("ties an empty reference error to the field and focuses it", async () => {
     answer();
-    render(<MaintenanceTab theme="light" />);
-    await openDetails(/Details for Ama Owusu/);
-    await userEvent.click(await screen.findByRole("button", { name: "Mark paid" }));
-    await userEvent.click(screen.getByRole("button", { name: /Record GHS/ }));
-    const input = screen.getByLabelText("Reference");
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    await userEvent.click(within(drawer).getByRole("button", { name: /^Mark paid/ }));
+    await userEvent.click(within(drawer).getByRole("button", { name: /Record GHS/ }));
+    const input = within(drawer).getByLabelText("Reference");
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(input).toHaveAccessibleDescription("Enter the transfer reference.");
     expect(input).toHaveFocus();
@@ -288,13 +414,13 @@ describe("MaintenanceTab", () => {
   it("does nothing on another action while one is running", async () => {
     let finish: (v: unknown) => void = () => {};
     answer({}, { planSendLink: () => new Promise((r) => (finish = r)) });
-    render(<MaintenanceTab theme="light" />);
-    await openDetails(/Details for Ama Owusu/);
-    await userEvent.click(await screen.findByRole("button", { name: "Send pay link again" }));
-    await userEvent.click(screen.getByRole("button", { name: "Cancel plan" }));
-    await userEvent.click(screen.getByRole("button", { name: "Mark paid" }));
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    await userEvent.click(within(drawer).getByRole("button", { name: /Send pay link again/ }));
+    await userEvent.click(within(drawer).getByRole("button", { name: /Cancel plan/ }));
+    await userEvent.click(within(drawer).getByRole("button", { name: /^Mark paid/ }));
     expect(confirm).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText("Reference")).toBeNull();
+    expect(within(drawer).queryByLabelText("Reference")).toBeNull();
     finish(detailOf(overdue));
   });
 
@@ -307,12 +433,14 @@ describe("MaintenanceTab", () => {
         },
       },
     );
-    render(<MaintenanceTab theme="light" />);
-    await openDetails(/Details for Ama Owusu/);
-    await userEvent.click(await screen.findByRole("button", { name: "Send pay link again" }));
-    await screen.findByText("Nothing is due on this plan right now.");
-    const names = quoteAdmin.mock.calls.map((c) => c[0]);
-    expect(names.filter((n) => n === "listPlans")).toHaveLength(2);
-    expect(names.filter((n) => n === "planDetail")).toHaveLength(2);
+    renderTab();
+    const drawer = await openPlan("Ama Owusu");
+    await userEvent.click(within(drawer).getByRole("button", { name: /Send pay link again/ }));
+    await within(drawer).findByText("Nothing is due on this plan right now.");
+    await waitFor(() => {
+      const names = quoteAdmin.mock.calls.map((c) => c[0]);
+      expect(names.filter((n) => n === "listPlans")).toHaveLength(2);
+      expect(names.filter((n) => n === "planDetail")).toHaveLength(2);
+    });
   });
 });

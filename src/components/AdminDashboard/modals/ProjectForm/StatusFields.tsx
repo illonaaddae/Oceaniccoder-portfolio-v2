@@ -1,57 +1,61 @@
-import React, { useId } from "react";
-import { CustomSelect } from "@/components/ui/CustomSelect";
+import React from "react";
+import { LuStar } from "react-icons/lu";
 import { KIND_OPTIONS, STATUS_OPTIONS } from "./constants";
 import type { FormFieldProps } from "./types";
 
-export const StatusFields: React.FC<FormFieldProps> = ({ form, setForm, theme, labelClass }) => {
-  const kindLabel = useId();
-  return (
-    <>
-      <div>
-        <span id={kindLabel} className={labelClass}>
-          Project type
-        </span>
-        <CustomSelect
-          value={form.kind}
-          onChange={(value) =>
-            setForm({ ...form, kind: value === "client" ? "client" : "personal" })
-          }
-          options={KIND_OPTIONS}
-          theme={theme}
-          labelId={kindLabel}
-        />
-        <p className={`mt-2 text-sm ${theme === "dark" ? "text-slate-400" : "text-slate-600"}`}>
-          Client projects are listed with your client work on the new Projects page. Personal ones
-          go under Personal projects.
-        </p>
+/** Client or personal, the status, and featured: pills, like every other choice. */
+export const StatusFields: React.FC<FormFieldProps> = ({ form, setForm, idp }) => (
+  <>
+    <div className="lp-form-field lp-span">
+      <span id={`${idp}-kind`} className="lp-label">
+        Type
+      </span>
+      <div className="dash-pills" role="group" aria-labelledby={`${idp}-kind`}>
+        {KIND_OPTIONS.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            className="dash-pill"
+            aria-pressed={form.kind === o.value}
+            aria-describedby={`${idp}-kind-hint`}
+            onClick={() => setForm({ ...form, kind: o.value === "client" ? "client" : "personal" })}
+          >
+            {o.label}
+          </button>
+        ))}
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <div>
-          <label className={labelClass}>Status</label>
-          <CustomSelect
-            value={form.status}
-            onChange={(value) => setForm({ ...form, status: value })}
-            options={STATUS_OPTIONS}
-            theme={theme}
-            ariaLabel="Select project status"
-          />
-        </div>
-        <div className="flex items-center pt-8">
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={form.featured}
-              onChange={(e) => setForm({ ...form, featured: e.target.checked })}
-              className="w-5 h-5 rounded border-2 text-oceanic-500 focus:ring-oceanic-500"
-            />
-            <span
-              className={`font-medium ${theme === "dark" ? "text-slate-200" : "text-slate-700"}`}
+      <p id={`${idp}-kind-hint`} className="lp-hint">
+        Client projects are listed with your client work on the Projects page. Personal ones go
+        under Personal projects.
+      </p>
+    </div>
+    <div className="lp-form-field lp-span">
+      <span id={`${idp}-status`} className="lp-label">
+        Status
+      </span>
+      <div className="lp-toggles">
+        <div className="dash-pills" role="group" aria-labelledby={`${idp}-status`}>
+          {STATUS_OPTIONS.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              className="dash-pill"
+              aria-pressed={form.status === o.value}
+              onClick={() => setForm({ ...form, status: o.value })}
             >
-              Featured Project
-            </span>
-          </label>
+              {o.label}
+            </button>
+          ))}
         </div>
+        <button
+          type="button"
+          className="dash-pill lp-star"
+          aria-pressed={form.featured}
+          onClick={() => setForm({ ...form, featured: !form.featured })}
+        >
+          <LuStar aria-hidden="true" /> Featured project
+        </button>
       </div>
-    </>
-  );
-};
+    </div>
+  </>
+);

@@ -22,15 +22,17 @@ export function createEntitySubmitHandlers(deps: EntitySubmitDeps) {
     try {
       if (deps.editingProject) {
         await deps.handleUpdateProject(deps.editingProject.$id, data);
-        deps.showSuccess("Project updated successfully!");
+        deps.showSuccess(`Saved "${data.title}".`);
       } else {
         await deps.handleAddProject(data);
-        deps.showSuccess("Project created successfully!");
+        deps.showSuccess(`Created "${data.title}".`);
       }
       deps.closeProjectModal();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unknown error";
-      deps.showError(`Failed to save project: ${msg}`);
+      deps.showError(`Couldn't save the project: ${msg}`);
+      // The form keeps the drawer open on a failure, so the edits survive.
+      throw err;
     }
   };
 
@@ -38,15 +40,17 @@ export function createEntitySubmitHandlers(deps: EntitySubmitDeps) {
     try {
       if (deps.editingSkill) {
         await deps.handleUpdateSkill(deps.editingSkill.$id, data);
-        deps.showSuccess("Skill updated successfully!");
+        deps.showSuccess(`Saved "${data.name}".`);
       } else {
         await deps.handleAddSkill(data);
-        deps.showSuccess("Skill added successfully!");
+        deps.showSuccess(`Added "${data.name}".`);
       }
       deps.closeSkillModal();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unknown error";
-      deps.showError(`Failed to save skill: ${msg}`);
+      deps.showError(`Couldn't save the skill: ${msg}`);
+      // The form keeps the drawer open on a failure, so the edits survive.
+      throw err;
     }
   };
 
@@ -54,15 +58,17 @@ export function createEntitySubmitHandlers(deps: EntitySubmitDeps) {
     try {
       if (deps.editingCertification) {
         await deps.handleUpdateCertification(deps.editingCertification.$id, data);
-        deps.showSuccess("Certification updated successfully!");
+        deps.showSuccess(`Saved "${data.title}".`);
       } else {
         await deps.handleAddCertification(data);
-        deps.showSuccess("Certification added successfully!");
+        deps.showSuccess(`Added "${data.title}".`);
       }
       deps.closeCertModal();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unknown error";
-      deps.showError(`Failed to save certification: ${msg}`);
+      deps.showError(`Couldn't save the certification: ${msg}`);
+      // The form keeps the drawer open on a failure, so the edits survive.
+      throw err;
     }
   };
 

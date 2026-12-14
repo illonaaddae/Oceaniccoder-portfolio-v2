@@ -1,0 +1,53 @@
+/* Certifications (CertificationsTab.tsx): its badge and list columns. The page,
+   cards, tools and rows come from listPage.css and clientWork.css. Tokens only. */
+.rd .ql-icon.cr-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sunken);
+}
+/* Brand marks are drawn for light paper (AWS, Codecademy are near black), so
+   the tile stays light in dark mode too. */
+.rd[data-mode="dark"] .ql-icon.cr-badge {
+  border-color: transparent;
+  background: var(--text);
+}
+.rd .cr-badge .cr-logo {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+.rd .cr-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+.rd .cr-type {
+  color: var(--text-2);
+  font-size: 14px;
+}
+@media (min-width: 900px) {
+  .rd .cr-cols,
+  .rd .cr-row {
+    grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr) 96px 18px;
+  }
+  .rd .ql-icon.cr-badge {
+    width: 44px;
+    height: 44px;
+  }
+  .rd .cr-badge .cr-logo {
+    width: 24px;
+    height: 24px;
+  }
+}
+/* A platform's logo beside its name in the drawer's Platform list. */
+.rd .cr-logo-sm {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}

@@ -18,6 +18,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitProject}
       theme={p.theme}
       editingProject={p.editingProject}
+      onDelete={p.onDeleteProject}
     />
     <SkillFormModal
       isOpen={p.showSkillModal}
@@ -25,6 +26,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitSkill}
       theme={p.theme}
       editingSkill={p.editingSkill}
+      onDelete={p.onDeleteSkill}
     />
     <CertificationFormModal
       isOpen={p.showCertModal}
@@ -32,6 +34,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitCert}
       theme={p.theme}
       editingCertification={p.editingCertification}
+      onDelete={p.onDeleteCert}
     />
     <EducationFormModal
       isOpen={p.showEducationModal}
@@ -39,6 +42,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitEducation}
       theme={p.theme}
       editingEducation={p.editingEducation}
+      onDelete={p.onDeleteEducation}
     />
     <JourneyFormModal
       isOpen={p.showJourneyModal}
@@ -46,6 +50,7 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitJourney}
       theme={p.theme}
       editingJourney={p.editingJourney}
+      onDelete={p.onDeleteJourney}
     />
     <GalleryFormModal
       isOpen={p.showGalleryModal}
@@ -53,6 +58,8 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitGallery}
       theme={p.theme}
       editingImage={p.editingGalleryImage}
+      totalImages={p.galleryCount}
+      onDelete={p.onDeleteGallery}
     />
     <TestimonialFormModal
       isOpen={p.showTestimonialModal}
@@ -60,6 +67,8 @@ export const DashboardModals: React.FC<DashboardModalsProps> = (p) => (
       onSubmit={p.onSubmitTestimonial}
       theme={p.theme}
       editingTestimonial={p.editingTestimonial}
+      onApprove={p.onApproveTestimonial}
+      onDelete={p.onDeleteTestimonial}
     />
   </>
 );

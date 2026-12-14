@@ -1,35 +1,44 @@
-import React from "react";
-import { ComingSoonCard } from "./Settings/ComingSoonCard";
+import React, { useId } from "react";
+import { LuGithub, LuKeyRound, LuShieldCheck } from "react-icons/lu";
+import { Facts } from "./shared/listKit";
+import "./Storage/storage.css";
 
 interface SettingsTabProps {
-  theme: "light" | "dark";
+  /** Kept for callers; the page takes its theme from the dashboard root. */
+  theme?: "light" | "dark";
 }
 
-export const SettingsTab: React.FC<SettingsTabProps> = ({ theme }) => {
+/** The dashboard's own account: sign-in, password and two-factor are GitHub's. */
+export const SettingsTab: React.FC<SettingsTabProps> = () => {
+  const headingId = useId();
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div>
-        <h1
-          className={`text-2xl sm:text-3xl font-bold transition-colors duration-300 ${
-            theme === "dark" ? "text-white" : "text-slate-900"
-          }`}
-        >
-          Settings
-        </h1>
-        <p
-          className={`text-sm sm:text-base transition-colors duration-300 ${
-            theme === "dark" ? "text-slate-200/90" : "text-slate-700/80"
-          }`}
-        >
-          Configure your dashboard settings
-        </p>
-      </div>
+    <div className="cw lp sto-set">
+      <header className="cw-head">
+        <div className="cw-head-text">
+          <h1>Settings</h1>
+        </div>
+      </header>
 
-      {/* Signed in through GitHub: the password lives there. */}
-      <p className={`text-sm ${theme === "dark" ? "text-slate-200/90" : "text-slate-700/80"}`}>
-        You sign in with GitHub. Change your password and two-factor settings on GitHub.
-      </p>
-      <ComingSoonCard theme={theme} />
+      <section className="ov-panel" aria-labelledby={headingId}>
+        <div className="ov-ph">
+          <span className="ov-chip" aria-hidden="true">
+            <LuKeyRound />
+          </span>
+          <h2 id={headingId} className="ov-ph-title">
+            Sign-in
+          </h2>
+        </div>
+        <Facts
+          facts={[
+            { icon: LuGithub, label: "Sign in with", value: "GitHub" },
+            {
+              icon: LuShieldCheck,
+              label: "Password and two-factor",
+              value: "Managed on GitHub",
+            },
+          ]}
+        />
+      </section>
     </div>
   );
 };

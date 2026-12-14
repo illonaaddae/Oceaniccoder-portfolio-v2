@@ -11,7 +11,6 @@ const addTxn = vi.fn();
 const setExpectedStatus = vi.fn();
 const saveFund = vi.fn();
 const saveExpected = vi.fn();
-const saveBudget = vi.fn();
 vi.mock("@/services/api/finance", () => ({
   financeApi: {
     list: () => list(),
@@ -20,7 +19,6 @@ vi.mock("@/services/api/finance", () => ({
     setExpectedStatus: (id: string, status: string) => setExpectedStatus(id, status),
     saveFund: (f: unknown, version: unknown) => saveFund(f, version),
     saveExpected: (e: unknown, version: unknown) => saveExpected(e, version),
-    saveBudget: (b: unknown, version: unknown) => saveBudget(b, version),
   },
 }));
 
@@ -96,10 +94,10 @@ function renderTab() {
   );
 }
 
-/** The tab opens on Plan; these tests are about Overview. */
-async function renderOverview() {
+/** Opens the tab on one of its areas. */
+async function renderArea(name: string | RegExp) {
   const result = renderTab();
-  await userEvent.click(await screen.findByRole("button", { name: "Overview" }));
+  await userEvent.click(await screen.findByRole("button", { name }));
   return result;
 }
 
@@ -122,27 +120,25 @@ describe("FinanceTab", () => {
   });
 
   it("keeps wealth apart from money reserved for spending, and leaves expected money out", async () => {
-    await renderOverview();
-    const wealth = await screen.findByRole("region", { name: "Wealth being built" });
+    renderTab();
+    // Now: cash on hand is income less spending and savings; expected money isn't in it.
+    // The headline figures aren't h3s under the h1, which would skip a level.
+    expect(await screen.findByRole("group", { name: "Cash on hand" })).toHaveTextContent(
+      "GH₵ 160.00",
+    );
+    expect(screen.queryByRole("heading", { level: 3, name: "Cash on hand" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Pots" }));
+    const wealth = await screen.findByRole("region", { name: "Personal wealth (never spent)" });
     expect(within(wealth).getByText("House Fund")).toBeInTheDocument();
     expect(within(wealth).queryByText("New laptop")).toBeNull();
-
-    const reserved = screen.getByRole("region", { name: "Reserved for upcoming spending" });
-    expect(within(reserved).getByText("New laptop")).toBeInTheDocument();
+    const goals = screen.getByRole("region", { name: "Purchase goal" });
+    expect(within(goals).getByText("New laptop")).toBeInTheDocument();
     // 300 saved of a 1,000 target; the 700 still expected is not added in.
-    expect(within(reserved).getAllByText("GH₵ 300.00").length).toBeGreaterThan(0);
-    expect(screen.getByRole("progressbar", { name: "New laptop progress" })).toHaveAttribute(
-      "aria-valuenow",
-      "30",
-    );
-
-    // The hero labels aren't h3s under the h1, which would skip a level.
-    expect(screen.queryByRole("heading", { level: 3, name: "Cash on hand" })).toBeNull();
-    const cash = screen.getByText("Cash on hand").parentElement!;
-    expect(within(cash).getByText("GH₵ 160.00")).toBeInTheDocument();
+    expect(within(goals).getAllByText("GH₵ 300.00").length).toBeGreaterThan(0);
   });
 
-  it("shows the day's cedi rates on Overview", async () => {
+  it("shows the day's cedi rates under Coming in", async () => {
     list.mockReset().mockResolvedValue({
       ...data,
       rates: [
@@ -157,38 +153,15 @@ describe("FinanceTab", () => {
         },
       ],
     });
-    await renderOverview();
+    await renderArea(/^Coming in/);
     const card = await screen.findByRole("region", { name: "Cedi rates" });
     expect(within(card).getByText("US$1 = GH₵ 11.91")).toBeInTheDocument();
-  });
-
-  it("only asks for a budget when there isn't one for the month", async () => {
-    const { unmount } = await renderOverview();
-    expect(await screen.findByText("Set a budget to see the plan")).toBeInTheDocument();
-    unmount();
-
-    list.mockReset().mockResolvedValue({
-      ...data,
-      budgets: [
-        {
-          ...stamp,
-          id: "b1",
-          kind: "budget",
-          month,
-          netIncomeMinor: 100000,
-          lines: [{ id: "l1", label: "Laptop", amountMinor: 5000, fundId: "g" }],
-        },
-      ],
-    });
-    await renderOverview();
-    expect(await screen.findByText("Your budget saves nothing into wealth")).toBeInTheDocument();
-    expect(screen.queryByText("Set a budget to see the plan")).toBeNull();
   });
 
   it("shows the server's refusal when a withdrawal is more than the fund holds", async () => {
     addTxn.mockRejectedValueOnce(new Error("New laptop only holds GH₵ 300.00."));
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Funds" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
     await userEvent.click(screen.getByRole("button", { name: "Take out of New laptop" }));
     const form = screen.getByRole("form", { name: "Take money out: New laptop" });
     await userEvent.type(within(form).getByLabelText(/Amount/), "500");
@@ -205,7 +178,7 @@ describe("FinanceTab", () => {
       .mockResolvedValue({ ...data, funds: [...data.funds, fund("r", "Rent", "rent")] });
     addTxn.mockResolvedValueOnce({ txn: txn("t9", "opening", 250000, "r") });
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Funds" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
     // Only the fund with no history offers it; funds with money also offer Take out.
     expect(screen.getAllByRole("button", { name: /^Set what it already holds/ })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: /^Take out/ })).toHaveLength(2);
@@ -224,7 +197,7 @@ describe("FinanceTab", () => {
 
   it("offers no way to pay for something straight from a wealth fund", async () => {
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Funds" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
     const wealth = screen.getByRole("listitem", { name: "House Fund" });
     expect(within(wealth).getByRole("button", { name: /^Take out/ })).toBeInTheDocument();
     expect(within(wealth).queryByRole("button", { name: /^Pay for something/ })).toBeNull();
@@ -233,7 +206,7 @@ describe("FinanceTab", () => {
       within(goal).getByRole("button", { name: "Pay for something from New laptop" }),
     ).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Transactions" }));
+    await userEvent.click(screen.getByRole("button", { name: "Activity" }));
     await userEvent.click(screen.getByRole("button", { name: "Record a transaction" }));
     const form = screen.getByRole("form", { name: "Record a transaction" });
     await userEvent.click(within(form).getByRole("combobox", { name: /^What happened/ }));
@@ -248,7 +221,7 @@ describe("FinanceTab", () => {
   it("says so when there are no funds to show", async () => {
     list.mockReset().mockResolvedValue({ ...data, funds: [], txns: [], expected: [] });
     const { unmount } = renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Funds" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
     expect(screen.getByText(/^No funds yet/)).toBeInTheDocument();
     unmount();
 
@@ -259,13 +232,13 @@ describe("FinanceTab", () => {
       expected: [],
     });
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Funds" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
     expect(screen.getByText(/^Every fund is archived/)).toBeInTheDocument();
   });
 
   it("names each row's buttons after the row, and says whether a fund's history is open", async () => {
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Funds" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
     // Each name starts with the visible text, for speech input.
     expect(screen.getByRole("button", { name: "Add money to House Fund" })).toHaveTextContent(
       /^Add money$/,
@@ -283,34 +256,9 @@ describe("FinanceTab", () => {
       "New laptop history",
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Expected" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Coming in/ }));
     const row = screen.getByRole("listitem", { name: "Client balance" });
     expect(within(row).getByRole("button", { name: "Not coming: Client balance" })).toBeVisible();
-  });
-
-  it("marks a fund the plan only starts paying into later as not started", async () => {
-    const later = addMonths(currentMonth(), 2);
-    list.mockReset().mockResolvedValue({
-      ...data,
-      funds: [...data.funds, fund("r", "Next year's rent", "rent", 1200000)],
-      budgets: [
-        {
-          ...stamp,
-          id: "b1",
-          kind: "budget",
-          month: later,
-          netIncomeMinor: 100000,
-          lines: [{ id: "l1", label: "Rent", amountMinor: 100000, fundId: "r" }],
-        },
-      ],
-    });
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Funds" }));
-    const row = screen.getByRole("listitem", { name: "Next year's rent" });
-    expect(within(row).getByText(`Starts ${monthLabel(later)}`)).toBeInTheDocument();
-    // Funds with money in them don't get the label.
-    const laptop = screen.getByRole("listitem", { name: "New laptop" });
-    expect(within(laptop).queryByText(/^Starts/)).toBeNull();
   });
 
   it("shows spending by category against the plan, with fund payments kept apart", async () => {
@@ -323,22 +271,26 @@ describe("FinanceTab", () => {
         { ...txn("s2", "expense", 5000), category: "Transport" },
         { ...txn("s3", "fund_spend", 20000, "g"), category: "New laptop" },
       ],
-      budgets: [
-        {
-          ...stamp,
-          id: "b1",
-          kind: "budget",
-          month,
-          netIncomeMinor: 300000,
-          lines: [
-            { id: "l1", label: "Food", amountMinor: 80000, fundId: "" },
-            { id: "l2", label: "Transport", amountMinor: 50000, fundId: "" },
-          ],
-        },
-      ],
+      // The payday plan is the budget: transport 500 and upkeep 800 (its starting figures).
+      profile: {
+        ...stamp,
+        id: "profile",
+        kind: "profile",
+        salaries: [{ from: "2020-01", amountMinor: 300000 }],
+        payday: 25,
+        savingsSharePct: 0,
+        emergencyMonths: 3,
+        shortTermSharePct: 50,
+        startTransportMinor: 50000,
+        startUpkeepMinor: 80000,
+        transportCategory: "Transport",
+        rentFundId: "",
+        shortTermFundId: "",
+        longTermFundId: "",
+      },
     });
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Spending" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Activity" }));
     const where = screen.getByRole("region", { name: "Where it went" });
     expect(within(where).getByText("GH₵ 100.00 over")).toBeInTheDocument();
     expect(within(where).getByText("GH₵ 450.00 left")).toBeInTheDocument();
@@ -359,7 +311,7 @@ describe("FinanceTab", () => {
   it("files a payment from a fund under the fund's name, not a spending category", async () => {
     addTxn.mockResolvedValueOnce({ txn: txn("t9", "fund_spend", 10000, "g") });
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Activity" }));
     await userEvent.click(screen.getByRole("button", { name: "Record a transaction" }));
     const form = screen.getByRole("form", { name: "Record a transaction" });
     await userEvent.click(within(form).getByRole("combobox", { name: /^What happened/ }));
@@ -382,7 +334,7 @@ describe("FinanceTab", () => {
   it("lets Other take a category name of the owner's own", async () => {
     addTxn.mockResolvedValueOnce({ txn: txn("t9", "expense", 10000) });
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Activity" }));
     await userEvent.click(screen.getByRole("button", { name: "Record a transaction" }));
     const form = screen.getByRole("form", { name: "Record a transaction" });
     await userEvent.click(within(form).getByRole("combobox", { name: /^Category/ }));
@@ -401,7 +353,7 @@ describe("FinanceTab", () => {
   it("files a typed name that matches a listed category under that category's spelling", async () => {
     addTxn.mockResolvedValueOnce({ txn: txn("t9", "expense", 10000) });
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Activity" }));
     await userEvent.click(screen.getByRole("button", { name: "Record a transaction" }));
     const form = screen.getByRole("form", { name: "Record a transaction" });
     await userEvent.type(within(form).getByLabelText(/Name the category/), "  food & GROCERIES ");
@@ -416,7 +368,7 @@ describe("FinanceTab", () => {
 
   it("empties the typed category name when the kind of transaction changes", async () => {
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Activity" }));
     await userEvent.click(screen.getByRole("button", { name: "Record a transaction" }));
     const form = screen.getByRole("form", { name: "Record a transaction" });
     await userEvent.type(within(form).getByLabelText(/Name the category/), "Hair");
@@ -431,7 +383,7 @@ describe("FinanceTab", () => {
   it("files Other with no name typed as Other", async () => {
     addTxn.mockResolvedValueOnce({ txn: txn("t9", "expense", 10000) });
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Activity" }));
     await userEvent.click(screen.getByRole("button", { name: "Record a transaction" }));
     const form = screen.getByRole("form", { name: "Record a transaction" });
     expect(within(form).getByLabelText(/Name the category/)).toBeInTheDocument();
@@ -442,27 +394,6 @@ describe("FinanceTab", () => {
         expect.objectContaining({ type: "expense", category: "Other" }),
       ),
     );
-  });
-
-  it("shows each budget plan's months: up to the next plan, or onwards with no end", async () => {
-    const plan = (id: string, m: string) => ({
-      ...stamp,
-      id,
-      kind: "budget" as const,
-      month: m,
-      netIncomeMinor: 100000,
-      lines: [],
-    });
-    list.mockReset().mockResolvedValue({
-      ...data,
-      budgets: [plan("b2", "2027-02"), plan("b1", "2026-11"), plan("b3", "2027-03")],
-    });
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Budget" }));
-    const all = await screen.findByRole("region", { name: "All plans" });
-    expect(within(all).getByText("Nov 2026 to Jan 2027")).toBeInTheDocument();
-    expect(within(all).getByText("Feb 2027 only")).toBeInTheDocument();
-    expect(within(all).getByText("Mar 2027 onwards")).toBeInTheDocument();
   });
 
   it("signs only what moves cash in the transactions list", async () => {
@@ -477,7 +408,7 @@ describe("FinanceTab", () => {
       ],
     });
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Transactions" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Activity" }));
     const amountOf = (type: string) =>
       within(screen.getByRole("row", { name: new RegExp(type) })).getAllByRole("cell")[3];
     expect(amountOf("Money in")).toHaveTextContent(/^\+GH₵ 500\.00$/);
@@ -493,19 +424,9 @@ describe("FinanceTab", () => {
       ...data,
       funds: [...data.funds, old],
       expected: [{ ...data.expected[0], depositFundId: "old" }],
-      budgets: [
-        {
-          ...stamp,
-          id: "b1",
-          kind: "budget",
-          month,
-          netIncomeMinor: 100000,
-          lines: [{ id: "l1", label: "Phone", amountMinor: 5000, fundId: "old" }],
-        },
-      ],
     });
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Expected" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Coming in/ }));
     await userEvent.click(screen.getByRole("button", { name: "It arrived: Client balance" }));
     expect(screen.getByRole("combobox", { name: /^Put it/ })).toHaveAccessibleName(
       "Put it Keep as cash",
@@ -514,12 +435,6 @@ describe("FinanceTab", () => {
     await userEvent.click(screen.getByRole("button", { name: "Edit Client balance" }));
     expect(screen.getByRole("combobox", { name: /^When it arrives/ })).toHaveAccessibleName(
       "When it arrives Keep as cash",
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: "Budget" }));
-    await userEvent.click(screen.getByRole("button", { name: "Edit this plan" }));
-    expect(screen.getByRole("combobox", { name: /^Type/ })).toHaveAccessibleName(
-      "Type Spending (no fund)",
     );
   });
 
@@ -534,7 +449,7 @@ describe("FinanceTab", () => {
       .mockReturnValueOnce(new Promise((resolve) => (finishArchive = () => resolve({}))));
     renderTab();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Expected" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Coming in/ }));
     const notComing = screen.getByRole("button", { name: "Not coming: Client balance" });
     await userEvent.click(notComing);
     expect(notComing).toHaveAttribute("aria-disabled", "true");
@@ -548,7 +463,7 @@ describe("FinanceTab", () => {
     await waitFor(() => expect(notComing).not.toHaveAttribute("aria-disabled"));
     expect(setExpectedStatus).toHaveBeenCalledTimes(1);
 
-    await userEvent.click(screen.getByRole("button", { name: "Funds" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pots" }));
     const archive = screen.getByRole("button", { name: "Archive House Fund" });
     await userEvent.click(archive);
     expect(archive).toHaveAttribute("aria-disabled", "true");
@@ -567,7 +482,7 @@ describe("FinanceTab", () => {
     addTxn.mockResolvedValueOnce({ txn: txn("t9", "deposit", 1000, "g") });
     saveFund.mockReset().mockResolvedValue({});
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Funds" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
     await userEvent.click(screen.getByRole("button", { name: "Edit House Fund" }));
     await userEvent.click(screen.getByRole("button", { name: "Add money to New laptop" }));
     const move = screen.getByRole("form", { name: "Add money: New laptop" });
@@ -596,14 +511,11 @@ describe("FinanceTab", () => {
     const message = "This changed since you opened it. Cancel and open it again.";
     saveFund.mockReset().mockRejectedValue(new Error(message));
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Funds" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
     await userEvent.click(screen.getByRole("button", { name: "Edit House Fund" }));
     await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Refresh" })).toHaveAttribute(
-        "aria-disabled",
-        "false",
-      ),
+      expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAttribute("aria-disabled"),
     );
     await userEvent.click(screen.getByRole("button", { name: "Save fund" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
@@ -615,36 +527,23 @@ describe("FinanceTab", () => {
     );
   });
 
-  it("sends expected-income and budget edits the time their record had when the form opened", async () => {
-    const plan = {
-      ...stamp,
-      id: "b1",
-      kind: "budget" as const,
-      month,
-      netIncomeMinor: 100000,
-      lines: [{ id: "l1", label: "Food", amountMinor: 5000, fundId: "" }],
-    };
-    const v1 = { ...data, budgets: [plan] };
-    // Each refresh brings both records back changed by another tab.
+  it("sends an expected-income edit the time its record had when the form opened", async () => {
+    const v1 = data;
+    // Each refresh brings the record back changed by another tab.
     const changed = (version: string, updatedAt: string) => ({
       ...v1,
       expected: [{ ...v1.expected[0], updatedAt }],
-      budgets: [{ ...plan, updatedAt }],
       version,
     });
     list.mockReset().mockResolvedValueOnce(v1).mockResolvedValue(changed('"v2"', "2026-02-01"));
     saveExpected.mockReset().mockResolvedValue({});
-    saveBudget.mockReset().mockResolvedValue({});
     renderTab();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Expected" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Coming in/ }));
     await userEvent.click(screen.getByRole("button", { name: "Edit Client balance" }));
     await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Refresh" })).toHaveAttribute(
-        "aria-disabled",
-        "false",
-      ),
+      expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAttribute("aria-disabled"),
     );
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
@@ -655,101 +554,15 @@ describe("FinanceTab", () => {
       expect.objectContaining({ id: "e1", expectedUpdatedAt: stamp.updatedAt }),
       '"v2"',
     );
-
-    // The budget editor opens after that refresh, so it starts on 2026-02-01.
-    list.mockResolvedValue(changed('"v3"', "2026-03-01"));
-    await userEvent.click(screen.getByRole("button", { name: "Budget" }));
-    await userEvent.click(screen.getByRole("button", { name: "Edit this plan" }));
-    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Refresh" })).toHaveAttribute(
-        "aria-disabled",
-        "false",
-      ),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Save plan" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("form", { name: "Edit monthly plan" })).toBeNull(),
-    );
-    expect(saveBudget).toHaveBeenCalledTimes(1);
-    expect(saveBudget).toHaveBeenCalledWith(
-      expect.objectContaining({ month, expectedUpdatedAt: "2026-02-01" }),
-      '"v3"',
-    );
-  });
-
-  it("sends the stored plan's time when the editor moves its start onto a planned month", async () => {
-    const plan = (id: string, m: string, updatedAt: string) => ({
-      ...stamp,
-      updatedAt,
-      id,
-      kind: "budget" as const,
-      month: m,
-      netIncomeMinor: 100000,
-      lines: [{ id: "l1", label: "Food", amountMinor: 5000, fundId: "" }],
-    });
-    const next = addMonths(month, 1);
-    list.mockReset().mockResolvedValue({
-      ...data,
-      budgets: [plan("b1", month, "2026-02-01"), plan("b2", next, "2026-02-02")],
-    });
-    saveBudget.mockReset().mockResolvedValue({});
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Budget" }));
-    await userEvent.click(screen.getByRole("button", { name: "Edit this plan" }));
-    await userEvent.click(screen.getByRole("button", { name: /^Plan starts in.*next month$/i }));
-    await userEvent.click(screen.getByRole("button", { name: "Save plan" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("form", { name: "Edit monthly plan" })).toBeNull(),
-    );
-    expect(saveBudget).toHaveBeenCalledTimes(1);
-    const [sent] = saveBudget.mock.calls[0];
-    expect(sent).toMatchObject({ month: next, expectedUpdatedAt: "2026-02-02" });
-    expect(sent.expectNew).toBeUndefined();
-  });
-
-  it("refuses two spending lines that are the same category in a different case", async () => {
-    const plan = {
-      ...stamp,
-      id: "b1",
-      kind: "budget" as const,
-      month,
-      netIncomeMinor: 100000,
-      lines: [
-        { id: "l1", label: "Food", amountMinor: 5000, fundId: "" },
-        { id: "l2", label: "Bills", amountMinor: 3000, fundId: "" },
-      ],
-    };
-    list.mockReset().mockResolvedValue({ ...data, budgets: [plan] });
-    saveBudget.mockReset().mockResolvedValue({});
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Budget" }));
-    await userEvent.click(screen.getByRole("button", { name: "Edit this plan" }));
-    const second = screen.getByRole("textbox", { name: /^Line 2/ });
-    await userEvent.clear(second);
-    await userEvent.type(second, " food");
-    await userEvent.click(screen.getByRole("button", { name: "Save plan" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/same category/);
-    expect(second).toHaveFocus();
-    expect(saveBudget).not.toHaveBeenCalled();
   });
 
   it("sends no opened-on time when a form creates a record", async () => {
-    const plan = {
-      ...stamp,
-      id: "b1",
-      kind: "budget" as const,
-      month,
-      netIncomeMinor: 100000,
-      lines: [],
-    };
-    list.mockReset().mockResolvedValue({ ...data, budgets: [plan] });
+    list.mockReset().mockResolvedValue(data);
     saveFund.mockReset().mockResolvedValue({});
     saveExpected.mockReset().mockResolvedValue({});
-    saveBudget.mockReset().mockResolvedValue({});
     renderTab();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Funds" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
     await userEvent.click(screen.getByRole("button", { name: "New fund" }));
     await userEvent.type(screen.getByLabelText(/^Name/), "Car");
     await userEvent.click(screen.getByRole("button", { name: "Save fund" }));
@@ -757,7 +570,7 @@ describe("FinanceTab", () => {
     expect(saveFund).toHaveBeenCalledTimes(1);
     expect(saveFund.mock.calls[0][0].expectedUpdatedAt).toBeUndefined();
 
-    await userEvent.click(screen.getByRole("button", { name: "Expected" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Coming in/ }));
     await userEvent.click(screen.getByRole("button", { name: "Add expected income" }));
     await userEvent.type(screen.getByLabelText(/^From/), "Bonus");
     await userEvent.type(screen.getByLabelText(/^Amount/), "100");
@@ -767,27 +580,11 @@ describe("FinanceTab", () => {
     );
     expect(saveExpected).toHaveBeenCalledTimes(1);
     expect(saveExpected.mock.calls[0][0].expectedUpdatedAt).toBeUndefined();
-
-    // A new plan starts as a copy of this one, a month later.
-    await userEvent.click(screen.getByRole("button", { name: "Budget" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Start a new plan from the month after" }),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Save plan" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("form", { name: "Edit monthly plan" })).toBeNull(),
-    );
-    expect(saveBudget).toHaveBeenCalledTimes(1);
-    expect(saveBudget.mock.calls[0][0]).toMatchObject({ month: addMonths(month, 1) });
-    expect(saveBudget.mock.calls[0][0].expectedUpdatedAt).toBeUndefined();
-    // It saw no plan for that month, and says so, so the server can refuse
-    // the save if another screen has planned that month since.
-    expect(saveBudget.mock.calls[0][0].expectNew).toBe(true);
   });
 
   it("moves focus into a form as it opens and back to its button when it closes", async () => {
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Funds" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
     await userEvent.click(screen.getByRole("button", { name: "Take out of New laptop" }));
     const form = screen.getByRole("form", { name: "Take money out: New laptop" });
     const amount = within(form).getByLabelText(/Amount/);
@@ -817,7 +614,7 @@ describe("FinanceTab", () => {
     list.mockReset().mockResolvedValue({ ...data, expected: [...data.expected, second] });
     setExpectedStatus.mockReset().mockResolvedValue({});
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Expected" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Coming in/ }));
     list.mockResolvedValue({
       ...data,
       expected: [{ ...data.expected[0], status: "cancelled" }, second],
@@ -829,8 +626,8 @@ describe("FinanceTab", () => {
   });
 
   it("keeps focus on Refresh while it reloads and ignores repeat presses", async () => {
-    await renderOverview();
-    await screen.findByRole("region", { name: "Wealth being built" });
+    await renderArea("Pots");
+    await screen.findByRole("region", { name: "Personal wealth (never spent)" });
     let finish!: () => void;
     list.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve(data))));
     const refresh = screen.getByRole("button", { name: "Refresh" });
@@ -839,7 +636,7 @@ describe("FinanceTab", () => {
     expect(refresh).toHaveFocus();
     await userEvent.click(refresh);
     finish();
-    await waitFor(() => expect(refresh).toHaveAttribute("aria-disabled", "false"));
+    await waitFor(() => expect(refresh).not.toHaveAttribute("aria-disabled"));
     expect(list).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("status")).toHaveTextContent(/^Updated \d\d:\d\d$/);
   });
@@ -855,17 +652,6 @@ describe("FinanceTab", () => {
     render(<DateField label="Paid on" value="" onChange={() => {}} hint="The day it left." />);
     expect(screen.getByRole("button", { name: /^Paid on/ })).toHaveAccessibleDescription(
       "The day it left.",
-    );
-
-    renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Budget" }));
-    await userEvent.click(screen.getByRole("button", { name: "Create a plan" }));
-    // The month button opens the picker; previous and next month have their own names.
-    const monthButton = screen
-      .getAllByRole("button", { name: /^Plan starts in/ })
-      .find((b) => b.getAttribute("aria-haspopup") === "dialog");
-    expect(monthButton).toHaveAccessibleDescription(
-      /^It repeats every month from here, with no end date/,
     );
   });
 

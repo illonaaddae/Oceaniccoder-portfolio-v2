@@ -1,73 +1,108 @@
-import React from "react";
-import { Modal } from "./Modal";
+import React, { useId, useState } from "react";
+import { LuCode, LuSave, LuTrash2 } from "react-icons/lu";
+import { DISCARD, useConfirmOrNative } from "../ConfirmContext";
+import { useDash } from "../shell/DashContext";
+import { DetailDrawer } from "../shell/DetailDrawer";
+import { SkillFields } from "./SkillForm/Fields";
 import { useSkillForm } from "./SkillForm/useSkillForm";
-import { SkillNameField } from "./SkillForm/SkillNameField";
-import { CategorySelect } from "./SkillForm/CategorySelect";
-import { ProficiencySlider } from "./SkillForm/ProficiencySlider";
-import { IconSelector } from "./SkillForm/IconSelector";
-import { SkillPreview } from "./SkillForm/SkillPreview";
-import { FormActions } from "./SkillForm/FormActions";
 import type { SkillFormModalProps } from "./SkillForm/types";
+import "../tabs/Skills/skills.css";
 
+/** A skill, added or edited in the side drawer. */
 export const SkillFormModal: React.FC<SkillFormModalProps> = ({
   isOpen,
   onClose,
   onSubmit,
   theme,
   editingSkill,
+  onDelete,
 }) => {
-  const { form, setForm, loading, handleSubmit, inputClass, labelClass, isValid } = useSkillForm({
-    isOpen,
-    editingSkill,
-    onSubmit,
-    onClose,
-    theme,
-  });
+  const s = useSkillForm({ isOpen, editingSkill, onSubmit, onClose });
+  const confirm = useConfirmOrNative();
+  const { toast } = useDash();
+  const idp = useId();
+  const formId = `${idp}-form`;
+  const [deleting, setDeleting] = useState(false);
+
+  const close = async () => {
+    if (s.isDirty() && !(await confirm(DISCARD))) return;
+    onClose();
+  };
+
+  const remove = async () => {
+    if (!editingSkill || !onDelete || deleting) return;
+    const ok = await confirm({
+      message: `Delete "${editingSkill.name}"?`,
+      description: "It comes off the home page.",
+      confirmLabel: "Delete skill",
+    });
+    if (!ok) return;
+    setDeleting(true);
+    try {
+      await onDelete(editingSkill.$id);
+      toast.success(`Deleted "${editingSkill.name}".`);
+      onClose();
+    } catch {
+      toast.error("Couldn't delete the skill. Try again.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const title = editingSkill ? "Edit skill" : "New skill";
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={editingSkill ? "Edit Skill" : "Add New Skill"}
+    <DetailDrawer
+      open={isOpen}
+      onClose={() => void close()}
       theme={theme}
-      size="md"
+      lead={
+        <span className="ov-chip" aria-hidden="true">
+          <LuCode />
+        </span>
+      }
+      title={title}
+      subtitle={editingSkill ? editingSkill.name : "Add it, then save"}
+      footer={
+        <>
+          <button
+            type="submit"
+            form={formId}
+            className="rd-btn rd-btn-primary cw-btn"
+            aria-disabled={s.loading || undefined}
+            aria-busy={s.loading || undefined}
+            onClick={(e) => {
+              if (s.loading) e.preventDefault();
+            }}
+          >
+            <LuSave aria-hidden="true" />
+            {s.loading ? "Saving…" : editingSkill ? "Save changes" : "Add skill"}
+          </button>
+          {editingSkill && onDelete && (
+            <button
+              type="button"
+              className="rd-btn rd-btn-secondary cw-btn cw-delete lp-end"
+              aria-disabled={deleting || undefined}
+              onClick={() => void remove()}
+            >
+              <LuTrash2 aria-hidden="true" /> {deleting ? "Deleting…" : "Delete skill"}
+            </button>
+          )}
+        </>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <SkillNameField
-          form={form}
-          setForm={setForm}
-          inputClass={inputClass}
-          labelClass={labelClass}
-        />
-        <CategorySelect
-          form={form}
-          setForm={setForm}
-          inputClass={inputClass}
-          labelClass={labelClass}
-          theme={theme}
-        />
-        <ProficiencySlider form={form} setForm={setForm} theme={theme} labelClass={labelClass} />
-        <IconSelector
-          form={form}
-          setForm={setForm}
-          inputClass={inputClass}
-          labelClass={labelClass}
-          theme={theme}
-        />
-        <SkillPreview
-          name={form.name}
-          percentage={form.percentage}
-          theme={theme}
-          icon={form.icon}
-        />
-        <FormActions
-          onClose={onClose}
-          loading={loading}
-          isEditing={!!editingSkill}
-          theme={theme}
-          disabled={!isValid}
-        />
+      <form id={formId} onSubmit={s.handleSubmit} className="lp-dform" aria-label={title}>
+        <section className="lp-dsec" aria-label="Skill">
+          <SkillFields
+            form={s.form}
+            setForm={s.setForm}
+            theme={theme}
+            idp={idp}
+            groupError={s.groupError}
+            clearGroupError={() => s.setGroupError(false)}
+          />
+        </section>
       </form>
-    </Modal>
+    </DetailDrawer>
   );
 };

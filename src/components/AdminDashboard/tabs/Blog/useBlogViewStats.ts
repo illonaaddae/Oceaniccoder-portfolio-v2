@@ -1,25 +1,34 @@
 import { useEffect, useState } from "react";
-import { getAllBlogViewStats } from "@/services/api/blogViews";
+import { fetchAllBlogViewStats } from "@/services/api/blogViews";
 import type { BlogViewStats } from "@/types";
+
+export interface ViewStatsState {
+  /** Readership keyed by post id; empty until it loads. */
+  stats: Record<string, BlogViewStats>;
+  /** Whether the numbers are in, so a zero is never shown for "not loaded". */
+  status: "loading" | "ready" | "error";
+}
 
 /**
  * Readership for every post, keyed by post id. One request for the whole
  * list rather than one per row.
  */
-export function useBlogViewStats(): Record<string, BlogViewStats> {
-  const [viewStats, setViewStats] = useState<Record<string, BlogViewStats>>({});
+export function useBlogViewStats(): ViewStatsState {
+  const [state, setState] = useState<ViewStatsState>({ stats: {}, status: "loading" });
 
   useEffect(() => {
     let active = true;
-    getAllBlogViewStats()
+    fetchAllBlogViewStats()
       .then((stats) => {
-        if (active) setViewStats(stats);
+        if (active) setState({ stats, status: "ready" });
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setState({ stats: {}, status: "error" });
+      });
     return () => {
       active = false;
     };
   }, []);
 
-  return viewStats;
+  return state;
 }

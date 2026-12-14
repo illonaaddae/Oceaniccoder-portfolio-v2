@@ -2,8 +2,13 @@ import type { TabContentProps } from "./TabContentProps";
 import type { DashboardState } from "./useDashboardState";
 import type { BlogPost, Testimonial } from "@/types";
 
-export function buildTabContentProps(s: DashboardState, isReadOnly: boolean): TabContentProps {
+export function buildTabContentProps(
+  s: DashboardState,
+  isReadOnly: boolean,
+  waiting: TabContentProps["waiting"],
+): TabContentProps {
   return {
+    waiting,
     activeTab: s.activeTab,
     theme: s.theme,
     loading: s.loading,
@@ -39,6 +44,7 @@ export function buildTabContentProps(s: DashboardState, isReadOnly: boolean): Ta
     openEditGalleryImage: s.modals.openEditGalleryImage,
     handleMessageStatusChange: s.deleteConfirmHook.handleMessageStatusChange,
     requestDeleteMessage: s.deleteConfirmHook.requestDeleteMessage,
+    handleDeleteMessage: s.adminData.handleDeleteMessage,
     requestDeleteSkill: s.deleteConfirmHook.requestDeleteSkill,
     handleDeleteProject: s.adminData.handleDeleteProject,
     handleDeleteCertification: s.adminData.handleDeleteCertification,
@@ -57,12 +63,8 @@ export function buildTabContentProps(s: DashboardState, isReadOnly: boolean): Ta
     handleDeleteTestimonial: s.adminData.handleDeleteTestimonial,
     handleUpdateTestimonial: s.adminData.handleUpdateTestimonial,
     handleAddTestimonial: s.adminData.handleAddTestimonial,
-    setEditingTestimonial: (t: Testimonial | null) => {
-      if (t) s.modals.openEditTestimonial(t);
-    },
-    setShowTestimonialModal: (show: boolean) => {
-      if (show) s.modals.openNewTestimonial();
-    },
+    openNewTestimonial: s.modals.openNewTestimonial,
+    openEditTestimonial: s.modals.openEditTestimonial,
     showSuccess: s.showSuccess,
     showError: s.showError,
   };

@@ -73,6 +73,20 @@ export default function QuoteRail({
   const mail = `mailto:${quote.contact.email}?subject=${encodeURIComponent(`Quote ${quote.quoteNumber}`)}`;
   const count = quote.items.length;
   const paidSome = quote.summary.paidMinor > 0;
+  const paidInFull = status === "accepted" && quote.summary.complete;
+  // The receipt's stamp follows the money: accepted, then the deposit, then
+  // the rest. One line each.
+  const paidStages = quote.stages.filter((s) => s.state === "paid");
+  const stamp =
+    status === "declined"
+      ? "Declined"
+      : paidInFull
+        ? "Fully paid"
+        : paidSome
+          ? paidStages.length === 1 && paidStages[0].index === 0
+            ? "Deposit paid"
+            : "Part paid"
+          : "Accepted";
 
   return (
     <aside className="qt-rail" aria-labelledby={labelId}>
@@ -109,8 +123,10 @@ export default function QuoteRail({
               ))}
               {paidSome && (
                 <div className="pay-totals-end">
-                  <dt>Still to pay</dt>
-                  <dd className="mono">{money(quote.summary.balanceMinor)}</dd>
+                  <dt>{paidInFull ? "Total paid" : "Still to pay"}</dt>
+                  <dd className="mono">
+                    {money(paidInFull ? quote.summary.paidMinor : quote.summary.balanceMinor)}
+                  </dd>
                 </div>
               )}
             </dl>
@@ -129,7 +145,7 @@ export default function QuoteRail({
                   <span className="qt-signed-date mono">{formatDate(quote.respondedAt)}</span>
                 )}
                 <span className="pay-stamp" aria-hidden="true">
-                  {status === "accepted" ? "Accepted" : "Declined"}
+                  {stamp}
                 </span>
               </div>
             )}
@@ -150,7 +166,7 @@ export default function QuoteRail({
           ))}
 
         {status === "accepted" && quote.summary.complete && (
-          <p className="qt-rail-next">Fully paid. Thank you for working with OceanicCoder.</p>
+          <p className="qt-rail-next">Fully paid. Each payment's receipt is under How you pay.</p>
         )}
         {next && !quote.summary.complete && (
           <>

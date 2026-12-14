@@ -1,0 +1,123 @@
+/* About (About/index.tsx): two panels and a save bar. Panels come from
+   overview.css, fields from listPage.css. The facts preview copies the About
+   page's (.ab-facts in redesign/code/code.css). */
+.rd .abt-panels {
+  display: grid;
+  gap: 16px;
+}
+.rd .abt-skel {
+  height: 220px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.rd .abt-intro {
+  margin: 0 0 16px;
+}
+.rd .abt-nums {
+  display: grid;
+  gap: 16px;
+}
+.rd .abt-preview {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--sunken);
+}
+.rd .abt-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  margin: 10px 0 0;
+}
+.rd .abt-facts div {
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.rd .abt-facts dt {
+  color: var(--text-2);
+  font-size: 14px;
+}
+.rd .abt-facts dd {
+  margin: 0;
+  color: var(--text);
+  font: 600 20px / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.rd .abt-file {
+  margin-top: 16px;
+}
+.rd .abt-cv-note {
+  margin: 16px 0 0;
+  color: var(--text-2);
+  font: 400 14px / 1.5 var(--font-body);
+}
+.rd .abt-cv-note a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rd .abt-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+.rd .abt-bar-note {
+  margin: 0;
+  color: var(--text-2);
+  font: 500 14px / 1.4 var(--font-body);
+}
+@media (min-width: 640px) {
+  .rd .abt-nums {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rd .abt-facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .rd .abt-panels {
+    max-width: 880px;
+  }
+}
+.rd .abt-words {
+  display: grid;
+  gap: 18px;
+}
+.rd .abt-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  margin: -10px -8px -10px auto;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font: 500 13px / 1 var(--font-body);
+  cursor: pointer;
+}
+.rd .abt-reset:hover {
+  background: var(--sunken);
+  color: var(--text);
+}
+.rd .abt-reset:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (min-width: 640px) {
+  .rd .abt-words {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.rd .abt-words > .lp-span {
+  grid-column: 1 / -1;
+}

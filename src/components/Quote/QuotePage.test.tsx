@@ -145,6 +145,76 @@ describe("QuotePage", () => {
     expect(within(plan).getByText("Paid", { selector: ".sr-only" })).toBeInTheDocument();
   });
 
+  it("says a quote is fully paid, and thanks them, when they come back", async () => {
+    fetchClientQuote.mockResolvedValue({
+      quote: {
+        ...baseQuote,
+        status: "accepted",
+        acceptedName: "Kofi Mensah",
+        stages: baseQuote.stages.map((s, i) => ({
+          ...s,
+          state: "paid",
+          paidAt: i === 0 ? "2026-10-11T19:01:48Z" : "2026-11-02T10:00:00Z",
+        })),
+        summary: { paidMinor: 1000000, balanceMinor: 0, complete: true },
+      },
+    });
+    renderAt();
+    // The last payment's date, not the first.
+    const note = (await screen.findByText("Last payment 2 Nov 2026")).closest(".qt-paid")!;
+    expect(note).toHaveTextContent("Fully paid");
+    // Beside the title, not on the receipt in the summary column.
+    expect(note.parentElement).toHaveClass("qt-head");
+    expect(note.closest(".qt-rail")).toBeNull();
+    expect(note).toHaveTextContent(/Thank you, .+, for working with me\./);
+    expect(screen.getByRole("link", { name: "See your receipts" })).toHaveAttribute("href", "#pay");
+    expect(screen.getByText("Total paid")).toBeInTheDocument();
+    expect(screen.queryByText("Still to pay")).toBeNull();
+    expect(document.querySelector(".pay-stamp")).toHaveTextContent(/^Fully paid$/);
+  });
+
+  it("doesn't say fully paid while a payment is still to come", async () => {
+    fetchClientQuote.mockResolvedValue({
+      quote: {
+        ...baseQuote,
+        status: "accepted",
+        acceptedName: "Kofi Mensah",
+        stages: baseQuote.stages.map((s, i) =>
+          i === 0 ? { ...s, state: "paid", paidAt: "2026-10-11T19:01:48Z" } : s,
+        ),
+        summary: { paidMinor: 600000, balanceMinor: 400000, complete: false },
+      },
+    });
+    renderAt();
+    expect(await screen.findByText("Still to pay")).toBeInTheDocument();
+    expect(screen.queryByText(/^Last payment/)).toBeNull();
+    // The receipt's stamp moves on from "Accepted" once the deposit lands.
+    expect(document.querySelector(".pay-stamp")).toHaveTextContent(/^Deposit paid$/);
+  });
+
+  it("stamps an overdue balance beside the title until it's paid", async () => {
+    fetchClientQuote.mockResolvedValue({
+      quote: {
+        ...baseQuote,
+        status: "accepted",
+        acceptedName: "Kofi Mensah",
+        stages: baseQuote.stages.map((s, i) =>
+          i === 0
+            ? { ...s, state: "paid", paidAt: "2026-10-11T19:01:48Z" }
+            : { ...s, state: "due", dueBy: "2026-11-03T00:00:00Z", overdue: true },
+        ),
+        summary: { paidMinor: 600000, balanceMinor: 400000, complete: false },
+      },
+    });
+    renderAt();
+    const note = (await screen.findByText("Due 3 Nov 2026")).closest(".qt-paid")!;
+    expect(note.parentElement).toHaveClass("qt-head");
+    expect(note).toHaveAttribute("data-tone", "overdue");
+    expect(note).toHaveTextContent(/overdue/i);
+    expect(note).toHaveTextContent(/is past its due date/);
+    expect(screen.queryByText("Fully paid")).toBeNull();
+  });
+
   it("shows the full quote document", async () => {
     fetchClientQuote.mockResolvedValue({ quote: baseQuote });
     renderAt();
@@ -194,6 +264,8 @@ describe("QuotePage", () => {
       "href",
       "/q/tok/pay/deposit",
     );
+    // Accepted, nothing paid yet.
+    expect(document.querySelector(".pay-stamp")).toHaveTextContent(/^Accepted$/);
   });
 
   it("offers one full payment, with no deposit or balance step, for a one-stage quote", async () => {

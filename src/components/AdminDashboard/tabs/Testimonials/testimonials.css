@@ -1,0 +1,94 @@
+/* Testimonials (TestimonialsTab.tsx, TestimonialFormModal.tsx). The page,
+   cards, tools and rows come from listPage.css and clientWork.css. Tokens only. */
+.rd .ts-photo {
+  object-fit: cover;
+  background: var(--sunken);
+}
+.rd .ts-feat {
+  display: inline-flex;
+  margin-left: 6px;
+  color: var(--warn);
+  vertical-align: -2px;
+}
+.rd .ts-feat svg {
+  fill: currentColor;
+}
+.rd .ts-row .ts-quote {
+  color: var(--text-2);
+  font-style: italic;
+}
+.rd .ts-rated-stars {
+  display: inline-flex;
+  gap: 2px;
+  color: var(--control-line);
+  font-size: 15px;
+}
+.rd .ts-rated-stars svg[data-on] {
+  color: var(--warn);
+  fill: currentColor;
+}
+
+/* ---------- requests (RequestsSection.tsx) ---------- */
+.rd .ts-requests {
+  display: grid;
+  gap: 14px;
+  margin-top: 40px;
+}
+.rd .ts-requests-title {
+  font: 600 22px / 1.2 var(--font-body);
+  letter-spacing: -0.015em;
+}
+.rd .ts-requests-head .cw-lede {
+  margin-top: 4px;
+}
+
+@media (min-width: 900px) {
+  .rd .ts-cols,
+  .rd .ts-row {
+    grid-template-columns: minmax(0, 1fr) 112px 120px 96px 18px;
+  }
+  .rd .ts-row {
+    min-height: 76px;
+  }
+  .rd .ts-req-row {
+    grid-template-columns: minmax(0, 1fr) 120px 96px 18px;
+  }
+}
+
+/* ---------- the form ---------- */
+.rd .ts-rating {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.rd .ts-stars {
+  display: flex;
+  gap: 2px;
+}
+.rd .ts-star {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 50%;
+  color: var(--control-line);
+  font-size: 26px;
+  cursor: pointer;
+}
+.rd .ts-star[data-on] {
+  color: var(--warn);
+}
+.rd .ts-star[data-on] svg {
+  fill: currentColor;
+}
+.rd .ts-star:hover {
+  background: var(--sunken);
+}
+.rd .ts-star:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.rd .ts-order {
+  max-width: 160px;
+}

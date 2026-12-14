@@ -133,6 +133,18 @@
       "allowedRoles": [
         "admin"
       ]
+    },
+    {
+      "route": "/api/admin-insights*",
+      "allowedRoles": [
+        "admin"
+      ]
+    },
+    {
+      "route": "/api/testimonial-request*",
+      "allowedRoles": [
+        "admin"
+      ]
     }
   ],
   "navigationFallback": {

@@ -2,19 +2,21 @@
 // skills lines. They are only on the CV, so each item can be added, edited,
 // moved and deleted; list order is CV order. Every change saves the whole
 // profile, as /api/cv saveProfile takes it.
-import { useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { LuArrowDown, LuArrowUp, LuPlus } from "react-icons/lu";
+import { DetailDrawer } from "../../shell/DetailDrawer";
 import { cvApi } from "@/services/api/cv";
 import type { CvProfile, CvProfileInput } from "@/types/cv";
 import { newId } from "@/utils/quoteMath";
-import { useConfirm } from "../../ConfirmContext";
+import { DISCARD, useConfirm } from "../../ConfirmContext";
 import {
   Button,
   Card,
+  FinanceThemeContext,
   FormError,
   TextField,
   focusField,
   muted,
-  strong,
   useFocusAfterRender,
   useFocusFirstField,
 } from "../Finance/ui";
@@ -129,14 +131,24 @@ function ItemForm({
   item,
   onSave,
   onCancel,
+  onDirty,
 }: {
   list: ListKey;
   item: Item | null;
   onSave: (values: Values) => Promise<void>;
   onCancel: () => void;
+  /** Told whenever the form starts or stops differing from what it opened with. */
+  onDirty: (dirty: boolean) => void;
 }) {
   const def = LISTS[list];
   const [values, setValues] = useState(() => valuesOf(list, item));
+  const snapshot = JSON.stringify(values);
+  const opened = useRef(snapshot);
+  const dirty = snapshot !== opened.current;
+  const dirtyRef = useRef(onDirty);
+  dirtyRef.current = onDirty;
+  useEffect(() => dirtyRef.current(dirty), [dirty]);
+  useEffect(() => () => dirtyRef.current(false), []);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const formRef = useFocusFirstField<HTMLFormElement>();
@@ -164,8 +176,7 @@ function ItemForm({
     <form
       ref={formRef}
       onSubmit={submit}
-      className="mt-3 space-y-3 rounded-lg border p-4"
-      style={{ borderColor: "var(--analytics-line)" }}
+      className="cv-editor space-y-3"
       aria-label={item ? `Edit ${def.name(valuesOf(list, item))}` : `Add ${def.noun}`}
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -226,15 +237,17 @@ function ItemRow({
   const def = LISTS[list];
   const values = valuesOf(list, item);
   const name = def.name(values);
-  const [editing, setEditing] = useState(false);
+  const theme = useContext(FinanceThemeContext);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const rowRef = useRef<HTMLLIElement>(null);
-  const editRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
   const upRef = useRef<HTMLButtonElement>(null);
   const downRef = useRef<HTMLButtonElement>(null);
   // The store version the edit form opened on; see `basedOn` in useCv.
   const editBasedOn = useRef<string | null>(null);
+  const dirty = useRef(false);
   const focusLater = useFocusAfterRender();
   const confirm = useConfirm();
 
@@ -282,53 +295,54 @@ function ItemRow({
         items.filter((i) => i.id !== item.id),
         { row: rowRef.current },
       );
+      setOpen(false);
       state.announce(`Deleted ${name}`);
     }, "Couldn't delete that.");
   }
 
-  const closeEditor = () => {
-    setEditing(false);
-    focusLater(() => editRef.current);
+  // The form takes focus before the drawer notes its opener, so the row puts
+  // focus back on its own button.
+  const close = () => {
+    dirty.current = false;
+    setOpen(false);
+    focusLater(() => openRef.current);
+  };
+  const requestClose = async () => {
+    if (dirty.current && !(await confirm(DISCARD))) return;
+    close();
   };
 
-  const detail = def.fields
-    .filter((f) => !f.required && !f.lines)
-    .map((f) => values[f.key])
-    .filter(Boolean)
-    .join(" · ");
+  const detail =
+    list === "skills"
+      ? values.items
+      : def.fields
+          .filter((f) => !f.required && !f.lines)
+          .map((f) => values[f.key])
+          .filter(Boolean)
+          .join(" · ");
 
   return (
-    <li ref={rowRef} className="py-4 first:pt-0 last:pb-0" aria-label={name}>
-      <h3 data-row-name tabIndex={-1} className="text-sm font-bold outline-none" style={strong}>
-        {name}
-      </h3>
-      {list === "skills" ? (
-        <p className="text-xs" style={muted}>
-          {values.items}
-        </p>
-      ) : (
-        detail && (
-          <p className="text-xs" style={muted}>
-            {detail}
-          </p>
-        )
-      )}
-      {editing ? (
-        <ItemForm
-          list={list}
-          item={item}
-          onCancel={closeEditor}
-          onSave={async (v) => {
-            await save(
-              items.map((i) => (i.id === item.id ? itemOf(list, item.id, v) : i)),
-              { basedOn: editBasedOn.current },
-            );
-            state.announce(`Saved ${def.name(v)}`);
-            closeEditor();
-          }}
-        />
-      ) : (
-        <div className="mt-2 flex flex-wrap items-center gap-1">
+    <li ref={rowRef} className="cv-row" aria-label={name}>
+      <div className="cv-row-main">
+        <h3 data-row-name tabIndex={-1} className="cv-row-name">
+          <button
+            ref={openRef}
+            type="button"
+            className="cv-row-open"
+            aria-haspopup="dialog"
+            onClick={() => {
+              editBasedOn.current = state.data.version;
+              setOpen(true);
+            }}
+          >
+            {name}
+          </button>
+        </h3>
+        {detail && <p className="cv-row-detail">{detail}</p>}
+        <FormError message={open ? null : error} />
+      </div>
+      <div className="cv-row-side">
+        <div className="cv-row-move">
           <Button
             ref={upRef}
             variant="secondary"
@@ -336,7 +350,7 @@ function ItemRow({
             disabled={busy || index === 0}
             onClick={() => void move(-1)}
           >
-            Up
+            <LuArrowUp aria-hidden="true" />
           </Button>
           <Button
             ref={downRef}
@@ -345,30 +359,47 @@ function ItemRow({
             disabled={busy || index === items.length - 1}
             onClick={() => void move(1)}
           >
-            Down
+            <LuArrowDown aria-hidden="true" />
           </Button>
+        </div>
+      </div>
+      <DetailDrawer
+        open={open}
+        onClose={() => void requestClose()}
+        theme={theme}
+        title={name}
+        subtitle={def.title}
+        footer={
           <Button
-            ref={editRef}
-            variant="secondary"
-            label={`Edit ${name}`}
-            onClick={() => {
-              editBasedOn.current = state.data.version;
-              setEditing(true);
-            }}
-          >
-            Edit
-          </Button>
-          <Button
-            variant="quiet"
+            variant="danger"
             label={`Delete ${name}`}
             disabled={busy}
             onClick={() => void remove()}
           >
             Delete
           </Button>
+        }
+      >
+        <div className="cv-drawer finance-dash">
+          <FormError message={error} />
+          <ItemForm
+            list={list}
+            item={item}
+            onCancel={close}
+            onDirty={(d) => {
+              dirty.current = d;
+            }}
+            onSave={async (v) => {
+              await save(
+                items.map((i) => (i.id === item.id ? itemOf(list, item.id, v) : i)),
+                { basedOn: editBasedOn.current },
+              );
+              state.announce(`Saved ${def.name(v)}`);
+              close();
+            }}
+          />
         </div>
-      )}
-      <FormError message={error} />
+      </DetailDrawer>
     </li>
   );
 }
@@ -378,21 +409,28 @@ export function ProfileList({ list, state }: { list: ListKey; state: CvState }) 
   const def = LISTS[list];
   const profile = state.data.profile;
   const items: Item[] = profile ? profile[list] : [];
+  const theme = useContext(FinanceThemeContext);
   const [adding, setAdding] = useState(false);
   const addRef = useRef<HTMLButtonElement>(null);
   const addBasedOn = useRef<string | null>(null);
+  const addDirty = useRef(false);
   const focusLater = useFocusAfterRender();
+  const confirm = useConfirm();
   const closeAdd = () => {
+    addDirty.current = false;
     setAdding(false);
     focusLater(() => addRef.current);
+  };
+  const requestCloseAdd = async () => {
+    if (addDirty.current && !(await confirm(DISCARD))) return;
+    closeAdd();
   };
 
   return (
     <Card
       title={def.title}
       action={
-        profile &&
-        !adding && (
+        profile && (
           <Button
             ref={addRef}
             label={`Add to ${def.title}`}
@@ -401,7 +439,7 @@ export function ProfileList({ list, state }: { list: ListKey; state: CvState }) 
               setAdding(true);
             }}
           >
-            Add
+            <LuPlus aria-hidden="true" /> Add
           </Button>
         )
       }
@@ -422,33 +460,40 @@ export function ProfileList({ list, state }: { list: ListKey; state: CvState }) 
         </div>
       ) : (
         <>
-          {adding && (
-            <ItemForm
-              list={list}
-              item={null}
-              onCancel={closeAdd}
-              onSave={async (v) => {
-                // New items go to the top, as entries do.
-                const next = [itemOf(list, newId("cv"), v), ...items];
-                await state.mutate(
-                  (version) => cvApi.saveProfile(profileInput(profile, { [list]: next }), version),
-                  { basedOn: addBasedOn.current },
-                );
-                state.announce(`Added ${def.name(v)}`);
-                closeAdd();
-              }}
-            />
-          )}
+          <DetailDrawer
+            open={adding}
+            onClose={() => void requestCloseAdd()}
+            theme={theme}
+            title={`Add to ${def.title}`}
+            subtitle="Only on the CV"
+          >
+            <div className="cv-drawer finance-dash">
+              <ItemForm
+                list={list}
+                item={null}
+                onCancel={closeAdd}
+                onDirty={(d) => {
+                  addDirty.current = d;
+                }}
+                onSave={async (v) => {
+                  // New items go to the top, as entries do.
+                  const next = [itemOf(list, newId("cv"), v), ...items];
+                  await state.mutate(
+                    (version) =>
+                      cvApi.saveProfile(profileInput(profile, { [list]: next }), version),
+                    { basedOn: addBasedOn.current },
+                  );
+                  state.announce(`Added ${def.name(v)}`);
+                  closeAdd();
+                }}
+              />
+            </div>
+          </DetailDrawer>
           {items.length === 0 ? (
-            <p className="text-sm" style={muted}>
-              Nothing here yet.
-            </p>
+            <p className="cw-meta">Nothing here yet.</p>
           ) : (
-            <ul
-              data-row-list
-              tabIndex={-1}
-              className="divide-y divide-[var(--analytics-line)] outline-none"
-            >
+            // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none
+            <ul role="list" data-row-list tabIndex={-1} className="cv-rows" aria-label={def.title}>
               {items.map((item, index) => (
                 <ItemRow
                   key={item.id}

@@ -41,7 +41,8 @@ const PUBLIC_COLLECTIONS = {
   projects: {},
   settings: { keys: [...MIGRATED_SETTINGS_KEYS] },
   skills: {},
-  testimonials: { where: unlessFalse("approved") },
+  // requestId ties a testimonial to the email that asked for it; dashboard only.
+  testimonials: { where: unlessFalse("approved"), omit: ["requestId"] },
 };
 
 class BadRequest extends Error {}

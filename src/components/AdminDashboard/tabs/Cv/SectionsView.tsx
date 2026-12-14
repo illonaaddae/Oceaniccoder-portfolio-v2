@@ -2,16 +2,16 @@
 // certifications list site items and CV-only entries; awards, co-curricular
 // activities and skills are lists in the profile (ProfileLists).
 import { useContext, useRef, useState } from "react";
-import { FilterPills } from "@/components/ui/FilterPills";
+import { LuArrowDown, LuArrowUp, LuPlus } from "react-icons/lu";
+import { DetailDrawer } from "../../shell/DetailDrawer";
 import { cvApi } from "@/services/api/cv";
 import type { CvSection } from "@/types/cv";
-import { useConfirm } from "../../ConfirmContext";
+import { DISCARD, useConfirm } from "../../ConfirmContext";
 import {
   Button,
   Card,
   FinanceThemeContext,
   FormError,
-  muted,
   strong,
   useFocusAfterRender,
 } from "../Finance/ui";
@@ -20,7 +20,7 @@ import { EntryEditor } from "./EntryEditor";
 import { DraftPanel } from "./DraftPanel";
 import { AutoTextButton } from "./AutoTextButton";
 import { ProfileList } from "./ProfileLists";
-import { SECTION_LABEL, moveId, sectionRows, type SectionRow } from "./cvItems";
+import { SECTION_LABEL, TEXT_SECTIONS, moveId, sectionRows, type SectionRow } from "./cvItems";
 import type { CvState } from "./useCv";
 
 const domId = (id: string) => `cv-row-${id}`;
@@ -36,11 +36,11 @@ function detailOf(row: SectionRow): string {
 /** Under a row whose CV text the AI wrote by itself: what to do, and what it flagged. */
 function AiTextNote({ warnings }: { warnings: string[] }) {
   return (
-    <div className="mt-2 text-xs" style={muted}>
+    <div className="cv-ai-note">
       <p>The AI wrote this from the project's page. Read it, then mark it as checked.</p>
       {warnings.length > 0 && (
         <>
-          <p className="mt-1 font-semibold">The AI flagged</p>
+          <p className="cv-ai-note-title">The AI flagged</p>
           <ul className="list-disc pl-5" style={strong}>
             {warnings.map((w, i) => (
               // eslint-disable-next-line react/no-array-index-key
@@ -65,17 +65,34 @@ function EntryRow({
   ids: string[];
   state: CvState;
 }) {
-  const [editing, setEditing] = useState(false);
+  const theme = useContext(FinanceThemeContext);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const rowRef = useRef<HTMLLIElement>(null);
-  const editRef = useRef<HTMLButtonElement>(null);
   const upRef = useRef<HTMLButtonElement>(null);
   const downRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
   const focusLater = useFocusAfterRender();
   const confirm = useConfirm();
+  // Unsaved typing in the drawer's editor and AI draft: closing asks first.
+  const dirty = useRef({ editor: false, draft: false });
+  // The editor takes focus before the drawer notes its opener, so the row
+  // puts focus back on its own button.
+  const close = () => {
+    dirty.current = { editor: false, draft: false };
+    setOpen(false);
+    focusLater(() => openRef.current);
+  };
+  // After the editor's Save or Cancel only the draft can still hold edits.
+  const requestClose = async (editorDone = false) => {
+    const { editor, draft } = dirty.current;
+    if ((draft || (editor && !editorDone)) && !(await confirm(DISCARD))) return;
+    close();
+  };
   const aiText = !row.orphan && row.entry?.approved?.by === "ai";
   const deletable = row.orphan || (row.entry !== null && row.entry.source === null);
+  const nameId = `${domId(row.id)}-name`;
 
   async function run(change: () => Promise<void>, fallback: string) {
     if (busy) return;
@@ -118,6 +135,7 @@ function EntryRow({
       await state.mutate((version) => cvApi.deleteEntry(row.id, version), {
         row: rowRef.current,
       });
+      setOpen(false);
       state.announce(`Deleted ${row.name}`);
     }, "Couldn't delete that.");
   }
@@ -126,49 +144,37 @@ function EntryRow({
     run(async () => {
       await state.mutate((version) => cvApi.confirmText(row.id, version));
       state.announce(`Marked ${row.name} as checked`);
-      // The button goes with the label; the row's name keeps focus in place.
-      focusLater(() => document.getElementById(`${domId(row.id)}-name`));
     }, "Couldn't mark that as checked.");
 
-  const closeEditor = () => {
-    setEditing(false);
-    focusLater(() => editRef.current);
-  };
-
+  const detail = detailOf(row);
   return (
-    <li
-      ref={rowRef}
-      id={domId(row.id)}
-      className="py-4 first:pt-0 last:pb-0"
-      aria-labelledby={`${domId(row.id)}-name`}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3
-              id={`${domId(row.id)}-name`}
-              data-row-name
-              tabIndex={-1}
-              className="text-sm font-bold outline-none"
-              style={strong}
-            >
-              {row.name}
-            </h3>
-            {row.orphan ? (
-              <Badge tone="warning">Site item deleted</Badge>
-            ) : (
-              <Badge>{row.record ? "From your site" : "CV only"}</Badge>
-            )}
-            {row.waiting && <Badge tone="warning">Needs CV text</Badge>}
-            {row.entry?.draft && <Badge>Draft</Badge>}
-            {aiText && <Badge>Written by AI</Badge>}
-          </div>
-          {detailOf(row) && (
-            <p className="text-xs" style={muted}>
-              {detailOf(row)}
-            </p>
+    <li ref={rowRef} id={domId(row.id)} className="cv-row" aria-labelledby={nameId}>
+      <div className="cv-row-main">
+        <h3 id={nameId} data-row-name tabIndex={-1} className="cv-row-name">
+          <button
+            ref={openRef}
+            type="button"
+            className="cv-row-open"
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+          >
+            {row.name}
+          </button>
+        </h3>
+        <div className="cv-row-tags">
+          {row.orphan ? (
+            <Badge tone="warning">Site item deleted</Badge>
+          ) : (
+            <Badge>{row.record ? "From your site" : "CV only"}</Badge>
           )}
+          {row.waiting && <Badge tone="warning">Needs CV text</Badge>}
+          {row.entry?.draft && <Badge>Draft</Badge>}
+          {aiText && <Badge tone="warning">Written by AI · check it</Badge>}
         </div>
+        {detail && <p className="cv-row-detail">{detail}</p>}
+        <FormError message={open ? null : error} />
+      </div>
+      <div className="cv-row-side">
         {!row.orphan && (
           <ShowSwitch
             checked={row.show}
@@ -177,16 +183,7 @@ function EntryRow({
             onChange={(show) => void setShown(show)}
           />
         )}
-      </div>
-      {aiText && <AiTextNote warnings={row.entry?.approved?.warnings ?? []} />}
-      {/* Hidden, not unmounted, while editing, so unsaved draft edits survive. */}
-      <div hidden={editing}>
-        <DraftPanel row={row} state={state} />
-      </div>
-      {editing ? (
-        <EntryEditor section={row.section} row={row} state={state} onDone={closeEditor} />
-      ) : (
-        <div className="mt-2 flex flex-wrap items-center gap-1">
+        <div className="cv-row-move">
           <Button
             ref={upRef}
             variant="secondary"
@@ -194,7 +191,7 @@ function EntryRow({
             disabled={busy || index === 0}
             onClick={() => void move(-1)}
           >
-            Up
+            <LuArrowUp aria-hidden="true" />
           </Button>
           <Button
             ref={downRef}
@@ -203,90 +200,137 @@ function EntryRow({
             disabled={busy || index === ids.length - 1}
             onClick={() => void move(1)}
           >
-            Down
+            <LuArrowDown aria-hidden="true" />
           </Button>
+        </div>
+      </div>
+      <DetailDrawer
+        open={open}
+        onClose={() => void requestClose()}
+        theme={theme}
+        size={TEXT_SECTIONS.has(row.section) ? "wide" : "default"}
+        title={row.name}
+        subtitle={detail || SECTION_LABEL[row.section]}
+        footer={
+          (deletable || aiText) && (
+            <>
+              {aiText && (
+                <Button
+                  variant="secondary"
+                  label={`Mark as checked: ${row.name}`}
+                  disabled={busy}
+                  onClick={() => void markChecked()}
+                >
+                  Mark as checked
+                </Button>
+              )}
+              {deletable && (
+                <Button
+                  variant="danger"
+                  label={`Delete ${row.name}`}
+                  disabled={busy}
+                  onClick={() => void remove()}
+                >
+                  Delete
+                </Button>
+              )}
+            </>
+          )
+        }
+      >
+        <div className="cv-drawer finance-dash">
+          <FormError message={error} />
+          {row.orphan ? (
+            <p className="cw-meta">Its site item was deleted. The CV kept this copy of it.</p>
+          ) : (
+            row.record && (
+              <p className="cw-meta">From your portfolio. Edits here change only the CV.</p>
+            )
+          )}
+          {aiText && <AiTextNote warnings={row.entry?.approved?.warnings ?? []} />}
+          <DraftPanel
+            row={row}
+            state={state}
+            onDirty={(d) => {
+              dirty.current.draft = d;
+            }}
+          />
           {!row.orphan && (
-            <Button
-              ref={editRef}
-              variant="secondary"
-              label={`Edit ${row.name}`}
-              onClick={() => setEditing(true)}
-            >
-              Edit
-            </Button>
-          )}
-          {aiText && (
-            <Button
-              variant="secondary"
-              label={`Mark ${row.name} as checked`}
-              disabled={busy}
-              onClick={() => void markChecked()}
-            >
-              Mark as checked
-            </Button>
-          )}
-          {deletable && (
-            <Button
-              variant="quiet"
-              label={`Delete ${row.name}`}
-              disabled={busy}
-              onClick={() => void remove()}
-            >
-              Delete
-            </Button>
+            <EntryEditor
+              section={row.section}
+              row={row}
+              state={state}
+              onDone={() => void requestClose(true)}
+              onDirty={(d) => {
+                dirty.current.editor = d;
+              }}
+            />
           )}
         </div>
-      )}
-      <FormError message={error} />
+      </DetailDrawer>
     </li>
   );
 }
 
 function EntrySection({ section, state }: { section: CvSection; state: CvState }) {
+  const theme = useContext(FinanceThemeContext);
   const rows = sectionRows(state.data, section);
   const ids = rows.map((r) => r.id);
   const [adding, setAdding] = useState(false);
   const addRef = useRef<HTMLButtonElement>(null);
+  const addDirty = useRef(false);
   const focusLater = useFocusAfterRender();
-  const label = SECTION_LABEL[section];
+  const confirm = useConfirm();
   const closeAdd = () => {
+    addDirty.current = false;
     setAdding(false);
     focusLater(() => addRef.current);
   };
+  const requestCloseAdd = async () => {
+    if (addDirty.current && !(await confirm(DISCARD))) return;
+    closeAdd();
+  };
+  const label = SECTION_LABEL[section];
   return (
     <Card
       title={label}
       action={
-        !adding && (
-          <Button ref={addRef} label={`Add to ${label}`} onClick={() => setAdding(true)}>
-            Add
-          </Button>
-        )
+        <Button ref={addRef} label={`Add to ${label}`} onClick={() => setAdding(true)}>
+          <LuPlus aria-hidden="true" /> Add
+        </Button>
       }
     >
       {section === "projects" && state.data.ai.enabled && (
-        <p className="mb-3 text-xs tabular-nums" style={muted}>
+        <p className="cw-meta tabular-nums">
           AI drafts today: {state.data.ai.used} of {state.data.ai.cap}
         </p>
       )}
       {section === "projects" && <AutoTextButton rows={rows} state={state} />}
-      {rows.some((r) => r.record) && (
-        <p className="mb-3 text-xs" style={muted}>
-          Items marked From your site come from your portfolio; edits here change only the CV.
-        </p>
-      )}
-      {adding && <EntryEditor section={section} row={null} state={state} onDone={closeAdd} />}
+      <DetailDrawer
+        open={adding}
+        onClose={() => void requestCloseAdd()}
+        theme={theme}
+        size={TEXT_SECTIONS.has(section) ? "wide" : "default"}
+        title={`Add to ${label}`}
+        subtitle="Only on the CV"
+      >
+        <div className="cv-drawer finance-dash">
+          <EntryEditor
+            section={section}
+            row={null}
+            state={state}
+            onDone={closeAdd}
+            onDirty={(d) => {
+              addDirty.current = d;
+            }}
+          />
+        </div>
+      </DetailDrawer>
       {rows.length === 0 ? (
-        <p className="text-sm" style={muted}>
-          Nothing here yet. Items you add on the site appear here, or use Add for one that is only
-          on the CV.
-        </p>
+        <p className="cw-meta">Nothing here yet.</p>
       ) : (
-        <ul
-          data-row-list
-          tabIndex={-1}
-          className="divide-y divide-[var(--analytics-line)] outline-none"
-        >
+        // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none
+        <ul role="list" data-row-list tabIndex={-1} className="cv-rows" aria-label={label}>
           {rows.map((row, index) => (
             <EntryRow key={row.id} row={row} index={index} ids={ids} state={state} />
           ))}
@@ -320,17 +364,22 @@ export function SectionsView({
   tab: SectionTab;
   onTab: (tab: SectionTab) => void;
 }) {
-  const theme = useContext(FinanceThemeContext);
   const pane = (key: SectionTab, node: React.ReactNode) => <div hidden={tab !== key}>{node}</div>;
   return (
-    <div>
-      <FilterPills
-        tabs={SECTION_TABS.map((t) => ({ key: t.key, label: t.label }))}
-        active={tab}
-        onChange={(k) => onTab(k as SectionTab)}
-        theme={theme}
-        className="mb-4"
-      />
+    <div className="cv-sections">
+      <div className="dash-pills fin-views" role="group" aria-label="CV sections">
+        {SECTION_TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            className="dash-pill"
+            aria-pressed={tab === t.key}
+            onClick={() => onTab(t.key)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
       {pane("education", <EntrySection section="education" state={state} />)}
       {pane("awards", <ProfileList list="awards" state={state} />)}
       {pane("experience", <EntrySection section="experience" state={state} />)}

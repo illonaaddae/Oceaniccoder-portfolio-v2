@@ -22,9 +22,13 @@ vi.mock("@/services/api/quotes", () => ({
 vi.mock("./BlogReadershipSection", () => ({
   BlogReadershipSection: () => <p>Blog readership stub</p>,
 }));
-vi.mock("../../ConfirmContext", () => ({ useConfirm: () => async () => true }));
+vi.mock("../../ConfirmContext", async (orig) => ({
+  ...(await orig<object>()),
+  useConfirm: () => async () => true,
+}));
 
 import AnalyticsShell from "./AnalyticsShell";
+import { DashContext, type DashActions } from "../../shell/DashContext";
 import AnalyticsTab from "../AnalyticsTab";
 import { invoiceIsTop } from "./sections/RevenueSection";
 import { RANGE_STORAGE_KEY } from "./metrics/range";
@@ -143,10 +147,20 @@ beforeEach(() => {
   deleteExpense.mockReset().mockResolvedValue(undefined);
 });
 
+let dash: DashActions;
+
 async function renderShell() {
-  render(<AnalyticsShell theme="dark" now={NOW} />);
+  dash = { toast: { success: vi.fn(), error: vi.fn() }, refreshWaiting: vi.fn() };
+  render(
+    <DashContext.Provider value={dash}>
+      <AnalyticsShell theme="dark" now={NOW} />
+    </DashContext.Provider>,
+  );
   await screen.findByText(/updated/i);
 }
+
+// The add form opens in a side drawer, outside the log card.
+const form = () => within(screen.getByRole("dialog", { name: "Add expense" }));
 
 describe("AnalyticsShell summary", () => {
   it("shows cash collected per currency for the range, with an approx. GHS total", async () => {
@@ -488,13 +502,19 @@ describe("AnalyticsShell expenses", () => {
     });
     await renderShell();
     await userEvent.click(log().getByRole("button", { name: "Add expense" }));
-    await userEvent.type(log().getByLabelText("Description"), "Domain");
-    await userEvent.type(log().getByLabelText("Amount"), "120");
-    await userEvent.click(log().getByRole("button", { name: "Log expense" }));
+    await userEvent.type(form().getByLabelText("Description"), "Domain");
+    await userEvent.type(form().getByLabelText("Amount"), "120");
+    await userEvent.click(form().getByRole("button", { name: "Log expense" }));
     expect(createExpense).toHaveBeenCalledWith(
       expect.objectContaining({ description: "Domain", amount: 120, currency: "GHS" }),
     );
     expect(await log().findByRole("button", { name: "Delete Domain" })).toBeInTheDocument();
+    expect(dash.toast.success).toHaveBeenCalledWith("Logged Domain.");
+    // The drawer closes and focus goes back to the button that opened it.
+    expect(screen.queryByRole("dialog", { name: "Add expense" })).not.toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(log().getByRole("button", { name: "Add expense" })).toHaveFocus(),
+    );
     expect(within(figure("Expenses")).getByText("GHS 200.00")).toBeInTheDocument();
   });
 
@@ -509,13 +529,13 @@ describe("AnalyticsShell expenses", () => {
     });
     await renderShell();
     await userEvent.click(log().getByRole("button", { name: "Add expense" }));
-    await userEvent.type(log().getByLabelText("Description"), "Figma");
-    await userEvent.type(log().getByLabelText("Amount"), "15");
-    await userEvent.click(log().getByRole("combobox", { name: "Currency GHS" }));
-    await userEvent.click(log().getByRole("option", { name: "USD" }));
-    await userEvent.click(log().getByRole("combobox", { name: /^Category / }));
-    await userEvent.click(log().getByRole("option", { name: "Software" }));
-    await userEvent.click(log().getByRole("button", { name: "Log expense" }));
+    await userEvent.type(form().getByLabelText("Description"), "Figma");
+    await userEvent.type(form().getByLabelText("Amount"), "15");
+    await userEvent.click(form().getByRole("combobox", { name: "Currency GHS" }));
+    await userEvent.click(form().getByRole("option", { name: "USD" }));
+    await userEvent.click(form().getByRole("combobox", { name: /^Category / }));
+    await userEvent.click(form().getByRole("option", { name: "Software" }));
+    await userEvent.click(form().getByRole("button", { name: "Log expense" }));
     expect(createExpense).toHaveBeenCalledWith(
       expect.objectContaining({ description: "Figma", currency: "USD", category: "software" }),
     );
@@ -524,14 +544,14 @@ describe("AnalyticsShell expenses", () => {
   it("refuses to log an expense once the date is cleared", async () => {
     await renderShell();
     await userEvent.click(log().getByRole("button", { name: "Add expense" }));
-    await userEvent.type(log().getByLabelText("Description"), "Domain");
-    await userEvent.type(log().getByLabelText("Amount"), "120");
-    await userEvent.click(log().getByRole("button", { name: /^Date ?\(required\) / }));
+    await userEvent.type(form().getByLabelText("Description"), "Domain");
+    await userEvent.type(form().getByLabelText("Amount"), "120");
+    await userEvent.click(form().getByRole("button", { name: /^Date ?\(required\) / }));
     await userEvent.click(screen.getByRole("button", { name: "Clear" }));
-    await userEvent.click(log().getByRole("button", { name: "Log expense" }));
+    await userEvent.click(form().getByRole("button", { name: "Log expense" }));
     expect(createExpense).not.toHaveBeenCalled();
     expect(
-      log().getByText("Enter a description, an amount above zero and a date."),
+      form().getByText("Enter a description, an amount above zero and a date."),
     ).toBeInTheDocument();
   });
 
@@ -565,20 +585,23 @@ describe("AnalyticsShell expenses", () => {
     await renderShell();
     const deletes = () => log().getAllByRole("button", { name: /^Delete / });
     expect(deletes()).toHaveLength(15);
-    await userEvent.click(log().getByRole("button", { name: "Page 3" }));
+    await userEvent.click(log().getByRole("button", { name: "Next" }));
+    await userEvent.click(log().getByRole("button", { name: "Next" }));
     expect(deletes()).toHaveLength(2);
 
     await userEvent.click(log().getByRole("button", { name: "Add expense" }));
-    await userEvent.type(log().getByLabelText("Description"), "Brand new");
-    await userEvent.type(log().getByLabelText("Amount"), "5");
-    await userEvent.click(log().getByRole("button", { name: "Log expense" }));
+    await userEvent.type(form().getByLabelText("Description"), "Brand new");
+    await userEvent.type(form().getByLabelText("Amount"), "5");
+    await userEvent.click(form().getByRole("button", { name: "Log expense" }));
     expect(await log().findByRole("button", { name: "Delete Brand new" })).toBeInTheDocument();
     expect(deletes()).toHaveLength(15);
 
-    await userEvent.click(log().getByRole("button", { name: "Page 2" }));
+    await userEvent.click(log().getByRole("button", { name: "Next" }));
     // The confirm resolves on a later tick; act lets the delete finish inside it.
     await act(async () => userEvent.click(deletes()[0]));
-    expect(await log().findByText(/^Deleted /)).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(dash.toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Deleted /)),
+    );
     expect(log().getByRole("button", { name: "Delete Brand new" })).toBeInTheDocument();
   });
 
@@ -586,7 +609,7 @@ describe("AnalyticsShell expenses", () => {
     await renderShell();
     await userEvent.click(screen.getByRole("button", { name: "Delete Hosting" }));
     expect(deleteExpense).toHaveBeenCalledWith("e1");
-    expect(await screen.findByText("Deleted Hosting.")).toBeInTheDocument();
+    await vi.waitFor(() => expect(dash.toast.success).toHaveBeenCalledWith("Deleted Hosting."));
     expect(screen.queryByRole("button", { name: "Delete Hosting" })).not.toBeInTheDocument();
   });
 });
@@ -737,6 +760,6 @@ describe("invoiceIsTop", () => {
 describe("AnalyticsTab", () => {
   it("loads the shell lazily", async () => {
     render(<AnalyticsTab theme="light" />);
-    expect(await screen.findByRole("heading", { name: "Analytics" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Money report" })).toBeInTheDocument();
   });
 });
