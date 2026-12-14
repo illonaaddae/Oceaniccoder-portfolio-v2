@@ -3,13 +3,14 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FinanceData, Fund, Txn } from "@/types/finance";
 import { ConfirmProvider } from "../../ConfirmContext";
-import { addMonths, currentMonth } from "@/utils/finance/ledger";
-import { DateField, monthLabel } from "./ui";
+import { currentMonth } from "@/utils/finance/ledger";
+import { DateField } from "./ui";
 
 const list = vi.fn();
 const addTxn = vi.fn();
 const setExpectedStatus = vi.fn();
 const saveFund = vi.fn();
+const deleteFund = vi.fn();
 const saveExpected = vi.fn();
 vi.mock("@/services/api/finance", () => ({
   financeApi: {
@@ -18,6 +19,7 @@ vi.mock("@/services/api/finance", () => ({
     addTxn: (t: unknown) => addTxn(t),
     setExpectedStatus: (id: string, status: string) => setExpectedStatus(id, status),
     saveFund: (f: unknown, version: unknown) => saveFund(f, version),
+    deleteFund: (id: unknown, version: unknown) => deleteFund(id, version),
     saveExpected: (e: unknown, version: unknown) => saveExpected(e, version),
   },
 }));
@@ -94,6 +96,12 @@ function renderTab() {
   );
 }
 
+/** Opens a pot's drawer from its tile on Pots (Pots already open). */
+async function openPot(name: string) {
+  await userEvent.click(await screen.findByRole("button", { name }));
+  return screen.getByRole("dialog", { name });
+}
+
 /** Opens the tab on one of its areas. */
 async function renderArea(name: string | RegExp) {
   const result = renderTab();
@@ -129,13 +137,14 @@ describe("FinanceTab", () => {
     expect(screen.queryByRole("heading", { level: 3, name: "Cash on hand" })).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Pots" }));
-    const wealth = await screen.findByRole("region", { name: "Personal wealth (never spent)" });
+    const wealth = await screen.findByRole("region", { name: "Wealth" });
     expect(within(wealth).getByText("House Fund")).toBeInTheDocument();
     expect(within(wealth).queryByText("New laptop")).toBeNull();
-    const goals = screen.getByRole("region", { name: "Purchase goal" });
-    expect(within(goals).getByText("New laptop")).toBeInTheDocument();
+    const goals = screen.getByRole("region", { name: "Goals" });
+    const laptop = within(goals).getByRole("listitem", { name: "New laptop" });
     // 300 saved of a 1,000 target; the 700 still expected is not added in.
-    expect(within(goals).getAllByText("GH₵ 300.00").length).toBeGreaterThan(0);
+    expect(within(laptop).getByText("GH₵ 300")).toBeInTheDocument();
+    expect(within(laptop).getByText("of GH₵ 1,000")).toBeInTheDocument();
   });
 
   it("shows the day's cedi rates under Coming in", async () => {
@@ -158,18 +167,19 @@ describe("FinanceTab", () => {
     expect(within(card).getByText("US$1 = GH₵ 11.91")).toBeInTheDocument();
   });
 
-  it("shows the server's refusal when a withdrawal is more than the fund holds", async () => {
-    addTxn.mockRejectedValueOnce(new Error("New laptop only holds GH₵ 300.00."));
+  it("refuses a withdrawal of more than the fund holds before asking the server", async () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
-    await userEvent.click(screen.getByRole("button", { name: "Take out of New laptop" }));
-    const form = screen.getByRole("form", { name: "Take money out: New laptop" });
+    const pot = await openPot("New laptop");
+    await userEvent.click(within(pot).getByRole("button", { name: "Take out of New laptop" }));
+    const form = screen.getByRole("form", { name: "Take out money" });
     await userEvent.type(within(form).getByLabelText(/Amount/), "500");
-    await userEvent.click(within(form).getByRole("button", { name: "Take out" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("only holds GH₵ 300.00");
-    expect(addTxn).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "withdrawal", amountMinor: 50000, fundId: "g" }),
+    await userEvent.click(within(form).getByRole("button", { name: "Take out GH₵ 500" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent(
+      "New laptop holds GH₵ 300.00, less than that.",
     );
+    expect(within(form).getByLabelText(/Amount/)).toHaveFocus();
+    expect(addTxn).not.toHaveBeenCalled();
   });
 
   it("offers a fund with no history the money it already held, recorded as an opening balance", async () => {
@@ -179,14 +189,18 @@ describe("FinanceTab", () => {
     addTxn.mockResolvedValueOnce({ txn: txn("t9", "opening", 250000, "r") });
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
-    // Only the fund with no history offers it; funds with money also offer Take out.
-    expect(screen.getAllByRole("button", { name: /^Set what it already holds/ })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: /^Take out/ })).toHaveLength(2);
+    // Only the fund with no history offers it; a fund with money offers Take out.
+    const laptop = await openPot("New laptop");
+    expect(within(laptop).queryByRole("button", { name: /^Set what it already holds/ })).toBeNull();
+    expect(within(laptop).getByRole("button", { name: /^Take out/ })).toBeInTheDocument();
+    await userEvent.click(within(laptop).getByRole("button", { name: "Close" }));
+    const rent = await openPot("Rent");
+    expect(within(rent).queryByRole("button", { name: /^Take out/ })).toBeNull();
     await userEvent.click(
-      screen.getByRole("button", { name: "Set what it already holds for Rent" }),
+      within(rent).getByRole("button", { name: "Set what it already holds for Rent" }),
     );
-    await userEvent.type(screen.getByLabelText(/Amount/), "2500");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.type(within(rent).getByLabelText(/Amount/), "2500");
+    await userEvent.click(within(rent).getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(screen.queryByRole("form", { name: "Money it already held: Rent" })).toBeNull(),
     );
@@ -198,13 +212,15 @@ describe("FinanceTab", () => {
   it("offers no way to pay for something straight from a wealth fund", async () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
-    const wealth = screen.getByRole("listitem", { name: "House Fund" });
+    const wealth = await openPot("House Fund");
     expect(within(wealth).getByRole("button", { name: /^Take out/ })).toBeInTheDocument();
     expect(within(wealth).queryByRole("button", { name: /^Pay for something/ })).toBeNull();
-    const goal = screen.getByRole("listitem", { name: "New laptop" });
+    await userEvent.click(within(wealth).getByRole("button", { name: "Close" }));
+    const goal = await openPot("New laptop");
     expect(
       within(goal).getByRole("button", { name: "Pay for something from New laptop" }),
     ).toBeInTheDocument();
+    await userEvent.click(within(goal).getByRole("button", { name: "Close" }));
 
     await userEvent.click(screen.getByRole("button", { name: "Activity" }));
     await userEvent.click(screen.getByRole("button", { name: "Record a transaction" }));
@@ -236,25 +252,28 @@ describe("FinanceTab", () => {
     expect(screen.getByText(/^Every fund is archived/)).toBeInTheDocument();
   });
 
-  it("names each row's buttons after the row, and says whether a fund's history is open", async () => {
+  it("names each pot's buttons after the pot, and shows its history", async () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
+    // The tile's + has no text, so its name says what it does and to which pot.
+    const tile = screen.getByRole("listitem", { name: "House Fund" });
+    expect(within(tile).getByRole("button", { name: "Add money to House Fund" })).toBeVisible();
+    const house = await openPot("House Fund");
     // Each name starts with the visible text, for speech input.
-    expect(screen.getByRole("button", { name: "Add money to House Fund" })).toHaveTextContent(
-      /^Add money$/,
+    expect(
+      within(house).getByRole("button", { name: "Add money to House Fund" }),
+    ).toHaveTextContent(/^Add money$/);
+    expect(within(house).getByRole("button", { name: "Edit House Fund" })).toHaveTextContent(
+      /^Edit$/,
     );
-    expect(screen.getByRole("button", { name: "Edit House Fund" })).toHaveTextContent(/^Edit$/);
-    expect(screen.getByRole("button", { name: "Archive New laptop" })).toHaveTextContent(
+    await userEvent.click(within(house).getByRole("button", { name: "Close" }));
+    const laptop = await openPot("New laptop");
+    expect(within(laptop).getByRole("button", { name: "Archive New laptop" })).toHaveTextContent(
       /^Archive$/,
     );
-    const toggle = screen.getByRole("button", { name: "History of New laptop" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(toggle).toHaveAccessibleName("Hide history of New laptop");
-    expect(document.getElementById(toggle.getAttribute("aria-controls")!)).toHaveAccessibleName(
-      "New laptop history",
-    );
+    const history = within(laptop).getByRole("region", { name: "New laptop history" });
+    expect(within(history).getByText("+GH₵ 300.00")).toBeInTheDocument();
+    await userEvent.click(within(laptop).getByRole("button", { name: "Close" }));
 
     await userEvent.click(screen.getByRole("button", { name: /^Coming in/ }));
     const row = screen.getByRole("listitem", { name: "Client balance" });
@@ -464,7 +483,8 @@ describe("FinanceTab", () => {
     expect(setExpectedStatus).toHaveBeenCalledTimes(1);
 
     await userEvent.click(screen.getByRole("button", { name: "Pots" }));
-    const archive = screen.getByRole("button", { name: "Archive House Fund" });
+    const house = await openPot("House Fund");
+    const archive = within(house).getByRole("button", { name: "Archive House Fund" });
     await userEvent.click(archive);
     expect(archive).toHaveAttribute("aria-disabled", "true");
     await userEvent.keyboard("{Enter}");
@@ -473,8 +493,8 @@ describe("FinanceTab", () => {
     expect(saveFund).toHaveBeenCalledTimes(1);
   });
 
-  it("lets an edit form save after an unrelated change, with the version now on screen", async () => {
-    // Money goes into another fund while House Fund's edit form is open.
+  it("saves an edit with the version now on screen, after money moved elsewhere", async () => {
+    // Money goes into another pot, then House Fund is edited.
     list
       .mockReset()
       .mockResolvedValueOnce(data)
@@ -483,16 +503,18 @@ describe("FinanceTab", () => {
     saveFund.mockReset().mockResolvedValue({});
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
-    await userEvent.click(screen.getByRole("button", { name: "Edit House Fund" }));
     await userEvent.click(screen.getByRole("button", { name: "Add money to New laptop" }));
-    const move = screen.getByRole("form", { name: "Add money: New laptop" });
+    const move = screen.getByRole("form", { name: "Add money" });
     await userEvent.type(within(move).getByLabelText(/Amount/), "10");
-    await userEvent.click(within(move).getByRole("button", { name: "Add" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("form", { name: "Add money: New laptop" })).toBeNull(),
+    await userEvent.click(within(move).getByRole("button", { name: "Add GH₵ 10" }));
+    await waitFor(() => expect(screen.queryByRole("form", { name: "Add money" })).toBeNull());
+    expect(addTxn).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "deposit", amountMinor: 1000, fundId: "g" }),
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Save fund" }));
+    const house = await openPot("House Fund");
+    await userEvent.click(within(house).getByRole("button", { name: "Edit House Fund" }));
+    await userEvent.click(within(house).getByRole("button", { name: "Save fund" }));
     await waitFor(() => expect(screen.queryByRole("form", { name: "Edit House Fund" })).toBeNull());
     expect(saveFund).toHaveBeenCalledTimes(1);
     expect(saveFund).toHaveBeenCalledWith(
@@ -501,29 +523,20 @@ describe("FinanceTab", () => {
     );
   });
 
-  it("refuses a save from a form opened before another tab changed its record, even after Refresh", async () => {
-    // Another tab renamed House Fund after this form opened; Refresh brings it in.
-    const renamed = { ...data.funds[0], name: "Home", updatedAt: "2026-02-01" };
-    list
-      .mockReset()
-      .mockResolvedValueOnce(data)
-      .mockResolvedValue({ ...data, funds: [renamed, data.funds[1]], version: '"v2"' });
+  it("sends the time a fund had when its edit form opened, and shows the server's refusal", async () => {
+    // Another browser tab renamed House Fund after this form opened.
     const message = "This changed since you opened it. Cancel and open it again.";
     saveFund.mockReset().mockRejectedValue(new Error(message));
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
-    await userEvent.click(screen.getByRole("button", { name: "Edit House Fund" }));
-    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAttribute("aria-disabled"),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Save fund" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    // The version is current, so only the opened-on time can catch it.
+    const house = await openPot("House Fund");
+    await userEvent.click(within(house).getByRole("button", { name: "Edit House Fund" }));
+    await userEvent.click(within(house).getByRole("button", { name: "Save fund" }));
+    expect(await within(house).findByRole("alert")).toHaveTextContent(message);
     expect(saveFund).toHaveBeenCalledTimes(1);
     expect(saveFund).toHaveBeenCalledWith(
       expect.objectContaining({ id: "w", expectedUpdatedAt: stamp.updatedAt }),
-      '"v2"',
+      '"v1"',
     );
   });
 
@@ -585,19 +598,21 @@ describe("FinanceTab", () => {
   it("moves focus into a form as it opens and back to its button when it closes", async () => {
     renderTab();
     await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
-    await userEvent.click(screen.getByRole("button", { name: "Take out of New laptop" }));
-    const form = screen.getByRole("form", { name: "Take money out: New laptop" });
+    const plus = screen.getByRole("button", { name: "Add money to New laptop" });
+    await userEvent.click(plus);
+    const drawer = screen.getByRole("dialog", { name: "Money for New laptop" });
+    expect(drawer).toHaveFocus();
+    const form = within(drawer).getByRole("form", { name: "Add money" });
     const amount = within(form).getByLabelText(/Amount/);
-    expect(amount).toHaveFocus();
 
     // A refused amount puts focus back on the amount.
     await userEvent.type(amount, "lots");
-    await userEvent.click(within(form).getByRole("button", { name: "Take out" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Amounts must be numbers");
+    await userEvent.click(within(form).getByRole("button", { name: "Add money" }));
+    expect(within(form).getByRole("alert")).toHaveTextContent("Amounts must be numbers");
     expect(amount).toHaveFocus();
 
     await userEvent.click(within(form).getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("button", { name: "Take out of New laptop" })).toHaveFocus();
+    expect(plus).toHaveFocus();
 
     await userEvent.click(screen.getByRole("button", { name: "New fund" }));
     expect(screen.getByLabelText(/^Name/)).toHaveFocus();
@@ -627,7 +642,7 @@ describe("FinanceTab", () => {
 
   it("keeps focus on Refresh while it reloads and ignores repeat presses", async () => {
     await renderArea("Pots");
-    await screen.findByRole("region", { name: "Personal wealth (never spent)" });
+    await screen.findByRole("region", { name: "Wealth" });
     let finish!: () => void;
     list.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve(data))));
     const refresh = screen.getByRole("button", { name: "Refresh" });
@@ -660,5 +675,38 @@ describe("FinanceTab", () => {
     renderTab();
     expect(await screen.findByRole("alert")).toHaveTextContent("Sign in to the dashboard");
     expect(screen.queryByText("Personal wealth")).toBeNull();
+  });
+  it("archives a pot from its drawer, sending the fund with archived set", async () => {
+    saveFund.mockReset().mockResolvedValue({});
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
+    const pot = await openPot("New laptop");
+    // It has history, so it can be archived but not deleted.
+    expect(within(pot).queryByRole("button", { name: "Delete New laptop" })).toBeNull();
+    await userEvent.click(within(pot).getByRole("button", { name: "Archive New laptop" }));
+    await waitFor(() =>
+      expect(saveFund).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "g", archived: true }),
+        '"v1"',
+      ),
+    );
+  });
+
+  it("deletes a pot with no history only once it is confirmed", async () => {
+    list
+      .mockReset()
+      .mockResolvedValue({ ...data, funds: [...data.funds, fund("e", "Empty pot", "goal")] });
+    deleteFund.mockReset().mockResolvedValue({ deleted: "e" });
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
+    let pot = await openPot("Empty pot");
+    await userEvent.click(within(pot).getByRole("button", { name: "Delete Empty pot" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(deleteFund).not.toHaveBeenCalled();
+    pot = screen.getByRole("dialog", { name: "Empty pot" });
+    await userEvent.click(within(pot).getByRole("button", { name: "Delete Empty pot" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(deleteFund).toHaveBeenCalledWith("e", '"v1"'));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Empty pot" })).toBeNull());
   });
 });

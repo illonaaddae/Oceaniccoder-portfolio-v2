@@ -112,10 +112,22 @@ async function openSplit() {
   await userEvent.click(await screen.findByRole("button", { name: "Change the split" }));
 }
 
-/** Opens Pots, where the rent and emergency cards live. */
+/** Opens Pots. */
 async function openPots() {
   renderTab();
   await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
+}
+
+/** Opens a pot's drawer from its tile on Pots. */
+async function openPot(name: string) {
+  await userEvent.click(await screen.findByRole("button", { name }));
+  return screen.getByRole("dialog", { name });
+}
+
+/** Opens the Rent pot, where the rent renewal card lives. */
+async function openRent() {
+  await openPots();
+  return openPot("Rent");
 }
 
 /** The amount shown on a plan line. */
@@ -417,6 +429,7 @@ describe("the payday plan", () => {
     expect(await amountOf("Long-term")).toBe("GH₵ 900.00");
     expect(screen.getAllByText(/starting figure/)).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "Pots" }));
+    await openPot("Rent");
     expect(
       await screen.findByText("GH₵ 1,400.00 from each of the next 2 paydays"),
     ).toBeInTheDocument();
@@ -425,7 +438,7 @@ describe("the payday plan", () => {
 
   it("warns when an expected payment is late", async () => {
     vi.setSystemTime(new Date("2026-12-21T10:00:00"));
-    await openPots();
+    await openRent();
     expect(await screen.findByText("Rent is at risk.")).toBeInTheDocument();
     expect(
       screen.getByText(/West Africa Wander \(GH₵ 8,000.00\) was due 20 Dec 2026/),
@@ -439,7 +452,7 @@ describe("the payday plan", () => {
     list.mockResolvedValue(
       ledger({ funds: [fund("rent", "Rent", "rent", { targetMinor: 1080000 })] }),
     );
-    await openPots();
+    await openRent();
     expect(
       await screen.findByText("Give the rent fund a target and a renewal date below."),
     ).toBeInTheDocument();
@@ -606,7 +619,7 @@ describe("the payday plan", () => {
     list.mockResolvedValue(
       ledger({ funds: [fund("rent", "Rent", "rent", { targetDate: "2027-02-01" })] }),
     );
-    await openPots();
+    await openRent();
     expect(
       await screen.findByText("Give the rent fund a target and a renewal date below."),
     ).toBeInTheDocument();
@@ -731,7 +744,7 @@ describe("the payday plan", () => {
         ],
       }),
     );
-    await openPots();
+    await openRent();
     expect(await screen.findByText("Rent is at risk.")).toBeInTheDocument();
     expect(
       screen.getByText("This payday's rent top-up is GH₵ 400.00 less than rent needs."),
@@ -759,6 +772,11 @@ describe("the payday plan", () => {
       }),
     );
     await openPots();
+    // The tile doesn't call it covered while that rests on late money.
+    const chips = await screen.findByRole("list", { name: "Rent status" });
+    expect(within(chips).getByText("At risk")).toBeInTheDocument();
+    expect(within(chips).queryByText("Covered")).toBeNull();
+    await openPot("Rent");
     expect(await screen.findByText("Covered if the late money arrives.")).toBeInTheDocument();
     expect(screen.queryByText("Rent is covered.")).toBeNull();
     expect(screen.getByText("GH₵ 8,000.00 is needed now if it doesn't come.")).toBeInTheDocument();
@@ -790,7 +808,7 @@ describe("the payday plan", () => {
       });
 
     async function openForm() {
-      await openPots();
+      await openRent();
       const card = (await screen.findByRole("heading", { name: "Rent renewal" })).closest(
         "section",
       )!;
@@ -863,7 +881,7 @@ describe("the payday plan", () => {
           txns: [],
         }),
       );
-      await openPots();
+      await openRent();
       await userEvent.click(await screen.findByRole("button", { name: "Record rent paid" }));
       const form = screen.getByRole("form", { name: "Record rent paid" });
       await userEvent.click(within(form).getByRole("button", { name: "Record it" }));
@@ -884,7 +902,7 @@ describe("the payday plan", () => {
 
     it("once the renewal date has passed, asks for it to be recorded, dated that day", async () => {
       vi.setSystemTime(new Date("2027-02-03T10:00:00"));
-      await openPots();
+      await openRent();
       expect(
         await screen.findByText("Rent was due on 29 Jan 2027. Record it as paid."),
       ).toBeInTheDocument();
@@ -956,6 +974,7 @@ describe("the payday plan", () => {
         ledger({ bills: [bill("Internet", 50000)], txns: [saved("emergency", 150000)] }),
       );
       await openPots();
+      await openPot("Emergency");
       const card = await screen.findByRole("region", { name: "Emergency cover" });
       // Rent 900 + bills 500 + transport 400 + upkeep 1,200 = GH₵ 3,000 a month.
       expect(within(card).getByText("0.5 months of costs covered")).toBeInTheDocument();
@@ -976,10 +995,11 @@ describe("the payday plan", () => {
       const funds = ledger().funds.filter((f) => f.group !== "emergency");
       list.mockResolvedValue(ledger({ funds }));
       await openPots();
-      const card = await screen.findByRole("region", { name: "Emergency cover" });
+      const must = await screen.findByRole("region", { name: "Must-haves" });
       expect(
-        within(card).getByText("Add an Emergency fund below, and the plan saves into it."),
+        within(must).getByText("No emergency fund yet. Once there is one, the plan saves into it."),
       ).toBeInTheDocument();
+      expect(within(must).getByRole("button", { name: "New emergency fund" })).toBeVisible();
     });
 
     it("counts bills in the shortfall", async () => {

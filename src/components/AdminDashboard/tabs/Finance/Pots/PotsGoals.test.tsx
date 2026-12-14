@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vite
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FinanceData, Fund } from "@/types/finance";
-import { ConfirmProvider } from "../../ConfirmContext";
+import { ConfirmProvider } from "../../../ConfirmContext";
 
 const list = vi.fn();
 vi.mock("@/services/api/finance", () => ({
@@ -12,7 +12,7 @@ vi.mock("@/services/api/finance", () => ({
   },
 }));
 
-const { default: FinanceTab } = await import("./FinanceTab");
+const { default: FinanceTab } = await import("../FinanceTab");
 
 const goal = (name: string, fields: Partial<Fund> = {}): Fund => ({
   scope: "me",
@@ -53,10 +53,16 @@ async function openFunds() {
   await userEvent.click(await screen.findByRole("button", { name: "Pots" }));
 }
 
-const card = async (name: string) =>
-  (await screen.findByRole("heading", { name })).closest("li") as HTMLElement;
+/** A pot's tile on Pots. */
+const tile = (name: string) => screen.findByRole("listitem", { name });
 
-describe("FundsView goals", () => {
+/** Opens a pot's drawer from its tile. */
+async function card(name: string) {
+  await userEvent.click(await screen.findByRole("button", { name }));
+  return screen.getByRole("dialog", { name });
+}
+
+describe("Pots goals", () => {
   beforeAll(() => {
     vi.stubGlobal(
       "ResizeObserver",
@@ -128,7 +134,9 @@ describe("FundsView goals", () => {
       ]),
     );
     await openFunds();
-    expect(within(await card("Car")).queryByText(/prices rising/)).not.toBeInTheDocument();
+    const car = await card("Car");
+    expect(within(car).queryByText(/prices rising/)).not.toBeInTheDocument();
+    await userEvent.click(within(car).getByRole("button", { name: "Close" }));
     expect(within(await card("Savings")).queryByText(/prices rising/)).not.toBeInTheDocument();
   });
 
@@ -137,8 +145,8 @@ describe("FundsView goals", () => {
       ledger([goal("House", { priority: 1 }), goal("Car", { priority: 3 }), goal("Phone")]),
     );
     await openFunds();
-    expect(within(await card("House")).getByText("High priority")).toBeInTheDocument();
-    expect(within(await card("Car")).getByText("Low priority")).toBeInTheDocument();
-    expect(within(await card("Phone")).queryByText(/priority/)).not.toBeInTheDocument();
+    expect(within(await tile("House")).getByText("High priority")).toBeInTheDocument();
+    expect(within(await tile("Car")).getByText("Low priority")).toBeInTheDocument();
+    expect(within(await tile("Phone")).queryByText(/priority/)).not.toBeInTheDocument();
   });
 });

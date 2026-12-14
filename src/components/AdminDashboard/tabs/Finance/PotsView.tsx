@@ -1,91 +1,367 @@
-// Pots: where the money is kept. Wealth figures, rent and its renewal, the
-// emergency fund in months of costs, then every fund with its money moves.
-import { useMemo } from "react";
-import { LuLandmark, LuPercent, LuPiggyBank, LuBanknote } from "react-icons/lu";
+// Pots: where the money is kept. Totals, then three shelves (Must-haves,
+// Wealth, Goals) of pots, each a tile with a gauge of how full it is and a +
+// for moving money. A tile opens the pot's drawer: its figures, rent's
+// renewal or the emergency cover, history and every action on it.
+import { useId, useMemo, useState } from "react";
+import type { IconType } from "react-icons";
 import {
-  currentMonth,
-  dailyEquivalent,
-  idsOf,
-  monthSummary,
-  today as todayOf,
-} from "@/utils/finance/ledger";
-import { nextPaydayMonth, paydayPlan } from "@/utils/finance/plan";
-import { plannedWealth, planStreak } from "@/utils/finance/planSpending";
+  LuCoins,
+  LuHouse,
+  LuLandmark,
+  LuPiggyBank,
+  LuPlus,
+  LuShield,
+  LuTarget,
+  LuTrendingUp,
+  LuWallet,
+} from "react-icons/lu";
+import type { Fund, FundGroup } from "@/types/finance";
+import { financeApi } from "@/services/api/finance";
+import { currentMonth, idsOf, monthSummary, today as todayOf } from "@/utils/finance/ledger";
+import type { PaydayPlan } from "@/utils/finance/plan";
+import { planStreak } from "@/utils/finance/planSpending";
+import { DetailDrawer } from "../../shell/DetailDrawer";
 import { Kpi, KpiRow } from "../shared/listKit";
-import { FundsView } from "./FundsView";
-import { EmergencyCard, RentSection } from "./PlanCards";
+import { FundForm } from "./FundForm";
+import { dayLabel } from "./PlanCards";
+import type { MoneyTarget } from "./Pots/MoneyDrawer";
+import { PRIORITY_LABEL, PotDrawer } from "./Pots/PotDrawer";
+import { SHELVES, potFacts, shelfOf, type PotFacts } from "./Pots/potFacts";
+import type { PotPlan } from "./Pots/usePotPlan";
+import { WealthProjection } from "./Pots/WealthProjection";
 import type { FinanceState } from "./useFinance";
-import { cedis, monthLabel } from "./ui";
+import { Card, cedis, monthLabel, useTheme } from "./ui";
 
-export function PotsView({ state }: { state: FinanceState }) {
+const ICONS: Record<FundGroup, IconType> = {
+  rent: LuHouse,
+  emergency: LuShield,
+  wealth: LuTrendingUp,
+  goal: LuTarget,
+};
+
+const whole = (minor: number) => cedis(minor).replace(/\.00$/, "");
+
+interface Chip {
+  text: string;
+  tone?: "ok" | "warn";
+}
+
+/** The line under a pot's balance, and its chips. */
+function describe(
+  fund: Fund,
+  facts: PotFacts,
+  plan: PaydayPlan | null,
+  goalMonths: number,
+): { sub: string; chips: Chip[] } {
+  const chips: Chip[] = [];
+  const perPayday = facts.perPaydayMinor > 0 ? `${whole(facts.perPaydayMinor)} a payday` : "";
+  if (fund.archived) chips.push({ text: "Archived" });
+  if (fund.group === "rent" || plan?.rent?.fundId === fund.id) {
+    const rent = plan?.rent?.fundId === fund.id ? plan.rent : null;
+    const renews = fund.targetDate ? ` · renews ${dayLabel(fund.targetDate, { year: false })}` : "";
+    const sub = fund.targetMinor > 0 ? `of ${whole(fund.targetMinor)}${renews}` : "";
+    if (rent?.needsSetup) chips.push({ text: "Needs a target and date", tone: "warn" });
+    // Covered by late client money still counts as at risk.
+    else if (rent && rent.stillNeededMinor === 0)
+      chips.push(rent.atRisk ? { text: "At risk", tone: "warn" } : { text: "Covered", tone: "ok" });
+    else if (rent) {
+      chips.push({
+        text: `${whole(rent.perPaydayMinor)} a payday`,
+        tone: rent.atRisk ? "warn" : undefined,
+      });
+      if (rent.paydaysLeft > 0)
+        chips.push({
+          text: `${rent.paydaysLeft} payday${rent.paydaysLeft === 1 ? "" : "s"} left`,
+        });
+      if (rent.atRisk) chips.push({ text: "At risk", tone: "warn" });
+    }
+    return { sub, chips };
+  }
+  if (fund.group === "emergency") {
+    const sub = plan ? `${plan.emergency.monthsCovered} of ${goalMonths} months` : "";
+    if (facts.goalMinor > 0 && facts.balanceMinor >= facts.goalMinor)
+      chips.push({ text: "Goal reached", tone: "ok" });
+    else if (perPayday) chips.push({ text: perPayday });
+    return { sub, chips };
+  }
+  if (fund.group === "wealth") {
+    if (perPayday) chips.push({ text: perPayday });
+    return { sub: fund.institution, chips };
+  }
+  const priority = PRIORITY_LABEL[fund.priority ?? 2];
+  if (priority) chips.push({ text: priority });
+  if (facts.goalMinor > 0 && facts.balanceMinor >= facts.goalMinor)
+    chips.push({ text: "Target reached", tone: "ok" });
+  else if (perPayday) chips.push({ text: perPayday });
+  const by = fund.targetDate ? ` · by ${monthLabel(fund.targetDate.slice(0, 7))}` : "";
+  return { sub: facts.goalMinor > 0 ? `of ${whole(facts.goalMinor)}${by}` : "", chips };
+}
+
+function PotTile({
+  fund,
+  facts,
+  sub,
+  chips,
+  onOpen,
+  onAdd,
+}: {
+  fund: Fund;
+  facts: PotFacts;
+  sub: string;
+  chips: Chip[];
+  onOpen: () => void;
+  onAdd: () => void;
+}) {
+  const Icon = ICONS[fund.group];
+  const nameId = useId();
+  const warn = chips.some((c) => c.tone === "warn");
+  return (
+    <li className="fin-pot" aria-labelledby={nameId} data-archived={fund.archived || undefined}>
+      <span className="fin-jar" data-tone={warn ? "warn" : undefined} aria-hidden="true">
+        <span style={{ height: `${Math.round(facts.fill * 100)}%` }} />
+      </span>
+      <div className="fin-pot-main">
+        <h3 className="fin-pot-name" id={nameId}>
+          <button type="button" className="fin-pot-open" aria-haspopup="dialog" onClick={onOpen}>
+            <Icon aria-hidden="true" />
+            {fund.name}
+          </button>
+        </h3>
+        <p className="fin-pot-bal">{whole(facts.balanceMinor)}</p>
+        {sub && <p className="fin-pot-sub">{sub}</p>}
+      </div>
+      {!fund.archived && (
+        <button
+          type="button"
+          className="fin-pot-add"
+          aria-label={`Add money to ${fund.name}`}
+          onClick={onAdd}
+        >
+          <LuPlus aria-hidden="true" />
+        </button>
+      )}
+      {/* After the + in the DOM, but drawn under the name: the row is the
+          tile's full width, so a long chip fits on a narrow tile. */}
+      {chips.length > 0 && (
+        <ul className="fin-pot-chips" aria-label={`${fund.name} status`}>
+          {chips.map((c) => (
+            <li key={c.text} className="fin-pot-chip" data-tone={c.tone}>
+              {c.text}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+export function PotsView({
+  state,
+  potPlan,
+  onMoney,
+}: {
+  state: FinanceState;
+  potPlan: PotPlan;
+  /** Opens the money drawer, which FinanceTab keeps for the header's Move money too. */
+  onMoney: (target: MoneyTarget) => void;
+}) {
+  const theme = useTheme();
   const month = currentMonth();
   const today = todayOf();
   const { data } = state;
   const profile = data.profile;
+  const { plan, perPayday, emergencyTargetMinor, biggestWealthMinor } = potPlan;
+  const [potId, setPotId] = useState<string | null>(null);
+  const [newFund, setNewFund] = useState<FundGroup | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
 
-  const view = useMemo(() => {
-    const wealthIds = idsOf(data.funds, "wealth");
-    const wealth = [...wealthIds].reduce((a, id) => a + (state.balances.get(id) ?? 0), 0);
-    const summary = monthSummary(data.txns, data.funds, month);
-    if (!profile) return { wealth, summary, planned: 0, streak: 0, plan: null };
+  const totals = useMemo(() => {
+    const balanceOf = (id: string) => state.balances.get(id) ?? 0;
     return {
-      wealth,
-      summary,
-      planned: plannedWealth(data, profile, month, today),
-      streak: planStreak(data, profile, month, today),
-      plan: paydayPlan(data, profile, nextPaydayMonth(profile, today), today),
+      inPots: state.activeFunds.reduce((a, f) => a + balanceOf(f.id), 0),
+      wealth: [...idsOf(data.funds, "wealth")].reduce((a, id) => a + balanceOf(id), 0),
+      summary: monthSummary(data.txns, data.funds, month),
+      streak: profile ? planStreak(data, profile, month, today) : 0,
     };
-  }, [data, profile, month, today, state.balances]);
+  }, [data, profile, month, today, state.balances, state.activeFunds]);
 
-  const noIncome = view.summary.savingsRate === null;
-  const rate = noIncome ? "–" : `${Math.round((view.summary.savingsRate ?? 0) * 100)}%`;
+  const archived = data.funds.filter((f) => f.archived);
+  const shown = showArchived ? [...state.activeFunds, ...archived] : state.activeFunds;
+  const pot = data.funds.find((f) => f.id === potId) ?? null;
   const mon = monthLabel(month);
+  const rate = totals.summary.savingsRate;
+  const hasEmergency = state.activeFunds.some((f) => f.group === "emergency");
 
   return (
     <div className="space-y-6">
       <KpiRow loading={false}>
+        <Kpi icon={LuPiggyBank} label="In pots" money>
+          {cedis(totals.inPots)}
+        </Kpi>
+        <Kpi icon={LuWallet} label="Cash on hand" money>
+          {cedis(state.cash)}
+        </Kpi>
         <Kpi
           icon={LuLandmark}
           label="Personal wealth"
           money
-          sub={view.streak > 0 ? `${view.streak}-month saving streak` : undefined}
+          sub={totals.streak > 0 ? `${totals.streak}-month saving streak` : undefined}
         >
-          {cedis(view.wealth)}
+          {cedis(totals.wealth)}
         </Kpi>
         <Kpi
-          icon={LuPiggyBank}
+          icon={LuCoins}
           label={`Saved to wealth in ${mon}`}
           money
           sub={
-            view.planned > 0
-              ? `Plan ${cedis(view.planned)}, about ${cedis(dailyEquivalent(view.planned))} a day`
-              : undefined
+            rate === null
+              ? `No income in ${mon}`
+              : `${Math.round(rate * 100)}% of ${whole(totals.summary.income)} income`
           }
         >
-          {cedis(view.summary.savedToWealth)}
-        </Kpi>
-        <Kpi
-          icon={LuPercent}
-          label="Wealth savings rate"
-          sub={noIncome ? `No income in ${monthLabel(month)}` : "Wealth saved ÷ income"}
-        >
-          {rate}
-        </Kpi>
-        <Kpi icon={LuBanknote} label={`Income in ${mon}`} money>
-          {cedis(view.summary.income)}
+          {cedis(totals.summary.savedToWealth)}
         </Kpi>
       </KpiRow>
-      {view.plan && profile && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
-          <RentSection state={state} plan={view.plan} today={today} />
-          <EmergencyCard
-            plan={view.plan}
-            hasFund={data.funds.some((f) => f.group === "emergency" && !f.archived)}
-            goalMonths={profile.emergencyMonths}
-          />
+
+      {shown.length === 0 ? (
+        <Card>
+          <p className="cw-meta">
+            {archived.length > 0
+              ? "Every fund is archived. Use Show archived to see them."
+              : "No funds yet. Use New fund to add one, such as rent, an emergency fund or savings."}
+          </p>
+          <div className="fin-paid-actions">
+            <button
+              type="button"
+              className="rd-btn rd-btn-primary cw-btn"
+              onClick={() => setNewFund("goal")}
+            >
+              <LuPlus aria-hidden="true" />
+              New fund
+            </button>
+          </div>
+        </Card>
+      ) : (
+        <div className="fin-shelves">
+          {SHELVES.map((s) => {
+            // Rent before emergency on Must-haves; otherwise the funds' own order.
+            const funds = shown
+              .filter((f) => shelfOf(f.group) === s.key)
+              .sort((a, b) => Number(a.group !== "rent") - Number(b.group !== "rent"));
+            const headId = `fin-shelf-${s.key}`;
+            const askEmergency = s.key === "must" && !hasEmergency;
+            return (
+              <section key={s.key} className="fin-shelf" aria-labelledby={headId}>
+                <div className="fin-shelf-head">
+                  <h2 id={headId} className="fin-shelf-title">
+                    {s.label}
+                  </h2>
+                  {s.key === "goal" && (
+                    <button
+                      type="button"
+                      className="rd-btn rd-btn-secondary cw-btn"
+                      onClick={() => setNewFund("goal")}
+                    >
+                      <LuPlus aria-hidden="true" />
+                      New fund
+                    </button>
+                  )}
+                </div>
+                <ul className="fin-pots" data-row-list tabIndex={-1}>
+                  {funds.map((f) => {
+                    const facts = potFacts(f, {
+                      balanceMinor: state.balances.get(f.id) ?? 0,
+                      perPaydayMinor: perPayday.get(f.id) ?? 0,
+                      emergencyTargetMinor,
+                      biggestWealthMinor,
+                      today,
+                    });
+                    const { sub, chips } = describe(f, facts, plan, profile?.emergencyMonths ?? 0);
+                    return (
+                      <PotTile
+                        key={f.id}
+                        fund={f}
+                        facts={facts}
+                        sub={sub}
+                        chips={chips}
+                        onOpen={() => setPotId(f.id)}
+                        onAdd={() => onMoney({ fundId: f.id, mode: "add" })}
+                      />
+                    );
+                  })}
+                  {askEmergency && (
+                    <li className="fin-pot fin-pot-empty">
+                      <div className="fin-pot-main">
+                        <h3 className="fin-pot-name">
+                          <LuShield aria-hidden="true" />
+                          Emergency
+                        </h3>
+                        <p className="fin-pot-sub">
+                          No emergency fund yet. Once there is one, the plan saves into it.
+                        </p>
+                        <button
+                          type="button"
+                          className="rd-btn rd-btn-secondary cw-btn"
+                          onClick={() => setNewFund("emergency")}
+                        >
+                          <LuPlus aria-hidden="true" />
+                          New emergency fund
+                        </button>
+                      </div>
+                    </li>
+                  )}
+                  {funds.length === 0 && !askEmergency && (
+                    <li className="fin-pot-none cw-meta">None yet.</li>
+                  )}
+                </ul>
+              </section>
+            );
+          })}
         </div>
       )}
-      <FundsView state={state} />
+
+      {archived.length > 0 && (
+        <div className="fin-paid-actions">
+          <button
+            type="button"
+            className="rd-btn rd-btn-secondary cw-btn"
+            onClick={() => setShowArchived((v) => !v)}
+          >
+            {showArchived ? "Hide archived" : `Show archived (${archived.length})`}
+          </button>
+        </div>
+      )}
+
+      <WealthProjection state={state} />
+
+      <PotDrawer
+        state={state}
+        fund={pot}
+        plan={plan}
+        onClose={() => setPotId(null)}
+        onMoney={(fundId, mode) => {
+          setPotId(null);
+          onMoney({ fundId, mode });
+        }}
+      />
+      <DetailDrawer
+        open={newFund !== null}
+        onClose={() => setNewFund(null)}
+        theme={theme}
+        title="New fund"
+      >
+        {newFund && (
+          <FundForm
+            group={newFund}
+            onCancel={() => setNewFund(null)}
+            onSave={async (input) => {
+              await state.mutate((version) => financeApi.saveFund(input, version));
+              state.announce(`Saved ${input.name}`);
+              setNewFund(null);
+            }}
+          />
+        )}
+      </DetailDrawer>
     </div>
   );
 }

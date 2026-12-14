@@ -26,6 +26,13 @@ interface Props {
 }
 
 /**
+ * Where a drawer that just closed gave focus back, for a drawer opening in the
+ * same commit (a pot's Add money closes the pot and opens the money drawer):
+ * its own opener was taken away with the first drawer. Cleared next task.
+ */
+let handedBack: HTMLElement | null = null;
+
+/**
  * The details of one record, in a panel that slides in from the right.
  *
  * Not a native <dialog>: showModal puts it in the top layer, and the
@@ -53,6 +60,12 @@ export function DetailDrawer({
   closeRef.current = onClose;
   // Where the body was scrolled, for the closing copy (read after removal it's 0).
   const scrollTop = useRef(0);
+  // What had focus as it opened, read before anything inside can take focus
+  // (a form focusing its first field), so Close can give focus back to it.
+  const openerRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (open) openerRef.current = document.activeElement as HTMLElement | null;
+  }, [open]);
 
   // However it closes, slide it back out.
   useLayoutEffect(() => {
@@ -68,7 +81,17 @@ export function DetailDrawer({
 
   useEffect(() => {
     if (!open) return;
-    const opener = document.activeElement as HTMLElement | null;
+    let opener = openerRef.current;
+    // Opened as another drawer closed: that drawer has just given focus back
+    // to what opened it, so that is where this one returns it too. A field in
+    // here may already have taken that focus, so ask the closing drawer too.
+    if (!opener || opener === document.body || !opener.isConnected) {
+      const active = document.activeElement as HTMLElement | null;
+      opener =
+        active && active !== document.body && !panelRef.current?.contains(active)
+          ? active
+          : handedBack;
+    }
     const background = Array.from(document.body.children).filter(
       (el) =>
         el !== rootRef.current &&
@@ -78,7 +101,8 @@ export function DetailDrawer({
     );
     background.forEach((el) => el.setAttribute("inert", ""));
     document.documentElement.classList.add("drawer-open");
-    panelRef.current?.focus();
+    // A form inside that took focus as it opened keeps it.
+    if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus();
 
     // Bubble phase: a confirm opened from inside the drawer catches Escape
     // first (capture) and stops it, so one press closes only the confirm.
@@ -90,8 +114,14 @@ export function DetailDrawer({
       document.removeEventListener("keydown", onKeyDown);
       background.forEach((el) => el.removeAttribute("inert"));
       document.documentElement.classList.remove("drawer-open");
-      if (opener?.isConnected) opener.focus();
-      if (document.activeElement !== opener) document.getElementById("dash-main")?.focus();
+      // The page itself is no opener: a click that focused nothing (Safari) leaves it there.
+      const back = opener && opener !== document.body && opener.isConnected ? opener : null;
+      back?.focus();
+      if (!back || document.activeElement !== back) document.getElementById("dash-main")?.focus();
+      handedBack = back;
+      setTimeout(() => {
+        if (handedBack === back) handedBack = null;
+      }, 0);
     };
   }, [open]);
 
