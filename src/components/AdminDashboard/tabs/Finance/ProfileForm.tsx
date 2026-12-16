@@ -466,12 +466,22 @@ export function ProfileForm({
         </div>
       </details>
       <FormError message={error} />
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" disabled={saving}>
-          {saving ? "Saving…" : "Save"}
-        </Button>
-        {onCancel && <Button onClick={onCancel}>Cancel</Button>}
-      </div>
+      {onCancel ? (
+        // Opened in a side drawer: Cancel and Save stay in view at the bottom
+        // as the long form scrolls, like the Move money drawer's.
+        <div className="fin-drawer-actions">
+          <Button onClick={onCancel}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={saving}>
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" variant="primary" disabled={saving}>
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }
