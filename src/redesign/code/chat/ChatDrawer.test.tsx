@@ -98,6 +98,12 @@ describe("ChatDrawer", () => {
     expect(field()).toHaveAttribute("maxLength", "1000");
   });
 
+  it("launcher words sit in their own label span, so a phone post can hide them and keep the name", () => {
+    render(ui());
+    const launcher = screen.getByRole("button", { name: "Ask about Illona" });
+    expect(launcher.querySelector(".c-chat-launch-label")).toHaveTextContent(/^Ask about Illona$/);
+  });
+
   it("focus moves to the question field on open; Escape closes and focus returns to the launcher", () => {
     openDrawer();
     expect(field()).toHaveFocus();

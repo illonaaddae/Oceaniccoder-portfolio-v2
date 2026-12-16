@@ -962,8 +962,34 @@
     grid-column: 2;
     grid-row: 1 / span 2;
   }
+  /* The reading view Illona approved on 2026-12-16, after the Commonwealth
+     news article: title, cover and opening line on the first screen. */
+  .rd.code .bl-article {
+    padding-top: 8px;
+  }
   .rd.code .bl-article-head {
-    margin-top: 30px;
+    margin: 4px calc(-1 * var(--gutter)) 20px;
+    padding: 22px var(--gutter);
+    background: var(--surface);
+  }
+  .rd.code .bl-article-head .bl-kicker {
+    margin-bottom: 10px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .rd.code .bl-article-head h1 {
+    max-width: none;
+    font: 600 30px/1.15 var(--font-body);
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+  .rd.code .bl-byline {
+    gap: 6px 16px;
+    margin-top: 14px;
+    font-size: 14px;
+  }
+  .rd.code .bl-cover {
+    margin-bottom: 20px;
   }
   .rd.code .bl-reactions {
     align-items: flex-start;
