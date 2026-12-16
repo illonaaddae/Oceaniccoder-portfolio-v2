@@ -125,7 +125,10 @@ describe("blog post on a phone", () => {
       "currentColor",
     );
     expect(
-      value(decls(prose, ".rd.code .bl-prose blockquote :not(pre) > code"), "background"),
+      value(
+        decls(prose, ".rd.code .bl-prose blockquote:not(:first-child) :not(pre) > code"),
+        "background",
+      ),
     ).toBe("var(--bg)");
   });
 

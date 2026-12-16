@@ -349,7 +349,7 @@
   .rd.code .bl-prose blockquote a {
     text-decoration-color: currentColor;
   }
-  .rd.code .bl-prose blockquote :not(pre) > code {
+  .rd.code .bl-prose blockquote:not(:first-child) :not(pre) > code {
     background: var(--bg);
   }
 }
