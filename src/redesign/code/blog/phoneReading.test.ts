@@ -54,7 +54,7 @@ function decls(block: string, selector: string): string {
 /** The last value `prop` gets in a declaration list (later wins, as in CSS). */
 function value(body: string, prop: string): string | undefined {
   const all = [...body.matchAll(new RegExp(`(?:^|[;{\\s])${prop}\\s*:\\s*([^;]+)`, "g"))];
-  return all.at(-1)?.[1].trim();
+  return all[all.length - 1]?.[1].trim();
 }
 
 const blog = phoneBlocks(read("../blog.css"));
