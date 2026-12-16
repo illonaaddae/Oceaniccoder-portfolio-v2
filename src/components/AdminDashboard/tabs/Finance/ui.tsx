@@ -379,7 +379,7 @@ export function FormError({ message }: { message: string | null }) {
   );
 }
 
-/** Moves focus to an inline form's first field as it opens. Put the ref on the form. */
+/** Moves focus to a form's first field as it opens, inline or in a drawer. Put the ref on the form. */
 export function useFocusFirstField<T extends HTMLElement>(enabled = true) {
   const ref = useRef<T>(null);
   useEffect(() => {

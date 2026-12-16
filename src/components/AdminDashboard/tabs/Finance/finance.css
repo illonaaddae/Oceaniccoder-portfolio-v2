@@ -1411,6 +1411,20 @@
      buttons don't show through below them. */
   box-shadow: 0 28px 0 var(--bg);
 }
+/* The Plan settings row is the one with a message: on its own line above the
+   buttons, so a refused save shows beside the Save that was pressed. */
+.rd .fin-drawer-actions {
+  flex-wrap: wrap;
+}
+.rd .fin-drawer-actions > [role="alert"] {
+  flex-basis: 100%;
+  margin: 0;
+}
+/* Keyboard and focus() scrolling stop above the pinned row, so it never
+   covers the field that has focus. */
+.rd .dd-body:has(.fin-drawer-actions, .fin-money-actions) {
+  scroll-padding-bottom: 72px;
+}
 
 /* ---------- the payday brief ---------- */
 .rd .fin-brief {

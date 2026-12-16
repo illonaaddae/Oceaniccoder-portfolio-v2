@@ -532,7 +532,9 @@ describe("the payday plan", () => {
       await openSettings();
       const drawer = screen.getByRole("dialog", { name: "Plan settings" });
       expect(within(drawer).getByLabelText(/Take-home salary/)).toHaveValue("6000");
-      expect(within(drawer).getByRole("form", { name: "Plan settings" })).toBeInTheDocument();
+      expect(drawer.querySelector("form")).toContainElement(
+        within(drawer).getByLabelText(/Take-home salary/),
+      );
       // The facts card stays where it was instead of turning into the form.
       expect(document.querySelector(".fin-facts")).toBeInTheDocument();
       expect(drawer.contains(document.querySelector(".fin-facts"))).toBe(false);
@@ -561,6 +563,19 @@ describe("the payday plan", () => {
       await waitFor(() =>
         expect(screen.getByRole("button", { name: "Plan settings" })).toHaveFocus(),
       );
+    });
+
+    it("shows a failed save's message in the pinned row beside Save, so it is in view", async () => {
+      saveProfile.mockRejectedValueOnce(new Error("Someone else changed the plan."));
+      await openSettings();
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Someone else changed the plan.");
+      // The pinned row holds both, so the message can't be scrolled away from the button.
+      const row = screen.getByRole("button", { name: "Save" }).parentElement!;
+      expect(row).toHaveClass("fin-drawer-actions");
+      expect(row).toContainElement(alert);
+      expect(screen.getByRole("dialog", { name: "Plan settings" })).toBeInTheDocument();
     });
 
     it("opens fresh each time, dropping changes that weren't saved", async () => {
