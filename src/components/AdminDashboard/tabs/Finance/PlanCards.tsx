@@ -9,6 +9,7 @@ import type { PlanOverrides } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
 import { currentMonth } from "@/utils/finance/ledger";
 import { salaryFor, type PaydayPlan, type PlanLine, type RentStatus } from "@/utils/finance/plan";
+import { DetailDrawer } from "../../shell/DetailDrawer";
 import { ProfileForm } from "./ProfileForm";
 import type { FinanceState } from "./useFinance";
 import {
@@ -26,6 +27,7 @@ import {
   strong,
   useFocusAfterRender,
   useFocusFirstField,
+  useTheme,
 } from "./ui";
 
 /** "2026-12-25" → "25 Dec 2026"; `year: false` → "25 Dec". */
@@ -644,22 +646,17 @@ export function PlanSetup({ state, onSaved }: { state: FinanceState; onSaved?: (
   );
 }
 
-/** Plan settings, opened in place. */
+/**
+ * The saved plan's facts, with Plan settings opening the form in a side
+ * drawer like the dashboard's other forms. The drawer gives focus back to
+ * the button as it closes, and a fresh form drops changes that weren't saved.
+ */
 export function PlanSettings({ state }: { state: FinanceState }) {
   const [open, setOpen] = useState(false);
-  const focusAfter = useFocusAfterRender();
-  const close = () => {
-    setOpen(false);
-    focusAfter(() => document.getElementById("plan-settings-toggle"));
-  };
+  const theme = useTheme();
+  const close = () => setOpen(false);
   const profile = state.data.profile;
   if (!profile) return <PlanSetup state={state} />;
-  if (open)
-    return (
-      <Card title="Plan settings">
-        <ProfileForm state={state} onSaved={close} onCancel={close} />
-      </Card>
-    );
   const salary = salaryFor(profile, currentMonth());
   const facts: [string, string][] = [
     ["Take-home salary", cedis(salary)],
@@ -672,7 +669,7 @@ export function PlanSettings({ state }: { state: FinanceState }) {
     <Card
       title="Payday plan"
       action={
-        <Button id="plan-settings-toggle" onClick={() => setOpen(true)}>
+        <Button opensDrawer onClick={() => setOpen(true)}>
           Plan settings
         </Button>
       }
@@ -685,6 +682,9 @@ export function PlanSettings({ state }: { state: FinanceState }) {
           </div>
         ))}
       </dl>
+      <DetailDrawer open={open} onClose={close} theme={theme} title="Plan settings">
+        <ProfileForm state={state} onSaved={close} onCancel={close} />
+      </DetailDrawer>
     </Card>
   );
 }

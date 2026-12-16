@@ -60,8 +60,9 @@ export function ProfileForm({
   state: FinanceState;
   onSaved: () => void;
   /**
-   * Shows Cancel, for settings opened by a button. The first-time setup has
-   * none: it is part of the page, so it doesn't take focus as it appears.
+   * Shows Cancel, for settings opened in the Plan settings drawer, and keeps
+   * Cancel and Save in a sticky row there. The first-time setup has none: it
+   * is part of the page, so it doesn't take focus as it appears.
    */
   onCancel?: () => void;
 }) {
@@ -261,7 +262,9 @@ export function ProfileForm({
       ref={formRef}
       onSubmit={submit}
       className="space-y-4"
-      aria-label={profile ? "Plan settings" : "Set up your payday plan"}
+      // In the drawer the dialog already says "Plan settings"; a second name
+      // on the form would be read out again.
+      aria-label={onCancel ? undefined : profile ? "Plan settings" : "Set up your payday plan"}
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <MoneyField
@@ -465,13 +468,27 @@ export function ProfileForm({
           />
         </div>
       </details>
-      <FormError message={error} />
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" disabled={saving}>
-          {saving ? "Saving…" : "Save"}
-        </Button>
-        {onCancel && <Button onClick={onCancel}>Cancel</Button>}
-      </div>
+      {onCancel ? (
+        // Opened in a side drawer: Cancel and Save stay in view at the bottom
+        // as the long form scrolls, like the Move money drawer's. A refusal
+        // that focuses no field shows here too, so it can't be off screen.
+        <div className="fin-drawer-actions">
+          <FormError message={error} />
+          <Button onClick={onCancel}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={saving}>
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <FormError message={error} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="primary" disabled={saving}>
+              {saving ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        </>
+      )}
     </form>
   );
 }

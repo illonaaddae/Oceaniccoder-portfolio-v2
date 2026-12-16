@@ -527,6 +527,80 @@ describe("the payday plan", () => {
     );
   });
 
+  describe("Plan settings drawer", () => {
+    it("opens in a side drawer, with the payday plan still on the page behind it", async () => {
+      await openSettings();
+      const drawer = screen.getByRole("dialog", { name: "Plan settings" });
+      expect(within(drawer).getByLabelText(/Take-home salary/)).toHaveValue("6000");
+      expect(drawer.querySelector("form")).toContainElement(
+        within(drawer).getByLabelText(/Take-home salary/),
+      );
+      // The facts card stays where it was instead of turning into the form.
+      expect(document.querySelector(".fin-facts")).toBeInTheDocument();
+      expect(drawer.contains(document.querySelector(".fin-facts"))).toBe(false);
+    });
+
+    it("closes after a save and gives focus back to Plan settings", async () => {
+      await openSettings();
+      const drawer = screen.getByRole("dialog", { name: "Plan settings" });
+      await userEvent.click(within(drawer).getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(saveProfile).toHaveBeenCalled());
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: "Plan settings" })).not.toBeInTheDocument(),
+      );
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Plan settings" })).toHaveFocus(),
+      );
+    });
+
+    it("closes on Escape without saving", async () => {
+      await openSettings();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: "Plan settings" })).not.toBeInTheDocument(),
+      );
+      expect(saveProfile).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Plan settings" })).toHaveFocus(),
+      );
+    });
+
+    it("shows a failed save's message in the pinned row beside Save, so it is in view", async () => {
+      saveProfile.mockRejectedValueOnce(new Error("Someone else changed the plan."));
+      await openSettings();
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Someone else changed the plan.");
+      // The pinned row holds both, so the message can't be scrolled away from the button.
+      const row = screen.getByRole("button", { name: "Save" }).parentElement!;
+      expect(row).toHaveClass("fin-drawer-actions");
+      expect(row).toContainElement(alert);
+      expect(screen.getByRole("dialog", { name: "Plan settings" })).toBeInTheDocument();
+    });
+
+    it("gives focus back to Plan settings after a Safari click that focused nothing", async () => {
+      renderTab();
+      await userEvent.click(await screen.findByRole("button", { name: "Setup" }));
+      const opener = await screen.findByRole("button", { name: "Plan settings" });
+      // Safari doesn't focus a button on a mouse click.
+      (document.activeElement as HTMLElement | null)?.blur();
+      opener.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await screen.findByRole("dialog", { name: "Plan settings" });
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(opener).toHaveFocus());
+    });
+
+    it("opens fresh each time, dropping changes that weren't saved", async () => {
+      await openSettings();
+      const field = screen.getByLabelText(/Take-home salary/);
+      await userEvent.clear(field);
+      await userEvent.type(field, "9999");
+      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Plan settings" }));
+      expect(screen.getByLabelText(/Take-home salary/)).toHaveValue("6000");
+    });
+  });
+
   it("doesn't move focus into the setup form on its own", async () => {
     list.mockResolvedValue(ledger({ profile: null }));
     renderTab();
