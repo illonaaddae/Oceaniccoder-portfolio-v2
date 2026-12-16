@@ -37,6 +37,7 @@ function rule(block: string, selector: string): string {
 
 const blog = phoneBlocks(read("../blog.css"));
 const prose = phoneBlocks(read("prose.css"));
+const chat = phoneBlocks(read("../chat/chat.css"));
 
 describe("blog post on a phone", () => {
   it("phone head uses Figtree at 30px", () => {
@@ -74,6 +75,14 @@ describe("blog post on a phone", () => {
   });
 
   it("uses tokens only", () => {
-    expect(`${blog}\n${prose}`).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(`${blog}\n${prose}\n${chat}`).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+
+  it("chat launcher turns round only on article pages, keeping its name for screen readers", () => {
+    expect(rule(chat, ".rd:has(.bl-article) .c-chat-launch")).toMatch(/width:\s*52px/);
+    const label = rule(chat, ".rd:has(.bl-article) .c-chat-launch .c-chat-launch-label");
+    expect(label).toMatch(/clip:\s*rect\(0, 0, 0, 0\)/);
+    expect(label).toMatch(/width:\s*1px/);
+    expect(chat).not.toMatch(/font-size:\s*0\b/);
   });
 });

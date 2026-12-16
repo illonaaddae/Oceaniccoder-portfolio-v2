@@ -487,6 +487,36 @@
   }
 }
 
+/* Reading a post on a phone: the pill would cover the text, so it becomes a
+   round >_ button. The words stay for screen readers (sr-only, not a zero
+   font size), so its name is still "Ask about Illona". */
+@media (max-width: 640px) {
+  .rd:has(.bl-article) .c-chat-launch {
+    width: 52px;
+    min-width: 52px;
+    height: 52px;
+    gap: 0;
+    padding: 0;
+    justify-content: center;
+    border-radius: 999px;
+  }
+  .rd:has(.bl-article) .c-chat-launch .mono {
+    font-size: 17px;
+    opacity: 1;
+  }
+  .rd:has(.bl-article) .c-chat-launch .c-chat-launch-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rd.code,
   .rd.code[data-chat="open"] {

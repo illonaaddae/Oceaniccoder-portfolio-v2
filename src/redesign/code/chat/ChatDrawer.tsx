@@ -504,7 +504,7 @@ export default function ChatDrawer() {
           <span className="mono" aria-hidden="true">
             &gt;_
           </span>
-          Ask about Illona
+          <span className="c-chat-launch-label">Ask about Illona</span>
         </button>
       )}
 
