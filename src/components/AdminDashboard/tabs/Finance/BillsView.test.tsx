@@ -255,6 +255,21 @@ describe("BillsView", () => {
       );
     });
 
+    it.each(["Add a bill", "Edit Internet", "Record a payment for Internet"])(
+      "gives focus back to %s after a Safari click that focused nothing",
+      async (name) => {
+        list.mockResolvedValue(ledger({ bills: [bill("Internet")] }));
+        await openBills();
+        const opener = await screen.findByRole("button", { name });
+        // Safari doesn't focus a button on a mouse click.
+        (document.activeElement as HTMLElement | null)?.blur();
+        opener.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await screen.findByRole("dialog");
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(opener).toHaveFocus());
+      },
+    );
+
     it("keeps a refused save's message beside the pinned Save", async () => {
       saveBill.mockRejectedValueOnce(new Error("That bill was changed elsewhere."));
       list.mockResolvedValue(ledger({ bills: [bill("Internet")] }));

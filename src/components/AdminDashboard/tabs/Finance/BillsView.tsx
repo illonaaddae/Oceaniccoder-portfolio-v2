@@ -363,12 +363,17 @@ function BillItem({ row, state }: { row: BillRow; state: FinanceState }) {
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
         {!bill.archived && (
-          <Button onClick={() => setMode("pay")} label={`Record a payment for ${bill.name}`}>
+          <Button
+            opensDrawer
+            onClick={() => setMode("pay")}
+            label={`Record a payment for ${bill.name}`}
+          >
             {bill.type === "prepaid" ? "Record top-up" : "Record payment"}
           </Button>
         )}
         <Button
           variant="quiet"
+          opensDrawer
           onClick={() => setMode("edit")}
           label={`Edit ${bill.name}`}
           disabled={busy}
@@ -461,7 +466,7 @@ export function BillsView({ state }: { state: FinanceState }) {
           </ul>
         )}
         <div className="mt-4 w-fit">
-          <Button variant="primary" onClick={() => setAdding(true)}>
+          <Button variant="primary" opensDrawer onClick={() => setAdding(true)}>
             Add a bill
           </Button>
         </div>

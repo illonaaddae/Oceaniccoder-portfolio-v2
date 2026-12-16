@@ -666,7 +666,14 @@ export function PlanSettings({ state }: { state: FinanceState }) {
     ["Short-term share of investing", `${profile.shortTermSharePct}%`],
   ];
   return (
-    <Card title="Payday plan" action={<Button onClick={() => setOpen(true)}>Plan settings</Button>}>
+    <Card
+      title="Payday plan"
+      action={
+        <Button opensDrawer onClick={() => setOpen(true)}>
+          Plan settings
+        </Button>
+      }
+    >
       <dl className="fin-facts">
         {facts.map(([k, v]) => (
           <div key={k}>

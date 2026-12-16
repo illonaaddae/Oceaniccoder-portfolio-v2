@@ -578,6 +578,18 @@ describe("the payday plan", () => {
       expect(screen.getByRole("dialog", { name: "Plan settings" })).toBeInTheDocument();
     });
 
+    it("gives focus back to Plan settings after a Safari click that focused nothing", async () => {
+      renderTab();
+      await userEvent.click(await screen.findByRole("button", { name: "Setup" }));
+      const opener = await screen.findByRole("button", { name: "Plan settings" });
+      // Safari doesn't focus a button on a mouse click.
+      (document.activeElement as HTMLElement | null)?.blur();
+      opener.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await screen.findByRole("dialog", { name: "Plan settings" });
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(opener).toHaveFocus());
+    });
+
     it("opens fresh each time, dropping changes that weren't saved", async () => {
       await openSettings();
       const field = screen.getByLabelText(/Take-home salary/);

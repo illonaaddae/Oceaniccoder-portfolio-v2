@@ -321,6 +321,7 @@ export function Button({
   controls,
   ref,
   id,
+  opensDrawer,
 }: {
   children: React.ReactNode;
   onClick?: () => void;
@@ -341,6 +342,12 @@ export function Button({
   ref?: React.Ref<HTMLButtonElement>;
   /** For focus to come back to it, e.g. after an inline form it opened closes. */
   id?: string;
+  /**
+   * Opens a side drawer. The button takes focus as it is clicked, so the
+   * drawer can give focus back to it on close: Safari doesn't focus a
+   * button on a mouse click, and the drawer would fall back to the page.
+   */
+  opensDrawer?: boolean;
 }) {
   const look = {
     primary: "rd-btn rd-btn-primary cw-btn",
@@ -356,6 +363,7 @@ export function Button({
       onClick={(e) => {
         // Also stops a busy submit button sending its form again.
         if (disabled) return e.preventDefault();
+        if (opensDrawer) e.currentTarget.focus();
         onClick?.();
       }}
       aria-disabled={disabled || undefined}
