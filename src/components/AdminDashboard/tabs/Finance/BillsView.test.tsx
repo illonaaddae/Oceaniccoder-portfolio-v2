@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Bill, FinanceData, Txn } from "@/types/finance";
 import { ConfirmProvider } from "../../ConfirmContext";
@@ -138,7 +138,7 @@ describe("BillsView", () => {
   it("adds a prepaid bill without a due day", async () => {
     await openBills();
     await userEvent.click(await screen.findByRole("button", { name: "Add a bill" }));
-    const form = screen.getByRole("form", { name: "New bill" });
+    const form = screen.getByRole("dialog", { name: "Add a bill" });
     await userEvent.type(within(form).getByLabelText(/^Name/), "ECG prepaid");
     expect(within(form).getByLabelText(/^Due day/)).toBeInTheDocument();
     await userEvent.click(within(form).getByRole("combobox", { name: /Kind/ }));
@@ -165,7 +165,7 @@ describe("BillsView", () => {
   it("asks for a real due day on a fixed bill", async () => {
     await openBills();
     await userEvent.click(await screen.findByRole("button", { name: "Add a bill" }));
-    const form = screen.getByRole("form", { name: "New bill" });
+    const form = screen.getByRole("dialog", { name: "Add a bill" });
     await userEvent.type(within(form).getByLabelText(/^Name/), "Internet");
     await userEvent.type(within(form).getByLabelText(/^Amount a month/), "250");
     await userEvent.type(within(form).getByLabelText(/^Due day/), "40");
@@ -188,7 +188,7 @@ describe("BillsView", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Record a payment for Internet" }),
     );
-    const form = screen.getByRole("form", { name: "Record a payment for Internet" });
+    const form = screen.getByRole("dialog", { name: "Record a payment for Internet" });
     expect(within(form).getByLabelText(/^Paid/)).toHaveValue("150");
     await userEvent.click(within(form).getByRole("button", { name: "Record payment" }));
     expect(addTxn).toHaveBeenCalledWith(
@@ -203,5 +203,70 @@ describe("BillsView", () => {
       },
       '"v1"',
     );
+  });
+  describe("bill drawers", () => {
+    const drawerClosed = (name: string) =>
+      waitFor(() => expect(screen.queryByRole("dialog", { name })).not.toBeInTheDocument());
+
+    it("adds a bill in a side drawer and gives focus back to Add a bill", async () => {
+      await openBills();
+      await userEvent.click(await screen.findByRole("button", { name: "Add a bill" }));
+      const drawer = screen.getByRole("dialog", { name: "Add a bill" });
+      expect(within(drawer).getByLabelText(/^Name/)).toHaveFocus();
+      await userEvent.type(within(drawer).getByLabelText(/^Name/), "Internet");
+      await userEvent.type(within(drawer).getByLabelText(/^Amount a month/), "250");
+      await userEvent.type(within(drawer).getByLabelText(/^Due day/), "5");
+      await userEvent.click(within(drawer).getByRole("button", { name: "Save bill" }));
+      await waitFor(() => expect(saveBill).toHaveBeenCalled());
+      await drawerClosed("Add a bill");
+      await waitFor(() => expect(screen.getByRole("button", { name: "Add a bill" })).toHaveFocus());
+    });
+
+    it("edits a bill in a drawer with its saved values, and Cancel gives focus back to Edit", async () => {
+      list.mockResolvedValue(ledger({ bills: [bill("Internet")] }));
+      await openBills();
+      await userEvent.click(await screen.findByRole("button", { name: "Edit Internet" }));
+      const drawer = screen.getByRole("dialog", { name: "Edit Internet" });
+      expect(within(drawer).getByLabelText(/^Name/)).toHaveValue("Internet");
+      expect(within(drawer).getByLabelText(/^Amount a month/)).toHaveValue("250");
+      // The bill stays in its list behind the drawer.
+      expect(drawer.contains(screen.getByText("GH₵ 250.00 a month"))).toBe(false);
+      await userEvent.click(within(drawer).getByRole("button", { name: "Cancel" }));
+      await drawerClosed("Edit Internet");
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Edit Internet" })).toHaveFocus(),
+      );
+      expect(saveBill).not.toHaveBeenCalled();
+    });
+
+    it("records a payment in a drawer that shows what is due, then closes", async () => {
+      list.mockResolvedValue(ledger({ bills: [bill("Internet", { dueDay: 20 })] }));
+      await openBills();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Record a payment for Internet" }),
+      );
+      const drawer = screen.getByRole("dialog", { name: "Record a payment for Internet" });
+      expect(within(drawer).getByText("Due 20 Dec")).toBeInTheDocument();
+      await userEvent.click(within(drawer).getByRole("button", { name: "Record payment" }));
+      await waitFor(() => expect(addTxn).toHaveBeenCalled());
+      await drawerClosed("Record a payment for Internet");
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Record a payment for Internet" })).toHaveFocus(),
+      );
+    });
+
+    it("keeps a refused save's message beside the pinned Save", async () => {
+      saveBill.mockRejectedValueOnce(new Error("That bill was changed elsewhere."));
+      list.mockResolvedValue(ledger({ bills: [bill("Internet")] }));
+      await openBills();
+      await userEvent.click(await screen.findByRole("button", { name: "Edit Internet" }));
+      const drawer = screen.getByRole("dialog", { name: "Edit Internet" });
+      await userEvent.click(within(drawer).getByRole("button", { name: "Save bill" }));
+      const alert = await within(drawer).findByRole("alert");
+      expect(alert).toHaveTextContent("That bill was changed elsewhere.");
+      const row = within(drawer).getByRole("button", { name: "Save bill" }).parentElement!;
+      expect(row).toHaveClass("fin-drawer-actions");
+      expect(row).toContainElement(alert);
+    });
   });
 });

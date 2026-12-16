@@ -7,6 +7,7 @@ import { financeApi } from "@/services/api/finance";
 import { monthOf, today as todayOf } from "@/utils/finance/ledger";
 import { billsThisMonth, type BillRow, type BillState } from "@/utils/finance/bills";
 import { useConfirm } from "../../ConfirmContext";
+import { DetailDrawer } from "../../shell/DetailDrawer";
 import type { FinanceState } from "./useFinance";
 import {
   Button,
@@ -24,8 +25,8 @@ import {
   monthLabel,
   muted,
   strong,
-  useFocusAfterRender,
   useFocusFirstField,
+  useTheme,
 } from "./ui";
 
 /** "2026-12-05" → "5 Dec". */
@@ -140,23 +141,23 @@ function BillForm({
   }
 
   return (
-    <form
-      ref={formRef}
-      onSubmit={submit}
-      className="space-y-4"
-      aria-label={bill ? `Edit ${bill.name}` : "New bill"}
-    >
+    <form ref={formRef} onSubmit={submit} className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <TextField
-          label="Name"
-          name="name"
-          value={name}
-          onChange={setName}
-          required
-          maxLength={60}
-          placeholder="ECG prepaid, Internet, Netflix"
-        />
-        <Select label="Kind" value={type} options={KIND_OPTIONS} onChange={setType} required />
+        {/* Full rows in the drawer, so the kind's long labels aren't cut off. */}
+        <div className="sm:col-span-2">
+          <TextField
+            label="Name"
+            name="name"
+            value={name}
+            onChange={setName}
+            required
+            maxLength={60}
+            placeholder="ECG prepaid, Internet, Netflix"
+          />
+        </div>
+        <div className="sm:col-span-2">
+          <Select label="Kind" value={type} options={KIND_OPTIONS} onChange={setType} required />
+        </div>
         <MoneyField
           label={type === "fixed" ? "Amount a month (GH₵)" : "Monthly limit (GH₵)"}
           name="amount"
@@ -184,12 +185,12 @@ function BillForm({
           hint="Spending in this category counts as paying it. Leave empty to use the name."
         />
       </div>
-      <FormError message={error} />
-      <div className="flex flex-wrap gap-2">
+      <div className="fin-drawer-actions">
+        <FormError message={error} />
+        <Button onClick={onCancel}>Cancel</Button>
         <Button type="submit" variant="primary" disabled={saving}>
           {saving ? "Saving…" : "Save bill"}
         </Button>
-        <Button onClick={onCancel}>Cancel</Button>
       </div>
     </form>
   );
@@ -247,12 +248,7 @@ function PayForm({
   }
 
   return (
-    <form
-      ref={formRef}
-      onSubmit={submit}
-      className="mt-3 space-y-3"
-      aria-label={`Record a payment for ${bill.name}`}
-    >
+    <form ref={formRef} onSubmit={submit} className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <MoneyField
           label={bill.type === "prepaid" ? "Top-up (GH₵)" : "Paid (GH₵)"}
@@ -263,22 +259,19 @@ function PayForm({
         />
         <DateField label="Date" value={date} onChange={setDate} required />
       </div>
-      <p className="text-xs" style={muted}>
+      <p className="text-sm" style={muted}>
         Saved as spending in &ldquo;{bill.category}&rdquo;. Delete it under Transactions to undo.
       </p>
-      <FormError message={error} />
-      <div className="flex flex-wrap gap-2">
+      <div className="fin-drawer-actions">
+        <FormError message={error} />
+        <Button onClick={onDone}>Cancel</Button>
         <Button type="submit" variant="primary" disabled={saving}>
           {saving ? "Saving…" : "Record payment"}
         </Button>
-        <Button onClick={onDone}>Cancel</Button>
       </div>
     </form>
   );
 }
-
-const payId = (bill: Bill) => `bill-pay-${bill.id}`;
-const editId = (bill: Bill) => `bill-edit-${bill.id}`;
 
 function BillItem({ row, state }: { row: BillRow; state: FinanceState }) {
   const { bill } = row;
@@ -286,17 +279,15 @@ function BillItem({ row, state }: { row: BillRow; state: FinanceState }) {
   const [busy, setBusy] = useState(false);
   const rowRef = useRef<HTMLLIElement>(null);
   const confirm = useConfirm();
-  const focusAfter = useFocusAfterRender();
-  const close = (id: string) => {
-    setMode("view");
-    focusAfter(() => document.getElementById(id));
-  };
+  const theme = useTheme();
+  // The drawer gives focus back to the button that opened it.
+  const closeDrawer = () => setMode("view");
   const status = stateText(row);
 
   async function save(input: BillInput) {
     await state.mutate((v) => financeApi.saveBill(input, v));
     state.announce(`Saved ${input.name}`);
-    close(editId(bill));
+    closeDrawer();
   }
 
   async function setArchived(archived: boolean) {
@@ -346,13 +337,6 @@ function BillItem({ row, state }: { row: BillRow; state: FinanceState }) {
     }
   }
 
-  if (mode === "edit")
-    return (
-      <li className="py-3">
-        <BillForm bill={bill} onSave={save} onCancel={() => close(editId(bill))} />
-      </li>
-    );
-
   return (
     <li ref={rowRef} className="py-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -378,17 +362,12 @@ function BillItem({ row, state }: { row: BillRow; state: FinanceState }) {
         )}
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
-        {!bill.archived && mode === "view" && (
-          <Button
-            id={payId(bill)}
-            onClick={() => setMode("pay")}
-            label={`Record a payment for ${bill.name}`}
-          >
+        {!bill.archived && (
+          <Button onClick={() => setMode("pay")} label={`Record a payment for ${bill.name}`}>
             {bill.type === "prepaid" ? "Record top-up" : "Record payment"}
           </Button>
         )}
         <Button
-          id={editId(bill)}
           variant="quiet"
           onClick={() => setMode("edit")}
           label={`Edit ${bill.name}`}
@@ -413,24 +392,38 @@ function BillItem({ row, state }: { row: BillRow; state: FinanceState }) {
           Delete
         </Button>
       </div>
-      {mode === "pay" && <PayForm row={row} state={state} onDone={() => close(payId(bill))} />}
+      <DetailDrawer
+        open={mode === "edit"}
+        onClose={closeDrawer}
+        theme={theme}
+        title={`Edit ${bill.name}`}
+      >
+        <BillForm bill={bill} onSave={save} onCancel={closeDrawer} />
+      </DetailDrawer>
+      <DetailDrawer
+        open={mode === "pay"}
+        onClose={closeDrawer}
+        theme={theme}
+        title={`Record a payment for ${bill.name}`}
+        subtitle={status.text}
+      >
+        <PayForm row={row} state={state} onDone={closeDrawer} />
+      </DetailDrawer>
     </li>
   );
 }
 
 export function BillsView({ state }: { state: FinanceState }) {
   const [adding, setAdding] = useState(false);
-  const focusAfter = useFocusAfterRender();
+  const theme = useTheme();
   const today = todayOf();
   const month = monthOf(today);
   const bills = state.data.bills ?? [];
   const summary = billsThisMonth(bills, state.data.txns, month, today);
   const archived = bills.filter((b) => b.archived).sort((a, b) => a.name.localeCompare(b.name));
 
-  const closeAdd = () => {
-    setAdding(false);
-    focusAfter(() => document.getElementById("bill-add"));
-  };
+  // The drawer gives focus back to Add a bill as it closes.
+  const closeAdd = () => setAdding(false);
 
   async function add(input: BillInput) {
     await state.mutate((v) => financeApi.saveBill(input, v));
@@ -467,17 +460,14 @@ export function BillsView({ state }: { state: FinanceState }) {
             ))}
           </ul>
         )}
-        <div className="mt-4">
-          {adding ? (
-            <BillForm onSave={add} onCancel={closeAdd} />
-          ) : (
-            <div className="w-fit">
-              <Button id="bill-add" variant="primary" onClick={() => setAdding(true)}>
-                Add a bill
-              </Button>
-            </div>
-          )}
+        <div className="mt-4 w-fit">
+          <Button variant="primary" onClick={() => setAdding(true)}>
+            Add a bill
+          </Button>
         </div>
+        <DetailDrawer open={adding} onClose={closeAdd} theme={theme} title="Add a bill">
+          <BillForm onSave={add} onCancel={closeAdd} />
+        </DetailDrawer>
       </Card>
       {archived.length > 0 && (
         <Card title={`Archived bills (${archived.length})`}>
