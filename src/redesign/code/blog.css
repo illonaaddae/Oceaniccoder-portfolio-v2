@@ -975,11 +975,13 @@
   .rd.code .bl-article-head .bl-kicker {
     margin-bottom: 10px;
     font-size: 14px;
+    overflow-wrap: anywhere;
   }
   .rd.code .bl-article-head h1 {
     max-width: none;
     font: 600 30px/1.15 var(--font-body);
     letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
   }
   .rd.code .bl-byline {
     gap: 6px 16px;

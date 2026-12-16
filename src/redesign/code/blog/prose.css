@@ -303,6 +303,14 @@
   .rd.code .bl-prose p {
     margin-bottom: 1em;
   }
+  /* The view-link offsets above assume a 1.25em paragraph gap; keep their
+     6px and 2px spacing now that the gap is 1em. */
+  .rd.code .bl-prose p.bl-view-line {
+    margin-top: calc(-1em + 6px);
+  }
+  .rd.code .bl-prose p.bl-view-line + p.bl-view-line {
+    margin-top: calc(-1em + 2px);
+  }
   .rd.code .bl-prose > p:first-child,
   .rd.code .bl-prose > blockquote:first-child {
     margin: 0 0 1em;
@@ -323,6 +331,9 @@
     font: 600 19px/1.3 var(--font-body);
     letter-spacing: -0.01em;
   }
+  .rd.code .bl-prose h4 {
+    font: 600 17px/1.35 var(--font-body);
+  }
   .rd.code .bl-prose li {
     margin: 0.3em 0;
   }
@@ -332,5 +343,13 @@
     border-radius: 12px;
     background: var(--surface);
     color: var(--text);
+  }
+  /* Inside the box, the link colour sits close to the text, so the underline
+     is the cue: give it full strength. Inline code keeps a visible chip. */
+  .rd.code .bl-prose blockquote a {
+    text-decoration-color: currentColor;
+  }
+  .rd.code .bl-prose blockquote :not(pre) > code {
+    background: var(--bg);
   }
 }

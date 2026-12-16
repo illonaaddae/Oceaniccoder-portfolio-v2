@@ -25,3 +25,24 @@ describe("ArticleBody links", () => {
     expect(link).toHaveTextContent("Read the CNBC report");
   });
 });
+
+// The phone lede rule targets `.bl-prose > p:first-child` and
+// `.bl-prose > blockquote:first-child`, so the body's first block has to be a
+// direct child of .bl-prose (a wrapper would silently drop the lede).
+describe("ArticleBody opening block", () => {
+  it("puts an opening paragraph straight under .bl-prose", () => {
+    const { container } = render(<ArticleBody content={"Opening line.\n\nMore."} />);
+    expect(container.querySelector(".bl-prose > p:first-child")).toHaveTextContent("Opening line.");
+  });
+
+  it("puts an opening quote straight under .bl-prose", () => {
+    const { container } = render(<ArticleBody content={"> Opening quote.\n\nMore."} />);
+    expect(container.querySelector(".bl-prose > blockquote:first-child")).not.toBeNull();
+  });
+
+  it("gives a post that opens with a heading no lede paragraph", () => {
+    const { container } = render(<ArticleBody content={"## A heading\n\nA paragraph."} />);
+    expect(container.querySelector(".bl-prose > p:first-child")).toBeNull();
+    expect(container.querySelector(".bl-prose > blockquote:first-child")).toBeNull();
+  });
+});
