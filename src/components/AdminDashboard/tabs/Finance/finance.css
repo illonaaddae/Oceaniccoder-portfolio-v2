@@ -1216,6 +1216,63 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/*
+ * Side by side, the shelves share their rows (subgrid), so each row is as tall
+ * as its tallest tile and the tiles line up across shelves. PotsView sets
+ * --fin-rows (the heads' row plus one per tile on the fullest shelf).
+ */
+@media (min-width: 700px) {
+  @supports (grid-template-rows: subgrid) {
+    .rd .fin-shelves {
+      row-gap: 12px;
+    }
+    .rd .fin-shelf {
+      display: grid;
+      grid-row: span var(--fin-rows, 2);
+      grid-template-rows: subgrid;
+    }
+    .rd .fin-shelf-head {
+      margin-bottom: 0;
+    }
+    .rd .fin-pots {
+      grid-row: span var(--fin-pot-rows, 1);
+      grid-template-rows: subgrid;
+    }
+  }
+}
+/* Two across, Goals wraps under the others: keep the gap above it. */
+@media (min-width: 700px) and (max-width: 1099px) {
+  @supports (grid-template-rows: subgrid) {
+    .rd .fin-shelf:nth-child(3) .fin-shelf-head {
+      margin-top: 12px;
+    }
+  }
+}
+
+/* ---------- Brief settings: the institutions, grouped ---------- */
+.rd .fin-inst-group {
+  border-top: 1px solid var(--line);
+}
+.rd .fin-inst-rows {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.rd .fin-inst-list:focus-visible,
+.rd .fin-inst-rows:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.rd .fin-inst-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
 
 /* ---------- a pot's drawer ---------- */
 .rd .fin-pot-detail {

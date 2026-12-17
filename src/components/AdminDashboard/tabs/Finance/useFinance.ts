@@ -144,6 +144,10 @@ export function useFinance() {
               nameIn(row.nextElementSibling),
               nameIn(row.previousElementSibling),
               row.closest<HTMLElement>("[data-row-list]"),
+              // A list of lists: the outer one, when the inner one goes with its last row.
+              row
+                .closest("[data-row-list]")
+                ?.parentElement?.closest<HTMLElement>("[data-row-list]") ?? null,
               row.closest<HTMLElement>("[data-finance-view]"),
             ],
             after: Infinity,

@@ -362,4 +362,133 @@ describe("BriefView", () => {
       ),
     );
   });
+
+  describe("the institution list", () => {
+    const inst = (
+      id: string,
+      name: string,
+      regulator: Institution["regulator"],
+      fields: Partial<Institution> = {},
+    ): Institution => ({
+      id,
+      name,
+      regulator,
+      kinds: ["fixed_deposit"],
+      url: `https://${id}.example`,
+      listUrl: `https://lists.example/${regulator}`,
+      checkedOn: "2026-12-08",
+      ...fields,
+    });
+    const many = [
+      inst("absa", "Absa Bank Ghana LTD", "BoG"),
+      inst("gcb", "GCB Bank Plc", "BoG"),
+      { ...seed, listUrl: "https://lists.example/BoG" },
+      inst("databank", "Databank Asset Management Services LTD", "SEC", { kinds: ["unit_trust"] }),
+      inst("ic", "IC Securities", "GSE", { kinds: ["shares"] }),
+      inst("mine", "My credit union", "BoG", {
+        own: true,
+        listUrl: undefined,
+        checkedOn: "2026-12-15",
+      }),
+    ];
+
+    async function openList() {
+      list.mockResolvedValue(ledger({ institutions: many }));
+      await openBrief();
+      const settings = await screen.findByRole("region", { name: "Brief settings" });
+      await userEvent.click(within(settings).getByText("Institutions the brief may name (6)"));
+      return settings;
+    }
+    it("keeps focus in the list when Remove takes a group's last institution", async () => {
+      const settings = await openList();
+      const treasury = within(settings).getByText("Treasury bills and bonds · Bank of Ghana (1)");
+      await userEvent.click(treasury);
+      list.mockResolvedValue(ledger({ institutions: many.filter((i) => i.id !== seed.id) }));
+      await userEvent.click(within(settings).getByRole("button", { name: "Remove Bank of Ghana" }));
+      await waitFor(() =>
+        expect(within(settings).getByRole("group", { name: "Institutions" })).toHaveFocus(),
+      );
+      expect(groupNames(settings)).not.toContain("Treasury bills and bonds · Bank of Ghana (1)");
+    });
+
+    it("opens what a refined search finds, even a group closed by hand", async () => {
+      const settings = await openList();
+      const search = within(settings).getByLabelText("Search institutions");
+      // "g": Absa Bank Ghana and GCB; "gc": GCB alone.
+      await userEvent.type(search, "g");
+      const banks = within(settings).getByText("Banks · Bank of Ghana (2)");
+      await userEvent.click(banks);
+      expect(banks.closest("details")).not.toHaveAttribute("open");
+      await userEvent.type(search, "c");
+      const refined = within(settings).getByText("Banks · Bank of Ghana (1)");
+      expect(refined.closest("details")).toHaveAttribute("open");
+      expect(search).toHaveFocus();
+    });
+
+    it("says who licenses each institution she added", async () => {
+      const settings = await openList();
+      await userEvent.click(within(settings).getByText("Added by you (1)"));
+      const row = within(settings)
+        .getByText("My credit union", { selector: "[data-row-name]" })
+        .closest("li");
+      expect(row).toHaveTextContent("My credit union · Bank of Ghana · Fixed deposits");
+      const absa = within(settings)
+        .getByText("Absa Bank Ghana LTD", { selector: "[data-row-name]" })
+        .closest("li");
+      expect(absa).not.toHaveTextContent("Bank of Ghana ·");
+    });
+
+    const groupNames = (settings: HTMLElement) =>
+      Array.from(settings.querySelectorAll("[data-inst-group] > summary")).map(
+        (s) => s.textContent,
+      );
+
+    it("groups them by regulator, with each group's count", async () => {
+      const settings = await openList();
+      expect(groupNames(settings)).toEqual([
+        "Banks · Bank of Ghana (2)",
+        "Treasury bills and bonds · Bank of Ghana (1)",
+        "Fund managers · SEC Ghana (1)",
+        "Brokers · Ghana Stock Exchange (1)",
+        "Added by you (1)",
+      ]);
+    });
+
+    it("says once per group when it was checked, linking to the regulator's list", async () => {
+      const settings = await openList();
+      const banks = within(settings).getByText("Banks · Bank of Ghana (2)").closest("details")!;
+      const checked = within(banks).getAllByRole("link", { name: /Checked 8 Dec 2026/ });
+      expect(checked).toHaveLength(1);
+      expect(checked[0]).toHaveAttribute("href", "https://lists.example/BoG");
+      // Each bank is one row: its name, what it offers and Remove.
+      const absa = within(banks)
+        .getByText("Absa Bank Ghana LTD", { selector: "[data-row-name]" })
+        .closest("li")!;
+      expect(absa).toHaveTextContent("Fixed deposits");
+      expect(
+        within(absa).getByRole("button", { name: "Remove Absa Bank Ghana LTD" }),
+      ).toBeInTheDocument();
+      expect(within(absa).queryByRole("link")).toBeNull();
+      const mine = within(settings).getByText("Added by you (1)").closest("details")!;
+      expect(mine).toHaveTextContent("Added by you, 15 Dec 2026");
+    });
+
+    it("finds an institution by name across the groups, and says how many match", async () => {
+      const settings = await openList();
+      await userEvent.type(within(settings).getByLabelText("Search institutions"), "gcb");
+      expect(groupNames(settings)).toEqual(["Banks · Bank of Ghana (1)"]);
+      const banks = within(settings).getByText("Banks · Bank of Ghana (1)").closest("details")!;
+      expect(banks).toHaveAttribute("open");
+      expect(
+        within(banks).getByText("GCB Bank Plc", { selector: "[data-row-name]" }),
+      ).toBeInTheDocument();
+      expect(within(banks).queryByText("Absa Bank Ghana LTD")).toBeNull();
+      expect(within(settings).getByText("1 institution matches")).toBeInTheDocument();
+
+      await userEvent.clear(within(settings).getByLabelText("Search institutions"));
+      await userEvent.type(within(settings).getByLabelText("Search institutions"), "zzz");
+      expect(groupNames(settings)).toEqual([]);
+      expect(within(settings).getByText("No institution matches “zzz”.")).toBeInTheDocument();
+    });
+  });
 });
