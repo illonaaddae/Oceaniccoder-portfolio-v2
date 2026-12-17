@@ -1967,6 +1967,75 @@ describe("the payday brief", () => {
   });
 });
 
+describe("her banks", () => {
+  const absa = "bog-absa-bank-ghana-ltd";
+  const gcb = "bog-gcb-bank-plc";
+
+  it("saves her banks in her order and lists them", async () => {
+    const { call } = setup();
+    const res = await call({ action: "saveMyBanks", bankIds: [absa, gcb] });
+    expect(res.status).toBe(200);
+    expect(res.body.myBanks).toEqual([absa, gcb]);
+    expect((await call({ action: "list" })).body.myBanks).toEqual([absa, gcb]);
+    await call({ action: "saveMyBanks", bankIds: [gcb, absa] });
+    expect((await call({ action: "list" })).body.myBanks).toEqual([gcb, absa]);
+  });
+
+  it("lists none before she sets any", async () => {
+    const { call } = setup();
+    expect((await call({ action: "list" })).body.myBanks).toEqual([]);
+  });
+
+  it.each([
+    [["bog-treasury"], "not a bank"],
+    [["sec-petra-securities-limited"], "not BoG"],
+    [["nope"], "unknown"],
+    [[absa, absa], "duplicate"],
+    [
+      [
+        absa,
+        gcb,
+        "bog-access-bank-ghana-plc",
+        "bog-agricultural-development-bank-plc",
+        "bog-bank-of-africa-ghana-limited",
+        "bog-consolidated-bank-ghana-limited",
+      ],
+      "more than 5",
+    ],
+    ["bog-absa-bank-ghana-ltd", "not an array"],
+  ])("refuses %j (%s)", async (bankIds) => {
+    const { call } = setup();
+    expect((await call({ action: "saveMyBanks", bankIds })).status).toBe(400);
+  });
+
+  it("says how many banks it takes", async () => {
+    const { call } = setup();
+    const six = [
+      absa,
+      gcb,
+      "bog-access-bank-ghana-plc",
+      "bog-agricultural-development-bank-plc",
+      "bog-bank-of-africa-ghana-limited",
+      "bog-consolidated-bank-ghana-limited",
+    ];
+    const res = await call({ action: "saveMyBanks", bankIds: six });
+    expect(res.body.error).toBe("Choose up to 5 banks.");
+  });
+
+  it("drops a bank she later removed from the list", async () => {
+    const { call } = setup();
+    await call({ action: "saveMyBanks", bankIds: [absa, gcb] });
+    await call({ action: "deleteInstitution", id: gcb });
+    expect((await call({ action: "list" })).body.myBanks).toEqual([absa]);
+  });
+
+  it("refuses a stale version", async () => {
+    const { call } = setup();
+    const res = await call({ action: "saveMyBanks", bankIds: [absa], version: '"old"' });
+    expect(res.status).toBe(409);
+  });
+});
+
 describe("the brief's licensed institutions", () => {
   const mine = {
     name: "My credit union",

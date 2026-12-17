@@ -41,6 +41,10 @@ function parseInstitution(input) {
   return { name, regulator: input.regulator, kinds, url: httpsUrl(input.url, "Website") };
 }
 
+/** A bank she can keep money at: licensed by the Bank of Ghana, with fixed deposits, not the Treasury. */
+const isBank = (i) =>
+  i.regulator === "BoG" && i.kinds.includes("fixed_deposit") && !i.kinds.includes("tbill");
+
 /**
  * The list the brief uses: the seed, minus seed entries she removed, plus
  * her own entries. Her entries are marked `own`.
@@ -63,4 +67,4 @@ function allowList(docs) {
   return [...SEED.filter((s) => !removed.has(s.id)), ...own];
 }
 
-module.exports = { SEED, REGULATORS, REMOVED_PREFIX, parseInstitution, allowList };
+module.exports = { SEED, REGULATORS, REMOVED_PREFIX, parseInstitution, allowList, isBank };

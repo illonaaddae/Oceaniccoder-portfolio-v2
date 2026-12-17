@@ -106,6 +106,7 @@ async function list(repo, _input, now = new Date(), deps = {}) {
     ...briefs,
     briefSetup: config ? notSetUp(config) : "The brief isn't set up.",
     institutions: I.allowList(docs),
+    myBanks: myBanksIn(docs),
     version,
   };
 }
@@ -851,8 +852,41 @@ async function deleteInstitution(repo, input, now) {
   return { deleted: instId };
 }
 
+const MY_BANKS_ID = "my-banks";
+const MAX_MY_BANKS = 5;
+
+/** Her banks still on the brief's list, in her order. Never sent to the AI. */
+function myBanksIn(docs) {
+  const stored = docs.find((d) => d.id === MY_BANKS_ID);
+  if (!stored) return [];
+  const listed = new Set(I.allowList(docs).map((i) => i.id));
+  return stored.bankIds.filter((id) => listed.has(id));
+}
+
+/** The banks she uses, in her order: Bank of Ghana banks on the list, up to five. */
+async function saveMyBanks(repo, input, now) {
+  const { bankIds } = input;
+  if (!Array.isArray(bankIds) || !bankIds.every((id) => typeof id === "string"))
+    throw new HttpError(400, "Choose banks from the list.");
+  if (bankIds.length > MAX_MY_BANKS) throw new HttpError(400, "Choose up to 5 banks.");
+  if (new Set(bankIds).size !== bankIds.length) throw new HttpError(400, "Choose each bank once.");
+  const { docs, version } = await readForWrite(repo, input);
+  const banks = new Set(
+    I.allowList(docs)
+      .filter(I.isBank)
+      .map((i) => i.id),
+  );
+  if (!bankIds.every((id) => banks.has(id)))
+    throw new HttpError(400, "Choose banks from the list.");
+  const existing = docs.find((d) => d.id === MY_BANKS_ID) ?? null;
+  const fields = { id: MY_BANKS_ID, kind: "my-banks", bankIds };
+  await saveSingle(repo, docs, version, existing, fields, now);
+  return { myBanks: bankIds };
+}
+
 module.exports = {
   list,
+  saveMyBanks,
   writeBrief,
   saveInstitution,
   deleteInstitution,
