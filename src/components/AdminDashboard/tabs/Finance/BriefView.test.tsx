@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Brief, FinanceData, Institution } from "@/types/finance";
+import type { Brief, BriefOption, FinanceData, Institution } from "@/types/finance";
 import { ConfirmProvider } from "../../ConfirmContext";
 
 const list = vi.fn();
@@ -364,6 +364,125 @@ describe("BriefView", () => {
         '"v1"',
       ),
     );
+  });
+
+  describe("how to buy", () => {
+    const bankOf = (id: string, name: string): Institution => ({
+      id,
+      name,
+      regulator: "BoG",
+      kinds: ["fixed_deposit"],
+      url: `https://${id}.example`,
+      listUrl: "https://www.bog.gov.gh/list",
+      checkedOn: "2026-12-08",
+    });
+    const absa = bankOf("bog-absa-bank-ghana-ltd", "Absa Bank Ghana LTD");
+    const gcb = bankOf("bog-gcb-bank-plc", "GCB Bank Plc");
+    const fidelity = bankOf("bog-fidelity", "Fidelity Bank");
+    const tbill = brief().pots[0].options[0];
+
+    async function openFor(option: BriefOption, myBanks: string[]) {
+      list.mockResolvedValue(
+        ledger({
+          institutions: [seed, absa, gcb, fidelity],
+          myBanks,
+          briefs: [
+            brief({
+              pots: [
+                { pot: "shortTerm", options: [option] },
+                { pot: "longTerm", options: [] },
+              ],
+            }),
+          ],
+        }),
+      );
+      await openBrief();
+      const button = await screen.findByRole("button", { name: `How to buy ${option.product}` });
+      await userEvent.click(button);
+      return {
+        button,
+        drawer: screen.getByRole("dialog", { name: `How to buy: ${option.product}` }),
+      };
+    }
+
+    it("opens from the option, names the product and gives focus back on Escape", async () => {
+      const { button, drawer } = await openFor(tbill, []);
+      expect(drawer).toBeVisible();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(button).toHaveFocus());
+    });
+
+    it("shows her banks first, in her order, then any other bank closed", async () => {
+      const { drawer } = await openFor(tbill, [gcb.id, absa.id]);
+      const headings = within(drawer)
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent);
+      expect(headings.slice(0, 2)).toEqual(["Through GCB Bank Plc", "Through Absa Bank Ghana LTD"]);
+      expect(
+        within(drawer).getByText("No steps for GCB Bank Plc yet. Use the steps below."),
+      ).toBeVisible();
+      expect(
+        within(drawer).getByText("Fill in Absa's Treasury Bills and Bonds application form."),
+      ).toBeVisible();
+      const other = within(drawer).getByText("Any other bank or broker").closest("details");
+      expect(other).not.toHaveAttribute("open");
+    });
+
+    it("shows the minimum from the provider's site", async () => {
+      const { drawer } = await openFor(
+        { ...tbill, minimumGhs: 1000, minimumSourceUrl: "https://www.bog.gov.gh/minimum" },
+        [],
+      );
+      expect(within(drawer).getByText("From GH₵ 1,000.00, on Bank of Ghana's site.")).toBeVisible();
+      expect(within(drawer).getByRole("link", { name: /^Source/ })).toHaveAttribute(
+        "href",
+        "https://www.bog.gov.gh/minimum",
+      );
+    });
+
+    it("shows no minimum on an older brief", async () => {
+      const { drawer } = await openFor(tbill, [absa.id]);
+      expect(within(drawer).queryByText(/^From GH₵/)).toBeNull();
+      expect(drawer).not.toHaveTextContent("undefined");
+    });
+
+    it("points to Brief settings when no banks are set", async () => {
+      const { drawer } = await openFor(tbill, []);
+      expect(
+        within(drawer).getByText("Add your banks in Brief settings to see their steps first."),
+      ).toBeVisible();
+      expect(
+        within(drawer).getByRole("heading", { name: "Through any bank or broker" }),
+      ).toBeVisible();
+    });
+
+    it("skips a bank no longer on the list", async () => {
+      const { drawer } = await openFor(tbill, ["bog-gone", absa.id]);
+      const headings = within(drawer)
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent);
+      expect(headings[0]).toBe("Through Absa Bank Ghana LTD");
+    });
+
+    it("gives a fixed deposit at another bank only that bank's steps", async () => {
+      const { drawer } = await openFor(
+        {
+          ...tbill,
+          institutionId: fidelity.id,
+          institutionName: fidelity.name,
+          kind: "fixed_deposit",
+          product: "1-year fixed deposit",
+          providerUrl: fidelity.url,
+        },
+        [absa.id, gcb.id],
+      );
+      expect(within(drawer).queryByText(/^Through Absa/)).toBeNull();
+      expect(within(drawer).getByRole("heading", { name: "At Fidelity Bank" })).toBeVisible();
+      expect(within(drawer).getByRole("link", { name: /^Their website/ })).toHaveAttribute(
+        "href",
+        fidelity.url,
+      );
+    });
   });
 
   describe("your banks", () => {
