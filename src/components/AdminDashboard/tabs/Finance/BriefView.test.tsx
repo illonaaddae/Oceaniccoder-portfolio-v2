@@ -411,6 +411,33 @@ describe("BriefView", () => {
       expect(groupNames(settings)).not.toContain("Treasury bills and bonds · Bank of Ghana (1)");
     });
 
+    it("opens what a refined search finds, even a group closed by hand", async () => {
+      const settings = await openList();
+      const search = within(settings).getByLabelText("Search institutions");
+      // "g": Absa Bank Ghana and GCB; "gc": GCB alone.
+      await userEvent.type(search, "g");
+      const banks = within(settings).getByText("Banks · Bank of Ghana (2)");
+      await userEvent.click(banks);
+      expect(banks.closest("details")).not.toHaveAttribute("open");
+      await userEvent.type(search, "c");
+      const refined = within(settings).getByText("Banks · Bank of Ghana (1)");
+      expect(refined.closest("details")).toHaveAttribute("open");
+      expect(search).toHaveFocus();
+    });
+
+    it("says who licenses each institution she added", async () => {
+      const settings = await openList();
+      await userEvent.click(within(settings).getByText("Added by you (1)"));
+      const row = within(settings)
+        .getByText("My credit union", { selector: "[data-row-name]" })
+        .closest("li");
+      expect(row).toHaveTextContent("My credit union · Bank of Ghana · Fixed deposits");
+      const absa = within(settings)
+        .getByText("Absa Bank Ghana LTD", { selector: "[data-row-name]" })
+        .closest("li");
+      expect(absa).not.toHaveTextContent("Bank of Ghana ·");
+    });
+
     const groupNames = (settings: HTMLElement) =>
       Array.from(settings.querySelectorAll("[data-inst-group] > summary")).map(
         (s) => s.textContent,

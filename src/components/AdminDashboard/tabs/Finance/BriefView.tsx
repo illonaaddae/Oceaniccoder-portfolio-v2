@@ -586,8 +586,9 @@ function InstitutionList({
       </p>
       {groups.map((g) => (
         <InstitutionGroup
-          // A new search remounts the groups, so each opens or closes to suit it.
-          key={`${g.key}-${q ? "search" : "all"}`}
+          // Each new search remounts the groups, so every group it finds opens,
+          // even one closed by hand for the search before.
+          key={`${g.key}-${q}`}
           label={g.label}
           items={g.items}
           open={Boolean(q)}
@@ -655,6 +656,8 @@ function InstitutionRow({
     }
   }
   const kinds = i.kinds.map((k) => KIND_LABELS[k]).join(", ");
+  // Groups say who licenses theirs; "Added by you" mixes them, so each says its own.
+  const about = i.own ? `${regulatorName(i.regulator)} · ${kinds}` : kinds;
   return (
     <li ref={rowRef} className="fin-inst-row">
       <div className="min-w-0">
@@ -662,7 +665,7 @@ function InstitutionRow({
           <span data-row-name tabIndex={-1} className="font-semibold outline-none" style={strong}>
             {i.name}
           </span>
-          <span style={muted}>{` · ${kinds}`}</span>
+          <span style={muted}>{` · ${about}`}</span>
         </p>
         {showCheck && (
           <p className="text-sm" style={muted}>
