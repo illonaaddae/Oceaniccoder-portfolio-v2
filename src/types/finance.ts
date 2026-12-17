@@ -238,6 +238,9 @@ export interface BriefOption {
   sourceUrl: string;
   providerUrl: string;
   fit: string;
+  /** The smallest amount the provider takes, kept only when found on its own site. */
+  minimumGhs?: number;
+  minimumSourceUrl?: string;
 }
 
 /** A payday brief, written by AI (OpenAI, with web search) and kept read-only. */
@@ -278,6 +281,8 @@ export interface FinanceData {
   briefSetup?: string | null;
   /** The institutions the brief may name. */
   institutions?: Institution[];
+  /** Her banks' institution ids, in her order. Never sent to the AI. */
+  myBanks?: string[];
   /**
    * The ledger version this data was read at, sent back with every write so a
    * write from a screen that is behind the ledger is refused. Null before the

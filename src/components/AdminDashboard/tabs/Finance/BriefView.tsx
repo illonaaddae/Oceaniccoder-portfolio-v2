@@ -5,6 +5,7 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { LuBookOpen, LuExternalLink, LuLandmark, LuSparkles } from "react-icons/lu";
 import { financeApi } from "@/services/api/finance";
+import { KIND_LABELS } from "@/utils/finance/howToBuy";
 import { today as todayOf } from "@/utils/finance/ledger";
 import { paydayPlan } from "@/utils/finance/plan";
 import type { Brief, BriefOption, Institution, InvestmentKind, Regulator } from "@/types/finance";
@@ -22,16 +23,6 @@ import {
   useFocusAfterRender,
   useTheme,
 } from "./ui";
-
-const KIND_LABELS: Record<InvestmentKind, string> = {
-  tbill: "Treasury bills",
-  fixed_deposit: "Fixed deposits",
-  money_market: "Money market funds",
-  bond: "Bonds",
-  unit_trust: "Unit trusts",
-  mutual_fund: "Mutual funds",
-  shares: "Shares",
-};
 
 const REGULATORS: { value: Regulator; label: string }[] = [
   { value: "BoG", label: "Bank of Ghana" },
