@@ -497,15 +497,11 @@ function SettingsCard({ state }: { state: FinanceState }) {
         </p>
         <details>
           <Summary>{`Institutions the brief may name (${institutions.length})`}</Summary>
-          <p className="mb-2 text-xs" style={muted}>
+          <p className="mb-4 text-sm" style={muted}>
             Taken from the regulators&apos; own lists. A starting list for your review, not proof of
             anyone&apos;s licence.
           </p>
-          <ul className="space-y-2" data-row-list tabIndex={-1}>
-            {institutions.map((i) => (
-              <InstitutionRow key={i.id} institution={i} state={state} />
-            ))}
-          </ul>
+          <InstitutionList institutions={institutions} state={state} />
         </details>
         <AddInstitution state={state} />
       </div>
@@ -513,12 +509,128 @@ function SettingsCard({ state }: { state: FinanceState }) {
   );
 }
 
+/** The list's groups, in this order; one she added always goes under "Added by you". */
+const INSTITUTION_GROUPS: { key: string; label: string; holds: (i: Institution) => boolean }[] = [
+  {
+    key: "banks",
+    label: "Banks · Bank of Ghana",
+    holds: (i) => i.regulator === "BoG" && !i.kinds.includes("tbill"),
+  },
+  {
+    key: "government",
+    label: "Treasury bills and bonds · Bank of Ghana",
+    holds: (i) => i.regulator === "BoG" && i.kinds.includes("tbill"),
+  },
+  { key: "sec", label: "Fund managers · SEC Ghana", holds: (i) => i.regulator === "SEC" },
+  { key: "gse", label: "Brokers · Ghana Stock Exchange", holds: (i) => i.regulator === "GSE" },
+  { key: "npra", label: "Pensions · NPRA", holds: (i) => i.regulator === "NPRA" },
+];
+
+/** The institutions in their groups, in list order; groups with none are left out. */
+export function groupInstitutions(institutions: Institution[]) {
+  const own = institutions.filter((i) => i.own);
+  const listed = institutions.filter((i) => !i.own);
+  return [
+    ...INSTITUTION_GROUPS.map((g) => ({
+      key: g.key,
+      label: g.label,
+      items: listed.filter(g.holds),
+    })),
+    { key: "own", label: "Added by you", items: own },
+  ].filter((g) => g.items.length > 0);
+}
+
+/** The day and list a whole group was checked against, when every entry shares them. */
+function sharedCheck(items: Institution[]): { day: string; listUrl: string } | null {
+  const [first] = items;
+  if (!first?.listUrl) return null;
+  const same = items.every((i) => i.checkedOn === first.checkedOn && i.listUrl === first.listUrl);
+  return same ? { day: first.checkedOn, listUrl: first.listUrl } : null;
+}
+
+/**
+ * The brief's institutions, grouped by who licenses them, each group closed
+ * until opened, one line each. A search finds one by name across the groups
+ * and opens the groups it is in.
+ */
+function InstitutionList({
+  institutions,
+  state,
+}: {
+  institutions: Institution[];
+  state: FinanceState;
+}) {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const groups = groupInstitutions(
+    q ? institutions.filter((i) => i.name.toLowerCase().includes(q)) : institutions,
+  );
+  const matches = groups.reduce((n, g) => n + g.items.length, 0);
+  return (
+    <div className="space-y-2">
+      <TextField label="Search institutions" value={query} onChange={setQuery} maxLength={60} />
+      {/* Announced as she types; shown only when there is nothing to list. */}
+      <p aria-live="polite" className={q && matches === 0 ? "text-sm" : "sr-only"} style={muted}>
+        {!q
+          ? ""
+          : matches === 0
+            ? `No institution matches “${query.trim()}”.`
+            : `${matches} institution${matches === 1 ? " matches" : "s match"}`}
+      </p>
+      {groups.map((g) => (
+        <InstitutionGroup
+          // A new search remounts the groups, so each opens or closes to suit it.
+          key={`${g.key}-${q ? "search" : "all"}`}
+          label={g.label}
+          items={g.items}
+          open={Boolean(q)}
+          state={state}
+        />
+      ))}
+    </div>
+  );
+}
+
+function InstitutionGroup({
+  label,
+  items,
+  open,
+  state,
+}: {
+  label: string;
+  items: Institution[];
+  open: boolean;
+  state: FinanceState;
+}) {
+  const check = sharedCheck(items);
+  return (
+    <details data-inst-group className="fin-inst-group" open={open || undefined}>
+      <Summary>{`${label} (${items.length})`}</Summary>
+      {check && (
+        <p className="text-sm" style={muted}>
+          <OutLink href={check.listUrl} more="on the regulator's list ">
+            {`Checked ${dayLabel(check.day)}`}
+          </OutLink>
+        </p>
+      )}
+      <ul className="fin-inst-rows" data-row-list tabIndex={-1}>
+        {items.map((i) => (
+          <InstitutionRow key={i.id} institution={i} state={state} showCheck={!check} />
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function InstitutionRow({
   institution: i,
   state,
+  showCheck,
 }: {
   institution: Institution;
   state: FinanceState;
+  /** Its own checked line, when its group couldn't give one for all. */
+  showCheck: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   // The row itself: some browsers and voice control don't focus a pressed button.
@@ -534,29 +646,27 @@ function InstitutionRow({
       setBusy(false);
     }
   }
-  const checked = `Checked ${dayLabel(i.checkedOn)}`;
+  const kinds = i.kinds.map((k) => KIND_LABELS[k]).join(", ");
   return (
-    <li
-      ref={rowRef}
-      className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-sm"
-      style={{ borderColor: "var(--border-subtle)" }}
-    >
-      <div>
-        <p data-row-name tabIndex={-1} className="font-semibold outline-none" style={strong}>
-          {i.name}
+    <li ref={rowRef} className="fin-inst-row">
+      <div className="min-w-0">
+        <p className="text-sm">
+          <span data-row-name tabIndex={-1} className="font-semibold outline-none" style={strong}>
+            {i.name}
+          </span>
+          <span style={muted}>{` · ${kinds}`}</span>
         </p>
-        <p className="text-xs" style={muted}>
-          {`${regulatorName(i.regulator)} · ${i.kinds.map((k) => KIND_LABELS[k]).join(", ")}`}
-        </p>
-        <p className="text-xs" style={muted}>
-          {i.listUrl ? (
-            <OutLink href={i.listUrl} more={`on the ${regulatorName(i.regulator)} list `}>
-              {checked}
-            </OutLink>
-          ) : (
-            `Added by you, ${dayLabel(i.checkedOn)}`
-          )}
-        </p>
+        {showCheck && (
+          <p className="text-sm" style={muted}>
+            {i.listUrl ? (
+              <OutLink href={i.listUrl} more={`on the ${regulatorName(i.regulator)} list `}>
+                {`Checked ${dayLabel(i.checkedOn)}`}
+              </OutLink>
+            ) : (
+              `Added by you, ${dayLabel(i.checkedOn)}`
+            )}
+          </p>
+        )}
       </div>
       <Button
         variant="danger"

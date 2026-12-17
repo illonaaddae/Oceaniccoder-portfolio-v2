@@ -2,7 +2,7 @@
 // Wealth, Goals) of pots, each a tile with a gauge of how full it is and a +
 // for moving money. A tile opens the pot's drawer: its figures, rent's
 // renewal or the emergency cover, history and every action on it.
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, type CSSProperties } from "react";
 import type { IconType } from "react-icons";
 import {
   LuCoins,
@@ -155,6 +155,16 @@ function PotTile({
   );
 }
 
+/**
+ * The rows the shelves share, so a tile lines up with the tiles beside it on
+ * the other shelves: one row per tile on the fullest shelf (an empty shelf's
+ * "None yet." takes one), plus the heads' row. Read by the subgrid in finance.css.
+ */
+function shelfRows(shelves: { funds: Fund[]; askEmergency: boolean }[]): CSSProperties {
+  const potRows = Math.max(1, ...shelves.map((s) => s.funds.length + Number(s.askEmergency)));
+  return { "--fin-pot-rows": potRows, "--fin-rows": potRows + 1 } as CSSProperties;
+}
+
 export function PotsView({
   state,
   potPlan,
@@ -191,6 +201,14 @@ export function PotsView({
   const mon = monthLabel(month);
   const rate = totals.summary.savingsRate;
   const hasEmergency = state.activeFunds.some((f) => f.group === "emergency");
+  const shelves = SHELVES.map((shelf) => ({
+    shelf,
+    // Rent before emergency on Must-haves; otherwise the funds' own order.
+    funds: shown
+      .filter((f) => shelfOf(f.group) === shelf.key)
+      .sort((a, b) => Number(a.group !== "rent") - Number(b.group !== "rent")),
+    askEmergency: shelf.key === "must" && !hasEmergency,
+  }));
 
   return (
     <div className="space-y-6">
@@ -242,14 +260,9 @@ export function PotsView({
           </div>
         </Card>
       ) : (
-        <div className="fin-shelves">
-          {SHELVES.map((s) => {
-            // Rent before emergency on Must-haves; otherwise the funds' own order.
-            const funds = shown
-              .filter((f) => shelfOf(f.group) === s.key)
-              .sort((a, b) => Number(a.group !== "rent") - Number(b.group !== "rent"));
+        <div className="fin-shelves" style={shelfRows(shelves)}>
+          {shelves.map(({ shelf: s, funds, askEmergency }) => {
             const headId = `fin-shelf-${s.key}`;
-            const askEmergency = s.key === "must" && !hasEmergency;
             return (
               <section key={s.key} className="fin-shelf" aria-labelledby={headId}>
                 <div className="fin-shelf-head">

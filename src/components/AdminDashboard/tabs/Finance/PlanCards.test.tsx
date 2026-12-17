@@ -1076,6 +1076,25 @@ describe("the payday plan", () => {
       expect(within(must).getByRole("button", { name: "New emergency fund" })).toBeVisible();
     });
 
+    it("gives the shelves as many shared rows as the fullest shelf has tiles", async () => {
+      // Wealth holds three; Must-haves two; Goals none, so one "None yet." line.
+      list.mockResolvedValue(
+        ledger({ funds: [...ledger().funds, fund("fd", "Fixed deposit", "wealth")] }),
+      );
+      await openPots();
+      const shelves = (await screen.findByRole("region", { name: "Must-haves" })).parentElement;
+      expect(shelves).toHaveStyle({ "--fin-pot-rows": "3", "--fin-rows": "4" });
+    });
+
+    it("counts the ask for an emergency fund as a tile when lining the shelves up", async () => {
+      const funds = ledger().funds.filter((f) => f.group !== "emergency");
+      list.mockResolvedValue(ledger({ funds: [...funds, fund("goal1", "Laptop", "goal")] }));
+      await openPots();
+      // Must-haves: Rent plus the ask, two; Wealth two; Goals one.
+      const shelves = (await screen.findByRole("region", { name: "Must-haves" })).parentElement;
+      expect(shelves).toHaveStyle({ "--fin-pot-rows": "2", "--fin-rows": "3" });
+    });
+
     it("counts bills in the shortfall", async () => {
       const small = { ...profile, salaries: [{ from: "2026-12", amountMinor: 150000 }] };
       list.mockResolvedValue(ledger({ profile: small, bills: [bill("Internet", 30000)] }));
