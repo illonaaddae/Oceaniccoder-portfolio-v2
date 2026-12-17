@@ -441,7 +441,7 @@ function OptionItem({
         <Button
           variant="quiet"
           opensDrawer
-          label={`How to buy ${o.product}`}
+          label={`How to buy this: ${o.product}`}
           onClick={() => onHowToBuy(o)}
         >
           How to buy this

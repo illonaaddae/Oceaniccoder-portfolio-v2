@@ -397,7 +397,9 @@ describe("BriefView", () => {
         }),
       );
       await openBrief();
-      const button = await screen.findByRole("button", { name: `How to buy ${option.product}` });
+      const button = await screen.findByRole("button", {
+        name: `How to buy this: ${option.product}`,
+      });
       await userEvent.click(button);
       return {
         button,
@@ -433,7 +435,9 @@ describe("BriefView", () => {
         { ...tbill, minimumGhs: 1000, minimumSourceUrl: "https://www.bog.gov.gh/minimum" },
         [],
       );
-      expect(within(drawer).getByText("From GH₵ 1,000.00, on Bank of Ghana's site.")).toBeVisible();
+      expect(
+        within(drawer).getByText("From GH₵ 1,000.00, on the provider's own site."),
+      ).toBeVisible();
       expect(within(drawer).getByRole("link", { name: /^Source/ })).toHaveAttribute(
         "href",
         "https://www.bog.gov.gh/minimum",
@@ -462,6 +466,26 @@ describe("BriefView", () => {
         .getAllByRole("heading", { level: 3 })
         .map((h) => h.textContent);
       expect(headings[0]).toBe("Through Absa Bank Ghana LTD");
+    });
+
+    it("points a fixed deposit at one of her banks with no written steps to that bank's site", async () => {
+      const { drawer } = await openFor(
+        {
+          ...tbill,
+          institutionId: gcb.id,
+          institutionName: gcb.name,
+          kind: "fixed_deposit",
+          product: "6-month fixed deposit",
+          providerUrl: gcb.url,
+        },
+        [absa.id, gcb.id],
+      );
+      expect(within(drawer).queryByText(/Use the steps below/)).toBeNull();
+      expect(within(drawer).getByRole("heading", { name: "At GCB Bank Plc" })).toBeVisible();
+      expect(within(drawer).getByRole("link", { name: /^Their website/ })).toHaveAttribute(
+        "href",
+        gcb.url,
+      );
     });
 
     it("gives a fixed deposit at another bank only that bank's steps", async () => {

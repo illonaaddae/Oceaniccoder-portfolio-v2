@@ -52,7 +52,7 @@ function Steps({
       <p>{HOW_TO_BUY[option.kind].about}</p>
       {option.minimumGhs !== undefined && option.minimumSourceUrl && (
         <p>
-          {`From ${cedis(Math.round(option.minimumGhs * 100))}, on ${option.institutionName}'s site.`}{" "}
+          {`From ${cedis(Math.round(option.minimumGhs * 100))}, on the provider's own site.`}{" "}
           <OutLink href={option.minimumSourceUrl} more="for the minimum ">
             Source
           </OutLink>

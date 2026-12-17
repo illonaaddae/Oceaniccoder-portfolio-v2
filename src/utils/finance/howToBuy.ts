@@ -172,17 +172,16 @@ export function routesFor(
   const { kind } = option;
   if (kind === "fixed_deposit") {
     const own = myBanks.find((b) => b.id === option.institutionId);
-    const written = BANK_ROUTES[option.institutionId]?.fixed_deposit;
-    return {
-      mine: own ? [{ bank: own, route: written ?? null }] : [],
-      general: {
-        title: `At ${option.institutionName}`,
-        steps: [
-          `Fixed deposits are opened with the bank itself. Ask ${option.institutionName} for its fixed deposit form, its terms and its current rate.`,
-        ],
-        sourceUrl: option.providerUrl,
-      },
+    const atBank: BuyRoute = {
+      title: `At ${option.institutionName}`,
+      steps: [
+        `Fixed deposits are opened with the bank itself. Ask ${option.institutionName} for its fixed deposit form, its terms and its current rate.`,
+      ],
+      sourceUrl: option.providerUrl,
     };
+    // One of her banks with no written steps still gets the way to its own site.
+    const route = BANK_ROUTES[option.institutionId]?.fixed_deposit ?? atBank;
+    return { mine: own ? [{ bank: own, route }] : [], general: atBank };
   }
   const general = HOW_TO_BUY[kind].general as BuyRoute;
   if (!isBankKind(kind)) return { mine: [], general };
