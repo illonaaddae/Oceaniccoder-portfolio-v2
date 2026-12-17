@@ -369,7 +369,6 @@ export function PotsView({
             group={newFund}
             institutions={state.data.institutions ?? []}
             myBanks={myBanksOf(state)}
-            announce={state.announce}
             onCancel={() => setNewFund(null)}
             onSave={async (input) => {
               await state.mutate((version) => financeApi.saveFund(input, version));

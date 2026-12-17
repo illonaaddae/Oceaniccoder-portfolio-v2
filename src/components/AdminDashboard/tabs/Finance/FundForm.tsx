@@ -79,9 +79,12 @@ const emptyItem = (name = ""): ItemDraft => ({
   boughtOn: "",
 });
 
-/** What a Start from pick fills in, to tell whether she has changed it since. */
-const pickedPart = (v: { name: string; notes: string; inflation: string; items: ItemDraft[] }) =>
-  JSON.stringify([v.name.trim(), v.notes, v.inflation, v.items.map(({ id: _id, ...it }) => it)]);
+/** Items without their ids, to compare them with what a pick filled in. */
+const itemsKey = (items: ItemDraft[]) => JSON.stringify(items.map(({ id: _id, ...it }) => it));
+
+/** What a Start from pick fills besides the name, to tell whether she has changed it since. */
+const pickedPart = (v: { notes: string; inflation: string; items: ItemDraft[] }) =>
+  JSON.stringify([v.notes, v.inflation, itemsKey(v.items)]);
 
 function toDraft(item: FundItem): ItemDraft {
   return {
@@ -100,7 +103,6 @@ export function FundForm({
   group: startGroup = "goal",
   institutions = [],
   myBanks = [],
-  announce,
   onSave,
   onCancel,
 }: {
@@ -110,13 +112,15 @@ export function FundForm({
   /** For a new fund's Held at: the brief's institutions and her banks, in her order. */
   institutions?: Institution[];
   myBanks?: Institution[];
-  /** Reads a change out in the tab's live region. */
-  announce?: (text: string) => void;
   onSave: (input: FundInput) => Promise<void>;
   onCancel: () => void;
 }) {
   const isNew = !fund;
   const [name, setName] = useState(fund?.name ?? KIND_NAMES[startGroup]);
+  // Whether the name was filled in for her (by Kind or a pick) rather than typed.
+  const nameAuto = useRef(true);
+  // Read out inside the drawer: the page's live region is inert while it is open.
+  const [status, setStatus] = useState("");
   const [group, setGroup] = useState<FundGroup>(fund?.group ?? startGroup);
   const [target, setTarget] = useState(minorToInput(fund?.targetMinor ?? 0));
   const [targetDate, setTargetDate] = useState(fund?.targetDate ?? "");
@@ -126,7 +130,7 @@ export function FundForm({
   const [place, setPlace] = useState("");
   const [otherPlace, setOtherPlace] = useState("");
   const [pick, setPick] = useState<QuickPick | null>(null);
-  const nothingPicked = pickedPart({ name: "", notes: "", inflation: "", items: [] });
+  const nothingPicked = pickedPart({ notes: "", inflation: "", items: [] });
   const picked = useRef(nothingPicked);
   const startId = useId();
   const confirm = useConfirmOrNative();
@@ -173,19 +177,18 @@ export function FundForm({
 
   /** A new fund's name follows Kind until she types her own. */
   function changeKind(next: FundGroup) {
-    const auto = pick?.name ?? KIND_NAMES[group];
-    if (isNew && (!name.trim() || name.trim() === auto)) {
+    if (isNew && (!name.trim() || nameAuto.current)) {
       setName(KIND_NAMES[next]);
-      if (KIND_NAMES[next]) announce?.(`Name set to ${KIND_NAMES[next]}.`);
+      nameAuto.current = true;
+      if (KIND_NAMES[next]) setStatus(`Name set to ${KIND_NAMES[next]}.`);
     }
     if (next !== "goal" && pick) {
-      // A pick's note and costs she hasn't touched don't belong on another kind.
-      if (pickedPart({ name: pick.name, notes, inflation, items }) === picked.current) {
-        setNotes("");
-        setInflation("");
-        setItems([]);
-        picked.current = nothingPicked;
-      }
+      // What a pick filled and she hasn't touched doesn't belong on another kind;
+      // each part she changed stays.
+      if (notes === (pick.notes ?? "")) setNotes("");
+      if (inflation === (pick.inflationPct ? String(pick.inflationPct) : "")) setInflation("");
+      if (itemsKey(items) === itemsKey((pick.items ?? []).map(emptyItem))) setItems([]);
+      picked.current = nothingPicked;
       setPick(null);
     }
     setGroup(next);
@@ -196,12 +199,8 @@ export function FundForm({
   async function choosePick(p: QuickPick) {
     if (p.key === pick?.key) return;
     const changed =
-      pickedPart({
-        name: name.trim() === (pick?.name ?? KIND_NAMES[group]) ? (pick?.name ?? "") : name,
-        notes,
-        inflation,
-        items,
-      }) !== picked.current;
+      (!nameAuto.current && name.trim() !== "") ||
+      pickedPart({ notes, inflation, items }) !== picked.current;
     if (
       changed &&
       !(await confirm({
@@ -214,20 +213,20 @@ export function FundForm({
     )
       return;
     const next = {
-      name: p.name,
       notes: p.notes ?? "",
       inflation: p.inflationPct ? String(p.inflationPct) : "",
       items: (p.items ?? []).map(emptyItem),
     };
     picked.current = pickedPart(next);
+    nameAuto.current = true;
     setPick(p);
-    setName(next.name);
+    setName(p.name);
     setNotes(next.notes);
     setInflation(next.inflation);
     setItems(next.items);
     setInflationError(null);
     setError(null);
-    announce?.(
+    setStatus(
       p.items
         ? `${p.label}: ${p.items.length} costs, ${p.inflationPct}% inflation. Amounts are empty.`
         : `Name set to ${p.name}.`,
@@ -305,6 +304,11 @@ export function FundForm({
       className="space-y-4"
       aria-label={fund ? `Edit ${fund.name}` : "New fund"}
     >
+      {isNew && (
+        <p role="status" className="sr-only">
+          {status}
+        </p>
+      )}
       {isNew && group === "goal" && (
         <div role="group" aria-labelledby={startId} className="space-y-2">
           <p id={startId} className="text-sm font-semibold" style={muted}>
@@ -330,7 +334,10 @@ export function FundForm({
           label="Name"
           name="name"
           value={name}
-          onChange={setName}
+          onChange={(v) => {
+            nameAuto.current = false;
+            setName(v);
+          }}
           required
           maxLength={60}
         />
@@ -369,7 +376,7 @@ export function FundForm({
             label="Held at"
             value={institution}
             onChange={setInstitution}
-            maxLength={60}
+            maxLength={80}
             placeholder="Bank, app or account"
           />
         )}
@@ -379,7 +386,7 @@ export function FundForm({
             name="otherPlace"
             value={otherPlace}
             onChange={setOtherPlace}
-            maxLength={60}
+            maxLength={80}
             placeholder="Bank, app or account"
           />
         )}

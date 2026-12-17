@@ -161,7 +161,8 @@ function parseFund(input) {
     targetMinor: minor(input.targetMinor ?? 0, "Target"),
     targetDate: date(input.targetDate, "Target date", { required: false }),
     monthlyMinor: minor(input.monthlyMinor ?? 0, "Monthly contribution"),
-    institution: text(input.institution, "Held at", 60),
+    // As long as an institution name can be (institutions.js), so any listed one fits.
+    institution: text(input.institution, "Held at", 80),
     notes: text(input.notes, "Notes", 500),
     archived: input.archived === true,
     sort: Number.isInteger(input.sort) && Math.abs(input.sort) <= 10_000 ? input.sort : 0,

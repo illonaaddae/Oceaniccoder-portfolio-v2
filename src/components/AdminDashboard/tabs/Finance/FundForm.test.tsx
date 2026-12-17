@@ -124,18 +124,16 @@ describe("New fund suggestions", () => {
 
   function renderNew(group?: Fund["group"]) {
     const onSave = vi.fn(async (_input: FundInput) => {});
-    const announce = vi.fn();
     render(
       <FundForm
         group={group}
         institutions={[bankA, bankB]}
         myBanks={[bankB]}
-        announce={announce}
         onSave={onSave}
         onCancel={() => {}}
       />,
     );
-    return { onSave, announce };
+    return { onSave };
   }
   const name = () => screen.getByLabelText(/^Name/) as HTMLInputElement;
   async function chooseKind(label: string) {
@@ -149,10 +147,10 @@ describe("New fund suggestions", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("fills the name from Kind, and says so", async () => {
-    const { announce } = renderNew();
+    renderNew();
     await chooseKind("Emergency fund");
     expect(name().value).toBe("Emergency fund");
-    expect(announce).toHaveBeenCalledWith("Name set to Emergency fund.");
+    expect(screen.getByRole("status")).toHaveTextContent("Name set to Emergency fund.");
     await chooseKind("Rent");
     expect(name().value).toBe("Rent");
   });
@@ -188,14 +186,16 @@ describe("New fund suggestions", () => {
   });
 
   it("Car fills the name, inflation, a note and six empty costs", async () => {
-    const { announce, onSave } = renderNew();
+    const { onSave } = renderNew();
     await userEvent.click(screen.getByRole("button", { name: "Car" }));
     expect(name().value).toBe("Car");
     expect(screen.getByLabelText(/Yearly inflation/)).toHaveValue("14.4");
     expect((screen.getByLabelText("Notes") as HTMLInputElement).value).toContain("transport");
     expect(itemNames()).toHaveLength(6);
     expect(itemNames()[0]).toBe("Car price");
-    expect(announce).toHaveBeenCalledWith("Car: 6 costs, 14.4% inflation. Amounts are empty.");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Car: 6 costs, 14.4% inflation. Amounts are empty.",
+    );
     await save();
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Car", inflationPct: 14.4 }),
@@ -265,12 +265,14 @@ describe("New fund suggestions", () => {
     );
   });
 
-  it("keeps her edits to a pick's costs when Kind changes", async () => {
+  it("keeps her edits to a pick's costs when Kind changes, and drops the untouched note", async () => {
     renderNew();
     await userEvent.click(screen.getByRole("button", { name: "Car" }));
-    await userEvent.type(screen.getByLabelText("Notes"), " Mine.");
+    await userEvent.type(screen.getByLabelText("Item 1"), " (used)");
     await chooseKind("Rent");
     expect(itemNames()).toHaveLength(6);
+    expect(itemNames()[0]).toBe("Car price (used)");
+    expect(screen.getByLabelText("Notes")).toHaveValue("");
   });
 
   it("moves to Place name when Somewhere else is chosen", async () => {
@@ -278,5 +280,51 @@ describe("New fund suggestions", () => {
     await userEvent.click(screen.getByRole("combobox", { name: /^Held at/ }));
     await userEvent.click(screen.getByRole("option", { name: "Somewhere else" }));
     await waitFor(() => expect(screen.getByLabelText("Place name")).toHaveFocus());
+  });
+
+  it("keeps a typed name even when it matches a kind's name", async () => {
+    renderNew();
+    await userEvent.type(name(), "Rent");
+    await chooseKind("Rent");
+    await chooseKind("Emergency fund");
+    expect(name().value).toBe("Rent");
+  });
+
+  it("drops a pick's untouched note and costs on a Kind change even after inflation was edited", async () => {
+    renderNew();
+    await userEvent.click(screen.getByRole("button", { name: "Car" }));
+    const inflation = screen.getByLabelText(/Yearly inflation/);
+    await userEvent.clear(inflation);
+    await userEvent.type(inflation, "10");
+    await chooseKind("Rent");
+    expect(itemNames()).toEqual([]);
+    expect(screen.getByLabelText("Notes")).toHaveValue("");
+  });
+
+  it("asks before a pick replaces a name she typed", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderNew();
+    await userEvent.click(screen.getByRole("button", { name: "Laptop" }));
+    await userEvent.clear(name());
+    await userEvent.type(name(), "MacBook");
+    await userEvent.click(screen.getByRole("button", { name: "Phone" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(name().value).toBe("MacBook");
+  });
+
+  it("offers an institution name longer than 60 characters and saves it", async () => {
+    const treasury = {
+      ...bankA,
+      id: "bog-treasury",
+      name: "Government of Ghana Treasury bills and bonds (via Bank of Ghana)",
+      kinds: ["tbill" as const],
+    };
+    const onSave = vi.fn(async (_input: FundInput) => {});
+    render(<FundForm institutions={[treasury]} onSave={onSave} onCancel={() => {}} />);
+    await userEvent.type(name(), "Bills");
+    await userEvent.click(screen.getByRole("combobox", { name: /^Held at/ }));
+    await userEvent.click(screen.getByRole("option", { name: treasury.name }));
+    await save();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ institution: treasury.name }));
   });
 });
