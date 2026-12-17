@@ -399,6 +399,18 @@ describe("BriefView", () => {
       await userEvent.click(within(settings).getByText("Institutions the brief may name (6)"));
       return settings;
     }
+    it("keeps focus in the list when Remove takes a group's last institution", async () => {
+      const settings = await openList();
+      const treasury = within(settings).getByText("Treasury bills and bonds · Bank of Ghana (1)");
+      await userEvent.click(treasury);
+      list.mockResolvedValue(ledger({ institutions: many.filter((i) => i.id !== seed.id) }));
+      await userEvent.click(within(settings).getByRole("button", { name: "Remove Bank of Ghana" }));
+      await waitFor(() =>
+        expect(within(settings).getByRole("group", { name: "Institutions" })).toHaveFocus(),
+      );
+      expect(groupNames(settings)).not.toContain("Treasury bills and bonds · Bank of Ghana (1)");
+    });
+
     const groupNames = (settings: HTMLElement) =>
       Array.from(settings.querySelectorAll("[data-inst-group] > summary")).map(
         (s) => s.textContent,

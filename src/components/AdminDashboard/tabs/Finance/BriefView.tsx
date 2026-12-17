@@ -567,7 +567,14 @@ function InstitutionList({
   );
   const matches = groups.reduce((n, g) => n + g.items.length, 0);
   return (
-    <div className="space-y-2">
+    // Where focus goes when Remove takes a group's last institution with it.
+    <div
+      className="fin-inst-list space-y-2"
+      role="group"
+      aria-label="Institutions"
+      data-row-list
+      tabIndex={-1}
+    >
       <TextField label="Search institutions" value={query} onChange={setQuery} maxLength={60} />
       {/* Announced as she types; shown only when there is nothing to list. */}
       <p aria-live="polite" className={q && matches === 0 ? "text-sm" : "sr-only"} style={muted}>
@@ -613,7 +620,8 @@ function InstitutionGroup({
           </OutLink>
         </p>
       )}
-      <ul className="fin-inst-rows" data-row-list tabIndex={-1}>
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+      <ul className="fin-inst-rows" role="list" aria-label={label} data-row-list tabIndex={-1}>
         {items.map((i) => (
           <InstitutionRow key={i.id} institution={i} state={state} showCheck={!check} />
         ))}
