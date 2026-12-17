@@ -6,7 +6,7 @@
 import type React from "react";
 import { createContext, useCallback, useContext, useEffect, useId, useRef } from "react";
 import { formatMinor, toMinor } from "@/utils/quoteMath";
-import { CustomSelect } from "@/components/ui/CustomSelect";
+import { CustomSelect, type SelectGroup } from "@/components/ui/CustomSelect";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { MonthPicker } from "@/components/ui/MonthPicker";
 
@@ -281,12 +281,19 @@ export function Select<T extends string>({
   label,
   value,
   options,
+  groups,
+  searchable,
+  placeholder,
   onChange,
   required,
 }: {
   label: string;
   value: T;
-  options: { value: T; label: string }[];
+  options?: { value: T; label: string }[];
+  /** Options under group headings, instead of `options`. */
+  groups?: SelectGroup[];
+  searchable?: boolean;
+  placeholder?: string;
   onChange: (value: T) => void;
   required?: boolean;
 }) {
@@ -299,6 +306,9 @@ export function Select<T extends string>({
         value={value}
         onChange={(v) => onChange(v as T)}
         options={options}
+        groups={groups}
+        searchable={searchable}
+        placeholder={placeholder}
         theme={theme}
         labelId={id}
         size="sm"
@@ -319,6 +329,7 @@ export function Button({
   label,
   expanded,
   controls,
+  pressed,
   ref,
   id,
   opensDrawer,
@@ -339,6 +350,8 @@ export function Button({
   /** For a button that shows and hides a region: whether it is shown, and its id. */
   expanded?: boolean;
   controls?: string;
+  /** For one of a set of toggle buttons: whether it is the chosen one. */
+  pressed?: boolean;
   ref?: React.Ref<HTMLButtonElement>;
   /** For focus to come back to it, e.g. after an inline form it opened closes. */
   id?: string;
@@ -370,6 +383,7 @@ export function Button({
       aria-label={label}
       aria-expanded={expanded}
       aria-controls={controls}
+      aria-pressed={pressed}
       className={look}
     >
       {children}

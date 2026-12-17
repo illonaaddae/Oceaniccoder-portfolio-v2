@@ -57,7 +57,7 @@ describe("New fund suggestions", () => {
     expect(groups.find((g) => g.group === "Added by you")?.options).toEqual([
       { value: "My susu group", label: "My susu group" },
     ]);
-    expect(groups.at(-1)).toEqual({
+    expect(groups[groups.length - 1]).toEqual({
       group: "Other",
       options: [{ value: OTHER_PLACE, label: "Somewhere else" }],
     });

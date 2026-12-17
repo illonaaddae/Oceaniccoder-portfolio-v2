@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Fund, FundInput } from "@/types/finance";
+import type { Fund, FundInput, Institution } from "@/types/finance";
 import { FundForm } from "./FundForm";
 
 const goal: Fund = {
@@ -106,5 +106,142 @@ describe("FundForm goal priority and inflation", () => {
     renderForm({ ...goal, group: "wealth" });
     expect(screen.queryByRole("combobox", { name: /Priority/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Yearly inflation/)).not.toBeInTheDocument();
+  });
+});
+
+describe("New fund suggestions", () => {
+  const bank = (id: string, name: string): Institution => ({
+    id,
+    name,
+    regulator: "BoG",
+    kinds: ["fixed_deposit"],
+    url: `https://${id}.example/`,
+    listUrl: "https://www.bog.gov.gh/list",
+    checkedOn: "2026-12-08",
+  });
+  const bankA = bank("bog-a", "Bank A");
+  const bankB = bank("bog-b", "Bank B");
+
+  function renderNew(group?: Fund["group"]) {
+    const onSave = vi.fn(async (_input: FundInput) => {});
+    const announce = vi.fn();
+    render(
+      <FundForm
+        group={group}
+        institutions={[bankA, bankB]}
+        myBanks={[bankB]}
+        announce={announce}
+        onSave={onSave}
+        onCancel={() => {}}
+      />,
+    );
+    return { onSave, announce };
+  }
+  const name = () => screen.getByLabelText(/^Name/) as HTMLInputElement;
+  async function chooseKind(label: string) {
+    await userEvent.click(screen.getByRole("combobox", { name: /^Kind/ }));
+    await userEvent.click(screen.getByRole("option", { name: label }));
+  }
+  const itemNames = () =>
+    screen.queryAllByLabelText(/^Item \d+$/).map((el) => (el as HTMLInputElement).value);
+  const save = () => userEvent.click(screen.getByRole("button", { name: "Save fund" }));
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("fills the name from Kind", async () => {
+    renderNew();
+    await chooseKind("Emergency fund");
+    expect(name().value).toBe("Emergency fund");
+    await chooseKind("Rent");
+    expect(name().value).toBe("Rent");
+  });
+
+  it("keeps a typed name when Kind changes", async () => {
+    renderNew();
+    await userEvent.type(name(), "Rainy day");
+    await chooseKind("Rent");
+    expect(name().value).toBe("Rainy day");
+  });
+
+  it("offers Start from only for a new purchase goal", async () => {
+    renderNew();
+    expect(screen.getByRole("group", { name: "Start from" })).toBeVisible();
+    await chooseKind("Rent");
+    expect(screen.queryByRole("group", { name: "Start from" })).toBeNull();
+  });
+
+  it("shows no suggestions when editing", () => {
+    renderForm(goal);
+    expect(screen.queryByRole("group", { name: "Start from" })).toBeNull();
+    expect(screen.getByLabelText("Held at")).toHaveRole("textbox");
+  });
+
+  it("Laptop fills the name only", async () => {
+    renderNew();
+    const laptop = screen.getByRole("button", { name: "Laptop" });
+    await userEvent.click(laptop);
+    expect(name().value).toBe("Laptop");
+    expect(laptop).toHaveAttribute("aria-pressed", "true");
+    expect(itemNames()).toEqual([]);
+    expect(name()).toHaveFocus();
+  });
+
+  it("Car fills the name, inflation, a note and six empty costs", async () => {
+    const { announce, onSave } = renderNew();
+    await userEvent.click(screen.getByRole("button", { name: "Car" }));
+    expect(name().value).toBe("Car");
+    expect(screen.getByLabelText(/Yearly inflation/)).toHaveValue("14.4");
+    expect((screen.getByLabelText("Notes") as HTMLInputElement).value).toContain("transport");
+    expect(itemNames()).toHaveLength(6);
+    expect(itemNames()[0]).toBe("Car price");
+    expect(announce).toHaveBeenCalledWith("Car: 6 costs, 14.4% inflation. Amounts are empty.");
+    await save();
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Car", inflationPct: 14.4 }),
+    );
+  });
+
+  it("asks before a pick replaces typed details, and keeps them on Keep editing", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderNew();
+    await userEvent.click(screen.getByRole("button", { name: "Car" }));
+    await userEvent.type(screen.getByLabelText("Notes"), " Mine.");
+    await userEvent.click(screen.getByRole("button", { name: "House" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith("Replace what you've typed?"));
+    expect(itemNames()).toHaveLength(6);
+    expect((screen.getByLabelText("Notes") as HTMLInputElement).value).toContain("Mine.");
+    expect(screen.getByRole("button", { name: "Car" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("replaces them on Replace", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderNew();
+    await userEvent.type(name(), "Dream");
+    await userEvent.click(screen.getByRole("button", { name: "House" }));
+    await waitFor(() => expect(name().value).toBe("House"));
+    expect(itemNames()).toHaveLength(10);
+  });
+
+  it("Held at lists her banks first", async () => {
+    const { onSave } = renderNew();
+    await userEvent.type(name(), "Laptop");
+    await userEvent.click(screen.getByRole("combobox", { name: /^Held at/ }));
+    expect(screen.getAllByRole("option")[0]).toHaveAccessibleName("Bank B");
+    await userEvent.click(screen.getByRole("option", { name: "Bank B" }));
+    await save();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ institution: "Bank B" }));
+  });
+
+  it.each([
+    ["Susu", "Susu"],
+    ["", ""],
+  ])("saves %j typed under Somewhere else as %j", async (typed, saved) => {
+    const { onSave } = renderNew();
+    await userEvent.type(name(), "Laptop");
+    await userEvent.click(screen.getByRole("combobox", { name: /^Held at/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Somewhere else" }));
+    if (typed) await userEvent.type(screen.getByLabelText("Place name"), typed);
+    await save();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ institution: saved }));
   });
 });
