@@ -1898,6 +1898,22 @@ describe("the payday brief", () => {
     expect(listed.briefSetup).toBeNull();
   });
 
+  it("never tells the AI which banks are hers", async () => {
+    const fetch = ai();
+    const { call } = setup({ docs: ledger(), fetch, brief: ON });
+    const plainFetch = ai();
+    const plain = setup({ docs: ledger(), fetch: plainFetch, brief: ON });
+    await call({ action: "saveMyBanks", bankIds: ["bog-absa-bank-ghana-ltd"] });
+    await call({ action: "writeBrief" });
+    await plain.call({ action: "writeBrief" });
+    const bodyOf = (f) =>
+      f.mock.calls.find(([url]) => String(url).includes("api.openai.com"))[1].body;
+    const sent = bodyOf(fetch);
+    expect(sent).not.toMatch(/my-banks|bankIds/i);
+    // The same request as with no banks set.
+    expect(sent).toBe(bodyOf(plainFetch));
+  });
+
   it("names a brief written after payday for the payday its split is for", async () => {
     // 26 Nov, the day after a 25th payday: the split shown is December's.
     const { call } = setup({
@@ -1964,6 +1980,90 @@ describe("the payday brief", () => {
     const res = await call({ action: "writeBrief" });
     expect(res.status).toBe(400);
     expect(aiCalls(fetch)).toBe(0);
+  });
+});
+
+describe("her banks", () => {
+  const absa = "bog-absa-bank-ghana-ltd";
+  const stanbic = "bog-stanbic-bank-ghana-limited";
+
+  it("saves her banks in her order and lists them", async () => {
+    const { call } = setup();
+    const res = await call({ action: "saveMyBanks", bankIds: [absa, stanbic] });
+    expect(res.status).toBe(200);
+    expect(res.body.myBanks).toEqual([absa, stanbic]);
+    expect((await call({ action: "list" })).body.myBanks).toEqual([absa, stanbic]);
+    await call({ action: "saveMyBanks", bankIds: [stanbic, absa] });
+    expect((await call({ action: "list" })).body.myBanks).toEqual([stanbic, absa]);
+  });
+
+  it("takes her own bank that also sells Treasury bills", async () => {
+    const { call } = setup();
+    const saved = await call({
+      action: "saveInstitution",
+      name: "My bank",
+      regulator: "BoG",
+      kinds: ["fixed_deposit", "tbill"],
+      url: "https://example.org",
+    });
+    const id = saved.body.institution.id;
+    const res = await call({ action: "saveMyBanks", bankIds: [id] });
+    expect(res.status).toBe(200);
+    expect(res.body.myBanks).toEqual([id]);
+  });
+
+  it("lists none before she sets any", async () => {
+    const { call } = setup();
+    expect((await call({ action: "list" })).body.myBanks).toEqual([]);
+  });
+
+  it.each([
+    [["bog-treasury"], "not a bank"],
+    [["sec-petra-securities-limited"], "not BoG"],
+    [["nope"], "unknown"],
+    [[absa, absa], "duplicate"],
+    [
+      [
+        absa,
+        stanbic,
+        "bog-access-bank-ghana-plc",
+        "bog-agricultural-development-bank-plc",
+        "bog-bank-of-africa-ghana-limited",
+        "bog-consolidated-bank-ghana-limited",
+      ],
+      "more than 5",
+    ],
+    ["bog-absa-bank-ghana-ltd", "not an array"],
+  ])("refuses %j (%s)", async (bankIds) => {
+    const { call } = setup();
+    expect((await call({ action: "saveMyBanks", bankIds })).status).toBe(400);
+  });
+
+  it("says how many banks it takes", async () => {
+    const { call } = setup();
+    const six = [
+      absa,
+      stanbic,
+      "bog-access-bank-ghana-plc",
+      "bog-agricultural-development-bank-plc",
+      "bog-bank-of-africa-ghana-limited",
+      "bog-consolidated-bank-ghana-limited",
+    ];
+    const res = await call({ action: "saveMyBanks", bankIds: six });
+    expect(res.body.error).toBe("Choose up to 5 banks.");
+  });
+
+  it("drops a bank she later removed from the list", async () => {
+    const { call } = setup();
+    await call({ action: "saveMyBanks", bankIds: [absa, stanbic] });
+    await call({ action: "deleteInstitution", id: stanbic });
+    expect((await call({ action: "list" })).body.myBanks).toEqual([absa]);
+  });
+
+  it("refuses a stale version", async () => {
+    const { call } = setup();
+    const res = await call({ action: "saveMyBanks", bankIds: [absa], version: '"old"' });
+    expect(res.status).toBe(409);
   });
 });
 

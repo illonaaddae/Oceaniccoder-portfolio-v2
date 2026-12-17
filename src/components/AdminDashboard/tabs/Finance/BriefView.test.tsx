@@ -1,13 +1,14 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Brief, FinanceData, Institution } from "@/types/finance";
+import type { Brief, BriefOption, FinanceData, Institution } from "@/types/finance";
 import { ConfirmProvider } from "../../ConfirmContext";
 
 const list = vi.fn();
 const writeBrief = vi.fn();
 const saveInstitution = vi.fn();
 const deleteInstitution = vi.fn();
+const saveMyBanks = vi.fn();
 vi.mock("@/services/api/finance", () => ({
   financeApi: {
     list: () => list(),
@@ -15,6 +16,7 @@ vi.mock("@/services/api/finance", () => ({
     writeBrief: () => writeBrief(),
     saveInstitution: (i: unknown, v: unknown) => saveInstitution(i, v),
     deleteInstitution: (id: unknown, v: unknown) => deleteInstitution(id, v),
+    saveMyBanks: (ids: unknown, v: unknown) => saveMyBanks(ids, v),
   },
 }));
 
@@ -104,6 +106,7 @@ describe("BriefView", () => {
     writeBrief.mockReset();
     saveInstitution.mockReset().mockResolvedValue({ institution: {} });
     deleteInstitution.mockReset().mockResolvedValue({ deleted: "x" });
+    saveMyBanks.mockReset().mockImplementation(async (ids: string[]) => ({ myBanks: ids }));
   });
 
   it("shows the latest cedi rates beside the brief's note on the cedi", async () => {
@@ -361,6 +364,284 @@ describe("BriefView", () => {
         '"v1"',
       ),
     );
+  });
+
+  describe("how to buy", () => {
+    const bankOf = (id: string, name: string): Institution => ({
+      id,
+      name,
+      regulator: "BoG",
+      kinds: ["fixed_deposit"],
+      url: `https://${id}.example`,
+      listUrl: "https://www.bog.gov.gh/list",
+      checkedOn: "2026-12-08",
+    });
+    const absa = bankOf("bog-absa-bank-ghana-ltd", "Absa Bank Ghana LTD");
+    const stanbic = bankOf("bog-stanbic-bank-ghana-limited", "Stanbic Bank Ghana Limited");
+    const fidelity = bankOf("bog-fidelity", "Fidelity Bank");
+    const tbill = brief().pots[0].options[0];
+
+    async function openFor(option: BriefOption, myBanks: string[]) {
+      list.mockResolvedValue(
+        ledger({
+          institutions: [seed, absa, stanbic, fidelity],
+          myBanks,
+          briefs: [
+            brief({
+              pots: [
+                { pot: "shortTerm", options: [option] },
+                { pot: "longTerm", options: [] },
+              ],
+            }),
+          ],
+        }),
+      );
+      await openBrief();
+      const button = await screen.findByRole("button", {
+        name: `How to buy this: ${option.product}`,
+      });
+      await userEvent.click(button);
+      return {
+        button,
+        drawer: screen.getByRole("dialog", { name: `How to buy: ${option.product}` }),
+      };
+    }
+
+    it("opens from the option, names the product and gives focus back on Escape", async () => {
+      const { button, drawer } = await openFor(tbill, []);
+      expect(drawer).toBeVisible();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(button).toHaveFocus());
+    });
+
+    it("gives a fund manager's bond its provider's steps, not the auction or her banks", async () => {
+      const fund: BriefOption = {
+        ...tbill,
+        kind: "bond",
+        institutionId: "sec-sentinel-ghana-fixed-income-trust",
+        institutionName: "Sentinel Ghana Fixed Income Trust",
+        regulator: "SEC",
+        product: "Sentinel Ghana Fixed Income Trust",
+        providerUrl: "https://sentinel.example/",
+      };
+      const { drawer } = await openFor(fund, [absa.id]);
+      expect(
+        within(drawer).getByRole("heading", { name: "Through Sentinel Ghana Fixed Income Trust" }),
+      ).toBeVisible();
+      expect(within(drawer).queryByText(/auction/i)).toBeNull();
+      expect(within(drawer).queryByText(/^Through Absa/)).toBeNull();
+      expect(within(drawer).queryByText("Any other bank or broker")).toBeNull();
+      expect(within(drawer).queryByText(/Add your banks/)).toBeNull();
+    });
+
+    it("shows her banks first, in her order, then any other bank closed", async () => {
+      const { drawer } = await openFor(tbill, [stanbic.id, absa.id]);
+      const headings = within(drawer)
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent);
+      expect(headings.slice(0, 2)).toEqual([
+        "Through Stanbic Bank Ghana Limited",
+        "Through Absa Bank Ghana LTD",
+      ]);
+      expect(
+        within(drawer).getByText(
+          "No steps for Stanbic Bank Ghana Limited yet. Use the steps below.",
+        ),
+      ).toBeVisible();
+      expect(
+        within(drawer).getByText("Fill in Absa's Treasury Bills and Bonds application form."),
+      ).toBeVisible();
+      const other = within(drawer).getByText("Any other bank or broker").closest("details");
+      expect(other).not.toHaveAttribute("open");
+    });
+
+    it("shows the minimum from the provider's site", async () => {
+      const { drawer } = await openFor(
+        { ...tbill, minimumGhs: 1000, minimumSourceUrl: "https://www.bog.gov.gh/minimum" },
+        [],
+      );
+      expect(
+        within(drawer).getByText("From GH₵ 1,000.00, on the provider's own site."),
+      ).toBeVisible();
+      expect(within(drawer).getByRole("link", { name: /^Source/ })).toHaveAttribute(
+        "href",
+        "https://www.bog.gov.gh/minimum",
+      );
+    });
+
+    it("shows no minimum on an older brief", async () => {
+      const { drawer } = await openFor(tbill, [absa.id]);
+      expect(within(drawer).queryByText(/^From GH₵/)).toBeNull();
+      expect(drawer).not.toHaveTextContent("undefined");
+    });
+
+    it("points to Brief settings when no banks are set", async () => {
+      const { drawer } = await openFor(tbill, []);
+      expect(
+        within(drawer).getByText("Add your banks in Brief settings to see their steps first."),
+      ).toBeVisible();
+      expect(
+        within(drawer).getByRole("heading", { name: "Through any bank or broker" }),
+      ).toBeVisible();
+    });
+
+    it("skips a bank no longer on the list", async () => {
+      const { drawer } = await openFor(tbill, ["bog-gone", absa.id]);
+      const headings = within(drawer)
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent);
+      expect(headings[0]).toBe("Through Absa Bank Ghana LTD");
+    });
+
+    it("points a fixed deposit at one of her banks with no written steps to that bank's site", async () => {
+      const { drawer } = await openFor(
+        {
+          ...tbill,
+          institutionId: stanbic.id,
+          institutionName: stanbic.name,
+          kind: "fixed_deposit",
+          product: "6-month fixed deposit",
+          providerUrl: stanbic.url,
+        },
+        [absa.id, stanbic.id],
+      );
+      expect(within(drawer).queryByText(/Use the steps below/)).toBeNull();
+      expect(
+        within(drawer).getByRole("heading", { name: "At Stanbic Bank Ghana Limited" }),
+      ).toBeVisible();
+      expect(within(drawer).getByRole("link", { name: /^Their website/ })).toHaveAttribute(
+        "href",
+        stanbic.url,
+      );
+    });
+
+    it("gives a fixed deposit at another bank only that bank's steps", async () => {
+      const { drawer } = await openFor(
+        {
+          ...tbill,
+          institutionId: fidelity.id,
+          institutionName: fidelity.name,
+          kind: "fixed_deposit",
+          product: "1-year fixed deposit",
+          providerUrl: fidelity.url,
+        },
+        [absa.id, stanbic.id],
+      );
+      expect(within(drawer).queryByText(/^Through Absa/)).toBeNull();
+      expect(within(drawer).getByRole("heading", { name: "At Fidelity Bank" })).toBeVisible();
+      expect(within(drawer).getByRole("link", { name: /^Their website/ })).toHaveAttribute(
+        "href",
+        fidelity.url,
+      );
+    });
+  });
+
+  describe("your banks", () => {
+    const bankOf = (id: string, name: string): Institution => ({
+      id,
+      name,
+      regulator: "BoG",
+      kinds: ["fixed_deposit"],
+      url: `https://${id}.example`,
+      listUrl: "https://www.bog.gov.gh/list",
+      checkedOn: "2026-12-08",
+    });
+    const absa = bankOf("bog-absa-bank-ghana-ltd", "Absa Bank Ghana LTD");
+    const stanbic = bankOf("bog-stanbic-bank-ghana-limited", "Stanbic Bank Ghana Limited");
+    const more = ["a", "b", "c", "d"].map((x) => bankOf(`bog-${x}`, `Bank ${x.toUpperCase()}`));
+    const fundManager: Institution = { ...bankOf("sec-databank", "Databank"), regulator: "SEC" };
+
+    async function openBanks(myBanks: string[] = [], extra: Institution[] = []) {
+      list.mockResolvedValue(
+        ledger({ institutions: [seed, absa, stanbic, fundManager, ...extra], myBanks }),
+      );
+      await openBrief();
+      const settings = await screen.findByRole("region", { name: "Brief settings" });
+      return within(settings).getByRole("group", { name: "Your banks" });
+    }
+    async function add(banks: HTMLElement, name: string) {
+      await userEvent.click(within(banks).getByRole("combobox", { name: /^Add a bank/ }));
+      await userEvent.click(screen.getByRole("option", { name }));
+      await userEvent.click(within(banks).getByRole("button", { name: "Add" }));
+    }
+
+    it("says it stays private", async () => {
+      const banks = await openBanks();
+      expect(banks).toHaveTextContent("Never sent to the AI.");
+    });
+
+    it("adds Absa then Stanbic and saves them in that order", async () => {
+      const banks = await openBanks();
+      // The reload after the save brings Absa back as hers.
+      list.mockResolvedValue(
+        ledger({ institutions: [seed, absa, stanbic, fundManager], myBanks: [absa.id] }),
+      );
+      await add(banks, "Absa Bank Ghana LTD");
+      await waitFor(() => expect(saveMyBanks).toHaveBeenLastCalledWith([absa.id], '"v1"'));
+      await waitFor(() => expect(within(banks).getByText("Absa Bank Ghana LTD")).toBeVisible());
+      await add(banks, "Stanbic Bank Ghana Limited");
+      await waitFor(() =>
+        expect(saveMyBanks).toHaveBeenLastCalledWith([absa.id, stanbic.id], '"v1"'),
+      );
+    });
+
+    it("moves Stanbic above Absa and keeps focus on it", async () => {
+      const banks = await openBanks([absa.id, stanbic.id]);
+      list.mockResolvedValue(
+        ledger({
+          institutions: [seed, absa, stanbic, fundManager],
+          myBanks: [stanbic.id, absa.id],
+        }),
+      );
+      await userEvent.click(
+        within(banks).getByRole("button", { name: "Move Stanbic Bank Ghana Limited up" }),
+      );
+      await waitFor(() => expect(saveMyBanks).toHaveBeenCalledWith([stanbic.id, absa.id], '"v1"'));
+      await waitFor(() =>
+        expect(within(banks).getAllByRole("listitem")[0]).toHaveTextContent(
+          "Stanbic Bank Ghana Limited",
+        ),
+      );
+      expect(document.activeElement?.getAttribute("aria-label")).toMatch(
+        /^Move Stanbic Bank Ghana Limited/,
+      );
+      expect(
+        within(banks).getByRole("button", { name: "Move Stanbic Bank Ghana Limited up" }),
+      ).toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("removes a bank", async () => {
+      const banks = await openBanks([absa.id, stanbic.id]);
+      await userEvent.click(
+        within(banks).getByRole("button", { name: "Remove Absa Bank Ghana LTD from your banks" }),
+      );
+      await waitFor(() => expect(saveMyBanks).toHaveBeenCalledWith([stanbic.id], '"v1"'));
+    });
+
+    it("offers only Bank of Ghana banks it hasn't got yet", async () => {
+      const banks = await openBanks([absa.id]);
+      await userEvent.click(within(banks).getByRole("combobox", { name: /^Add a bank/ }));
+      const names = screen.getAllByRole("option").map((o) => o.textContent);
+      expect(names).toContain("Stanbic Bank Ghana Limited");
+      expect(names).not.toContain("Absa Bank Ghana LTD");
+      expect(names).not.toContain("Bank of Ghana");
+      expect(names).not.toContain("Databank");
+    });
+
+    it("offers a bank that also sells Treasury bills", async () => {
+      const both: Institution = {
+        ...bankOf("own-bank", "Own Bank"),
+        kinds: ["fixed_deposit", "tbill"],
+      };
+      const banks = await openBanks([], [both]);
+      await userEvent.click(within(banks).getByRole("combobox", { name: /^Add a bank/ }));
+      expect(screen.getByRole("option", { name: "Own Bank" })).toBeVisible();
+    });
+
+    it("stops at five", async () => {
+      const banks = await openBanks([absa.id, ...more.map((b) => b.id)], more);
+      expect(within(banks).queryByRole("combobox", { name: /^Add a bank/ })).toBeNull();
+    });
   });
 
   describe("the institution list", () => {

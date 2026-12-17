@@ -5,9 +5,13 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { LuBookOpen, LuExternalLink, LuLandmark, LuSparkles } from "react-icons/lu";
 import { financeApi } from "@/services/api/finance";
+import { KIND_LABELS } from "@/utils/finance/howToBuy";
 import { today as todayOf } from "@/utils/finance/ledger";
 import { paydayPlan } from "@/utils/finance/plan";
 import type { Brief, BriefOption, Institution, InvestmentKind, Regulator } from "@/types/finance";
+import { OutLink, Summary } from "./Brief/links";
+import { HowToBuyDrawer } from "./Brief/HowToBuyDrawer";
+import { myBanksOf, YourBanks } from "./Brief/YourBanks";
 import type { FinanceState } from "./useFinance";
 import {
   Button,
@@ -22,16 +26,6 @@ import {
   useFocusAfterRender,
   useTheme,
 } from "./ui";
-
-const KIND_LABELS: Record<InvestmentKind, string> = {
-  tbill: "Treasury bills",
-  fixed_deposit: "Fixed deposits",
-  money_market: "Money market funds",
-  bond: "Bonds",
-  unit_trust: "Unit trusts",
-  mutual_fund: "Mutual funds",
-  shares: "Shares",
-};
 
 const REGULATORS: { value: Regulator; label: string }[] = [
   { value: "BoG", label: "Bank of Ghana" },
@@ -71,52 +65,6 @@ const shortDay = (day: string) =>
   });
 
 const whole = (minor: number) => cedis(minor).replace(/\.00$/, "");
-
-/**
- * A link that opens in a new tab, saying so to screen readers. `more` is
- * read after the visible text, so the name starts with what is shown (for
- * voice control) and still says which page it is.
- */
-function OutLink({
-  href,
-  more = "",
-  accent = false,
-  children,
-}: {
-  href: string;
-  more?: string;
-  /** In the accent colour with an arrow out, for an option's Source and Provider. */
-  accent?: boolean;
-  children: string;
-}) {
-  const theme = useTheme();
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`inline-flex min-h-11 items-center gap-1.5 rounded underline underline-offset-2 ${focusRing(theme)}`}
-      style={accent ? { color: "var(--accent)" } : strong}
-    >
-      {children}
-      {accent && <LuExternalLink aria-hidden="true" />}{" "}
-      <span className="sr-only">{`${more}(opens in a new tab)`}</span>
-    </a>
-  );
-}
-
-/** A disclosure's summary: keeps its marker, 44px tall, with the card's focus ring. */
-function Summary({ children }: { children: string }) {
-  const theme = useTheme();
-  return (
-    <summary
-      className={`cursor-pointer rounded py-3 text-sm font-semibold ${focusRing(theme)}`}
-      style={strong}
-    >
-      {children}
-    </summary>
-  );
-}
 
 export function BriefView({ state }: { state: FinanceState }) {
   const { data } = state;
@@ -259,6 +207,7 @@ function BriefArticle({
   const Part = `h${level + 1}` as "h3" | "h4";
   const latest = level === 2;
   const { data } = state;
+  const [buying, setBuying] = useState<BriefOption | null>(null);
   const profile = data.profile;
   const planMonth = brief.planMonth ?? brief.month;
   // The payday this brief is for, as the plan has it now: its two pots and rent.
@@ -388,6 +337,7 @@ function BriefArticle({
                     option={o}
                     top={top}
                     highest={p.options.length > 1 && o.ratePct === top}
+                    onHowToBuy={setBuying}
                   />
                 ))}
               </ul>
@@ -436,6 +386,12 @@ function BriefArticle({
           )}
         </div>
       )}
+      <HowToBuyDrawer
+        option={buying}
+        myBanks={myBanksOf(state)}
+        today={todayOf()}
+        onClose={() => setBuying(null)}
+      />
     </article>
   );
 }
@@ -444,8 +400,11 @@ function OptionItem({
   option: o,
   top,
   highest,
+  onHowToBuy,
 }: {
   option: BriefOption;
+  /** Opens the steps for buying it. */
+  onHowToBuy: (option: BriefOption) => void;
   /** The pot's best rate, for the compare bar. */
   top: number;
   highest: boolean;
@@ -479,6 +438,14 @@ function OptionItem({
         <OutLink href={o.providerUrl} more={`for ${o.institutionName}: their website `} accent>
           Provider
         </OutLink>
+        <Button
+          variant="quiet"
+          opensDrawer
+          label={`How to buy this: ${o.product}`}
+          onClick={() => onHowToBuy(o)}
+        >
+          How to buy this
+        </Button>
       </div>
     </li>
   );
@@ -495,6 +462,7 @@ function SettingsCard({ state }: { state: FinanceState }) {
           clients, or where you keep your money. It also sends the names on the list below,
           including any you add, so the brief can suggest them.
         </p>
+        <YourBanks state={state} />
         <details>
           <Summary>{`Institutions the brief may name (${institutions.length})`}</Summary>
           <p className="mb-4 text-sm" style={muted}>

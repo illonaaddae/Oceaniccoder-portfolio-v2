@@ -61,6 +61,8 @@ export const financeApi = {
     call<{ institution: Institution }>("saveInstitution", { ...institution, version }),
   deleteInstitution: (id: string, version: Version) =>
     call<{ deleted: string }>("deleteInstitution", { id, version }),
+  saveMyBanks: (bankIds: string[], version: Version) =>
+    call<{ myBanks: string[] }>("saveMyBanks", { bankIds, version }),
   saveBill: (bill: BillInput, version: Version) =>
     call<{ bill: Bill }>("saveBill", { ...bill, version }),
   deleteBill: (id: string, version: Version) =>
