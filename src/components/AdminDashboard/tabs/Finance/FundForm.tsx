@@ -1,5 +1,21 @@
-import { useRef, useState } from "react";
-import type { Fund, FundGroup, FundInput, FundItem, GoalPriority } from "@/types/finance";
+import { useId, useRef, useState } from "react";
+import { LuCheck } from "react-icons/lu";
+import type {
+  Fund,
+  FundGroup,
+  FundInput,
+  FundItem,
+  GoalPriority,
+  Institution,
+} from "@/types/finance";
+import { useConfirmOrNative } from "../../ConfirmContext";
+import {
+  KIND_NAMES,
+  OTHER_PLACE,
+  QUICK_PICKS,
+  heldAtGroups,
+  type QuickPick,
+} from "./fundSuggestions";
 import {
   Button,
   FormError,
@@ -54,6 +70,22 @@ interface ItemDraft {
 
 const newItemId = () => `i${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
+const emptyItem = (name = ""): ItemDraft => ({
+  id: newItemId(),
+  name,
+  budget: "",
+  ceiling: "",
+  bought: "",
+  boughtOn: "",
+});
+
+/** Items without their ids, to compare them with what a pick filled in. */
+const itemsKey = (items: ItemDraft[]) => JSON.stringify(items.map(({ id: _id, ...it }) => it));
+
+/** What a Start from pick fills besides the name, to tell whether she has changed it since. */
+const pickedPart = (v: { notes: string; inflation: string; items: ItemDraft[] }) =>
+  JSON.stringify([v.notes, v.inflation, itemsKey(v.items)]);
+
 function toDraft(item: FundItem): ItemDraft {
   return {
     id: item.id,
@@ -69,21 +101,39 @@ function toDraft(item: FundItem): ItemDraft {
 export function FundForm({
   fund,
   group: startGroup = "goal",
+  institutions = [],
+  myBanks = [],
   onSave,
   onCancel,
 }: {
   fund?: Fund;
   /** A new fund's kind to start on. */
   group?: FundGroup;
+  /** For a new fund's Held at: the brief's institutions and her banks, in her order. */
+  institutions?: Institution[];
+  myBanks?: Institution[];
   onSave: (input: FundInput) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(fund?.name ?? "");
+  const isNew = !fund;
+  const [name, setName] = useState(fund?.name ?? KIND_NAMES[startGroup]);
+  // Whether the name was filled in for her (by Kind or a pick) rather than typed.
+  const nameAuto = useRef(true);
+  // Read out inside the drawer: the page's live region is inert while it is open.
+  const [status, setStatus] = useState("");
   const [group, setGroup] = useState<FundGroup>(fund?.group ?? startGroup);
   const [target, setTarget] = useState(minorToInput(fund?.targetMinor ?? 0));
   const [targetDate, setTargetDate] = useState(fund?.targetDate ?? "");
   const [monthly, setMonthly] = useState(minorToInput(fund?.monthlyMinor ?? 0));
   const [institution, setInstitution] = useState(fund?.institution ?? "");
+  // A new fund's Held at choice, and the name typed for Somewhere else.
+  const [place, setPlace] = useState("");
+  const [otherPlace, setOtherPlace] = useState("");
+  const [pick, setPick] = useState<QuickPick | null>(null);
+  const nothingPicked = pickedPart({ notes: "", inflation: "", items: [] });
+  const picked = useRef(nothingPicked);
+  const startId = useId();
+  const confirm = useConfirmOrNative();
   const [notes, setNotes] = useState(fund?.notes ?? "");
   const [sort, setSort] = useState(String(fund?.sort ?? 0));
   const [priority, setPriority] = useState<`${GoalPriority}`>(
@@ -123,6 +173,64 @@ export function FundForm({
     const next = items[index + 1] ?? items[index - 1];
     setItems((l) => l.filter((_, i) => i !== index));
     focusLater(next ? field(`item-${next.id}-name`) : () => addItemRef.current);
+  }
+
+  /** A new fund's name follows Kind until she types her own. */
+  function changeKind(next: FundGroup) {
+    if (isNew && (!name.trim() || nameAuto.current)) {
+      setName(KIND_NAMES[next]);
+      nameAuto.current = true;
+      if (KIND_NAMES[next]) setStatus(`Name set to ${KIND_NAMES[next]}.`);
+    }
+    if (next !== "goal" && pick) {
+      // What a pick filled and she hasn't touched doesn't belong on another kind;
+      // each part she changed stays.
+      if (notes === (pick.notes ?? "")) setNotes("");
+      if (inflation === (pick.inflationPct ? String(pick.inflationPct) : "")) setInflation("");
+      if (itemsKey(items) === itemsKey((pick.items ?? []).map(emptyItem))) setItems([]);
+      picked.current = nothingPicked;
+      setPick(null);
+    }
+    setGroup(next);
+    setInflationError(null);
+  }
+
+  /** Fills the name, and for Car and House the inflation, note and costs; asks before replacing her edits. */
+  async function choosePick(p: QuickPick) {
+    if (p.key === pick?.key) return;
+    const changed =
+      (!nameAuto.current && name.trim() !== "") ||
+      pickedPart({ notes, inflation, items }) !== picked.current;
+    if (
+      changed &&
+      !(await confirm({
+        message: "Replace what you've typed?",
+        description: "The name, inflation, note and costs change to the pick's.",
+        confirmLabel: "Replace",
+        cancelLabel: "Keep editing",
+        variant: "danger",
+      }))
+    )
+      return;
+    const next = {
+      notes: p.notes ?? "",
+      inflation: p.inflationPct ? String(p.inflationPct) : "",
+      items: (p.items ?? []).map(emptyItem),
+    };
+    picked.current = pickedPart(next);
+    nameAuto.current = true;
+    setPick(p);
+    setName(p.name);
+    setNotes(next.notes);
+    setInflation(next.inflation);
+    setItems(next.items);
+    setInflationError(null);
+    setError(null);
+    setStatus(
+      p.items
+        ? `${p.label}: ${p.items.length} costs, ${p.inflationPct}% inflation. Amounts are empty.`
+        : `Name set to ${p.name}.`,
+    );
   }
 
   async function submit(e: React.FormEvent) {
@@ -176,7 +284,7 @@ export function FundForm({
         targetMinor: targetMinor || itemsTotal,
         targetDate,
         monthlyMinor,
-        institution: institution.trim(),
+        institution: (isNew ? (place === OTHER_PLACE ? otherPlace : place) : institution).trim(),
         notes: notes.trim(),
         archived: fund?.archived ?? false,
         sort: Number.parseInt(sort, 10) || 0,
@@ -196,18 +304,44 @@ export function FundForm({
       className="space-y-4"
       aria-label={fund ? `Edit ${fund.name}` : "New fund"}
     >
+      {isNew && (
+        <p role="status" className="sr-only">
+          {status}
+        </p>
+      )}
+      {isNew && group === "goal" && (
+        <div role="group" aria-labelledby={startId} className="space-y-2">
+          <p id={startId} className="text-sm font-semibold" style={muted}>
+            Start from
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {QUICK_PICKS.map((p) => (
+              <Button
+                key={p.key}
+                variant={pick?.key === p.key ? "primary" : "secondary"}
+                pressed={pick?.key === p.key}
+                onClick={() => void choosePick(p)}
+              >
+                {pick?.key === p.key && <LuCheck aria-hidden="true" />}
+                {p.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <TextField label="Name" value={name} onChange={setName} required maxLength={60} />
-        <Select
-          label="Kind"
-          value={group}
-          options={GROUP_OPTIONS}
-          onChange={(g) => {
-            setGroup(g);
-            setInflationError(null);
+        <TextField
+          label="Name"
+          name="name"
+          value={name}
+          onChange={(v) => {
+            nameAuto.current = false;
+            setName(v);
           }}
           required
+          maxLength={60}
         />
+        <Select label="Kind" value={group} options={GROUP_OPTIONS} onChange={changeKind} required />
         <MoneyField
           label="Target (GH₵)"
           name="target"
@@ -222,13 +356,40 @@ export function FundForm({
           value={monthly}
           onChange={setMonthly}
         />
-        <TextField
-          label="Held at"
-          value={institution}
-          onChange={setInstitution}
-          maxLength={60}
-          placeholder="Bank, app or account"
-        />
+        {isNew ? (
+          <Select
+            label="Held at"
+            value={place}
+            groups={heldAtGroups(myBanks, institutions)}
+            searchable
+            placeholder="Choose where it's held"
+            onChange={(value) => {
+              setPlace(value);
+              // The dropdown hands focus back to itself as it closes, so move
+              // to the new field on the next frame, once it is there.
+              if (value === OTHER_PLACE)
+                requestAnimationFrame(() => field("otherPlace")()?.focus());
+            }}
+          />
+        ) : (
+          <TextField
+            label="Held at"
+            value={institution}
+            onChange={setInstitution}
+            maxLength={80}
+            placeholder="Bank, app or account"
+          />
+        )}
+        {isNew && place === OTHER_PLACE && (
+          <TextField
+            label="Place name"
+            name="otherPlace"
+            value={otherPlace}
+            onChange={setOtherPlace}
+            maxLength={80}
+            placeholder="Bank, app or account"
+          />
+        )}
         {group === "goal" && (
           <>
             <Select

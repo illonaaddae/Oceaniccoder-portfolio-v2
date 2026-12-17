@@ -2503,3 +2503,24 @@ describe("recording a payday", () => {
     expect((await call({ action: "undoPayday", month: "2026-11" })).status).toBe(404);
   });
 });
+
+describe("a fund's Held at", () => {
+  it("takes any institution name the list allows, up to 80 characters", async () => {
+    const { call } = setup();
+    const treasury = "Government of Ghana Treasury bills and bonds (via Bank of Ghana)";
+    const saved = await call({
+      action: "saveFund",
+      name: "Bills",
+      group: "wealth",
+      institution: treasury,
+    });
+    expect(saved.status).toBe(200);
+    const long = await call({
+      action: "saveFund",
+      name: "Long",
+      group: "wealth",
+      institution: "x".repeat(81),
+    });
+    expect(long.status).toBe(400);
+  });
+});

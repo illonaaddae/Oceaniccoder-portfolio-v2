@@ -22,6 +22,7 @@ import type { PaydayPlan } from "@/utils/finance/plan";
 import { planStreak } from "@/utils/finance/planSpending";
 import { DetailDrawer } from "../../shell/DetailDrawer";
 import { Kpi, KpiRow } from "../shared/listKit";
+import { myBanksOf } from "./Brief/YourBanks";
 import { FundForm } from "./FundForm";
 import { dayLabel } from "./PlanCards";
 import type { MoneyTarget } from "./Pots/MoneyDrawer";
@@ -366,6 +367,8 @@ export function PotsView({
         {newFund && (
           <FundForm
             group={newFund}
+            institutions={state.data.institutions ?? []}
+            myBanks={myBanksOf(state)}
             onCancel={() => setNewFund(null)}
             onSave={async (input) => {
               await state.mutate((version) => financeApi.saveFund(input, version));
