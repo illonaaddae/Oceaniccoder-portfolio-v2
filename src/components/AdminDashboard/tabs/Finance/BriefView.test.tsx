@@ -8,6 +8,7 @@ const list = vi.fn();
 const writeBrief = vi.fn();
 const saveInstitution = vi.fn();
 const deleteInstitution = vi.fn();
+const saveMyBanks = vi.fn();
 vi.mock("@/services/api/finance", () => ({
   financeApi: {
     list: () => list(),
@@ -15,6 +16,7 @@ vi.mock("@/services/api/finance", () => ({
     writeBrief: () => writeBrief(),
     saveInstitution: (i: unknown, v: unknown) => saveInstitution(i, v),
     deleteInstitution: (id: unknown, v: unknown) => deleteInstitution(id, v),
+    saveMyBanks: (ids: unknown, v: unknown) => saveMyBanks(ids, v),
   },
 }));
 
@@ -104,6 +106,7 @@ describe("BriefView", () => {
     writeBrief.mockReset();
     saveInstitution.mockReset().mockResolvedValue({ institution: {} });
     deleteInstitution.mockReset().mockResolvedValue({ deleted: "x" });
+    saveMyBanks.mockReset().mockImplementation(async (ids: string[]) => ({ myBanks: ids }));
   });
 
   it("shows the latest cedi rates beside the brief's note on the cedi", async () => {
@@ -361,6 +364,94 @@ describe("BriefView", () => {
         '"v1"',
       ),
     );
+  });
+
+  describe("your banks", () => {
+    const bankOf = (id: string, name: string): Institution => ({
+      id,
+      name,
+      regulator: "BoG",
+      kinds: ["fixed_deposit"],
+      url: `https://${id}.example`,
+      listUrl: "https://www.bog.gov.gh/list",
+      checkedOn: "2026-12-08",
+    });
+    const absa = bankOf("bog-absa-bank-ghana-ltd", "Absa Bank Ghana LTD");
+    const gcb = bankOf("bog-gcb-bank-plc", "GCB Bank Plc");
+    const more = ["a", "b", "c", "d"].map((x) => bankOf(`bog-${x}`, `Bank ${x.toUpperCase()}`));
+    const fundManager: Institution = { ...bankOf("sec-databank", "Databank"), regulator: "SEC" };
+
+    async function openBanks(myBanks: string[] = [], extra: Institution[] = []) {
+      list.mockResolvedValue(
+        ledger({ institutions: [seed, absa, gcb, fundManager, ...extra], myBanks }),
+      );
+      await openBrief();
+      const settings = await screen.findByRole("region", { name: "Brief settings" });
+      return within(settings).getByRole("group", { name: "Your banks" });
+    }
+    async function add(banks: HTMLElement, name: string) {
+      await userEvent.click(within(banks).getByRole("combobox", { name: /^Add a bank/ }));
+      await userEvent.click(screen.getByRole("option", { name }));
+      await userEvent.click(within(banks).getByRole("button", { name: "Add" }));
+    }
+
+    it("says it stays private", async () => {
+      const banks = await openBanks();
+      expect(banks).toHaveTextContent("Never sent to the AI.");
+    });
+
+    it("adds Absa then GCB and saves them in that order", async () => {
+      const banks = await openBanks();
+      // The reload after the save brings Absa back as hers.
+      list.mockResolvedValue(
+        ledger({ institutions: [seed, absa, gcb, fundManager], myBanks: [absa.id] }),
+      );
+      await add(banks, "Absa Bank Ghana LTD");
+      await waitFor(() => expect(saveMyBanks).toHaveBeenLastCalledWith([absa.id], '"v1"'));
+      await waitFor(() => expect(within(banks).getByText("Absa Bank Ghana LTD")).toBeVisible());
+      await add(banks, "GCB Bank Plc");
+      await waitFor(() => expect(saveMyBanks).toHaveBeenLastCalledWith([absa.id, gcb.id], '"v1"'));
+    });
+
+    it("moves GCB above Absa and keeps focus on it", async () => {
+      const banks = await openBanks([absa.id, gcb.id]);
+      list.mockResolvedValue(
+        ledger({ institutions: [seed, absa, gcb, fundManager], myBanks: [gcb.id, absa.id] }),
+      );
+      await userEvent.click(within(banks).getByRole("button", { name: "Move GCB Bank Plc up" }));
+      await waitFor(() => expect(saveMyBanks).toHaveBeenCalledWith([gcb.id, absa.id], '"v1"'));
+      await waitFor(() =>
+        expect(within(banks).getAllByRole("listitem")[0]).toHaveTextContent("GCB Bank Plc"),
+      );
+      expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Move GCB Bank Plc/);
+      expect(within(banks).getByRole("button", { name: "Move GCB Bank Plc up" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    });
+
+    it("removes a bank", async () => {
+      const banks = await openBanks([absa.id, gcb.id]);
+      await userEvent.click(
+        within(banks).getByRole("button", { name: "Remove Absa Bank Ghana LTD from your banks" }),
+      );
+      await waitFor(() => expect(saveMyBanks).toHaveBeenCalledWith([gcb.id], '"v1"'));
+    });
+
+    it("offers only Bank of Ghana banks it hasn't got yet", async () => {
+      const banks = await openBanks([absa.id]);
+      await userEvent.click(within(banks).getByRole("combobox", { name: /^Add a bank/ }));
+      const names = screen.getAllByRole("option").map((o) => o.textContent);
+      expect(names).toContain("GCB Bank Plc");
+      expect(names).not.toContain("Absa Bank Ghana LTD");
+      expect(names).not.toContain("Bank of Ghana");
+      expect(names).not.toContain("Databank");
+    });
+
+    it("stops at five", async () => {
+      const banks = await openBanks([absa.id, ...more.map((b) => b.id)], more);
+      expect(within(banks).queryByRole("combobox", { name: /^Add a bank/ })).toBeNull();
+    });
   });
 
   describe("the institution list", () => {

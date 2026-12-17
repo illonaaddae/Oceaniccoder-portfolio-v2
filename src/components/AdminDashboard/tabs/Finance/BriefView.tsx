@@ -9,6 +9,7 @@ import { KIND_LABELS } from "@/utils/finance/howToBuy";
 import { today as todayOf } from "@/utils/finance/ledger";
 import { paydayPlan } from "@/utils/finance/plan";
 import type { Brief, BriefOption, Institution, InvestmentKind, Regulator } from "@/types/finance";
+import { YourBanks } from "./Brief/YourBanks";
 import type { FinanceState } from "./useFinance";
 import {
   Button,
@@ -486,6 +487,7 @@ function SettingsCard({ state }: { state: FinanceState }) {
           clients, or where you keep your money. It also sends the names on the list below,
           including any you add, so the brief can suggest them.
         </p>
+        <YourBanks state={state} />
         <details>
           <Summary>{`Institutions the brief may name (${institutions.length})`}</Summary>
           <p className="mb-4 text-sm" style={muted}>
