@@ -28,8 +28,7 @@ On **New fund** only (editing an existing fund shows none of this):
    - **Your banks** first, in her order, from the Your banks setting;
    - then the brief's institution list, grouped by regulator;
    - then **Somewhere else**, which shows a text field for any name (an app, a susu, cash).
-   - Nothing chosen stays allowed. An existing fund whose place isn't on the list opens on
-     Somewhere else with its text.
+   - Nothing chosen stays allowed. Editing an existing fund keeps Held at as a text field.
 
 ## Goals and non-goals
 
