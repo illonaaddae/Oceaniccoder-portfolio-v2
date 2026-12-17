@@ -21,10 +21,9 @@
 - No new AI call, no new search. `MAX_SEARCHES` stays 6, and the monthly cap and `FINANCE_AI` kill switch are unchanged.
 - The strict JSON schema needs every property in `required`. The new fields are typed `["number", "null"]` and `["string", "null"]`.
 - Guide text is written only from official pages:
-  - absa.com.gh, gcbbank.com.gh, bog.gov.gh, sec.gov.gh, gse.com.gh, csd.com.gh, or the institution's own site;
+  - the banks' own sites, bog.gov.gh, sec.gov.gh, gse.com.gh, csd.com.gh, or the institution's own site;
   - each route records its `sourceUrl` and the `checkedOn` day it was read;
   - what a page doesn't say is left out, never filled from memory or third-party sites.
-- Only her main GCB account. The GCB virtual account is not mentioned anywhere.
 - Her bank names are never written in code as "hers". `BANK_ROUTES` is keyed by institution id like any bank.
 - Dashboard rules:
   - design tokens only (no raw hex) under `.rd.code`, a 13px text floor, 44px targets;
@@ -38,7 +37,7 @@
 1. A bank in Your banks that was later removed from the institution list. `list` drops it from `myBanks`, and the drawer never shows a route for a missing bank. Tested in Task 1 and Task 5.
 2. Briefs written before this change have no minimum fields. The drawer shows no Minimum line and no "undefined". Tested in Task 5.
 3. Your banks is empty. Treasury bill and bond drawers show the general bank route, plus a line pointing to Brief settings. Tested in Task 5.
-4. A fixed deposit at a bank that isn't one of hers. The drawer shows only that bank's route, never Absa or GCB steps. Tested in Task 3 and Task 5.
+4. A fixed deposit at a bank that isn't one of hers. The drawer shows only that bank's route, never Absa or Stanbic steps. Tested in Task 3 and Task 5.
 5. A look-alike minimum URL (`https://absa.com.gh.evil.example/…`) on an Absa option is dropped. Tested in Task 2.
 
 ---
@@ -64,16 +63,16 @@
 ```js
 describe("her banks", () => {
   const absa = "bog-absa-bank-ghana-ltd";
-  const gcb = "bog-gcb-bank-plc";
+  const stanbic = "bog-stanbic-bank-ghana-limited";
 
   it("saves her banks in her order and lists them", async () => {
     const { call } = setup();
-    const res = await call({ action: "saveMyBanks", bankIds: [absa, gcb] });
+    const res = await call({ action: "saveMyBanks", bankIds: [absa, stanbic] });
     expect(res.status).toBe(200);
-    expect(res.body.myBanks).toEqual([absa, gcb]);
-    expect((await call({ action: "list" })).body.myBanks).toEqual([absa, gcb]);
-    await call({ action: "saveMyBanks", bankIds: [gcb, absa] });
-    expect((await call({ action: "list" })).body.myBanks).toEqual([gcb, absa]);
+    expect(res.body.myBanks).toEqual([absa, stanbic]);
+    expect((await call({ action: "list" })).body.myBanks).toEqual([absa, stanbic]);
+    await call({ action: "saveMyBanks", bankIds: [stanbic, absa] });
+    expect((await call({ action: "list" })).body.myBanks).toEqual([stanbic, absa]);
   });
 
   it("lists none before she sets any", async () => {
@@ -89,7 +88,7 @@ describe("her banks", () => {
     [
       [
         absa,
-        gcb,
+        stanbic,
         "bog-access-bank-ghana-plc",
         "bog-agricultural-development-bank-plc",
         "bog-bank-of-africa-ghana-limited",
@@ -105,8 +104,8 @@ describe("her banks", () => {
 
   it("drops a bank she later removed from the list", async () => {
     const { call } = setup();
-    await call({ action: "saveMyBanks", bankIds: [absa, gcb] });
-    await call({ action: "deleteInstitution", id: gcb });
+    await call({ action: "saveMyBanks", bankIds: [absa, stanbic] });
+    await call({ action: "deleteInstitution", id: stanbic });
     expect((await call({ action: "list" })).body.myBanks).toEqual([absa]);
   });
 
@@ -282,13 +281,12 @@ export function isStale(checkedOn: string, today: string, days?: number): boolea
 - Every other kind: `mine` is `[]`.
 
 - [ ] **Step 1: Research the content.** Fetch and read the official pages, and write each route from what the page says, with `checkedOn` set to the day it was read:
-  - Absa: Treasury bills and fixed deposits.
-  - GCB: Treasury bills and fixed deposits (main account only).
+  - Banks: Treasury bills, bonds and fixed deposits, for the banks whose official pages can be read.
   - Bank of Ghana: the Treasury bill and bond pages (the published floor, if stated).
   - SEC Ghana: investor guidance on opening a collective investment scheme account (unit trusts, mutual funds, money market funds).
   - GSE and CSD: how to buy shares through a licensed broker.
 
-  If a page doesn't cover a kind (Absa bonds, say), leave that route out. Record any gaps in the task report. Never use third-party sites.
+  If a page doesn't cover a kind (a bank's bonds, say), leave that route out. Record any gaps in the task report. Never use third-party sites.
 
 - [ ] **Step 2: Write the failing tests**
 
@@ -305,15 +303,12 @@ it("has an about line and a sourced, dated general route for every kind", () => 
 it("dates and sources every bank route", () => {
   /* same checks over BANK_ROUTES */
 });
-it("never mentions a virtual account", () => {
-  expect(JSON.stringify({ HOW_TO_BUY, BANK_ROUTES })).not.toMatch(/virtual/i);
-});
 it("puts her banks first, in her order, for a Treasury bill", () => {
-  const r = routesFor({ kind: "tbill", institutionId: "bog-treasury" }, [gcb, absa]);
-  expect(r.mine.map((m) => m.bank.id)).toEqual([gcb.id, absa.id]);
+  const r = routesFor({ kind: "tbill", institutionId: "bog-treasury" }, [stanbic, absa]);
+  expect(r.mine.map((m) => m.bank.id)).toEqual([stanbic.id, absa.id]);
 });
 it("gives a fixed deposit only its own bank's route", () => {
-  const r = routesFor({ kind: "fixed_deposit", institutionId: fidelity.id }, [absa, gcb]);
+  const r = routesFor({ kind: "fixed_deposit", institutionId: fidelity.id }, [absa, stanbic]);
   expect(r.mine).toEqual([]);
 });
 it("gives a fund no bank routes", () => {
@@ -369,8 +364,8 @@ UI:
 - Every change saves at once through `mutate(financeApi.saveMyBanks(next, v))` and announces "Your banks saved".
 
 - [ ] **Step 1: Write the failing tests**
-  - "adds Absa then GCB and saves them in that order": select Absa → Add, select GCB → Add; `saveMyBanks` was called last with `[absa, gcb]`.
-  - "moves GCB above Absa": with `myBanks: [absa, gcb]`, click "Move GCB Bank Plc up"; called with `[gcb, absa]`; focus stays on that bank's Move up or Move down button.
+  - "adds Absa then Stanbic and saves them in that order": select Absa → Add, select Stanbic → Add; `saveMyBanks` was called last with `[absa, stanbic]`.
+  - "moves Stanbic above Absa": with `myBanks: [absa, stanbic]`, click "Move Stanbic Bank Ghana Limited up"; called with `[stanbic, absa]`; focus stays on that bank's Move up or Move down button.
   - "offers only Bank of Ghana banks": the Add a bank options exclude the Treasury entry and SEC and GSE names.
   - "stops at five": with 5 banks, no "Add a bank" field.
   - "says it stays private": the card's text contains "Never sent to the AI." (exact copy for a line under the Your banks heading).
@@ -422,7 +417,7 @@ Drawer content, in order:
 
 - [ ] **Step 1: Write the failing tests**
   - "opens from the option and names the product": click "How to buy 91-day Treasury bill"; dialog "How to buy: 91-day Treasury bill" is visible.
-  - "shows her banks first, in her order": `myBanks: [gcb, absa]`; region headings in order "Through GCB Bank Plc", "Through Absa Bank Ghana LTD"; "Any other bank" summary closed.
+  - "shows her banks first, in her order": `myBanks: [stanbic, absa]`; region headings in order "Through Stanbic Bank Ghana Limited", "Through Absa Bank Ghana LTD"; "Any other bank" summary closed.
   - "shows the minimum from the provider's site": option with `minimumGhs: 1000` → text "From GH₵ 1,000.00, on <name>'s site" and a Source link to `minimumSourceUrl`.
   - "shows no minimum on an older brief": option without the fields → no text matching /^From GH₵/ and no "undefined" anywhere in the dialog.
   - "points to Brief settings when no banks are set": `myBanks: []`, tbill → the exact line above.

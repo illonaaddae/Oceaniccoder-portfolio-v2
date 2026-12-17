@@ -16,8 +16,8 @@ own bank. The brief should say that and give the steps.
   steps for that kind of investment.
 - The steps are written once, by us, from official pages, and each set shows "Checked <date>"
   with a link to the page it came from.
-- Treasury bills, bonds and fixed deposits are shown through **her banks first**, in her order
-  (Absa, then GCB), then a short "Any other bank" route.
+- Treasury bills, bonds and fixed deposits are shown through **her banks first**, in her order,
+  then a short "Any other bank" route.
 - Unit trusts, mutual funds and money market funds: the steps to open an account with the fund
   manager named on the option.
 - Shares: the steps to open an account with a GSE-licensed broker.
@@ -57,7 +57,7 @@ own bank. The brief should say that and give the steps.
      provider's site" with a Source link and the brief's date. Otherwise the floor from the
      guide, if the guide has one with a source, or nothing. A bank route's own minimum shows in
      that route only when the guide has it from the bank's official page.
-  3. **Through Absa**, then **Through GCB**: numbered steps, what to bring, and a "Checked <date>"
+  3. **Through <bank>** for each of her banks, in her order: numbered steps, what to bring, and a "Checked <date>"
      link to that bank's page.
   4. **Any other bank** (collapsed): the general steps.
   5. For a fund or shares: the steps for the fund manager or broker on the option, with its own
@@ -67,11 +67,11 @@ own bank. The brief should say that and give the steps.
 
 The repo is public, so her banks are **not** written into code. A new **Your banks** setting in
 Brief settings (stored with her plan in Cosmos, private) holds the banks she uses, in order,
-picked from the Bank of Ghana list. She sets Absa, then GCB. The drawer shows those banks'
+picked from the Bank of Ghana list. The drawer shows those banks'
 routes first. The same setting later puts her banks at the top of the fund form's "Held at"
 list (step 3 of the agreed order).
 
-The guide file holds named routes only for banks we have checked: Absa and GCB to start. A bank
+The guide file holds named routes only for banks whose official pages have been checked. A bank
 in her list without a named route gets the general steps under its own name.
 
 ### The guide
@@ -126,9 +126,6 @@ type HowToBuy = Record<InvestmentKind, { about: string; routes: BuyRoute[] }>;
 ## Decided
 
 - 2026-12-17: a private **Your banks** setting in Brief settings, not her banks named in code.
-
-- 2026-12-17: only her main GCB account (assumed when she replied "OK" without picking; she can
-  change it at plan review). The virtual account is not mentioned.
 
 ## Left to the builder
 
