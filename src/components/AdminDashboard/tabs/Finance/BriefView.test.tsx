@@ -377,14 +377,14 @@ describe("BriefView", () => {
       checkedOn: "2026-12-08",
     });
     const absa = bankOf("bog-absa-bank-ghana-ltd", "Absa Bank Ghana LTD");
-    const gcb = bankOf("bog-gcb-bank-plc", "GCB Bank Plc");
+    const stanbic = bankOf("bog-stanbic-bank-ghana-limited", "Stanbic Bank Ghana Limited");
     const fidelity = bankOf("bog-fidelity", "Fidelity Bank");
     const tbill = brief().pots[0].options[0];
 
     async function openFor(option: BriefOption, myBanks: string[]) {
       list.mockResolvedValue(
         ledger({
-          institutions: [seed, absa, gcb, fidelity],
+          institutions: [seed, absa, stanbic, fidelity],
           myBanks,
           briefs: [
             brief({
@@ -414,14 +414,39 @@ describe("BriefView", () => {
       await waitFor(() => expect(button).toHaveFocus());
     });
 
+    it("gives a fund manager's bond its provider's steps, not the auction or her banks", async () => {
+      const fund: BriefOption = {
+        ...tbill,
+        kind: "bond",
+        institutionId: "sec-sentinel-ghana-fixed-income-trust",
+        institutionName: "Sentinel Ghana Fixed Income Trust",
+        regulator: "SEC",
+        product: "Sentinel Ghana Fixed Income Trust",
+        providerUrl: "https://sentinel.example/",
+      };
+      const { drawer } = await openFor(fund, [absa.id]);
+      expect(
+        within(drawer).getByRole("heading", { name: "Through Sentinel Ghana Fixed Income Trust" }),
+      ).toBeVisible();
+      expect(within(drawer).queryByText(/auction/i)).toBeNull();
+      expect(within(drawer).queryByText(/^Through Absa/)).toBeNull();
+      expect(within(drawer).queryByText("Any other bank or broker")).toBeNull();
+      expect(within(drawer).queryByText(/Add your banks/)).toBeNull();
+    });
+
     it("shows her banks first, in her order, then any other bank closed", async () => {
-      const { drawer } = await openFor(tbill, [gcb.id, absa.id]);
+      const { drawer } = await openFor(tbill, [stanbic.id, absa.id]);
       const headings = within(drawer)
         .getAllByRole("heading", { level: 3 })
         .map((h) => h.textContent);
-      expect(headings.slice(0, 2)).toEqual(["Through GCB Bank Plc", "Through Absa Bank Ghana LTD"]);
+      expect(headings.slice(0, 2)).toEqual([
+        "Through Stanbic Bank Ghana Limited",
+        "Through Absa Bank Ghana LTD",
+      ]);
       expect(
-        within(drawer).getByText("No steps for GCB Bank Plc yet. Use the steps below."),
+        within(drawer).getByText(
+          "No steps for Stanbic Bank Ghana Limited yet. Use the steps below.",
+        ),
       ).toBeVisible();
       expect(
         within(drawer).getByText("Fill in Absa's Treasury Bills and Bonds application form."),
@@ -472,19 +497,21 @@ describe("BriefView", () => {
       const { drawer } = await openFor(
         {
           ...tbill,
-          institutionId: gcb.id,
-          institutionName: gcb.name,
+          institutionId: stanbic.id,
+          institutionName: stanbic.name,
           kind: "fixed_deposit",
           product: "6-month fixed deposit",
-          providerUrl: gcb.url,
+          providerUrl: stanbic.url,
         },
-        [absa.id, gcb.id],
+        [absa.id, stanbic.id],
       );
       expect(within(drawer).queryByText(/Use the steps below/)).toBeNull();
-      expect(within(drawer).getByRole("heading", { name: "At GCB Bank Plc" })).toBeVisible();
+      expect(
+        within(drawer).getByRole("heading", { name: "At Stanbic Bank Ghana Limited" }),
+      ).toBeVisible();
       expect(within(drawer).getByRole("link", { name: /^Their website/ })).toHaveAttribute(
         "href",
-        gcb.url,
+        stanbic.url,
       );
     });
 
@@ -498,7 +525,7 @@ describe("BriefView", () => {
           product: "1-year fixed deposit",
           providerUrl: fidelity.url,
         },
-        [absa.id, gcb.id],
+        [absa.id, stanbic.id],
       );
       expect(within(drawer).queryByText(/^Through Absa/)).toBeNull();
       expect(within(drawer).getByRole("heading", { name: "At Fidelity Bank" })).toBeVisible();
@@ -520,13 +547,13 @@ describe("BriefView", () => {
       checkedOn: "2026-12-08",
     });
     const absa = bankOf("bog-absa-bank-ghana-ltd", "Absa Bank Ghana LTD");
-    const gcb = bankOf("bog-gcb-bank-plc", "GCB Bank Plc");
+    const stanbic = bankOf("bog-stanbic-bank-ghana-limited", "Stanbic Bank Ghana Limited");
     const more = ["a", "b", "c", "d"].map((x) => bankOf(`bog-${x}`, `Bank ${x.toUpperCase()}`));
     const fundManager: Institution = { ...bankOf("sec-databank", "Databank"), regulator: "SEC" };
 
     async function openBanks(myBanks: string[] = [], extra: Institution[] = []) {
       list.mockResolvedValue(
-        ledger({ institutions: [seed, absa, gcb, fundManager, ...extra], myBanks }),
+        ledger({ institutions: [seed, absa, stanbic, fundManager, ...extra], myBanks }),
       );
       await openBrief();
       const settings = await screen.findByRole("region", { name: "Brief settings" });
@@ -543,52 +570,72 @@ describe("BriefView", () => {
       expect(banks).toHaveTextContent("Never sent to the AI.");
     });
 
-    it("adds Absa then GCB and saves them in that order", async () => {
+    it("adds Absa then Stanbic and saves them in that order", async () => {
       const banks = await openBanks();
       // The reload after the save brings Absa back as hers.
       list.mockResolvedValue(
-        ledger({ institutions: [seed, absa, gcb, fundManager], myBanks: [absa.id] }),
+        ledger({ institutions: [seed, absa, stanbic, fundManager], myBanks: [absa.id] }),
       );
       await add(banks, "Absa Bank Ghana LTD");
       await waitFor(() => expect(saveMyBanks).toHaveBeenLastCalledWith([absa.id], '"v1"'));
       await waitFor(() => expect(within(banks).getByText("Absa Bank Ghana LTD")).toBeVisible());
-      await add(banks, "GCB Bank Plc");
-      await waitFor(() => expect(saveMyBanks).toHaveBeenLastCalledWith([absa.id, gcb.id], '"v1"'));
+      await add(banks, "Stanbic Bank Ghana Limited");
+      await waitFor(() =>
+        expect(saveMyBanks).toHaveBeenLastCalledWith([absa.id, stanbic.id], '"v1"'),
+      );
     });
 
-    it("moves GCB above Absa and keeps focus on it", async () => {
-      const banks = await openBanks([absa.id, gcb.id]);
+    it("moves Stanbic above Absa and keeps focus on it", async () => {
+      const banks = await openBanks([absa.id, stanbic.id]);
       list.mockResolvedValue(
-        ledger({ institutions: [seed, absa, gcb, fundManager], myBanks: [gcb.id, absa.id] }),
+        ledger({
+          institutions: [seed, absa, stanbic, fundManager],
+          myBanks: [stanbic.id, absa.id],
+        }),
       );
-      await userEvent.click(within(banks).getByRole("button", { name: "Move GCB Bank Plc up" }));
-      await waitFor(() => expect(saveMyBanks).toHaveBeenCalledWith([gcb.id, absa.id], '"v1"'));
+      await userEvent.click(
+        within(banks).getByRole("button", { name: "Move Stanbic Bank Ghana Limited up" }),
+      );
+      await waitFor(() => expect(saveMyBanks).toHaveBeenCalledWith([stanbic.id, absa.id], '"v1"'));
       await waitFor(() =>
-        expect(within(banks).getAllByRole("listitem")[0]).toHaveTextContent("GCB Bank Plc"),
+        expect(within(banks).getAllByRole("listitem")[0]).toHaveTextContent(
+          "Stanbic Bank Ghana Limited",
+        ),
       );
-      expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Move GCB Bank Plc/);
-      expect(within(banks).getByRole("button", { name: "Move GCB Bank Plc up" })).toHaveAttribute(
-        "aria-disabled",
-        "true",
+      expect(document.activeElement?.getAttribute("aria-label")).toMatch(
+        /^Move Stanbic Bank Ghana Limited/,
       );
+      expect(
+        within(banks).getByRole("button", { name: "Move Stanbic Bank Ghana Limited up" }),
+      ).toHaveAttribute("aria-disabled", "true");
     });
 
     it("removes a bank", async () => {
-      const banks = await openBanks([absa.id, gcb.id]);
+      const banks = await openBanks([absa.id, stanbic.id]);
       await userEvent.click(
         within(banks).getByRole("button", { name: "Remove Absa Bank Ghana LTD from your banks" }),
       );
-      await waitFor(() => expect(saveMyBanks).toHaveBeenCalledWith([gcb.id], '"v1"'));
+      await waitFor(() => expect(saveMyBanks).toHaveBeenCalledWith([stanbic.id], '"v1"'));
     });
 
     it("offers only Bank of Ghana banks it hasn't got yet", async () => {
       const banks = await openBanks([absa.id]);
       await userEvent.click(within(banks).getByRole("combobox", { name: /^Add a bank/ }));
       const names = screen.getAllByRole("option").map((o) => o.textContent);
-      expect(names).toContain("GCB Bank Plc");
+      expect(names).toContain("Stanbic Bank Ghana Limited");
       expect(names).not.toContain("Absa Bank Ghana LTD");
       expect(names).not.toContain("Bank of Ghana");
       expect(names).not.toContain("Databank");
+    });
+
+    it("offers a bank that also sells Treasury bills", async () => {
+      const both: Institution = {
+        ...bankOf("own-bank", "Own Bank"),
+        kinds: ["fixed_deposit", "tbill"],
+      };
+      const banks = await openBanks([], [both]);
+      await userEvent.click(within(banks).getByRole("combobox", { name: /^Add a bank/ }));
+      expect(screen.getByRole("option", { name: "Own Bank" })).toBeVisible();
     });
 
     it("stops at five", async () => {

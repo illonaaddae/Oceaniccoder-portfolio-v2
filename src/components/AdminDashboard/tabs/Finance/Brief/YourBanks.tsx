@@ -10,8 +10,9 @@ import { Button, muted, Select, strong, useFocusAfterRender } from "../ui";
 const MAX_BANKS = 5;
 
 /** A bank she can keep money at: Bank of Ghana licensed, with fixed deposits, not the Treasury. */
+// Same rule as the server: the Treasury entry takes no fixed deposits.
 export const isBank = (i: Institution) =>
-  i.regulator === "BoG" && i.kinds.includes("fixed_deposit") && !i.kinds.includes("tbill");
+  i.regulator === "BoG" && i.kinds.includes("fixed_deposit");
 
 /** Her banks as institutions, in her order, skipping any no longer on the list. */
 export function myBanksOf(state: FinanceState): Institution[] {

@@ -5,7 +5,7 @@
 
 import { useId } from "react";
 import type { BriefOption, Institution } from "@/types/finance";
-import { HOW_TO_BUY, isStale, routesFor, type BuyRoute } from "@/utils/finance/howToBuy";
+import { isStale, routesFor, type BuyRoute } from "@/utils/finance/howToBuy";
 import { DetailDrawer } from "../../../shell/DetailDrawer";
 import { dayLabel } from "../PlanCards";
 import { cedis, muted, strong, useTheme } from "../ui";
@@ -45,11 +45,10 @@ function Steps({
   myBanks: Institution[];
   today: string;
 }) {
-  const { mine, general } = routesFor(option, myBanks);
-  const sellsAtAnyBank = option.kind === "tbill" || option.kind === "bond";
+  const { about, viaBanks, mine, general } = routesFor(option, myBanks);
   return (
     <div className="space-y-5 text-sm" style={strong}>
-      <p>{HOW_TO_BUY[option.kind].about}</p>
+      <p>{about}</p>
       {option.minimumGhs !== undefined && option.minimumSourceUrl && (
         <p>
           {`From ${cedis(Math.round(option.minimumGhs * 100))}, on the provider's own site.`}{" "}
@@ -58,7 +57,7 @@ function Steps({
           </OutLink>
         </p>
       )}
-      {sellsAtAnyBank && myBanks.length === 0 && (
+      {viaBanks && myBanks.length === 0 && (
         <p style={muted}>Add your banks in Brief settings to see their steps first.</p>
       )}
       {mine.map(({ bank, route }) => (
@@ -75,7 +74,7 @@ function Steps({
           <Route route={general} today={today} />
         </Section>
       ) : (
-        sellsAtAnyBank && (
+        viaBanks && (
           <details>
             <Summary>Any other bank or broker</Summary>
             <Route route={general} today={today} />

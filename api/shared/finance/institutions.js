@@ -42,8 +42,9 @@ function parseInstitution(input) {
 }
 
 /** A bank she can keep money at: licensed by the Bank of Ghana, with fixed deposits, not the Treasury. */
-const isBank = (i) =>
-  i.regulator === "BoG" && i.kinds.includes("fixed_deposit") && !i.kinds.includes("tbill");
+// The Treasury entry takes no fixed deposits, so banks that also sell
+// Treasury bills still count.
+const isBank = (i) => i.regulator === "BoG" && i.kinds.includes("fixed_deposit");
 
 /**
  * The list the brief uses: the seed, minus seed entries she removed, plus

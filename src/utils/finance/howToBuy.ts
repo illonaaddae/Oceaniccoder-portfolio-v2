@@ -28,8 +28,8 @@ export interface BuyRoute {
   floorGhs?: number;
   sourceUrl: string;
   /**
-   * The day `sourceUrl` was read. Absent only on a fixed deposit's route at a
-   * bank with no written steps, which points to the bank's own site instead.
+   * The day `sourceUrl` was read. Absent only on a route that points to the
+   * provider's own site instead of written steps.
    */
   checkedOn?: string;
 }
@@ -160,32 +160,60 @@ export const BANK_ROUTES: Record<string, Partial<Record<BankKind, BuyRoute>>> = 
 
 const isBankKind = (kind: InvestmentKind): kind is BankKind => BANK_KINDS.includes(kind);
 
+/** The seed entry for Government of Ghana bills and bonds sold at auction. */
+const TREASURY_ID = "bog-treasury";
+
+export interface Guide {
+  about: string;
+  /** Any bank can buy it for her, so her banks' steps apply. */
+  viaBanks: boolean;
+  mine: { bank: Institution; route: BuyRoute | null }[];
+  general: BuyRoute;
+}
+
 /**
- * The routes for an option: her banks first, in her order, for what any bank
- * sells (Treasury bills and bonds); for a fixed deposit, only the bank that
- * offers it. `myBanks` is already resolved and in her order.
+ * How to buy an option: her banks first, in her order, for what any bank
+ * buys at the government auction (Treasury bills and bonds); for a fixed
+ * deposit, only the bank that offers it. A bill or bond from anyone but the
+ * Treasury is that provider's own product, such as a fixed income fund, so it
+ * points to the provider. `myBanks` is already resolved and in her order.
  */
 export function routesFor(
   option: Pick<BriefOption, "kind" | "institutionId" | "institutionName" | "providerUrl">,
   myBanks: Institution[],
-): { mine: { bank: Institution; route: BuyRoute | null }[]; general: BuyRoute } {
-  const { kind } = option;
+): Guide {
+  const { kind, institutionName: name } = option;
+  const { about } = HOW_TO_BUY[kind];
   if (kind === "fixed_deposit") {
     const own = myBanks.find((b) => b.id === option.institutionId);
     const atBank: BuyRoute = {
-      title: `At ${option.institutionName}`,
+      title: `At ${name}`,
       steps: [
-        `Fixed deposits are opened with the bank itself. Ask ${option.institutionName} for its fixed deposit form, its terms and its current rate.`,
+        `Fixed deposits are opened with the bank itself. Ask ${name} for its fixed deposit form, its terms and its current rate.`,
       ],
       sourceUrl: option.providerUrl,
     };
     // One of her banks with no written steps still gets the way to its own site.
     const route = BANK_ROUTES[option.institutionId]?.fixed_deposit ?? atBank;
-    return { mine: own ? [{ bank: own, route }] : [], general: atBank };
+    return { about, viaBanks: false, mine: own ? [{ bank: own, route }] : [], general: atBank };
+  }
+  if (isBankKind(kind) && option.institutionId !== TREASURY_ID) {
+    return {
+      about: `This is ${name}'s own product, not a Government of Ghana ${kind === "tbill" ? "Treasury bill" : "bond"}.`,
+      viaBanks: false,
+      mine: [],
+      general: {
+        title: `Through ${name}`,
+        steps: [`Ask ${name} for the product's terms, how to buy in and how to take money out.`],
+        sourceUrl: option.providerUrl,
+      },
+    };
   }
   const general = HOW_TO_BUY[kind].general as BuyRoute;
-  if (!isBankKind(kind)) return { mine: [], general };
+  if (!isBankKind(kind)) return { about, viaBanks: false, mine: [], general };
   return {
+    about,
+    viaBanks: true,
     mine: myBanks.map((bank) => ({ bank, route: BANK_ROUTES[bank.id]?.[kind] ?? null })),
     general,
   };

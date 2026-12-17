@@ -1985,16 +1985,31 @@ describe("the payday brief", () => {
 
 describe("her banks", () => {
   const absa = "bog-absa-bank-ghana-ltd";
-  const gcb = "bog-gcb-bank-plc";
+  const stanbic = "bog-stanbic-bank-ghana-limited";
 
   it("saves her banks in her order and lists them", async () => {
     const { call } = setup();
-    const res = await call({ action: "saveMyBanks", bankIds: [absa, gcb] });
+    const res = await call({ action: "saveMyBanks", bankIds: [absa, stanbic] });
     expect(res.status).toBe(200);
-    expect(res.body.myBanks).toEqual([absa, gcb]);
-    expect((await call({ action: "list" })).body.myBanks).toEqual([absa, gcb]);
-    await call({ action: "saveMyBanks", bankIds: [gcb, absa] });
-    expect((await call({ action: "list" })).body.myBanks).toEqual([gcb, absa]);
+    expect(res.body.myBanks).toEqual([absa, stanbic]);
+    expect((await call({ action: "list" })).body.myBanks).toEqual([absa, stanbic]);
+    await call({ action: "saveMyBanks", bankIds: [stanbic, absa] });
+    expect((await call({ action: "list" })).body.myBanks).toEqual([stanbic, absa]);
+  });
+
+  it("takes her own bank that also sells Treasury bills", async () => {
+    const { call } = setup();
+    const saved = await call({
+      action: "saveInstitution",
+      name: "My bank",
+      regulator: "BoG",
+      kinds: ["fixed_deposit", "tbill"],
+      url: "https://example.org",
+    });
+    const id = saved.body.institution.id;
+    const res = await call({ action: "saveMyBanks", bankIds: [id] });
+    expect(res.status).toBe(200);
+    expect(res.body.myBanks).toEqual([id]);
   });
 
   it("lists none before she sets any", async () => {
@@ -2010,7 +2025,7 @@ describe("her banks", () => {
     [
       [
         absa,
-        gcb,
+        stanbic,
         "bog-access-bank-ghana-plc",
         "bog-agricultural-development-bank-plc",
         "bog-bank-of-africa-ghana-limited",
@@ -2028,7 +2043,7 @@ describe("her banks", () => {
     const { call } = setup();
     const six = [
       absa,
-      gcb,
+      stanbic,
       "bog-access-bank-ghana-plc",
       "bog-agricultural-development-bank-plc",
       "bog-bank-of-africa-ghana-limited",
@@ -2040,8 +2055,8 @@ describe("her banks", () => {
 
   it("drops a bank she later removed from the list", async () => {
     const { call } = setup();
-    await call({ action: "saveMyBanks", bankIds: [absa, gcb] });
-    await call({ action: "deleteInstitution", id: gcb });
+    await call({ action: "saveMyBanks", bankIds: [absa, stanbic] });
+    await call({ action: "deleteInstitution", id: stanbic });
     expect((await call({ action: "list" })).body.myBanks).toEqual([absa]);
   });
 
