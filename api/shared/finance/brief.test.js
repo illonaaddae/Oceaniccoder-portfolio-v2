@@ -194,6 +194,14 @@ describe("buildBriefRequest", () => {
     "2026-11-25",
   );
 
+  it("asks for the minimum as nullable fields the strict schema requires", () => {
+    const item = body.text.format.schema.properties.pots.items.properties.options.items;
+    expect(item.required).toEqual(expect.arrayContaining(["minimumGhs", "minimumSourceUrl"]));
+    expect(item.properties.minimumGhs.type).toEqual(["number", "null"]);
+    expect(item.properties.minimumSourceUrl.type).toEqual(["string", "null"]);
+    expect(body.instructions).toContain("on the provider's own website");
+  });
+
   it("asks with web search from Ghana and for strict JSON in the brief's shape", () => {
     expect(body.tools).toEqual([
       { type: "web_search", user_location: { type: "approximate", country: "GH" } },
@@ -362,6 +370,40 @@ describe("checkBrief", () => {
     ]);
     expect(out.learn).toHaveLength(1);
     expect(out.cedi).toBe("The cedi held steady.");
+  });
+
+  const minimumOf = (f) =>
+    checkBrief(brief([{ pot: "shortTerm", options: [option(f)] }]), allow, "2026-11-25").pots[0]
+      .options[0];
+
+  it("keeps a minimum found on the provider's own site", () => {
+    expect(
+      minimumOf({ minimumGhs: 1000, minimumSourceUrl: "https://databankgroup.com/mfund" }),
+    ).toMatchObject({ minimumGhs: 1000, minimumSourceUrl: "https://databankgroup.com/mfund" });
+    expect(
+      minimumOf({ minimumGhs: 50, minimumSourceUrl: "https://www.databankgroup.com/funds/mfund" }),
+    ).toMatchObject({ minimumGhs: 50 });
+    expect(
+      minimumOf({ minimumGhs: 50, minimumSourceUrl: "https://invest.databankgroup.com/start" }),
+    ).toMatchObject({ minimumGhs: 50 });
+  });
+
+  it.each([
+    ["https://databankgroup.com.evil.example/x", 1000],
+    ["https://evil-databankgroup.com/x", 1000],
+    ["https://blog.example.com/databank-minimum", 1000],
+    ["http://databankgroup.com/x", 1000],
+    ["not a url", 1000],
+    ["https://databankgroup.com/x", 0],
+    ["https://databankgroup.com/x", -5],
+    ["https://databankgroup.com/x", 10_000_000],
+    ["https://databankgroup.com/x", null],
+    [null, 1000],
+  ])("drops a minimum from %s of %s, keeping the option", (minimumSourceUrl, minimumGhs) => {
+    const kept = minimumOf({ minimumGhs, minimumSourceUrl });
+    expect(kept).toBeDefined();
+    expect(kept).not.toHaveProperty("minimumGhs");
+    expect(kept).not.toHaveProperty("minimumSourceUrl");
   });
 
   it("links the provider to the institution's own listed site, never one the AI gives", () => {

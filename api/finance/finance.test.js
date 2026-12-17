@@ -1898,6 +1898,22 @@ describe("the payday brief", () => {
     expect(listed.briefSetup).toBeNull();
   });
 
+  it("never tells the AI which banks are hers", async () => {
+    const fetch = ai();
+    const { call } = setup({ docs: ledger(), fetch, brief: ON });
+    const plainFetch = ai();
+    const plain = setup({ docs: ledger(), fetch: plainFetch, brief: ON });
+    await call({ action: "saveMyBanks", bankIds: ["bog-absa-bank-ghana-ltd"] });
+    await call({ action: "writeBrief" });
+    await plain.call({ action: "writeBrief" });
+    const bodyOf = (f) =>
+      f.mock.calls.find(([url]) => String(url).includes("api.openai.com"))[1].body;
+    const sent = bodyOf(fetch);
+    expect(sent).not.toMatch(/my-banks|bankIds/i);
+    // The same request as with no banks set.
+    expect(sent).toBe(bodyOf(plainFetch));
+  });
+
   it("names a brief written after payday for the payday its split is for", async () => {
     // 26 Nov, the day after a 25th payday: the split shown is December's.
     const { call } = setup({

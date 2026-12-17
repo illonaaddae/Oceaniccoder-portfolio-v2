@@ -98,6 +98,7 @@ const SYSTEM = [
   "- Each option: the product's name, its kind, its yearly rate in percent, the date that rate",
   "  was published (YYYY-MM-DD, not after today), the https page you found it on, and one",
   "  sentence on how it fits the pot.",
+  "- minimumGhs: the smallest amount in GH₵ the provider says it accepts, with minimumSourceUrl the https page on the provider's own website that says it. If its own site doesn't say, both null.",
   "- learn: one or two https links (video or article) for a beginner, on what fits this month.",
   "- cedi: two sentences on the cedi against the US dollar, pound and euro this month.",
   "- Plain words. No promises of returns. This is not financial advice.",
@@ -125,6 +126,8 @@ const SCHEMA = {
                 rateAsOf: { type: "string", description: "YYYY-MM-DD" },
                 sourceUrl: { type: "string" },
                 fit: { type: "string" },
+                minimumGhs: { type: ["number", "null"] },
+                minimumSourceUrl: { type: ["string", "null"] },
               },
               additionalProperties: false,
               required: [
@@ -135,6 +138,8 @@ const SCHEMA = {
                 "rateAsOf",
                 "sourceUrl",
                 "fit",
+                "minimumGhs",
+                "minimumSourceUrl",
               ],
             },
           },
@@ -308,6 +313,26 @@ function isDay(value) {
   return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value;
 }
 
+const MAX_MINIMUM_GHS = 10_000_000;
+
+/** An https page on the institution's own site: its host or a subdomain of it, never a look-alike. */
+function onOwnSite(url, institutionUrl) {
+  if (!isHttps(url) || !isHttps(institutionUrl)) return false;
+  const host = (u) => new URL(u).hostname.toLowerCase().replace(/^www\./, "");
+  const page = host(url);
+  const own = host(institutionUrl);
+  return page === own || page.endsWith(`.${own}`);
+}
+
+/** The minimum amount, only when it came from the provider's own site. */
+function minimumOf(o, institution) {
+  const amount = o.minimumGhs;
+  if (typeof amount !== "number" || !Number.isFinite(amount)) return {};
+  if (amount <= 0 || amount >= MAX_MINIMUM_GHS) return {};
+  if (!onOwnSite(o.minimumSourceUrl, institution.url)) return {};
+  return { minimumGhs: amount, minimumSourceUrl: o.minimumSourceUrl };
+}
+
 function checkOption(o, byId, today) {
   if (!o || typeof o !== "object") return null;
   const institution = byId.get(o.institutionId);
@@ -331,6 +356,7 @@ function checkOption(o, byId, today) {
     fit: clip(o.fit, MAX.fit),
     institutionName: institution.name,
     regulator: institution.regulator,
+    ...minimumOf(o, institution),
   };
 }
 
