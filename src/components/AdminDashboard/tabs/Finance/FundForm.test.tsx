@@ -148,10 +148,11 @@ describe("New fund suggestions", () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it("fills the name from Kind", async () => {
-    renderNew();
+  it("fills the name from Kind, and says so", async () => {
+    const { announce } = renderNew();
     await chooseKind("Emergency fund");
     expect(name().value).toBe("Emergency fund");
+    expect(announce).toHaveBeenCalledWith("Name set to Emergency fund.");
     await chooseKind("Rent");
     expect(name().value).toBe("Rent");
   });
@@ -183,7 +184,7 @@ describe("New fund suggestions", () => {
     expect(name().value).toBe("Laptop");
     expect(laptop).toHaveAttribute("aria-pressed", "true");
     expect(itemNames()).toEqual([]);
-    expect(name()).toHaveFocus();
+    expect(laptop).toHaveFocus();
   });
 
   it("Car fills the name, inflation, a note and six empty costs", async () => {
@@ -243,5 +244,39 @@ describe("New fund suggestions", () => {
     if (typed) await userEvent.type(screen.getByLabelText("Place name"), typed);
     await save();
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ institution: saved }));
+  });
+
+  it("drops an untouched pick's costs when Kind changes, and doesn't ask after a round trip", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { onSave } = renderNew();
+    await userEvent.click(screen.getByRole("button", { name: "Car" }));
+    await chooseKind("Rent");
+    expect(name().value).toBe("Rent");
+    expect(itemNames()).toEqual([]);
+    expect(screen.getByLabelText("Notes")).toHaveValue("");
+    await chooseKind("Purchase goal");
+    await userEvent.click(screen.getByRole("button", { name: "Phone" }));
+    await waitFor(() => expect(name().value).toBe("Phone"));
+    expect(confirm).not.toHaveBeenCalled();
+    await chooseKind("Rent");
+    await save();
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ group: "rent", items: [], notes: "" }),
+    );
+  });
+
+  it("keeps her edits to a pick's costs when Kind changes", async () => {
+    renderNew();
+    await userEvent.click(screen.getByRole("button", { name: "Car" }));
+    await userEvent.type(screen.getByLabelText("Notes"), " Mine.");
+    await chooseKind("Rent");
+    expect(itemNames()).toHaveLength(6);
+  });
+
+  it("moves to Place name when Somewhere else is chosen", async () => {
+    renderNew();
+    await userEvent.click(screen.getByRole("combobox", { name: /^Held at/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Somewhere else" }));
+    await waitFor(() => expect(screen.getByLabelText("Place name")).toHaveFocus());
   });
 });

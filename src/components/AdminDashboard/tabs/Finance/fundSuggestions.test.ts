@@ -68,4 +68,10 @@ describe("New fund suggestions", () => {
     expect(groups.map((g) => g.group)).not.toContain("Your banks");
     expect(groups[0].options[0].value).toBe("Bank A");
   });
+
+  it("lists a name once even when two entries share it", () => {
+    const twin = inst("own-twin", "Bank C", { own: true });
+    const values = heldAtGroups([], [bankC, twin]).flatMap((g) => g.options.map((o) => o.value));
+    expect(values.filter((v) => v === "Bank C")).toHaveLength(1);
+  });
 });

@@ -80,11 +80,17 @@ export const OTHER_PLACE = "__other__";
  */
 export function heldAtGroups(myBanks: Institution[], institutions: Institution[]): SelectGroup[] {
   const option = (i: Institution) => ({ value: i.name, label: i.name });
-  const mine = new Set(myBanks.map((b) => b.id));
-  const rest = groupInstitutions(institutions.filter((i) => !mine.has(i.id)));
+  // Values are names, so a name already offered isn't offered again.
+  const seen = new Set<string>();
+  const once = (list: Institution[]) =>
+    list.filter((i) => !seen.has(i.name) && seen.add(i.name)).map(option);
+  const mine = once(myBanks);
+  const rest = groupInstitutions(institutions)
+    .map((g) => ({ group: g.label, options: once(g.items) }))
+    .filter((g) => g.options.length > 0);
   return [
-    ...(myBanks.length ? [{ group: "Your banks", options: myBanks.map(option) }] : []),
-    ...rest.map((g) => ({ group: g.label, options: g.items.map(option) })),
+    ...(mine.length ? [{ group: "Your banks", options: mine }] : []),
+    ...rest,
     { group: "Other", options: [{ value: OTHER_PLACE, label: "Somewhere else" }] },
   ];
 }

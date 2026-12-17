@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { LuCheck } from "react-icons/lu";
 import type {
   Fund,
   FundGroup,
@@ -125,7 +126,8 @@ export function FundForm({
   const [place, setPlace] = useState("");
   const [otherPlace, setOtherPlace] = useState("");
   const [pick, setPick] = useState<QuickPick | null>(null);
-  const picked = useRef(pickedPart({ name: "", notes: "", inflation: "", items: [] }));
+  const nothingPicked = pickedPart({ name: "", notes: "", inflation: "", items: [] });
+  const picked = useRef(nothingPicked);
   const startId = useId();
   const confirm = useConfirmOrNative();
   const [notes, setNotes] = useState(fund?.notes ?? "");
@@ -172,8 +174,20 @@ export function FundForm({
   /** A new fund's name follows Kind until she types her own. */
   function changeKind(next: FundGroup) {
     const auto = pick?.name ?? KIND_NAMES[group];
-    if (isNew && (!name.trim() || name === auto)) setName(KIND_NAMES[next]);
-    if (next !== "goal") setPick(null);
+    if (isNew && (!name.trim() || name.trim() === auto)) {
+      setName(KIND_NAMES[next]);
+      if (KIND_NAMES[next]) announce?.(`Name set to ${KIND_NAMES[next]}.`);
+    }
+    if (next !== "goal" && pick) {
+      // A pick's note and costs she hasn't touched don't belong on another kind.
+      if (pickedPart({ name: pick.name, notes, inflation, items }) === picked.current) {
+        setNotes("");
+        setInflation("");
+        setItems([]);
+        picked.current = nothingPicked;
+      }
+      setPick(null);
+    }
     setGroup(next);
     setInflationError(null);
   }
@@ -182,8 +196,12 @@ export function FundForm({
   async function choosePick(p: QuickPick) {
     if (p.key === pick?.key) return;
     const changed =
-      pickedPart({ name: name === KIND_NAMES[group] ? "" : name, notes, inflation, items }) !==
-      picked.current;
+      pickedPart({
+        name: name.trim() === (pick?.name ?? KIND_NAMES[group]) ? (pick?.name ?? "") : name,
+        notes,
+        inflation,
+        items,
+      }) !== picked.current;
     if (
       changed &&
       !(await confirm({
@@ -214,7 +232,6 @@ export function FundForm({
         ? `${p.label}: ${p.items.length} costs, ${p.inflationPct}% inflation. Amounts are empty.`
         : `Name set to ${p.name}.`,
     );
-    focusLater(field("name"));
   }
 
   async function submit(e: React.FormEvent) {
@@ -301,6 +318,7 @@ export function FundForm({
                 pressed={pick?.key === p.key}
                 onClick={() => void choosePick(p)}
               >
+                {pick?.key === p.key && <LuCheck aria-hidden="true" />}
                 {p.label}
               </Button>
             ))}
@@ -338,7 +356,13 @@ export function FundForm({
             groups={heldAtGroups(myBanks, institutions)}
             searchable
             placeholder="Choose where it's held"
-            onChange={setPlace}
+            onChange={(value) => {
+              setPlace(value);
+              // The dropdown hands focus back to itself as it closes, so move
+              // to the new field on the next frame, once it is there.
+              if (value === OTHER_PLACE)
+                requestAnimationFrame(() => field("otherPlace")()?.focus());
+            }}
           />
         ) : (
           <TextField
@@ -352,6 +376,7 @@ export function FundForm({
         {isNew && place === OTHER_PLACE && (
           <TextField
             label="Place name"
+            name="otherPlace"
             value={otherPlace}
             onChange={setOtherPlace}
             maxLength={60}
