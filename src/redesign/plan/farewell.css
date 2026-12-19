@@ -151,7 +151,7 @@
 .rd.code.pay .pl-bye-title {
   margin: 0;
   color: var(--text);
-  font: 600 22px / 1.25 var(--font-display);
+  font: 600 22px / 1.25 var(--font-doc);
   letter-spacing: -0.01em;
 }
 .rd.code.pay .pl-bye-title:focus {
