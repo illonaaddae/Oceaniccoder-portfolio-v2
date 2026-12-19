@@ -50,7 +50,7 @@
   margin: 0 0 16px;
   padding-right: 96px;
   color: var(--text);
-  font: 600 22px / 1.2 var(--font-display);
+  font: 600 22px / 1.2 var(--font-doc);
   letter-spacing: -0.01em;
 }
 .rd.code.pay .pm-rows {

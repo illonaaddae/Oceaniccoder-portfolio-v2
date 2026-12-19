@@ -1,6 +1,15 @@
 /* Client payment pages in the new look. Same flow as the live checkout;
    only the styling changes. Scoped under .rd.code.pay. */
 
+@import "@fontsource-variable/fraunces/opsz.css";
+
+/* Client documents (quote, invoice, receipt, plan) set their titles and
+   amounts in Fraunces. The header, footer and oceaniccoder wordmarks keep
+   the site's Geist (--font-display). */
+.rd.code.pay {
+  --font-doc: "Fraunces Variable", Georgia, serif;
+}
+
 /* Pay pages have no site nav, so the header stays a two-ended row. */
 .rd.code.pay .c-head-row {
   display: flex;
@@ -43,8 +52,8 @@
 .rd.code.pay .pay-h1 {
   margin: 0 0 12px;
   color: var(--text);
-  font: 600 clamp(34px, 5vw, 56px) / 1.04 var(--font-display);
-  letter-spacing: -0.03em;
+  font: 600 clamp(34px, 5vw, 56px) / 1.04 var(--font-doc);
+  letter-spacing: -0.02em;
 }
 .rd.code.pay .pay-lede {
   max-width: 56ch;
@@ -100,8 +109,8 @@
 .rd.code.pay .pay-bill-amount {
   margin: 6px 0 6px;
   color: var(--text);
-  font: 600 clamp(36px, 4vw, 48px) / 1 var(--font-display);
-  letter-spacing: -0.03em;
+  font: 600 clamp(36px, 4vw, 48px) / 1 var(--font-doc);
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 .rd.code.pay .pay-bill-of {
@@ -943,7 +952,7 @@
 .rd.code.pay .pay-done-title {
   margin: 0;
   color: var(--text);
-  font: 600 22px / 1.25 var(--font-display);
+  font: 600 22px / 1.25 var(--font-doc);
   letter-spacing: -0.01em;
   text-align: center;
 }
@@ -1058,11 +1067,11 @@
 }
 .rd.code.pay .pay-ps-title {
   margin: 0 0 8px;
-  font: 600 22px / 1.25 var(--font-display);
+  font: 600 22px / 1.25 var(--font-doc);
 }
 .rd.code.pay .pay-ps-amount {
   margin: 18px 0;
-  font: 600 32px / 1 var(--font-display);
+  font: 600 32px / 1 var(--font-doc);
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }

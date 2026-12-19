@@ -126,7 +126,7 @@ export function buildInquiry(form: BriefForm): NewInquiry {
   };
 }
 
-/** "GHS 1,500 - 4,500 (~$100 - $300)" → main "GHS 1,500 – 4,500", hint "about $100 – $300". */
+/** "GHS 5,000 - 10,000 (~$330 - $670)" → main "GHS 5,000 – 10,000", hint "about $330 – $670". */
 export function splitBudget(option: string): { main: string; hint: string } {
   const match = option.match(/^(.*?)\s*\(~(.*)\)$/);
   const dash = (s: string) => s.replace(/ - /g, " – ");
