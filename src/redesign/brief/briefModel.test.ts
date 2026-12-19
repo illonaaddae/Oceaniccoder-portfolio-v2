@@ -119,9 +119,9 @@ describe("featuresFor", () => {
 
 describe("splitBudget", () => {
   it("splits the cedi range from the dollar hint", () => {
-    expect(splitBudget("GHS 1,500 - 4,500 (~$100 - $300)")).toEqual({
-      main: "GHS 1,500 – 4,500",
-      hint: "about $100 – $300",
+    expect(splitBudget("GHS 5,000 - 10,000 (~$330 - $670)")).toEqual({
+      main: "GHS 5,000 – 10,000",
+      hint: "about $330 – $670",
     });
     expect(splitBudget("Not sure yet")).toEqual({ main: "Not sure yet", hint: "" });
   });

@@ -1,8 +1,7 @@
 /**
- * Answer options for the project brief. Copied word for word from the live
- * inquiry form (src/components/ClientInquiry/InquiryPage.jsx): the dashboard
- * stores and shows these exact strings, so change them in both places until
- * the old page is retired.
+ * Answer options for the project brief. Each enquiry stores the exact string
+ * picked and the dashboard shows it as stored, so changing an option here only
+ * affects new briefs.
  */
 
 export const PROJECT_TYPES = [
@@ -25,14 +24,13 @@ export const TIMELINES = [
   "Flexible",
 ] as const;
 
+/** Starts at GHS 5,000: no web build costs less. Dollar hints use about GHS 15 to $1. */
 export const BUDGET_RANGES = [
-  "Under GHS 1,500 (~$100)",
-  "GHS 1,500 - 4,500 (~$100 - $300)",
-  "GHS 4,500 - 9,000 (~$300 - $600)",
-  "GHS 9,000 - 22,000 (~$600 - $1,500)",
-  "GHS 22,000 - 45,000 (~$1,500 - $3,000)",
-  "GHS 45,000 - 100,000 (~$3,000 - $7,000)",
-  "GHS 100,000+ (~$7,000+)",
+  "GHS 5,000 - 10,000 (~$330 - $670)",
+  "GHS 10,000 - 20,000 (~$670 - $1,300)",
+  "GHS 20,000 - 40,000 (~$1,300 - $2,700)",
+  "GHS 40,000 - 80,000 (~$2,700 - $5,300)",
+  "GHS 80,000+ (~$5,300+)",
   "Not sure yet",
 ] as const;
 
