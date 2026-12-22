@@ -2524,3 +2524,58 @@ describe("a fund's Held at", () => {
     expect(long.status).toBe(400);
   });
 });
+
+describe("splitting cash on hand into pots", () => {
+  async function cashSetup() {
+    const s = setup({ ticking: true });
+    const rent = await makeFund(s.call, { name: "Rent", group: "rent" });
+    const emergency = await makeFund(s.call, { name: "Emergency", group: "emergency" });
+    await s.call({
+      action: "addTxn",
+      type: "income",
+      date: "2026-12-01",
+      amountMinor: 241000,
+      category: "Salary",
+      note: "",
+    });
+    return { ...s, rent, emergency };
+  }
+  const split = (call, deposits) => call({ action: "splitCash", date: "2026-12-22", deposits });
+  const txnsIn = async (repo) => (await repo.read()).docs.filter((d) => d.kind === "txn");
+
+  it("records one deposit per pot, together", async () => {
+    const { call, repo, rent, emergency } = await cashSetup();
+    const res = await split(call, [
+      { fundId: rent.id, amountMinor: 100000 },
+      { fundId: emergency.id, amountMinor: 20000 },
+    ]);
+    expect(res.status).toBe(200);
+    expect(res.body.txns.map((t) => [t.type, t.fundId, t.amountMinor, t.date, t.note])).toEqual([
+      ["deposit", rent.id, 100000, "2026-12-22", "Split cash"],
+      ["deposit", emergency.id, 20000, "2026-12-22", "Split cash"],
+    ]);
+    expect(new Set(res.body.txns.map((t) => t.id)).size).toBe(2);
+    expect(await txnsIn(repo)).toHaveLength(3);
+  });
+
+  it("refuses more than the cash on hand, and writes nothing", async () => {
+    const { call, repo, rent, emergency } = await cashSetup();
+    const res = await split(call, [
+      { fundId: rent.id, amountMinor: 200000 },
+      { fundId: emergency.id, amountMinor: 50000 },
+    ]);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("The pots add up to more than your cash on hand.");
+    expect(await txnsIn(repo)).toHaveLength(1);
+  });
+
+  it("refuses an empty split and an archived pot", async () => {
+    const { call, repo, rent } = await cashSetup();
+    expect((await split(call, [])).status).toBe(400);
+    await call({ action: "saveFund", ...rent, archived: true, expectedUpdatedAt: rent.updatedAt });
+    const res = await split(call, [{ fundId: rent.id, amountMinor: 1000 }]);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/archived/);
+    expect(await txnsIn(repo)).toHaveLength(1);
+  });
+});

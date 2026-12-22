@@ -255,7 +255,11 @@ function parseSplits(raw, amountMinor) {
  * investment pots, so up to 12 lines. Each fund once; together no more than
  * the salary, and what isn't put into a pot stays as cash.
  */
-function parsePaydayDeposits(raw, amountMinor) {
+function parsePaydayDeposits(
+  raw,
+  amountMinor,
+  overMessage = "The pots add up to more than the salary.",
+) {
   const deposits = list(raw, "Deposit", 12).map((line, i) => {
     if (!line || typeof line !== "object") throw invalid(`Deposit ${i + 1} is not valid.`);
     return {
@@ -265,8 +269,7 @@ function parsePaydayDeposits(raw, amountMinor) {
   });
   if (new Set(deposits.map((d) => d.fundId)).size !== deposits.length)
     throw invalid("Each fund can take one deposit per payday.");
-  if (deposits.reduce((sum, d) => sum + d.amountMinor, 0) > amountMinor)
-    throw invalid("The pots add up to more than the salary.");
+  if (deposits.reduce((sum, d) => sum + d.amountMinor, 0) > amountMinor) throw invalid(overMessage);
   return deposits;
 }
 
@@ -405,6 +408,16 @@ function parsePlanMonth(input) {
   return { month: month(input.month, "Month"), overrides };
 }
 
+/** Cash on hand: income and withdrawals in, spending and deposits out. */
+function cashBalance(txns) {
+  let cash = 0;
+  for (const t of txns) {
+    if (t.type === "income" || t.type === "withdrawal") cash += t.amountMinor;
+    else if (t.type === "expense" || t.type === "deposit") cash -= t.amountMinor;
+  }
+  return cash;
+}
+
 /** Balance of every fund, from all transactions. Unknown funds still get a key. */
 function fundBalances(txns) {
   const balances = new Map();
@@ -530,6 +543,7 @@ module.exports = {
   parseNewFunds,
   parsePlanMonth,
   fundBalances,
+  cashBalance,
   checkTxnAgainstLedger,
   checkDeleteAgainstLedger,
   checkDeleteTouchesNoArchivedFund,

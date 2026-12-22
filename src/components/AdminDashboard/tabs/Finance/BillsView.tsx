@@ -4,7 +4,8 @@
 import { useRef, useState } from "react";
 import type { Bill, BillInput } from "@/types/finance";
 import { financeApi } from "@/services/api/finance";
-import { monthOf, today as todayOf } from "@/utils/finance/ledger";
+import { currentMonth, monthOf, today as todayOf } from "@/utils/finance/ledger";
+import { ownCategoryName, spendCategoriesFor } from "./TransactionsView";
 import { billsThisMonth, type BillRow, type BillState } from "@/utils/finance/bills";
 import { useConfirm } from "../../ConfirmContext";
 import { DetailDrawer } from "../../shell/DetailDrawer";
@@ -84,12 +85,27 @@ const KIND_OPTIONS: { value: Bill["type"]; label: string }[] = [
   { value: "prepaid", label: "Prepaid top-ups, with a monthly limit" },
 ];
 
+/** "Same as the name" in the category list: the server files it under the bill's name. */
+const SAME_AS_NAME = "";
+
+/** Spending categories a bill can count, with the bill's own one even if it's no longer used. */
+function billCategories(state: FinanceState, bill?: Bill): string[] {
+  const { budgets, profile, txns } = state.data;
+  const list = spendCategoriesFor(budgets, profile, currentMonth(), txns);
+  const own = bill?.category.trim();
+  if (own && !list.some((c) => c.toLowerCase() === own.toLowerCase()))
+    list.splice(list.length - 1, 0, own);
+  return list;
+}
+
 /** Add a bill or change one. */
 function BillForm({
+  state,
   bill,
   onSave,
   onCancel,
 }: {
+  state: FinanceState;
   bill?: Bill;
   onSave: (input: BillInput) => Promise<void>;
   onCancel: () => void;
@@ -98,7 +114,16 @@ function BillForm({
   const [type, setType] = useState<Bill["type"]>(bill?.type ?? "fixed");
   const [amount, setAmount] = useState(minorToInput(bill?.amountMinor ?? 0));
   const [dueDay, setDueDay] = useState(bill && bill.dueDay ? String(bill.dueDay) : "");
-  const [category, setCategory] = useState(bill?.category ?? "");
+  const categories = billCategories(state, bill);
+  const [category, setCategory] = useState(() => {
+    // A saved category stays as it is, even one that matches the name, so
+    // renaming the bill never moves its past spending.
+    const own = bill?.category.trim() ?? "";
+    if (!own) return SAME_AS_NAME;
+    return categories.find((c) => c.toLowerCase() === own.toLowerCase()) ?? SAME_AS_NAME;
+  });
+  // The name typed when the category is "Other"; empty files it as "Other".
+  const [ownCategory, setOwnCategory] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const formRef = useFocusFirstField<HTMLFormElement>();
@@ -130,7 +155,7 @@ function BillForm({
         type,
         amountMinor,
         dueDay: type === "fixed" ? day : 0,
-        category: category.trim(),
+        category: category === "Other" ? ownCategoryName(ownCategory, categories) : category.trim(),
         archived: bill?.archived ?? false,
         expectedUpdatedAt: bill?.updatedAt,
       });
@@ -176,14 +201,33 @@ function BillForm({
             hint="1 to 31; a shorter month uses its last day"
           />
         )}
-        <TextField
-          label="Spending category"
-          name="category"
-          value={category}
-          onChange={setCategory}
-          maxLength={40}
-          hint="Spending in this category counts as paying it. Leave empty to use the name."
-        />
+        <div className="sm:col-span-2">
+          <Select
+            label="Spending category"
+            value={category}
+            searchable
+            options={[
+              {
+                value: SAME_AS_NAME,
+                label: `Same as the name${name.trim() ? ` (${name.trim()})` : ""}`,
+              },
+              ...categories.map((c) => ({ value: c, label: c })),
+            ]}
+            onChange={setCategory}
+            hint="Spending recorded in this category counts as paying the bill."
+          />
+        </div>
+        {category === "Other" && (
+          <div className="sm:col-span-2">
+            <TextField
+              label="Name the category (optional)"
+              value={ownCategory}
+              onChange={setOwnCategory}
+              maxLength={40}
+              hint="Leave it empty to file this under Other."
+            />
+          </div>
+        )}
       </div>
       <div className="fin-drawer-actions">
         <FormError message={error} />
@@ -403,7 +447,7 @@ function BillItem({ row, state }: { row: BillRow; state: FinanceState }) {
         theme={theme}
         title={`Edit ${bill.name}`}
       >
-        <BillForm bill={bill} onSave={save} onCancel={closeDrawer} />
+        <BillForm state={state} bill={bill} onSave={save} onCancel={closeDrawer} />
       </DetailDrawer>
       <DetailDrawer
         open={mode === "pay"}
@@ -471,7 +515,7 @@ export function BillsView({ state }: { state: FinanceState }) {
           </Button>
         </div>
         <DetailDrawer open={adding} onClose={closeAdd} theme={theme} title="Add a bill">
-          <BillForm onSave={add} onCancel={closeAdd} />
+          <BillForm state={state} onSave={add} onCancel={closeAdd} />
         </DetailDrawer>
       </Card>
       {archived.length > 0 && (

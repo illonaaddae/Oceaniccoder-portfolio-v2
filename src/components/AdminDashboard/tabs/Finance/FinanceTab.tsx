@@ -2,7 +2,7 @@
 // public read-only dashboard, TabContentExtra never renders it there, and
 // /api/finance refuses anyone without the admin session.
 import { useState } from "react";
-import { LuArrowLeftRight } from "react-icons/lu";
+import { LuArrowLeftRight, LuSplit } from "react-icons/lu";
 import { Alert, RefreshButton, clockTime } from "../shared/listKit";
 import { useFinance } from "./useFinance";
 import { NowView, type GoTo } from "./Now/NowView";
@@ -13,6 +13,7 @@ import { BriefView } from "./BriefView";
 import { SetupView } from "./SetupView";
 import { MoneyDrawer, type MoneyTarget } from "./Pots/MoneyDrawer";
 import { usePotPlan } from "./Pots/usePotPlan";
+import { SplitCashDrawer } from "./Pots/SplitCashDrawer";
 import { FinanceThemeContext } from "./ui";
 import "./finance.css";
 
@@ -36,6 +37,7 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
   const potPlan = usePotPlan(state);
   // Move money in the header, on every view: it asks which pot first.
   const [money, setMoney] = useState<MoneyTarget | null>(null);
+  const [splitting, setSplitting] = useState(false);
 
   function go(to: GoTo) {
     // The Record form takes focus itself as it opens.
@@ -70,6 +72,16 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
             )}
           </div>
           <div className="cw-head-actions">
+            {state.loaded && state.activeFunds.length > 0 && state.cash > 0 && (
+              <button
+                type="button"
+                className="rd-btn rd-btn-secondary cw-btn"
+                onClick={() => setSplitting(true)}
+              >
+                <LuSplit aria-hidden="true" />
+                Split my cash
+              </button>
+            )}
             {state.loaded && state.activeFunds.length > 0 && (
               <button
                 type="button"
@@ -143,6 +155,7 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
           onClose={() => setMoney(null)}
           potPlan={potPlan}
         />
+        <SplitCashDrawer state={state} open={splitting} onClose={() => setSplitting(false)} />
       </div>
     </FinanceThemeContext.Provider>
   );

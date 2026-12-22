@@ -113,6 +113,11 @@ export const financeApi = {
     },
     version: Version,
   ) => call<{ txns: Txn[] }>("recordPayday", { ...input, version }),
+  /** Cash on hand into pots: every deposit in one batch. */
+  splitCash: (
+    input: { date: string; deposits: { fundId: string; amountMinor: number }[] },
+    version: Version,
+  ) => call<{ txns: Txn[] }>("splitCash", { ...input, version }),
   /** Takes a recorded payday back out, salary and deposits together. */
   undoPayday: (month: string, version: Version) =>
     call<{ deleted: string[] }>("undoPayday", { month, version }),

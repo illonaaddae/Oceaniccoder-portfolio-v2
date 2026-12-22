@@ -34,6 +34,8 @@ interface CustomSelectProps {
    * selected value ("Source, All sources"); ariaLabel alone hides the value.
    */
   labelId?: string;
+  /** Id of a hint that describes the trigger. */
+  describedBy?: string;
   /** "sm" matches the compact filter bars (py-2, text-sm). */
   size?: "md" | "sm";
   className?: string;
@@ -63,6 +65,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   searchable: searchableProp,
   ariaLabel,
   labelId,
+  describedBy,
   size = "md",
   className = "",
 }) => {
@@ -334,6 +337,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         }
         aria-label={labelId ? undefined : ariaLabel}
         aria-labelledby={labelId ? `${labelId} ${valueId}` : undefined}
+        aria-describedby={describedBy}
       >
         <span className="sel-main">
           {selected?.icon && (

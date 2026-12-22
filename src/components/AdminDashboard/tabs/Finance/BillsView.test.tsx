@@ -145,7 +145,10 @@ describe("BillsView", () => {
     await userEvent.click(screen.getByRole("option", { name: /Prepaid top-ups/ }));
     expect(within(form).queryByLabelText(/^Due day/)).toBeNull();
     await userEvent.type(within(form).getByLabelText(/^Monthly limit/), "300");
-    await userEvent.type(within(form).getByLabelText(/^Spending category/), "Power");
+    // Not in the list: Other, then name it.
+    await userEvent.click(within(form).getByRole("combobox", { name: /Spending category/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Other" }));
+    await userEvent.type(within(form).getByLabelText(/^Name the category/), "Power");
     await userEvent.click(within(form).getByRole("button", { name: "Save bill" }));
     expect(saveBill).toHaveBeenCalledWith(
       {
@@ -158,6 +161,24 @@ describe("BillsView", () => {
         archived: false,
         expectedUpdatedAt: undefined,
       },
+      '"v1"',
+    );
+  });
+
+  it("picks the spending category from a list, or files it under the bill's name", async () => {
+    await openBills();
+    await userEvent.click(await screen.findByRole("button", { name: "Add a bill" }));
+    const form = screen.getByRole("dialog", { name: "Add a bill" });
+    await userEvent.type(within(form).getByLabelText(/^Name/), "Gas");
+    await userEvent.type(within(form).getByLabelText(/^Amount a month/), "290");
+    await userEvent.type(within(form).getByLabelText(/^Due day/), "30");
+    const category = within(form).getByRole("combobox", { name: /Spending category/ });
+    expect(category).toHaveTextContent("Same as the name (Gas)");
+    await userEvent.click(category);
+    await userEvent.click(screen.getByRole("option", { name: "Utilities" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Save bill" }));
+    expect(saveBill).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Gas", category: "Utilities", dueDay: 30 }),
       '"v1"',
     );
   });
