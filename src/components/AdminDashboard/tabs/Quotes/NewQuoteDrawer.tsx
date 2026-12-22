@@ -5,6 +5,7 @@ import QuoteEditor, { Summary } from "./QuoteEditor";
 import { DetailDrawer } from "../../shell/DetailDrawer";
 import type { QuoteDraft } from "@/types/quote";
 import { DISCARD, useConfirmOrNative } from "../../ConfirmContext";
+import { backupKey, clearBackup } from "./draftBackup";
 import "./quotes.css";
 
 /**
@@ -32,6 +33,7 @@ export default function NewQuoteDrawer({
   }, []);
   const close = async () => {
     if (live.dirty && !(await confirm(DISCARD))) return;
+    if (live.dirty) clearBackup(backupKey());
     onClose();
   };
 
