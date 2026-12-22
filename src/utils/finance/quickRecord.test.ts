@@ -156,8 +156,8 @@ describe("readQuick", () => {
 });
 
 describe("quickExamples", () => {
-  it("uses her own pots, and every example reads without anything missing", () => {
-    const examples = quickExamples(ctx.funds.map((f) => f.name));
+  it("uses her own pots, and every example reads in full", () => {
+    const examples = quickExamples(ctx);
     expect(examples).toEqual([
       "spent 45 trotro",
       "spent 120 food",
@@ -170,19 +170,27 @@ describe("quickExamples", () => {
   });
 
   it("offers only the spending and income lines without pots", () => {
-    expect(quickExamples([])).toEqual([
+    expect(quickExamples({ ...ctx, funds: [] })).toEqual([
       "spent 45 trotro",
       "spent 120 food",
       "got 8000 from Prince",
     ]);
   });
 
-  it("reads multi-word pot names in the examples", () => {
+  it("reads her real pot names, and drops a line two same-named pots would break", () => {
     const funds = [
+      fund("rent", "Rent", "rent"),
       fund("em", "Emergency fund", "emergency"),
       fund("lt", "Long-term pot", "wealth"),
+      fund("st", "Short-term pot", "wealth"),
     ];
-    for (const x of quickExamples(funds.map((f) => f.name)))
-      expect(readQuick(x, { ...ctx, funds }).missing).toBeNull();
+    const real = quickExamples({ ...ctx, funds });
+    expect(real).toContain("moved 300 from rent to emergency fund");
+    for (const x of real) expect(readQuick(x, { ...ctx, funds }).missing).toBeNull();
+
+    const twins = [fund("a", "Savings", "goal"), fund("b", "Savings", "goal")];
+    const offered = quickExamples({ ...ctx, funds: twins });
+    expect(offered.some((x) => x.startsWith("moved"))).toBe(false);
+    for (const x of offered) expect(readQuick(x, { ...ctx, funds: twins }).missing).toBeNull();
   });
 });

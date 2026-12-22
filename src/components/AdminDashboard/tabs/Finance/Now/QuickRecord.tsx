@@ -79,7 +79,12 @@ export function QuickRecord({
       ]
     : [];
   const summary = chips.map((c) => c.text).join(", ");
-  const examples = quickExamples(state.activeFunds.map((f) => f.name));
+  const examples = quickExamples({
+    funds: state.activeFunds,
+    bills: state.data.bills ?? [],
+    today,
+    transportCategory: profile?.transportCategory || "Transport",
+  });
 
   const fillExample = (example: string) => {
     setText(example);
@@ -159,14 +164,16 @@ export function QuickRecord({
             Will record
           </span>
         )}
-        <ul className="fin-quick-chips" aria-hidden="true">
-          {chips.map((c) => (
-            <li key={c.key} className="fin-qchip" data-quiet={c.quiet ? "" : undefined}>
-              {c.text}
-              {c.from && <span className="fin-qchip-from">{` from “${c.from}”`}</span>}
-            </li>
-          ))}
-        </ul>
+        {typed && (
+          <ul className="fin-quick-chips" aria-hidden="true">
+            {chips.map((c) => (
+              <li key={c.key} className="fin-qchip" data-quiet={c.quiet ? "" : undefined}>
+                {c.text}
+                {c.from && <span className="fin-qchip-from">{` from “${c.from}”`}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
         <p id={`${id}-reads`} className="sr-only">
           {summary ? `Reads as: ${summary}.` : ""}
         </p>
