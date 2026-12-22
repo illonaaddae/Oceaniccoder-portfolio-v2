@@ -259,6 +259,36 @@
   color: var(--text);
   font: 500 14px / 1.2 var(--font-body);
 }
+.rd .fin-quick-lead {
+  color: var(--text-2);
+  font: 500 14px / 1.2 var(--font-body);
+}
+.rd .fin-quick-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.rd .fin-qexample {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: 500 14px / 1.2 var(--font-body);
+  cursor: pointer;
+}
+.rd .fin-qexample:hover {
+  border-color: var(--accent);
+}
+.rd .fin-qexample:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .rd .fin-qchip[data-quiet] {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--line);

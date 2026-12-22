@@ -431,6 +431,22 @@ describe("Now", () => {
       expect(addTxn).not.toHaveBeenCalled();
     });
 
+    it("offers examples while empty, and a tapped one fills the box to edit", async () => {
+      renderTab();
+      const form = await screen.findByRole("form", { name: "Quick record" });
+      const examples = within(form).getByRole("group", { name: "Examples" });
+      await userEvent.click(within(examples).getByRole("button", { name: "spent 45 trotro" }));
+      const input = within(form).getByLabelText("Record money");
+      expect(input).toHaveValue("spent 45 trotro");
+      expect(input).toHaveFocus();
+      // Typed: the examples give way to what will be recorded.
+      expect(within(form).queryByRole("group", { name: "Examples" })).toBeNull();
+      expect(within(form).getByText("Will record")).toBeInTheDocument();
+      await userEvent.click(within(form).getByRole("button", { name: "Record" }));
+      await waitFor(() => expect(addTxn).toHaveBeenCalled());
+      expect(addTxn.mock.calls[0][0]).toMatchObject({ type: "expense", amountMinor: 4500 });
+    });
+
     it("opens the full form under Activity from More options", async () => {
       renderTab();
       await userEvent.click(await screen.findByRole("button", { name: "More options" }));

@@ -6,12 +6,12 @@ import { useId, useMemo, useRef, useState } from "react";
 import { LuPlus } from "react-icons/lu";
 import { financeApi } from "@/services/api/finance";
 import { today as todayOf } from "@/utils/finance/ledger";
-import { readQuick } from "@/utils/finance/quickRecord";
+import { quickExamples, readQuick } from "@/utils/finance/quickRecord";
 import { TYPE_LABELS } from "../TransactionsView";
 import type { FinanceState } from "../useFinance";
 import { Button, cedis } from "../ui";
 
-const PLACEHOLDER = "spent 45 trotro · got 8000 from Prince · 500 into emergency";
+const PLACEHOLDER = "What happened? Type it or tap an example";
 
 function dateChip(date: string, today: string): string {
   const days = Math.round((Date.parse(today) - Date.parse(date)) / 86_400_000);
@@ -79,6 +79,22 @@ export function QuickRecord({
       ]
     : [];
   const summary = chips.map((c) => c.text).join(", ");
+  const examples = quickExamples({
+    funds: state.activeFunds,
+    bills: state.data.bills ?? [],
+    today,
+    transportCategory: profile?.transportCategory || "Transport",
+  });
+
+  const fillExample = (example: string) => {
+    setText(example);
+    setError(null);
+    const input = inputRef.current;
+    if (!input) return;
+    input.focus();
+    // After React writes the value: the caret at the end, ready to change the number.
+    requestAnimationFrame(() => input.setSelectionRange(example.length, example.length));
+  };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -131,14 +147,33 @@ export function QuickRecord({
         />
       </div>
       <div className="fin-quick-foot">
-        <ul className="fin-quick-chips" aria-hidden="true">
-          {chips.map((c) => (
-            <li key={c.key} className="fin-qchip" data-quiet={c.quiet ? "" : undefined}>
-              {c.text}
-              {c.from && <span className="fin-qchip-from">{` from “${c.from}”`}</span>}
-            </li>
-          ))}
-        </ul>
+        {!typed && (
+          <div className="fin-quick-examples" role="group" aria-label="Examples">
+            <span className="fin-quick-lead" aria-hidden="true">
+              Try
+            </span>
+            {examples.map((x) => (
+              <button key={x} type="button" className="fin-qexample" onClick={() => fillExample(x)}>
+                {x}
+              </button>
+            ))}
+          </div>
+        )}
+        {typed && (
+          <span className="fin-quick-lead" aria-hidden="true">
+            Will record
+          </span>
+        )}
+        {typed && (
+          <ul className="fin-quick-chips" aria-hidden="true">
+            {chips.map((c) => (
+              <li key={c.key} className="fin-qchip" data-quiet={c.quiet ? "" : undefined}>
+                {c.text}
+                {c.from && <span className="fin-qchip-from">{` from “${c.from}”`}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
         <p id={`${id}-reads`} className="sr-only">
           {summary ? `Reads as: ${summary}.` : ""}
         </p>
