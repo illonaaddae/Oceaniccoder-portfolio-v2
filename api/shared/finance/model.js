@@ -408,7 +408,6 @@ function parsePlanMonth(input) {
   return { month: month(input.month, "Month"), overrides };
 }
 
-/** Balance of every fund, from all transactions. Unknown funds still get a key. */
 /** Cash on hand: income and withdrawals in, spending and deposits out. */
 function cashBalance(txns) {
   let cash = 0;
@@ -419,6 +418,7 @@ function cashBalance(txns) {
   return cash;
 }
 
+/** Balance of every fund, from all transactions. Unknown funds still get a key. */
 function fundBalances(txns) {
   const balances = new Map();
   const add = (fundId, delta) => balances.set(fundId, (balances.get(fundId) ?? 0) + delta);

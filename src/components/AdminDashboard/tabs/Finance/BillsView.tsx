@@ -85,7 +85,6 @@ const KIND_OPTIONS: { value: Bill["type"]; label: string }[] = [
   { value: "prepaid", label: "Prepaid top-ups, with a monthly limit" },
 ];
 
-/** Add a bill or change one. */
 /** "Same as the name" in the category list: the server files it under the bill's name. */
 const SAME_AS_NAME = "";
 
@@ -99,6 +98,7 @@ function billCategories(state: FinanceState, bill?: Bill): string[] {
   return list;
 }
 
+/** Add a bill or change one. */
 function BillForm({
   state,
   bill,
@@ -116,8 +116,10 @@ function BillForm({
   const [dueDay, setDueDay] = useState(bill && bill.dueDay ? String(bill.dueDay) : "");
   const categories = billCategories(state, bill);
   const [category, setCategory] = useState(() => {
+    // A saved category stays as it is, even one that matches the name, so
+    // renaming the bill never moves its past spending.
     const own = bill?.category.trim() ?? "";
-    if (!own || own.toLowerCase() === bill?.name.trim().toLowerCase()) return SAME_AS_NAME;
+    if (!own) return SAME_AS_NAME;
     return categories.find((c) => c.toLowerCase() === own.toLowerCase()) ?? SAME_AS_NAME;
   });
   // The name typed when the category is "Other"; empty files it as "Other".

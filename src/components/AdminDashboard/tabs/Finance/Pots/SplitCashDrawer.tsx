@@ -167,7 +167,7 @@ function SplitCashForm({ state, onDone }: { state: FinanceState; onDone: () => v
 
       <DateField label="Date" value={date} onChange={setDate} required />
 
-      <FormError message={error ?? fieldError?.message ?? null} />
+      <FormError message={error} />
       <div className="fin-paid-actions">
         <Button type="submit" variant="primary" disabled={saving}>
           {saving ? "Saving…" : `Move ${cedis(intoPots)} into pots`}
