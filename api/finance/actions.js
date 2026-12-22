@@ -793,6 +793,41 @@ async function recordPayday(repo, input, now) {
 }
 
 /**
+ * Splits cash on hand into pots: one deposit per pot, written in one batch so
+ * a split is never half done. Refused when the pots add up to more than the
+ * cash on hand.
+ */
+async function splitCash(repo, input, now) {
+  const date = M.date(input.date, "Date");
+  const { docs, version } = await readForWrite(repo, input);
+  const { funds, txns } = byKind(docs);
+  const lines = M.parsePaydayDeposits(
+    input.deposits,
+    Math.max(0, M.cashBalance(txns)),
+    "The pots add up to more than your cash on hand.",
+  );
+  if (!lines.length) throw new HttpError(400, "Put an amount into at least one pot.");
+  const deposits = lines.map((line) =>
+    stamp(
+      {
+        kind: "txn",
+        type: "deposit",
+        date,
+        amountMinor: line.amountMinor,
+        fundId: line.fundId,
+        toFundId: "",
+        category: "",
+        note: "Split cash",
+      },
+      now,
+    ),
+  );
+  for (const deposit of deposits) M.checkTxnAgainstLedger(deposit, funds, txns);
+  await repo.write({ create: deposits }, version);
+  return { txns: deposits };
+}
+
+/**
  * Undoes a recorded payday, salary and deposits together, with the checks a
  * delete has: no fund left below zero, no archived fund changed.
  */
@@ -892,6 +927,7 @@ module.exports = {
   deleteInstitution,
   payRent,
   recordPayday,
+  splitCash,
   undoPayday,
   saveProfile,
   savePlanMonth,

@@ -286,9 +286,11 @@ export function Select<T extends string>({
   placeholder,
   onChange,
   required,
+  hint,
 }: {
   label: string;
   value: T;
+  hint?: string;
   options?: { value: T; label: string }[];
   /** Options under group headings, instead of `options`. */
   groups?: SelectGroup[];
@@ -311,8 +313,10 @@ export function Select<T extends string>({
         placeholder={placeholder}
         theme={theme}
         labelId={id}
+        describedBy={hint ? `${id}-hint` : undefined}
         size="sm"
       />
+      <Hint id={`${id}-hint`} hint={hint} />
     </div>
   );
 }
