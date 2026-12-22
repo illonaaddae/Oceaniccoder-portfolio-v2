@@ -533,3 +533,19 @@
     margin-right: 12px;
   }
 }
+
+/* ---------- unsaved work offered back after a reload ---------- */
+.rd .qe-restore {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.rd .qe-restore p {
+  margin: 0;
+  flex: 1 1 260px;
+}
+.rd .qe-restore-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

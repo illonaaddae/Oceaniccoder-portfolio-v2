@@ -3,6 +3,7 @@ import { LuFileText } from "react-icons/lu";
 import { quoteAdmin } from "@/services/api/quotes";
 import { quoteToDraft } from "@/utils/quoteMath";
 import QuoteEditor, { Summary } from "./QuoteEditor";
+import { backupKey, clearBackup } from "./draftBackup";
 import QuoteSidebar from "./QuoteSidebar";
 import { DetailDrawer } from "../../shell/DetailDrawer";
 import { DISCARD, useConfirmOrNative } from "../../ConfirmContext";
@@ -78,6 +79,7 @@ export default function QuoteWorkspace({
 
   const back = async () => {
     if (dirty && !(await confirm(DISCARD))) return;
+    if (dirty) clearBackup(backupKey(id));
     onBack();
   };
 

@@ -21,6 +21,8 @@ vi.mock("../../ConfirmContext", async (orig) => ({
 
 import QuoteEditor from "./QuoteEditor";
 import { QuoteApiError } from "@/services/api/quotes";
+import { quoteToDraft } from "@/utils/quoteMath";
+import { backupKey } from "./draftBackup";
 
 beforeEach(() => {
   quoteAdmin.mockReset();
@@ -755,6 +757,126 @@ describe("QuoteEditor", () => {
       expect(screen.getByRole("textbox", { name: "Terms" })).toBeDisabled();
       expect(screen.queryByRole("button", { name: /^next/i })).toBeNull();
       expect(screen.getByRole("button", { name: /back/i })).toBeInTheDocument();
+    });
+  });
+
+  describe("keeps unsaved work through a reload", () => {
+    const stored = (key: string) => JSON.parse(localStorage.getItem(key) ?? "null");
+    beforeEach(() => localStorage.clear());
+
+    it("copies typing to this browser, and offers it back on the next visit", async () => {
+      const first = render(<QuoteEditor theme="dark" onClose={vi.fn()} onSaved={vi.fn()} />);
+      await fillClient();
+      await waitFor(() =>
+        expect(stored(backupKey())?.draft).toMatchObject({ clientName: "Kofi Mensah" }),
+      );
+      first.unmount(); // the page reloaded
+
+      quoteAdmin.mockResolvedValue({ quote: { id: "q1" }, stages: [], payments: [] });
+      render(<QuoteEditor theme="dark" onClose={vi.fn()} onSaved={vi.fn()} />);
+      const offer = screen.getByRole("region", { name: "Unsaved work" });
+      expect(offer).toHaveTextContent("Kofi Mensah");
+      expect(screen.getByLabelText(/client name/i)).toHaveValue("");
+
+      await userEvent.click(within(offer).getByRole("button", { name: "Restore it" }));
+      expect(screen.getByLabelText(/client name/i)).toHaveValue("Kofi Mensah");
+      expect(screen.queryByRole("region", { name: "Unsaved work" })).toBeNull();
+
+      await userEvent.click(screen.getByRole("button", { name: /save draft/i }));
+      await waitFor(() => expect(quoteAdmin).toHaveBeenCalledTimes(1));
+      expect(quoteAdmin.mock.calls[0][1].draft).toMatchObject({
+        clientName: "Kofi Mensah",
+        clientEmail: "kofi@example.com",
+      });
+      // Saved: nothing left to offer.
+      await waitFor(() => expect(localStorage.getItem(backupKey())).toBeNull());
+    });
+
+    it("saves restored work to the quote it was already saved as, not a new one", async () => {
+      localStorage.setItem(
+        backupKey(),
+        JSON.stringify({
+          draft: { ...quoteToDraft(null), clientName: "Ama", clientEmail: "ama@example.com" },
+          savedId: "q7",
+          at: Date.now(),
+        }),
+      );
+      quoteAdmin.mockResolvedValue({ quote: { id: "q7" }, stages: [], payments: [] });
+      render(<QuoteEditor theme="dark" onClose={vi.fn()} onSaved={vi.fn()} />);
+      await userEvent.click(screen.getByRole("button", { name: "Restore it" }));
+      await userEvent.click(screen.getByRole("button", { name: /save draft/i }));
+      await waitFor(() =>
+        expect(quoteAdmin).toHaveBeenCalledWith("save", expect.objectContaining({ id: "q7" })),
+      );
+    });
+
+    it("Discard forgets the stored copy", async () => {
+      localStorage.setItem(
+        backupKey("q1"),
+        JSON.stringify({
+          draft: { ...quoteToDraft(null), title: "Old" },
+          at: Date.now(),
+        }),
+      );
+      render(
+        <QuoteEditor
+          theme="dark"
+          quoteId="q1"
+          initial={{ title: "S" }}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+        />,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+      expect(screen.queryByRole("region", { name: "Unsaved work" })).toBeNull();
+      expect(localStorage.getItem(backupKey("q1"))).toBeNull();
+    });
+
+    it("offers nothing when the stored copy matches the saved quote, or the quote is view-only", () => {
+      localStorage.setItem(
+        backupKey("q1"),
+        JSON.stringify({ draft: quoteToDraft({ title: "S" }), at: Date.now() }),
+      );
+      const same = render(
+        <QuoteEditor
+          theme="dark"
+          quoteId="q1"
+          initial={{ title: "S" }}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+        />,
+      );
+      expect(screen.queryByRole("region", { name: "Unsaved work" })).toBeNull();
+      same.unmount();
+
+      localStorage.setItem(
+        backupKey("q2"),
+        JSON.stringify({ draft: quoteToDraft({ title: "Other" }), at: Date.now() }),
+      );
+      render(
+        <QuoteEditor
+          theme="dark"
+          quoteId="q2"
+          initial={{ title: "S" }}
+          readOnly
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+        />,
+      );
+      expect(screen.queryByRole("region", { name: "Unsaved work" })).toBeNull();
+    });
+
+    it("asks before the page unloads with unsaved work", async () => {
+      render(<QuoteEditor theme="dark" onClose={vi.fn()} onSaved={vi.fn()} />);
+      const clean = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(clean);
+      expect(clean.defaultPrevented).toBe(false);
+
+      await userEvent.type(screen.getByLabelText(/client name/i), "K");
+      const leaving = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(leaving);
+      expect(leaving.defaultPrevented).toBe(true);
+      expect(stored(backupKey())?.draft).toMatchObject({ clientName: "K" });
     });
   });
 });
