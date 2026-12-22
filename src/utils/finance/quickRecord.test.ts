@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Bill, Fund, FundGroup } from "@/types/finance";
-import { readQuick, type QuickContext } from "./quickRecord";
+import { quickExamples, readQuick, type QuickContext } from "./quickRecord";
 
 const stamp = { scope: "me" as const, createdAt: "2026-11-01", updatedAt: "2026-11-01" };
 const fund = (id: string, name: string, group: FundGroup): Fund => ({
@@ -152,5 +152,37 @@ describe("readQuick", () => {
     expect(read("spent 45 cedis trotro").txn.amountMinor).toBe(4500);
     expect(read("spent ghc45 trotro").txn.amountMinor).toBe(4500);
     expect(read("spent 45 ghc trotro").txn.note).not.toMatch(/ghc/);
+  });
+});
+
+describe("quickExamples", () => {
+  it("uses her own pots, and every example reads without anything missing", () => {
+    const examples = quickExamples(ctx.funds.map((f) => f.name));
+    expect(examples).toEqual([
+      "spent 45 trotro",
+      "spent 120 food",
+      "got 8000 from Prince",
+      "500 into emergency",
+      "moved 300 from emergency to rent",
+      "took 200 out of emergency",
+    ]);
+    for (const x of examples) expect(readQuick(x, ctx).missing).toBeNull();
+  });
+
+  it("offers only the spending and income lines without pots", () => {
+    expect(quickExamples([])).toEqual([
+      "spent 45 trotro",
+      "spent 120 food",
+      "got 8000 from Prince",
+    ]);
+  });
+
+  it("reads multi-word pot names in the examples", () => {
+    const funds = [
+      fund("em", "Emergency fund", "emergency"),
+      fund("lt", "Long-term pot", "wealth"),
+    ];
+    for (const x of quickExamples(funds.map((f) => f.name)))
+      expect(readQuick(x, { ...ctx, funds }).missing).toBeNull();
   });
 });

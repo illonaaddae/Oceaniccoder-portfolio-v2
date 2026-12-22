@@ -327,3 +327,16 @@ function countUsed(words: string[], start: number, used: number): number {
   }
   return i - start;
 }
+
+/**
+ * Lines to start from, in her own words and with her own pots, so the box
+ * shows what it understands instead of leaving her to guess.
+ */
+export function quickExamples(fundNames: string[]): string[] {
+  const pots = fundNames.map((n) => n.trim().toLowerCase()).filter(Boolean);
+  const examples = ["spent 45 trotro", "spent 120 food", "got 8000 from Prince"];
+  if (pots[0]) examples.push(`500 into ${pots[0]}`);
+  if (pots[1]) examples.push(`moved 300 from ${pots[0]} to ${pots[1]}`);
+  if (pots[0]) examples.push(`took 200 out of ${pots[0]}`);
+  return examples;
+}
