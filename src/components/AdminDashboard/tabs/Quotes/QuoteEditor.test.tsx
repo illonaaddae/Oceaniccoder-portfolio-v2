@@ -866,11 +866,48 @@ describe("QuoteEditor", () => {
       expect(screen.queryByRole("region", { name: "Unsaved work" })).toBeNull();
     });
 
+    const seed = (key: string, clientName: string, savedId?: string) =>
+      localStorage.setItem(
+        key,
+        JSON.stringify({ draft: { ...quoteToDraft(null), clientName }, savedId, at: Date.now() }),
+      );
+
+    it("keeps the stored copy when the editor closes without a choice", async () => {
+      seed(backupKey(), "Ama");
+      const onClose = vi.fn();
+      render(<QuoteEditor theme="dark" onClose={onClose} onSaved={vi.fn()} />);
+      await userEvent.click(screen.getByRole("button", { name: /all quotes/i }));
+      expect(onClose).toHaveBeenCalled();
+      expect(stored(backupKey())?.draft.clientName).toBe("Ama");
+    });
+
+    it("leaves the offered copy alone while you type, until you choose", async () => {
+      seed(backupKey(), "Ama");
+      render(<QuoteEditor theme="dark" onClose={vi.fn()} onSaved={vi.fn()} />);
+      await userEvent.type(screen.getByLabelText(/client name/i), "Kofi");
+      window.dispatchEvent(new Event("pagehide"));
+      await new Promise((r) => setTimeout(r, 500));
+      expect(stored(backupKey())?.draft.clientName).toBe("Ama");
+
+      // Discard keeps what you typed, as the new copy.
+      await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+      await waitFor(() => expect(stored(backupKey())?.draft.clientName).toBe("Kofi"));
+    });
+
+    it("writes the latest typing at once when the page is hidden", async () => {
+      render(<QuoteEditor theme="dark" onClose={vi.fn()} onSaved={vi.fn()} />);
+      fireEvent.change(screen.getByLabelText(/client name/i), { target: { value: "Esi" } });
+      expect(localStorage.getItem(backupKey())).toBeNull(); // still inside the 400ms wait
+      window.dispatchEvent(new Event("pagehide"));
+      expect(stored(backupKey())?.draft.clientName).toBe("Esi");
+    });
+
     it("asks before the page unloads with unsaved work", async () => {
       render(<QuoteEditor theme="dark" onClose={vi.fn()} onSaved={vi.fn()} />);
       const clean = new Event("beforeunload", { cancelable: true });
       window.dispatchEvent(clean);
       expect(clean.defaultPrevented).toBe(false);
+      expect(localStorage.getItem(backupKey())).toBeNull();
 
       await userEvent.type(screen.getByLabelText(/client name/i), "K");
       const leaving = new Event("beforeunload", { cancelable: true });

@@ -27,7 +27,14 @@ import {
   type StepProps,
 } from "./editorSteps";
 import { waLink } from "./waLink";
-import { backupKey, clearBackup, readBackup, writeBackup, type DraftBackup } from "./draftBackup";
+import {
+  backupKey,
+  clearBackup,
+  readBackup,
+  sweepExpiredBackups,
+  writeBackup,
+  type DraftBackup,
+} from "./draftBackup";
 import "../shared/listPage.css";
 import { DISCARD, useConfirmOrNative } from "../../ConfirmContext";
 import type { QuoteDetailResponse, QuoteDraft } from "@/types/quote";
@@ -167,6 +174,7 @@ export default function QuoteEditor({
   const dirtyRef = useRef(false);
   const [restorable, setRestorable] = useState<DraftBackup | null>(() => {
     if (readOnly) return null;
+    sweepExpiredBackups();
     const found = readBackup(backupSlot);
     if (!found) return null;
     if (sameContent(found.draft, initial)) {
@@ -215,20 +223,26 @@ export default function QuoteEditor({
     onChange?.(draft, dirty, hasInvalidInput);
   }, [onChange, draft, dirty, hasInvalidInput]);
 
+  // While an earlier copy is on offer, it stays as it is until you choose.
+  const holdRef = useRef(restorable !== null);
   useEffect(() => {
-    if (readOnly || !dirty) return;
+    holdRef.current = restorable !== null;
+  }, [restorable]);
+  useEffect(() => {
+    if (readOnly || !dirty || restorable) return;
     const t = setTimeout(() => {
+      if (!dirtyRef.current) return;
       writeBackup(backupSlot, { draft, savedId: savedIdRef.current, at: Date.now() });
     }, 400);
     return () => clearTimeout(t);
-  }, [readOnly, dirty, draft, backupSlot]);
+  }, [readOnly, dirty, draft, backupSlot, restorable]);
 
   // A reload inside the 400ms wait still keeps the latest typing, and the
   // browser asks before leaving a page with unsaved work.
   useEffect(() => {
     if (readOnly) return;
     const flush = () => {
-      if (!dirtyRef.current) return;
+      if (!dirtyRef.current || holdRef.current) return;
       writeBackup(backupSlot, {
         draft: draftRef.current,
         savedId: savedIdRef.current,
@@ -249,19 +263,25 @@ export default function QuoteEditor({
     };
   }, [readOnly, backupSlot]);
 
-  const restore = () => {
+  const focusSteps = () =>
+    topRef.current?.querySelector<HTMLElement>(".qe-steps [aria-current='step']")?.focus();
+  const restore = async () => {
     if (!restorable) return;
+    // Typed since opening: restoring would replace it.
+    if (dirtyRef.current && !(await confirm(DISCARD))) return;
     if (restorable.savedId && !savedIdRef.current) {
       savedIdRef.current = restorable.savedId;
       setSavedId(restorable.savedId);
     }
     setDraft(quoteToDraft(restorable.draft));
     setRestorable(null);
+    requestAnimationFrame(focusSteps);
   };
   const dropRestorable = () => {
     // Once you've typed, the stored copy is your new work, not the old one.
     if (!dirtyRef.current) clearBackup(backupSlot);
     setRestorable(null);
+    requestAnimationFrame(focusSteps);
   };
 
   // After "New link" the page passes the fresh link; the old one is dead.
@@ -297,6 +317,15 @@ export default function QuoteEditor({
         : await quoteAdmin<QuoteDetailResponse>("create", { draft: body });
       savedIdRef.current = result.quote.id;
       setSavedId(result.quote.id);
+      if (revision.current !== sentRevision && !holdRef.current) {
+        // Still unsaved typing: its copy now knows the quote exists, so a
+        // restore after a reload saves to it instead of making a second one.
+        writeBackup(backupSlot, {
+          draft: draftRef.current,
+          savedId: result.quote.id,
+          at: Date.now(),
+        });
+      }
       // Edits made while this save ran are not in it, so they stay unsaved.
       if (revision.current === sentRevision) {
         setDirty(false);
@@ -352,7 +381,7 @@ export default function QuoteEditor({
 
   const close = async () => {
     if (dirty && !(await confirm(DISCARD))) return;
-    clearBackup(backupSlot);
+    if (dirty) clearBackup(backupSlot);
     if (savedId && savedId !== quoteId) onSaved(savedId);
     else onClose();
   };
@@ -390,7 +419,7 @@ export default function QuoteEditor({
             {restorable.draft.clientName ? ` (${restorable.draft.clientName})` : ""}.
           </p>
           <div className="qe-restore-actions">
-            <button type="button" onClick={restore} className={primaryBtn}>
+            <button type="button" onClick={() => void restore()} className={primaryBtn}>
               Restore it
             </button>
             <button type="button" onClick={dropRestorable} className={quietBtn}>

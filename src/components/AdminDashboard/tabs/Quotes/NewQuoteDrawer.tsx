@@ -33,7 +33,7 @@ export default function NewQuoteDrawer({
   }, []);
   const close = async () => {
     if (live.dirty && !(await confirm(DISCARD))) return;
-    clearBackup(backupKey());
+    if (live.dirty) clearBackup(backupKey());
     onClose();
   };
 

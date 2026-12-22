@@ -13,6 +13,7 @@ import { waitingCounts } from "./useNotifications";
 import { ConfirmProvider } from "./ConfirmContext";
 import { DashContext, type DashActions } from "./shell/DashContext";
 import { setAdminReads } from "@/services/api/dataApi";
+import { clearAllBackups } from "./tabs/Quotes/draftBackup";
 
 // The provider has to sit above DashboardLayout, not inside it:
 // useDashboardState calls useConfirm() (through useAdminData), and a hook only
@@ -24,6 +25,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = (props) => (
 );
 
 const DashboardLayout: React.FC<AdminDashboardProps> = ({ onLogout, isReadOnly = false }) => {
+  // Unsaved quote copies hold client details; they don't outlive the session.
+  const signOut = () => {
+    clearAllBackups();
+    onLogout?.();
+  };
   // The signed-in dashboard reads every row (drafts, hidden, pending) through
   // /api/manage. Set during render so it's on before any data effect runs;
   // dataApi also checks the /admin path, so public pages stay on /api/data.
@@ -60,7 +66,7 @@ const DashboardLayout: React.FC<AdminDashboardProps> = ({ onLogout, isReadOnly =
           isReadOnly={isReadOnly}
           theme={s.theme}
           onToggleTheme={s.toggleTheme}
-          onSignOut={isReadOnly ? undefined : onLogout}
+          onSignOut={isReadOnly || !onLogout ? undefined : signOut}
           counts={counts}
           notifications={isReadOnly ? undefined : s.notifications}
           filter={

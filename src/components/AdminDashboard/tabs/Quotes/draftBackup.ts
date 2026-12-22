@@ -31,6 +31,7 @@ export function readBackup(key: string, now = Date.now()): DraftBackup | null {
       !!b.draft &&
       typeof b.draft === "object" &&
       Array.isArray(b.draft.items) &&
+      typeof b.draft.clientName === "string" &&
       (b.savedId === undefined || typeof b.savedId === "string");
     if (!ok || now - (b.at as number) > MAX_AGE_MS) {
       localStorage.removeItem(key);
@@ -49,6 +50,34 @@ export function writeBackup(key: string, backup: DraftBackup): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Every stored copy, e.g. on sign-out, so client details don't stay behind. */
+export function clearAllBackups() {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(PREFIX)) keys.push(k);
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* storage unavailable: nothing stored */
+  }
+}
+
+/** Drops copies past their age, so old client details don't linger unopened. */
+export function sweepExpiredBackups(now = Date.now()) {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(PREFIX)) keys.push(k);
+    }
+    keys.forEach((k) => readBackup(k, now));
+  } catch {
+    /* storage unavailable */
   }
 }
 
