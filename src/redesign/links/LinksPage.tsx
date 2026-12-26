@@ -51,7 +51,7 @@ const tap = (id: string) => trackEvent("link_tap", id);
 function shownItems(items: unknown): LinkItem[] {
   if (!Array.isArray(items)) return [];
   const seen = new Set<string>();
-  return items.filter((raw: unknown): raw is LinkItem => {
+  const kept = items.filter((raw: unknown): raw is LinkItem => {
     if (!raw || typeof raw !== "object") return false;
     const item = raw as Partial<LinkItem>;
     const ok =
@@ -65,6 +65,8 @@ function shownItems(items: unknown): LinkItem[] {
     if (ok) seen.add(item.id as string);
     return ok;
   });
+  // A subtitle that isn't text would make React throw, so it shows as none.
+  return kept.map((item) => (typeof item.subtitle === "string" ? item : { ...item, subtitle: "" }));
 }
 
 function Section({
@@ -228,6 +230,8 @@ export default function LinksPage() {
   const seen = new Set<string>();
   const shown = sections.filter((s) => {
     if (!s || typeof s !== "object" || s.visible === false || seen.has(s.id)) return false;
+    // A title that isn't text would make React throw: leave the section out.
+    if (typeof s.title !== "string") return false;
     seen.add(s.id);
     return true;
   });

@@ -193,6 +193,49 @@ describe("LinksPage", () => {
     expect(screen.getByRole("heading", { name: "My tech setup" })).toBeInTheDocument();
   });
 
+  it("leaves out a section whose title isn't text and blanks a subtitle that isn't", async () => {
+    const badTitle = {
+      id: "bad",
+      kind: "section",
+      title: { text: "Object title" },
+      visible: true,
+      items: [
+        {
+          id: "inbad",
+          title: "Inside bad",
+          url: "https://example.com/bad",
+          subtitle: "",
+          size: "full",
+          visible: true,
+        },
+      ],
+    } as unknown as LinkSection;
+    const badSub = {
+      id: "sub",
+      kind: "section",
+      title: "Reading",
+      visible: true,
+      items: [
+        {
+          id: "book",
+          title: "A book",
+          url: "https://example.com/book",
+          subtitle: { text: "Object subtitle" },
+          size: "full",
+          visible: true,
+        },
+      ],
+    } as unknown as LinkSection;
+    getPublicLinksPage.mockResolvedValue(
+      pageWith({ sections: [...DEFAULT_LINKS_PAGE.sections, badTitle, badSub] }),
+    );
+    open();
+    const book = await screen.findByRole("link", { name: /A book/ });
+    expect(book.querySelector(".lk-card-sub")).toBeNull();
+    expect(screen.queryByText("Inside bad")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Reading" })).toBeInTheDocument();
+  });
+
   it("titles the page for search and sharing", async () => {
     open();
     await waitFor(() => expect(document.title).toBe("Illona Addae · Links"));
