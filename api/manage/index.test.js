@@ -626,13 +626,47 @@ describe("/api/manage", () => {
       const r = await call("PATCH", {
         collection: "settings",
         id: "s1",
-        headers: { ...json, "if-match": "client-etag" },
+        headers: { ...json, "if-match": '"client-etag"' },
         body: { value: value("/about") },
       });
       expect(r.status).toBe(200);
       expect(writes.replaced[0].options).toEqual({
-        accessCondition: { type: "IfMatch", condition: "client-etag" },
+        accessCondition: { type: "IfMatch", condition: '"client-etag"' },
       });
+    });
+
+    // "*" matches any version, so it would switch the conflict check off.
+    it.each(["*", "client-etag", '"a b"', '""', `"${"x".repeat(65)}"`, 'W/"weak"'])(
+      "checks against the row it read when If-Match is %j",
+      async (ifMatch) => {
+        const writes = useContainer([row]);
+        const r = await call("PATCH", {
+          collection: "settings",
+          id: "s1",
+          headers: { ...json, "if-match": ifMatch },
+          body: { value: value("/about") },
+        });
+        expect(r.status).toBe(200);
+        expect(writes.replaced[0].options).toEqual({
+          accessCondition: { type: "IfMatch", condition: "e" },
+        });
+      },
+    );
+
+    it("creates the links page under the fixed id links_page", async () => {
+      const writes = useContainer([]);
+      const r = await post({ key: "links_page", value: value("/about") });
+      expect(r).toMatchObject({ status: 201, body: { $id: "links_page" } });
+      expect(writes.created[0].id).toBe("links_page");
+    });
+
+    it("answers 409 when Cosmos refuses a racing second create", async () => {
+      const taken = Object.assign(new Error("Entity with the specified id already exists"), {
+        code: 409,
+      });
+      useContainer([], { createError: taken });
+      const r = await post({ key: "links_page", value: value("/about") });
+      expect(r).toMatchObject({ status: 409, body: { error: expect.stringMatching(/already/) } });
     });
 
     describe("with a stored row", () => {
@@ -692,6 +726,27 @@ describe("/api/manage", () => {
         seeded();
         const r = await post({ key: "links_page", value: value("/about") });
         expect(r.status).toBe(409);
+      });
+
+      it("keeps editing a row made earlier with a generated id", async () => {
+        seeded();
+        const read = await call("GET", { collection: "settings", id: "s1" });
+        const r = await call("PATCH", {
+          collection: "settings",
+          id: "s1",
+          headers: { ...json, "if-match": read.body.$etag },
+          body: { value: value("/brief") },
+        });
+        expect(r.status).toBe(200);
+        expect(r.body.$id).toBe("s1");
+      });
+
+      it("refuses a second create that slips past the lookup", async () => {
+        // Two creates race: both looked before either wrote. Cosmos refuses the
+        // second because both use the fixed id.
+        settings.seed({ id: "links_page", key: "links_page-elsewhere", value: "{}" });
+        const r = await post({ key: "links_page", value: value("/about") });
+        expect(r).toMatchObject({ status: 409, body: { error: expect.stringMatching(/already/) } });
       });
     });
 

@@ -40,6 +40,11 @@ const autoPublisher = require("../shared/cv/publish");
 
 const HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 
+// A Cosmos ETag as the dashboard got it in $etag: a quoted token. Anything
+// else (notably "*", which matches every version) can't switch off the check.
+const ETAG = /^"[^"\s]{1,64}"$/;
+const LINKS_PAGE_TAKEN = "The links page already exists. Reload and try again.";
+
 // Collections the CV shows, and how its history names a change to each.
 const SITE_TRIGGER = {
   projects: "a project",
@@ -145,10 +150,17 @@ module.exports = async function (context, req) {
       if (collection === "settings" && doc.key === LINKS_PAGE_KEY) {
         doc.value = JSON.stringify(validateLinksPage(doc.value));
         // A second row would split the page: the dashboard edits the one it read.
-        if (await hasLinksPage(container)) {
-          return reply(context, 409, {
-            error: "The links page already exists. Reload and try again.",
-          });
+        if (await hasLinksPage(container)) return reply(context, 409, { error: LINKS_PAGE_TAKEN });
+        // A fixed id, so Cosmos itself refuses a second create racing this one
+        // (409). A row made earlier with a generated id still works: the
+        // dashboard edits it by its own id, and hasLinksPage finds it above.
+        doc.id = LINKS_PAGE_KEY;
+        try {
+          const { resource } = await container.items.create(doc);
+          return reply(context, 201, toRow(resource));
+        } catch (err) {
+          if (err.code === 409) return reply(context, 409, { error: LINKS_PAGE_TAKEN });
+          throw err;
         }
       }
       const resource =
@@ -189,7 +201,7 @@ module.exports = async function (context, req) {
       const { resource } = await item.replace(updated, {
         accessCondition: {
           type: "IfMatch",
-          condition: typeof ifMatch === "string" && ifMatch ? ifMatch : existing._etag,
+          condition: typeof ifMatch === "string" && ETAG.test(ifMatch) ? ifMatch : existing._etag,
         },
       });
       await refreshCv(context, req, collection, resource);
