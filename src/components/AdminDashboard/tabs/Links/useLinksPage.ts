@@ -4,6 +4,8 @@ import { getAdminLinksPage, saveLinksPage } from "@/services/api/linksPage";
 import { useDash } from "../../shell/DashContext";
 
 export const CONFLICT = "This changed meanwhile. Reload and try again.";
+/** A first save refused because a page was saved elsewhere, which the tab then loads. */
+export const CREATED_ELSEWHERE = "Your links page was saved elsewhere. It's loaded now.";
 
 const isConflict = (err: unknown) => (err as { status?: number })?.status === 409;
 
@@ -87,12 +89,14 @@ export function useLinksPage() {
         toast.success(done);
         return true;
       } catch (err) {
-        toast.error(saveError(err));
         // A page was saved from elsewhere since this tab read "no page": show that one.
         if (creating && isConflict(err)) {
+          toast.error(CREATED_ELSEWHERE);
           busy.current = false;
           await load();
+          return false;
         }
+        toast.error(saveError(err));
         // Otherwise the page keeps every unsaved change, so a retry sends them again.
         return false;
       } finally {

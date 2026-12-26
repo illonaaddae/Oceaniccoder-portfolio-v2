@@ -386,8 +386,11 @@ describe("LinksTab", () => {
     withRow(newer);
     await user.click(saveButton());
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("This changed meanwhile. Reload and try again."),
+      expect(toast.error).toHaveBeenCalledWith(
+        "Your links page was saved elsewhere. It's loaded now.",
+      ),
     );
+    expect(toast.error).toHaveBeenCalledTimes(1);
     expect(await screen.findByDisplayValue("Saved elsewhere")).toBeInTheDocument();
     expect(getAdminLinksPage).toHaveBeenCalledTimes(2);
     expect(screen.queryByText("Your page shows the starting links.")).not.toBeInTheDocument();
