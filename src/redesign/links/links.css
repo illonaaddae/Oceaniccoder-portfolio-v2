@@ -163,13 +163,21 @@
   margin-top: 10px;
 }
 :where(.lk-page) .lk-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-:where(.lk-page) .lk-pair {
+/* A full card spans both columns; half cards take one each, side by side. */
+:where(.lk-page) .lk-cell {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+:where(.lk-page) .lk-cell-half {
+  grid-column: auto;
 }
 :where(.lk-page) .lk-card {
   display: flex;

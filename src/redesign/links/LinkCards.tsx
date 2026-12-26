@@ -51,12 +51,16 @@ function ItemLink({
 const isHttps = (value: unknown): value is string =>
   typeof value === "string" && /^https:\/\//i.test(value);
 
+/** The tile's size in CSS pixels (links.css .lk-tile): smaller on half cards. */
+const TILE_PX = { full: 46, half: 40 } as const;
+
 /** An item's icon tile: her photo when she uploaded one, else the icon. */
 function Tile({ item }: { item: LinkItem }) {
+  const px = item.size === "half" ? TILE_PX.half : TILE_PX.full;
   return (
     <span className="lk-tile" aria-hidden="true">
       {isHttps(item.imageUrl) ? (
-        <img src={item.imageUrl} alt="" loading="lazy" decoding="async" />
+        <img src={item.imageUrl} alt="" width={px} height={px} loading="lazy" decoding="async" />
       ) : (
         <LinkGlyph name={item.icon} />
       )}
@@ -91,18 +95,11 @@ export function LinkCard({
   );
 }
 
-/** Consecutive half-width items pair up side by side; the rest stack. */
-function rows(items: LinkItem[]): LinkItem[][] {
-  const out: LinkItem[][] = [];
-  for (const item of items) {
-    const last = out[out.length - 1];
-    if (item.size === "half" && last?.length === 1 && last[0].size === "half") last.push(item);
-    else out.push([item]);
-  }
-  return out;
-}
-
-/** A section's items as cards. */
+/**
+ * A section's items as cards, in a list like LinkList. The list is a
+ * two-column grid: a full card spans both columns and a half card takes one,
+ * so consecutive half cards sit side by side and the rest stack.
+ */
 export function LinkCards({
   items,
   featuredId,
@@ -113,24 +110,16 @@ export function LinkCards({
   onTap: OnTap;
 }) {
   return (
-    <div className="lk-cards">
-      {rows(items).map((row) =>
-        row[0].size === "half" ? (
-          <div className="lk-pair" key={row[0].id}>
-            {row.map((item) => (
-              <LinkCard key={item.id} item={item} onTap={onTap} />
-            ))}
-          </div>
-        ) : (
-          <LinkCard
-            key={row[0].id}
-            item={row[0]}
-            featured={row[0].id === featuredId}
-            onTap={onTap}
-          />
-        ),
-      )}
-    </div>
+    <ul className="lk-cards">
+      {items.map((item) => {
+        const half = item.size === "half";
+        return (
+          <li key={item.id} className={half ? "lk-cell lk-cell-half" : "lk-cell"}>
+            <LinkCard item={item} featured={!half && item.id === featuredId} onTap={onTap} />
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

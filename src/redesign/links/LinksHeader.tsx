@@ -5,7 +5,8 @@ import type { LinkHeader } from "./model";
 /**
  * Her photo, name, role and bio, in one of two styles: a round photo above
  * the name ("round"), or the photo across the top of the page fading into it
- * ("hero"). Both use her uploaded photo, else the site headshot.
+ * ("hero"). Both use her uploaded photo, else the site headshot. The photo's
+ * alt is empty: the h1 under it already says her name.
  */
 export function LinksProfile({ header, bio }: { header: LinkHeader; bio: string }) {
   const src = header.photoUrl || PERSON.photos.headshot;
@@ -18,7 +19,7 @@ export function LinksProfile({ header, bio }: { header: LinkHeader; bio: string 
             className="lk-hero-photo"
             src={src}
             {...mediaImageProps(src, "(max-width: 440px) 100vw, 440px")}
-            alt={PERSON.name}
+            alt=""
             width={440}
             height={440}
             fetchPriority="high"
@@ -30,7 +31,7 @@ export function LinksProfile({ header, bio }: { header: LinkHeader; bio: string 
           className="lk-avatar"
           src={src}
           {...mediaImageProps(src, "104px")}
-          alt={PERSON.name}
+          alt=""
           width={104}
           height={104}
           fetchPriority="high"

@@ -33,14 +33,15 @@ export function MessageBlock({
 type Newest = { state: "loading" } | { state: "none" } | { state: "post"; post: BlogPost };
 
 /**
- * The newest published post. A few extra rows, so a draft can be skipped;
- * a failed read or no post hides the block.
+ * The newest published post: /api/data leaves drafts out on the server
+ * (publicData.js), so one row is enough. A failed read or no post hides the
+ * block. /api/data has no field list for blog posts, so the row comes whole.
  */
 function useNewestPost(): Newest {
   const [newest, setNewest] = useState<Newest>({ state: "loading" });
   useEffect(() => {
     let alive = true;
-    listRows<BlogPost>(COLLECTIONS.BLOG_POSTS, { orderBy: "publishedAt", dir: "desc", limit: 5 })
+    listRows<BlogPost>(COLLECTIONS.BLOG_POSTS, { orderBy: "publishedAt", dir: "desc", limit: 1 })
       .then(({ documents }) => {
         const post = documents.find((p) => p.published !== false && p.title && p.slug);
         if (alive) setNewest(post ? { state: "post", post } : { state: "none" });

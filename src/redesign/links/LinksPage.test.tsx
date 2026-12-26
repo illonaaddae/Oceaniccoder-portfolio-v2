@@ -44,6 +44,8 @@ const open = () =>
 
 /** A copy of the starting content with some of it changed. */
 const pageWith = (change: Partial<LinksPage>): LinksPage => ({ ...DEFAULT_LINKS_PAGE, ...change });
+/** Her photo in the header (round or hero). Its alt is empty: the h1 names her. */
+const headerPhoto = () => document.querySelector<HTMLImageElement>(".lk-profile img");
 
 beforeEach(() => {
   getPublicLinksPage.mockReset().mockResolvedValue(DEFAULT_LINKS_PAGE);
@@ -114,7 +116,7 @@ describe("LinksPage", () => {
       expect(listRows).toHaveBeenCalledWith("blog_posts", {
         orderBy: "publishedAt",
         dir: "desc",
-        limit: 5,
+        limit: 1,
       });
     });
 
@@ -236,6 +238,41 @@ describe("LinksPage", () => {
     expect(screen.getByRole("heading", { name: "Reading" })).toBeInTheDocument();
   });
 
+  it("lists cards as list items, half cards in one column, photos sized to their tile", async () => {
+    const item = (id: string, size: "full" | "half", imageUrl = "") => ({
+      id,
+      title: `Card ${id}`,
+      url: `https://example.com/${id}`,
+      subtitle: "",
+      imageUrl,
+      size,
+      visible: true,
+    });
+    const cards: LinkSection = {
+      id: "grid",
+      kind: "section",
+      title: "Grid",
+      visible: true,
+      layout: "cards",
+      items: [
+        item("a", "full", "https://example.com/a.webp"),
+        item("b", "half", "https://example.com/b.webp"),
+        item("c", "half"),
+      ],
+    };
+    getPublicLinksPage.mockResolvedValue(pageWith({ sections: [cards] }));
+    open();
+    const heading = await screen.findByRole("heading", { name: "Grid" });
+    const list = within(heading.closest("section") as HTMLElement).getByRole("list");
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows.map((li) => li.classList.contains("lk-cell-half"))).toEqual([false, true, true]);
+    expect(rows[0].querySelector("img")).toHaveAttribute("width", "46");
+    expect(rows[0].querySelector("img")).toHaveAttribute("height", "46");
+    expect(rows[1].querySelector("img")).toHaveAttribute("width", "40");
+    expect(rows[1].querySelector("img")).toHaveAttribute("height", "40");
+  });
+
   it("titles the page for search and sharing", async () => {
     open();
     await waitFor(() => expect(document.title).toBe("Illona Addae · Links"));
@@ -260,7 +297,7 @@ describe("LinksPage", () => {
       const { container } = open();
       expect(container.querySelector(".lk-profile-skeleton")).not.toBeNull();
       expect(container.querySelector(".lk-avatar")).toBeNull();
-      expect(screen.queryByAltText("Illona Addae")).not.toBeInTheDocument();
+      expect(headerPhoto()).toBeNull();
       // Still one h1 for screen readers while the header loads.
       expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
       // The links below already show.
@@ -268,7 +305,7 @@ describe("LinksPage", () => {
       await act(async () => {
         settle(pageWith({ header: { style: "hero", photoUrl: "https://example.com/me.webp" } }));
       });
-      expect(screen.getByAltText("Illona Addae")).toHaveClass("lk-hero-photo");
+      expect(headerPhoto()).toHaveClass("lk-hero-photo");
       expect(container.querySelector(".lk-avatar")).toBeNull();
       expect(container.querySelector(".lk-profile-skeleton")).toBeNull();
     });
@@ -285,7 +322,7 @@ describe("LinksPage", () => {
         vi.advanceTimersByTime(1);
       });
       expect(container.querySelector(".lk-profile-skeleton")).toBeNull();
-      expect(screen.getByAltText("Illona Addae")).toHaveClass("lk-avatar");
+      expect(headerPhoto()).toHaveClass("lk-avatar");
       expect(screen.getByText(DEFAULT_LINKS_PAGE.bio)).toBeInTheDocument();
     });
   });
@@ -294,9 +331,11 @@ describe("LinksPage", () => {
     it("shows the round photo by default, from the site headshot", async () => {
       open();
       await waitFor(() => expect(getPublicLinksPage).toHaveBeenCalled());
-      const photo = screen.getByAltText("Illona Addae");
+      const photo = headerPhoto();
       expect(photo).toHaveClass("lk-avatar");
       expect(photo).toHaveAttribute("src", PERSON.photos.headshot);
+      // The h1 under it says her name, so the photo isn't read as well.
+      expect(photo).toHaveAttribute("alt", "");
     });
 
     it("shows the photo hero with her own photo", async () => {
@@ -304,19 +343,16 @@ describe("LinksPage", () => {
         pageWith({ header: { style: "hero", photoUrl: "https://example.com/me.webp" } }),
       );
       open();
-      await waitFor(() => expect(screen.getByAltText("Illona Addae")).toHaveClass("lk-hero-photo"));
-      expect(screen.getByAltText("Illona Addae")).toHaveAttribute(
-        "src",
-        "https://example.com/me.webp",
-      );
+      await waitFor(() => expect(headerPhoto()).toHaveClass("lk-hero-photo"));
+      expect(headerPhoto()).toHaveAttribute("src", "https://example.com/me.webp");
       expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     });
 
     it("uses the site headshot on the hero when no photo is set", async () => {
       getPublicLinksPage.mockResolvedValue(pageWith({ header: { style: "hero", photoUrl: "" } }));
       open();
-      await waitFor(() => expect(screen.getByAltText("Illona Addae")).toHaveClass("lk-hero-photo"));
-      expect(screen.getByAltText("Illona Addae")).toHaveAttribute("src", PERSON.photos.headshot);
+      await waitFor(() => expect(headerPhoto()).toHaveClass("lk-hero-photo"));
+      expect(headerPhoto()).toHaveAttribute("src", PERSON.photos.headshot);
     });
 
     it("uses a set photo on the round style too", async () => {
@@ -325,12 +361,9 @@ describe("LinksPage", () => {
       );
       open();
       await waitFor(() =>
-        expect(screen.getByAltText("Illona Addae")).toHaveAttribute(
-          "src",
-          "https://example.com/me.webp",
-        ),
+        expect(headerPhoto()).toHaveAttribute("src", "https://example.com/me.webp"),
       );
-      expect(screen.getByAltText("Illona Addae")).toHaveClass("lk-avatar");
+      expect(headerPhoto()).toHaveClass("lk-avatar");
     });
   });
 

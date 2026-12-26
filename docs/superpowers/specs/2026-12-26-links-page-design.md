@@ -233,7 +233,7 @@ apply to each, so the page has four looks.
   actually behind it, checked with axe in both themes.
 - **Photo:** `header.photoUrl` when set, else the site headshot
   (`PERSON.photos.headshot`). The same photo is used for both styles. Its `alt`
-  is "Illona Addae".
+  is empty, because the h1 under it already says "Illona Addae".
 - **Dashboard:** a Header block above the bio: a "Header style" select (Round
   photo / Photo hero), an upload for the header photo, and "Use my site
   headshot" to clear it.
