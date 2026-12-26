@@ -110,7 +110,7 @@ describe("buildKnowledge", () => {
       name: "JobSeeker",
       line: expect.stringContaining("tailored letter"),
       year: "2026",
-      stack: ["Python", "React", "Claude API"],
+      stack: ["Python", "React", "Playwright"],
       page: "projects",
     });
     expect(k.personalProjects.map((p) => p.name)).toEqual(

@@ -27,12 +27,12 @@ export const EARLIER_SNAPSHOT: EarlierProject[] = [
   {
     id: "6a8adedc0037bc37e8b7",
     name: "JobSeeker",
-    line: "Finds live roles, scores each one against a profile, writes a tailored letter and reads the replies.",
+    line: "Finds live roles, scores each one against a profile, writes a tailored letter, fills in the form and reads the replies.",
     year: "2026",
-    stack: ["Python", "React", "Claude API"],
-    liveUrl: "https://jobseeker-c72ad520.azurewebsites.net/",
+    stack: ["Python", "React", "Playwright"],
+    // Runs on her own computer now, so there is no site to visit.
     codeUrl: "https://github.com/illonaaddae/Job_Seeker",
-    image: `${MEDIA}/6a8adeba00101ae618de/dashboard.webp`,
+    image: "/redesign/jobseeker.webp",
     inProgress: true,
   },
   {
