@@ -1,6 +1,6 @@
 # Links page (oceaniccoder.dev/links): design
 
-Date: 2026-12-26 · Status: awaiting Illona's approval
+Date: 2026-12-26 · Status: built (branch `feat/OC-0-links-page`)
 
 ## Intent
 
