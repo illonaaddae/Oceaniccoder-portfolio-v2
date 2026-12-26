@@ -8,7 +8,7 @@ const { SLUG } = require("./analytics/validate");
 
 const LINKS_PAGE_KEY = "links_page";
 
-const MAX = { title: 80, subtitle: 120, bio: 400, sections: 30, items: 50 };
+const MAX = { title: 80, subtitle: 120, icon: 40, bio: 400, sections: 30, items: 50 };
 // https, mailto or a path on this site. Browsers read "//" and "/\" as another
 // site, so neither counts as a path.
 const LINK = /^(https:\/\/[^\s]+|mailto:[^\s]+|\/(?![/\\])[^\s]*)$/i;
@@ -68,20 +68,20 @@ function isHttps(value) {
   }
 }
 
+/** Whether a trimmed `url` is a link a visitor may follow. */
+const linkOk = (url) => LINK.test(url) && (!/^https:/i.test(url) || isHttps(url));
+
+/** Whether `value` is an https address or empty (an image or photo). */
+const imageOk = (value) => value === "" || (typeof value === "string" && isHttps(value));
+
 function link(value, title) {
   const url = typeof value === "string" ? value.trim() : "";
-  need(
-    LINK.test(url) && (!/^https:/i.test(url) || isHttps(url)),
-    `The link for "${title}" must start with https://, mailto: or /`,
-  );
+  need(linkOk(url), `The link for "${title}" must start with https://, mailto: or /`);
   return url;
 }
 
 function imageUrl(value, title) {
-  need(
-    value === "" || (typeof value === "string" && isHttps(value)),
-    `The image for "${title}" must be an https:// address`,
-  );
+  need(imageOk(value), `The image for "${title}" must be an https:// address`);
   return value;
 }
 
@@ -103,7 +103,7 @@ function checkItem(raw) {
     title,
     url: link(item.url, title),
     subtitle: text(item.subtitle, "A subtitle", MAX.subtitle),
-    ...(item.icon !== undefined && { icon: text(item.icon, "An icon") }),
+    ...(item.icon !== undefined && { icon: text(item.icon, "An icon", MAX.icon) }),
     ...(item.imageUrl !== undefined && { imageUrl: imageUrl(item.imageUrl, title) }),
     size: oneOf(item.size, "An item size", ["full", "half"]),
     visible: flag(item.visible, "An item's visible flag"),
@@ -156,10 +156,26 @@ const shown = (entry) => entry && entry.visible !== false;
 const pick = (entry, fields) =>
   Object.fromEntries(fields.filter((f) => Object.hasOwn(entry, f)).map((f) => [f, entry[f]]));
 
+/**
+ * An item a visitor may get, or null. A row saved before these checks existed
+ * can hold anything, so the link and image are checked again here: an item
+ * whose link isn't allowed is dropped, and an image that isn't https is blanked.
+ */
+function publicItem(item) {
+  const url = typeof item.url === "string" ? item.url.trim() : "";
+  if (!linkOk(url)) return null;
+  const copy = { ...pick(item, PUBLIC_FIELDS.item), url };
+  if (Object.hasOwn(copy, "imageUrl") && !imageOk(copy.imageUrl)) copy.imageUrl = "";
+  return copy;
+}
+
 function publicSection(section) {
   const copy = pick(section, PUBLIC_FIELDS.section);
   if (copy.kind === "section" && Array.isArray(copy.items)) {
-    copy.items = copy.items.filter(shown).map((i) => pick(i, PUBLIC_FIELDS.item));
+    copy.items = copy.items
+      .filter((i) => shown(i) && typeof i === "object")
+      .map(publicItem)
+      .filter(Boolean);
   } else {
     delete copy.items;
   }
@@ -171,6 +187,12 @@ function publicSection(section) {
  * reach a visitor. Anything that isn't a links page becomes "null", so none of
  * it reaches a visitor; the page then shows its starting content.
  */
+function publicHeader(header) {
+  const copy = pick(header, PUBLIC_FIELDS.header);
+  if (Object.hasOwn(copy, "photoUrl") && !imageOk(copy.photoUrl)) copy.photoUrl = "";
+  return copy;
+}
+
 function publicLinksPage(value) {
   let page;
   try {
@@ -183,7 +205,7 @@ function publicLinksPage(value) {
   const featured = sections.some((s) => s.items?.some((i) => i.id === page.featuredId));
   return JSON.stringify({
     ...pick(page, PUBLIC_FIELDS.page),
-    ...(page.header && { header: pick(page.header, PUBLIC_FIELDS.header) }),
+    ...(page.header && typeof page.header === "object" && { header: publicHeader(page.header) }),
     featuredId: featured ? page.featuredId : null,
     sections,
   });

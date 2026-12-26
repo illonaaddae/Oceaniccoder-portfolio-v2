@@ -128,6 +128,11 @@ describe("validateLinksPage", () => {
     expect(() => check({ header })).toThrow(Invalid);
   });
 
+  it("caps an icon name at 40 characters", () => {
+    expect(check(withItem({ icon: "i".repeat(40) })).sections[0].items[0].icon).toHaveLength(40);
+    expect(() => check(withItem({ icon: "i".repeat(41) }))).toThrow(Invalid);
+  });
+
   it("drops unknown keys", () => {
     const result = check({ ...withItem({ note: "x" }), extra: true });
     expect(result).not.toHaveProperty("extra");
@@ -177,6 +182,64 @@ describe("publicLinksPage", () => {
     const items = [item({ url: "javascript:alert(1)" })];
     const result = visible({ featuredId: null, sections: [{ ...blog, items }] });
     expect(result.sections).toEqual([blog]);
+  });
+
+  // A row saved before validation can hold anything: none of it reaches href or src.
+  it.each(["javascript:alert(1)", "//evil.com", "http://x.com", "https://", "", 42, undefined])(
+    "drops an item whose link is %j",
+    (url) => {
+      const result = visible({
+        featuredId: null,
+        sections: [socials({ items: [item({ url }), item({ id: "tiktok", title: "TikTok" })] })],
+      });
+      expect(result.sections[0].items.map((i) => i.id)).toEqual(["tiktok"]);
+    },
+  );
+
+  it("keeps https, mailto and site links, trimmed", () => {
+    const items = [
+      item({ url: " https://x.test/a " }),
+      item({ id: "mail", url: "mailto:a@b.co" }),
+      item({ id: "path", url: "/blog" }),
+    ];
+    const result = visible({ sections: [socials({ items })] });
+    expect(result.sections[0].items.map((i) => i.url)).toEqual([
+      "https://x.test/a",
+      "mailto:a@b.co",
+      "/blog",
+    ]);
+  });
+
+  it.each(["javascript:alert(1)", "http://x.test/a.png", "data:image/png;base64,x", 7])(
+    "blanks an item image of %j",
+    (imageUrl) => {
+      const result = visible({ sections: [socials({ items: [item({ imageUrl })] })] });
+      expect(result.sections[0].items[0].imageUrl).toBe("");
+    },
+  );
+
+  it("keeps an https item image", () => {
+    const imageUrl = "https://x.test/a.png";
+    const result = visible({ sections: [socials({ items: [item({ imageUrl })] })] });
+    expect(result.sections[0].items[0].imageUrl).toBe(imageUrl);
+  });
+
+  it.each(["javascript:alert(1)", "http://x.test/p.webp", null])(
+    "blanks a header photo of %j",
+    (photoUrl) => {
+      expect(visible({ header: { style: "hero", photoUrl } }).header).toEqual({
+        style: "hero",
+        photoUrl: "",
+      });
+    },
+  );
+
+  it("drops items that aren't objects", () => {
+    const result = visible({
+      featuredId: null,
+      sections: [socials({ items: [null, "x", item({ id: "tiktok" })] })],
+    });
+    expect(result.sections[0].items.map((i) => i.id)).toEqual(["tiktok"]);
   });
 
   it("sends null for invalid JSON", () => {
