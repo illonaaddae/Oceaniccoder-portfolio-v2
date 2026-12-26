@@ -82,9 +82,31 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-@media (min-width: 900px) {
+/* Once the page itself is 1200px wide (the sidebar open or not), the panels
+   sit in two columns: Words on the left, the rest beside it, the save bar
+   across both. Narrower, one column as before. */
+.rd .abt {
+  container: abt / inline-size;
+}
+@container abt (min-width: 1200px) {
   .rd .abt-panels {
-    max-width: 880px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Words spans three rows; any extra height goes under the last panel,
+       not between them. */
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+  }
+  .rd .abt-panels:not([data-busy]) > .ov-panel:first-child {
+    grid-row: span 3;
+  }
+  .rd .abt-bar {
+    grid-column: 1 / -1;
+  }
+}
+/* Half a page is too narrow for four facts in a row until the page is wider. */
+@container abt (min-width: 1200px) and (max-width: 1499px) {
+  .rd .abt-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .rd .abt-words {

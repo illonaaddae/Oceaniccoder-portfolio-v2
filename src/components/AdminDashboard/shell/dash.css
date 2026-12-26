@@ -7,6 +7,8 @@
   --col: 248px;
   --top: 64px;
   --bar: 64px;
+  /* The widest a page gets (shared by every tab): past it the page sits centred. */
+  --dash-max: 1600px;
   min-height: 100dvh;
   font-size: 15px;
 }
@@ -415,6 +417,15 @@ html:has(.rd > .dash) {
   flex: 1;
   min-width: 0;
   padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom));
+}
+/* Every tab's page (.cw, or .ov for Overview and Traffic) fills the main area.
+   On a very wide screen it stops at --dash-max and sits centred, so the spare
+   room splits evenly instead of piling up on the right. Only the page itself:
+   a .cw or .ov nested inside one keeps its parent's width. */
+.rd .dash-main :is(.cw, .ov):not(:is(.cw, .ov) *),
+.rd .dash-subtabs ul {
+  max-width: var(--dash-max);
+  margin-inline: auto;
 }
 @media (min-width: 1024px) {
   .rd .dash-main {
