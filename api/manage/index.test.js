@@ -535,4 +535,63 @@ describe("/api/manage", () => {
       expect(r.body.invoiceNumber).toBeUndefined();
     });
   });
+
+  describe("links page", () => {
+    const json = { "x-ms-client-principal": ADMIN, ...JSON_TYPE };
+    const value = (url) =>
+      JSON.stringify({
+        version: 1,
+        bio: "",
+        featuredId: null,
+        sections: [
+          {
+            id: "s1",
+            kind: "section",
+            title: "Socials",
+            visible: true,
+            items: [{ id: "i1", title: "A", url, subtitle: "", size: "full", visible: true }],
+          },
+        ],
+      });
+    const row = { id: "s1", key: "links_page", value: value("/about"), _etag: "e" };
+    const patch = (body) =>
+      call("PATCH", { collection: "settings", id: "s1", headers: json, body });
+    const post = (body) => call("POST", { collection: "settings", headers: json, body });
+
+    it("refuses to save a hostile link", async () => {
+      const writes = useContainer([row]);
+      const r = await patch({ value: value("javascript:alert(1)") });
+      expect(r).toMatchObject({ status: 400, body: { error: expect.stringMatching(/link/) } });
+      expect(writes.replaced).toEqual([]);
+    });
+
+    it("saves a valid page", async () => {
+      const writes = useContainer([row]);
+      expect((await patch({ value: value("https://x.com") })).status).toBe(200);
+      expect(writes.replaced).toHaveLength(1);
+    });
+
+    it("checks a new row too", async () => {
+      const writes = useContainer([]);
+      const bad = await post({ key: "links_page", value: value("data:text/html,x") });
+      expect(bad.status).toBe(400);
+      expect(writes.created).toEqual([]);
+      expect((await post({ key: "links_page", value: value("/about") })).status).toBe(201);
+    });
+
+    it.each([
+      ["away from links_page", row, "other"],
+      ["to links_page", { ...row, key: "other" }, "links_page"],
+    ])("refuses to change a key %s", async (_, existing, key) => {
+      const writes = useContainer([existing]);
+      const r = await patch({ key });
+      expect(r).toMatchObject({ status: 400, body: { error: "key can't be changed" } });
+      expect(writes.replaced).toEqual([]);
+    });
+
+    it("leaves other settings unchecked", async () => {
+      useContainer([{ id: "s1", key: "hero_roles", value: "[]", _etag: "e" }]);
+      expect((await patch({ value: "anything" })).status).toBe(200);
+    });
+  });
 });

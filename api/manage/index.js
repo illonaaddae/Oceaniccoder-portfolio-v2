@@ -32,6 +32,7 @@ const {
   isJsonRequest,
   refusedWrite,
 } = require("../shared/adminData");
+const { LINKS_PAGE_KEY, validateLinksPage } = require("../shared/linksPage");
 // Looked up at call time (autoPublisher.refreshAfterSiteChange) so tests can spy on it.
 const autoPublisher = require("../shared/cv/publish");
 
@@ -122,6 +123,7 @@ module.exports = async function (context, req) {
 
     if (req.method === "POST" && !id) {
       const doc = newDocument(writableFields(req.body));
+      if (collection === "settings" && doc.key === LINKS_PAGE_KEY) validateLinksPage(doc.value);
       const resource =
         collection === "invoices"
           ? await createStandaloneInvoice(container, createCosmosLocks(db), doc)
@@ -149,6 +151,10 @@ module.exports = async function (context, req) {
       // The server assigns invoice numbers; a rename could reuse a taken one.
       if (collection === "invoices" && updated.invoiceNumber !== existing.invoiceNumber) {
         throw new Invalid("invoiceNumber can't be changed");
+      }
+      if (collection === "settings" && [existing.key, updated.key].includes(LINKS_PAGE_KEY)) {
+        if (updated.key !== existing.key) throw new Invalid("key can't be changed");
+        validateLinksPage(updated.value);
       }
       // Replace only if nobody else changed the row since we read it.
       const { resource } = await item.replace(updated, {

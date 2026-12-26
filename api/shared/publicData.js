@@ -12,6 +12,7 @@
 // collection with `fields` returns only those fields; `omit` drops named ones.
 
 const { MIGRATED_SETTINGS_KEYS } = require("./cosmos");
+const { LINKS_PAGE_KEY, publicLinksPage } = require("./linksPage");
 
 const FIELD_NAME = /^\$?[A-Za-z][A-Za-z0-9_]*$/;
 const MAX_LIMIT = 500;
@@ -134,6 +135,9 @@ function sortRows(rows, field, dir) {
 
 /** Removes fields visitors must not see. */
 function stripPrivate(collection, row) {
+  if (collection === "settings" && row.key === LINKS_PAGE_KEY) {
+    return { ...row, value: publicLinksPage(row.value) };
+  }
   const { fields, omit } = PUBLIC_COLLECTIONS[collection];
   if (!fields && !omit) return row;
   const copy = fields

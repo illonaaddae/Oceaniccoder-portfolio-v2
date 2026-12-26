@@ -80,10 +80,15 @@ const CONTAINERS = {
   testimonials: { partitionKey: "/id" },
 };
 
-// The only settings rows that move to Cosmos, the same keys the site reads
-// (PUBLIC_SETTING_KEYS in src/services/api/settings.ts). Any other row stays
-// behind, so a private setting is never copied by accident.
-const MIGRATED_SETTINGS_KEYS = new Set(["platform_logos", "hero_roles", "hero_images"]);
+// The only settings rows that move to Cosmos and that visitors can read
+// (/api/data). Any other row stays behind, so a private setting is never copied
+// or shown by accident.
+const MIGRATED_SETTINGS_KEYS = new Set([
+  "platform_logos",
+  "hero_roles",
+  "hero_images",
+  "links_page",
+]);
 
 /** A client from COSMOS_ENDPOINT and COSMOS_KEY. `extra` adds client options. */
 function createClient(extra = {}) {
