@@ -125,6 +125,18 @@ describe("summarise", () => {
     expect(out.events).toEqual([{ key: "form_submit:booking", count: 1 }]);
   });
 
+  it("counts link taps by item id, and a tap is not a bounce", () => {
+    const r = summarise(
+      [
+        pv("2026-12-12", "s1", "/links", { entry: true }),
+        ev("2026-12-12", "s1", "link_tap", "instagram"),
+      ],
+      R("2026-12-12", "2026-12-12"),
+    );
+    expect(r.events).toEqual([{ key: "link_tap:instagram", count: 1 }]);
+    expect(r.totals.bounceRate).toBe(0);
+  });
+
   it("leaves out bot-like sessions and caps time per page at 30 minutes", () => {
     const flood = Array.from({ length: BOT_PAGEVIEWS + 1 }, (_, i) =>
       pv("2026-12-12", "bot", `/blog/p${i % 3}`, { sec: i % 60 }),

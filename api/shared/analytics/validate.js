@@ -55,6 +55,7 @@ const TRACKED_ROUTES = [
   "/kind-words",
   "/privacy",
   "/maintenance-terms",
+  "/links",
 ];
 const SPLIT_ROUTES = TRACKED_ROUTES.map((route) => route.split("/"));
 
@@ -63,6 +64,8 @@ const EVENTS = {
   form_submit: (prop) => FORM_TYPES.has(prop),
   cta_click: (prop) => typeof prop === "string" && SLUG.test(prop),
   outbound: (prop) => typeof prop === "string" && HOST.test(prop),
+  // The prop is the id of the item tapped on /links.
+  link_tap: (prop) => typeof prop === "string" && SLUG.test(prop),
   resume_download: null,
   chat_open: null,
 };

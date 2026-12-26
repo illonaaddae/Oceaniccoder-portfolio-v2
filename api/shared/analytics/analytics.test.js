@@ -13,6 +13,15 @@ const pv = (extra = {}) => ({ t: "pv", path: "/blog/my-post", ...extra });
 const body = (events, extra = {}) => ({ v: 1, sid: SID, events, ...extra });
 
 describe("validatePayload", () => {
+  it("accepts a page view of /links and a tap on one of its items", () => {
+    const tap = { t: "ev", name: "link_tap", prop: "instagram", path: "/links" };
+    const out = validatePayload(body([pv({ path: "/links" }), tap]));
+    expect(out?.events).toEqual([
+      { type: "pv", path: "/links", entry: false },
+      { type: "ev", name: "link_tap", prop: "instagram", path: "/links" },
+    ]);
+  });
+
   it("accepts an entry page view and keeps its source in the stored shape", () => {
     const out = validatePayload(
       body(
@@ -127,6 +136,11 @@ describe("validatePayload", () => {
     ["negative leave", body([{ t: "leave", path: "/", ms: -1 }])],
     ["event not allow-listed", body([{ t: "ev", name: "scroll", path: "/" }])],
     ["bad form type", body([{ t: "ev", name: "form_submit", prop: "spam", path: "/" }])],
+    [
+      "link tap id with spaces",
+      body([{ t: "ev", name: "link_tap", prop: "Insta gram", path: "/" }]),
+    ],
+    ["link tap without an id", body([{ t: "ev", name: "link_tap", path: "/" }])],
     ["prop on a prop-less event", body([{ t: "ev", name: "chat_open", prop: "x", path: "/" }])],
   ])("rejects %s", (_label, input) => {
     expect(validatePayload(input)).toBeNull();

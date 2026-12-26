@@ -60,6 +60,7 @@ export function eventLabel(key: string): string {
   if (name === "form_submit") return FORMS[prop] ?? `Sent a ${prop} form`;
   if (name === "cta_click") return `Clicked “${prop?.replace(/-/g, " ")}”`;
   if (name === "outbound") return `Went on to ${prop}`;
+  if (name === "link_tap") return `Links page tap: ${prop}`;
   if (name === "resume_download") return "Downloaded your CV";
   if (name === "chat_open") return "Opened the chat";
   return key;

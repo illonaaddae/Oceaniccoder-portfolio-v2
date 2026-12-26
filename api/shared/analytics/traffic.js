@@ -7,7 +7,7 @@
 // - Visitor: a distinct daily visitor hash `vh`. Across days, visitors are
 //   daily uniques summed (the hash's salt changes daily on purpose).
 // - Bounce: a session with one page view and no cta_click, outbound,
-//   form_submit or resume_download event.
+//   form_submit, resume_download or link_tap event.
 // - Time on site: each page view's `prevMs` plus the session's last `leave.ms`,
 //   each capped at 30 minutes.
 // - A session with more than 200 page views in a day is treated as a bot and
@@ -19,7 +19,13 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CAP_MS = 30 * 60 * 1000;
 const BOT_PAGEVIEWS = 200;
-const INTERACTIONS = new Set(["cta_click", "outbound", "form_submit", "resume_download"]);
+const INTERACTIONS = new Set([
+  "cta_click",
+  "outbound",
+  "form_submit",
+  "resume_download",
+  "link_tap",
+]);
 const TOP = 20;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 

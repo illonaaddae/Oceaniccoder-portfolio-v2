@@ -43,5 +43,6 @@ describe("trafficView", () => {
     expect(eventLabel("form_submit:booking")).toBe("Booked a call");
     expect(eventLabel("cta_click:hire-me")).toBe("Clicked “hire me”");
     expect(eventLabel("resume_download")).toBe("Downloaded your CV");
+    expect(eventLabel("link_tap:instagram")).toBe("Links page tap: instagram");
   });
 });
