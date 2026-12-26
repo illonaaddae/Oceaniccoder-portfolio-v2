@@ -91,6 +91,9 @@
 @container abt (min-width: 1200px) {
   .rd .abt-panels {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Words spans three rows; any extra height goes under the last panel,
+       not between them. */
+    grid-template-rows: auto auto 1fr;
     align-items: start;
   }
   .rd .abt-panels:not([data-busy]) > .ov-panel:first-child {

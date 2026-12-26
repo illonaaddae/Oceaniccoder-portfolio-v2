@@ -1627,11 +1627,13 @@
 }
 .rd .fin-brief-text {
   margin: 0;
+  max-width: 70ch;
   color: var(--text);
   font: 400 16px / 1.6 var(--font-body);
 }
 .rd .fin-brief-text-sm {
   margin: 0;
+  max-width: 70ch;
   color: var(--text-2);
   font: 400 14px / 1.55 var(--font-body);
 }
