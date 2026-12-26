@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HelmetProvider } from "react-helmet-async";
 import { MemoryRouter } from "react-router-dom";
@@ -54,12 +54,11 @@ beforeEach(() => {
 describe("LinksPage", () => {
   it("has one h1 with her name, and her role and city from PERSON", async () => {
     open();
+    expect(await screen.findByText(`${PERSON.role} · ${PERSON.city}`)).toBeInTheDocument();
     const h1s = screen.getAllByRole("heading", { level: 1 });
     expect(h1s).toHaveLength(1);
     expect(h1s[0]).toHaveTextContent("Illona Addae");
-    expect(screen.getByText(`${PERSON.role} · ${PERSON.city}`)).toBeInTheDocument();
     expect(screen.getByText("Software engineer · Accra")).toBeInTheDocument();
-    await waitFor(() => expect(getPublicLinksPage).toHaveBeenCalled());
   });
 
   it("lists the socials in the starting order, opening outside links in a new tab", async () => {
@@ -201,6 +200,51 @@ describe("LinksPage", () => {
       "href",
       "https://oceaniccoder.dev/links",
     );
+  });
+
+  describe("while the saved page loads", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("shows a quiet header skeleton, then the saved hero with no round photo first", async () => {
+      let settle!: (page: LinksPage) => void;
+      getPublicLinksPage.mockReturnValue(
+        new Promise<LinksPage>((resolve) => {
+          settle = resolve;
+        }),
+      );
+      const { container } = open();
+      expect(container.querySelector(".lk-profile-skeleton")).not.toBeNull();
+      expect(container.querySelector(".lk-avatar")).toBeNull();
+      expect(screen.queryByAltText("Illona Addae")).not.toBeInTheDocument();
+      // Still one h1 for screen readers while the header loads.
+      expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+      // The links below already show.
+      expect(screen.getByRole("link", { name: /^Instagram / })).toBeInTheDocument();
+      await act(async () => {
+        settle(pageWith({ header: { style: "hero", photoUrl: "https://example.com/me.webp" } }));
+      });
+      expect(screen.getByAltText("Illona Addae")).toHaveClass("lk-hero-photo");
+      expect(container.querySelector(".lk-avatar")).toBeNull();
+      expect(container.querySelector(".lk-profile-skeleton")).toBeNull();
+    });
+
+    it("falls back to the starting header after 2.5 seconds when the read hangs", async () => {
+      vi.useFakeTimers();
+      getPublicLinksPage.mockReturnValue(new Promise<LinksPage>(() => {}));
+      const { container } = open();
+      act(() => {
+        vi.advanceTimersByTime(2499);
+      });
+      expect(container.querySelector(".lk-profile-skeleton")).not.toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(container.querySelector(".lk-profile-skeleton")).toBeNull();
+      expect(screen.getByAltText("Illona Addae")).toHaveClass("lk-avatar");
+      expect(screen.getByText(DEFAULT_LINKS_PAGE.bio)).toBeInTheDocument();
+    });
   });
 
   describe("header styles", () => {

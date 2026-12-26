@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { LuArrowUpRight, LuChevronRight, LuMessageCircle } from "react-icons/lu";
 import { COLLECTIONS } from "@/services/api/collections";
@@ -9,8 +9,14 @@ import { sitePath } from "../base";
 import { PROJECTS, type Shot } from "../data";
 import { useShotSrc } from "../shared";
 
-/** Opens the message sheet (Task 5 adds the sheet). */
-export function MessageBlock({ title, onMessage }: { title: string; onMessage: () => void }) {
+/** Opens the message sheet. */
+export function MessageBlock({
+  title,
+  onMessage,
+}: {
+  title: string;
+  onMessage: (e: MouseEvent<HTMLButtonElement>) => void;
+}) {
   return (
     <button type="button" className="lk-card lk-card-button" onClick={onMessage}>
       <span className="lk-tile" aria-hidden="true">

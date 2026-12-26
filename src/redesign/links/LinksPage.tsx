@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 import { LuBell, LuContact, LuQrCode, LuShare } from "react-icons/lu";
 import { getPublicLinksPage } from "@/services/api/linksPage";
@@ -14,24 +14,32 @@ import { PAGES, plainDescription } from "../seo";
 import { RdModeContext, useRdTheme, type ThemePref } from "../shared";
 import { BlogBlock, MessageBlock, WebsiteBlock } from "./LinkBlocks";
 import { LinkCards, LinkList } from "./LinkCards";
-import { LinksProfile } from "./LinksHeader";
+import { LinksProfile, LinksProfileSkeleton } from "./LinksHeader";
+import { MessageSheet } from "./MessageSheet";
+import { LINKS_URL, ShareSheet } from "./ShareSheet";
+import { SubscribeSheet } from "./SubscribeSheet";
+import { downloadVCard } from "./vcard";
 import { DEFAULT_LINKS_PAGE, isAllowedLink, type LinkItem, type LinkSection } from "./model";
 
-/** What the page's buttons do. The sheets and the contact card come in Task 5. */
+type Click = (e: MouseEvent<HTMLButtonElement>) => void;
+
+/** What the page's buttons do. Each gets the click, so a sheet knows its opener. */
 type LinkActions = {
-  onSubscribe: () => void;
-  onShare: () => void;
-  onMessage: () => void;
-  onSaveContact: () => void;
+  onSubscribe: Click;
+  /** Top bar: the phone's own share sheet when there is one, else ours. */
+  onShare: Click;
+  /** Footer: always our sheet, because it holds the QR code. */
+  onQr: Click;
+  onMessage: Click;
+  onSaveContact: Click;
 };
 
-const noop = () => {};
-const NO_ACTIONS: LinkActions = {
-  onSubscribe: noop,
-  onShare: noop,
-  onMessage: noop,
-  onSaveContact: noop,
-};
+type SheetName = "subscribe" | "message" | "share";
+
+/** How long the header waits for the saved page before showing the starting one. */
+const HEADER_WAIT_MS = 2500;
+/** How long a toast stays up. */
+const TOAST_MS = 3000;
 
 const tap = (id: string) => trackEvent("link_tap", id);
 
@@ -135,7 +143,7 @@ function Footer({ actions }: { actions: LinkActions }) {
           <LuContact aria-hidden="true" focusable="false" />
           Save contact
         </button>
-        <button type="button" className="rd-btn rd-btn-secondary" onClick={actions.onShare}>
+        <button type="button" className="rd-btn rd-btn-secondary" onClick={actions.onQr}>
           <LuQrCode aria-hidden="true" focusable="false" />
           QR code
         </button>
@@ -155,21 +163,66 @@ export default function LinksPage() {
   const pageRef = usePageEdges(resolved);
   // The starting content shows at once and stays if the saved page can't be read.
   const [page, setPage] = useState(DEFAULT_LINKS_PAGE);
+  // The header (photo, name, bio) waits for the saved page, or HEADER_WAIT_MS,
+  // so a saved hero header never jumps in over the round one. A page that
+  // arrives later still replaces the starting one.
+  const [headerReady, setHeaderReady] = useState(false);
   useEffect(() => {
     let alive = true;
+    const wait = window.setTimeout(() => setHeaderReady(true), HEADER_WAIT_MS);
     getPublicLinksPage()
       .then((saved) => {
         if (alive) setPage(saved);
       })
       .catch(() => {
         /* keep the starting content */
+      })
+      .finally(() => {
+        if (!alive) return;
+        window.clearTimeout(wait);
+        setHeaderReady(true);
       });
     return () => {
       alive = false;
+      window.clearTimeout(wait);
     };
   }, []);
 
-  const actions = NO_ACTIONS;
+  const [sheet, setSheet] = useState<SheetName | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const openSheet = (name: SheetName, from: HTMLElement) => {
+    opener.current = from;
+    setSheet(name);
+  };
+  const closeSheet = useCallback(() => setSheet(null), []);
+
+  const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
+  const showToast = useCallback((text: string) => setToast({ text, key: Date.now() }), []);
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = window.setTimeout(() => setToast(null), TOAST_MS);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  const actions: LinkActions = {
+    onSubscribe: (e) => openSheet("subscribe", e.currentTarget),
+    onMessage: (e) => openSheet("message", e.currentTarget),
+    onQr: (e) => openSheet("share", e.currentTarget),
+    onShare: async (e) => {
+      const from = e.currentTarget;
+      if (typeof navigator.share === "function") {
+        try {
+          await navigator.share({ url: LINKS_URL });
+          return;
+        } catch (err) {
+          // The visitor closed the share sheet: nothing more to do.
+          if ((err as { name?: string } | null)?.name === "AbortError") return;
+        }
+      }
+      openSheet("share", from);
+    },
+    onSaveContact: () => downloadVCard(),
+  };
   const header = page.header ?? DEFAULT_LINKS_PAGE.header;
   const sections = Array.isArray(page.sections) ? page.sections : [];
   const seen = new Set<string>();
@@ -187,10 +240,10 @@ export default function LinksPage() {
           {...PAGES.links}
           description={bio.trim() ? plainDescription(bio) : PAGES.links.description}
         />
-        <div className="lk" data-header={header.style}>
+        <div className="lk" data-header={headerReady ? header.style : "round"} inert={!!sheet}>
           <TopBar resolved={resolved} choose={choose} actions={actions} />
           <main id="rd-main" tabIndex={-1}>
-            <LinksProfile header={header} bio={bio} />
+            {headerReady ? <LinksProfile header={header} bio={bio} /> : <LinksProfileSkeleton />}
             {shown.map((section) => (
               <Section
                 key={section.id}
@@ -201,6 +254,27 @@ export default function LinksPage() {
             ))}
           </main>
           <Footer actions={actions} />
+        </div>
+        {sheet === "subscribe" && <SubscribeSheet opener={opener.current} onClose={closeSheet} />}
+        {sheet === "message" && (
+          <MessageSheet
+            opener={opener.current}
+            onClose={closeSheet}
+            onSent={() => {
+              closeSheet();
+              showToast("Message sent. I'll reply by email.");
+            }}
+          />
+        )}
+        {sheet === "share" && (
+          <ShareSheet opener={opener.current} onClose={closeSheet} onToast={showToast} />
+        )}
+        <div className="lk-toast-region" role="status" aria-live="polite" aria-atomic="true">
+          {toast && (
+            <p key={toast.key} className="lk-toast">
+              {toast.text}
+            </p>
+          )}
         </div>
       </div>
     </RdModeContext.Provider>
