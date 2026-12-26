@@ -70,7 +70,7 @@ function link(value, title) {
     LINK.test(url) && (!/^https:/i.test(url) || isHttps(url)),
     `The link for "${title}" must start with https://, mailto: or /`,
   );
-  return value;
+  return url;
 }
 
 function imageUrl(value, title) {
@@ -144,8 +144,10 @@ const pick = (entry, fields) =>
 
 function publicSection(section) {
   const copy = pick(section, PUBLIC_FIELDS.section);
-  if (Array.isArray(copy.items)) {
+  if (copy.kind === "section" && Array.isArray(copy.items)) {
     copy.items = copy.items.filter(shown).map((i) => pick(i, PUBLIC_FIELDS.item));
+  } else {
+    delete copy.items;
   }
   return copy;
 }

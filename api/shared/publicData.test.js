@@ -129,8 +129,13 @@ describe("stripPrivate", () => {
       version: 1,
       featuredId: "secret",
       sections: [
-        { id: "a", visible: true, items: [link("shown", true), link("secret", false)] },
-        { id: "b", visible: false, items: [link("tucked-away", true)] },
+        {
+          id: "a",
+          kind: "section",
+          visible: true,
+          items: [link("shown", true), link("secret", false)],
+        },
+        { id: "b", kind: "section", visible: false, items: [link("tucked-away", true)] },
       ],
     });
     const row = stripPrivate("settings", { $id: "s1", key: "links_page", value });

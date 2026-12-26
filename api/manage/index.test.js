@@ -571,6 +571,23 @@ describe("/api/manage", () => {
       expect(writes.replaced).toHaveLength(1);
     });
 
+    it("saves only the checked fields, with links trimmed", async () => {
+      const writes = useContainer([row]);
+      const page = JSON.parse(value("  https://x.com  "));
+      page.sections.push({
+        id: "b1",
+        kind: "block",
+        block: "blog",
+        title: "Latest post",
+        visible: true,
+        items: [{ url: "javascript:alert(1)", visible: true }],
+      });
+      expect((await patch({ value: JSON.stringify(page) })).status).toBe(200);
+      const saved = JSON.parse(writes.replaced[0].doc.value);
+      expect(saved.sections[0].items[0].url).toBe("https://x.com");
+      expect(saved.sections[1]).not.toHaveProperty("items");
+    });
+
     it("checks a new row too", async () => {
       const writes = useContainer([]);
       const bad = await post({ key: "links_page", value: value("data:text/html,x") });

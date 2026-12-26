@@ -123,7 +123,10 @@ module.exports = async function (context, req) {
 
     if (req.method === "POST" && !id) {
       const doc = newDocument(writableFields(req.body));
-      if (collection === "settings" && doc.key === LINKS_PAGE_KEY) validateLinksPage(doc.value);
+      // Saved as checked: no unknown keys, links trimmed.
+      if (collection === "settings" && doc.key === LINKS_PAGE_KEY) {
+        doc.value = JSON.stringify(validateLinksPage(doc.value));
+      }
       const resource =
         collection === "invoices"
           ? await createStandaloneInvoice(container, createCosmosLocks(db), doc)
@@ -154,7 +157,7 @@ module.exports = async function (context, req) {
       }
       if (collection === "settings" && [existing.key, updated.key].includes(LINKS_PAGE_KEY)) {
         if (updated.key !== existing.key) throw new Invalid("key can't be changed");
-        validateLinksPage(updated.value);
+        updated.value = JSON.stringify(validateLinksPage(updated.value));
       }
       // Replace only if nobody else changed the row since we read it.
       const { resource } = await item.replace(updated, {

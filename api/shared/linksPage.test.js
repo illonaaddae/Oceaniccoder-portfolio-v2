@@ -136,6 +136,12 @@ describe("publicLinksPage", () => {
     expect(result).toEqual(page());
   });
 
+  it("never sends items on a block", () => {
+    const items = [item({ url: "javascript:alert(1)" })];
+    const result = visible({ featuredId: null, sections: [{ ...blog, items }] });
+    expect(result.sections).toEqual([blog]);
+  });
+
   it("returns invalid JSON unchanged", () => {
     expect(publicLinksPage("{nope")).toBe("{nope");
   });
