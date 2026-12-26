@@ -134,12 +134,12 @@
   "personalProjects": [
     {
       "name": "JobSeeker",
-      "line": "Finds live roles, scores each one against a profile, writes a tailored letter and reads the replies.",
+      "line": "Finds live roles, scores each one against a profile, writes a tailored letter, fills in the form and reads the replies.",
       "year": "2026",
       "stack": [
         "Python",
         "React",
-        "Claude API"
+        "Playwright"
       ],
       "page": "projects"
     },
