@@ -48,6 +48,23 @@ describe("getAdminLinksPage", () => {
     await expect(getAdminLinksPage()).resolves.toEqual({ rowId: null, page: DEFAULT_LINKS_PAGE });
   });
 
+  it.each([
+    ["text that isn't JSON", "{not json"],
+    ["a page of another version", JSON.stringify({ version: 2, sections: [] })],
+    ["a page without sections", JSON.stringify({ version: 1, bio: "x" })],
+    ["an empty value", ""],
+  ])("rejects a saved row holding %s, so a save never replaces it", async (_, value) => {
+    vi.mocked(manageList).mockResolvedValue({ total: 1, documents: [{ ...row, value }] });
+    await expect(getAdminLinksPage()).rejects.toThrow("Your saved links page couldn't be read.");
+  });
+
+  it("gives a copy of the starting content, never the shared object", async () => {
+    vi.mocked(manageList).mockResolvedValue(none);
+    const { page: read } = await getAdminLinksPage();
+    expect(read).not.toBe(DEFAULT_LINKS_PAGE);
+    expect(read.sections[0]).not.toBe(DEFAULT_LINKS_PAGE.sections[0]);
+  });
+
   it("rejects when the read fails, so a save can't overwrite blindly", async () => {
     vi.mocked(manageList).mockRejectedValue(new Error("down"));
     await expect(getAdminLinksPage()).rejects.toThrow("down");

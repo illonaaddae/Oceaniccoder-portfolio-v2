@@ -128,6 +128,15 @@ function isHttps(value: string): boolean {
   }
 }
 
+/**
+ * Whether the server will save `value` as a photo (the header photo, an
+ * item's image): an https address with a host. Empty means none, which the
+ * caller allows on its own; mailto: and site paths are links, never photos.
+ */
+export function isHttpsUrl(value: string): boolean {
+  return isHttps(value);
+}
+
 /** Whether the server will save `url` as a link, for the dashboard's inline errors. */
 export function isAllowedLink(url: string): boolean {
   const trimmed = url.trim();

@@ -83,6 +83,20 @@ describe("admin writes", () => {
     );
   });
 
+  it("reject with the response status, so a caller can tell a conflict from a refusal", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(409, { error: "Changed." }));
+    await expect(manageUpdate("settings", "s1", { value: "x" })).rejects.toMatchObject({
+      message: "Changed.",
+      status: 409,
+    });
+
+    fetchMock.mockImplementation(async () => jsonResponse(400, { error: "Too long." }));
+    await expect(manageCreate("settings", { value: "x" })).rejects.toMatchObject({
+      message: "Too long.",
+      status: 400,
+    });
+  });
+
   it("reject with the method and status when the server sends no message", async () => {
     fetchMock.mockImplementation(async () => new Response("Bad gateway", { status: 502 }));
 

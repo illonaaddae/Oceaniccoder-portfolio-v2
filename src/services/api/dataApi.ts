@@ -146,7 +146,12 @@ async function manage<T>(method: string, path: string, body?: unknown): Promise<
   });
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error || `${method} ${path} failed (${res.status})`);
+  if (!res.ok) {
+    // The status rides along: a 409 (changed meanwhile) reads differently from a 400.
+    throw Object.assign(new Error(data.error || `${method} ${path} failed (${res.status})`), {
+      status: res.status,
+    });
+  }
   return data;
 }
 

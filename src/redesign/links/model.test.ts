@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createRequire } from "module";
-import { DEFAULT_LINKS_PAGE, isAllowedLink, newId, parseLinksPage } from "./model";
+import { DEFAULT_LINKS_PAGE, isAllowedLink, isHttpsUrl, newId, parseLinksPage } from "./model";
 
 const require = createRequire(import.meta.url);
 const { validateLinksPage } = require("../../../api/shared/linksPage");
@@ -111,6 +111,39 @@ describe("isAllowedLink", () => {
   ])("%j is %s, as on the server", (url, allowed) => {
     expect(isAllowedLink(url)).toBe(allowed);
     expect(serverAllows(url)).toBe(allowed);
+  });
+});
+
+describe("isHttpsUrl", () => {
+  const serverAllowsPhoto = (photoUrl: string) => {
+    const page = {
+      version: 1,
+      bio: "",
+      featuredId: null,
+      header: { style: "round", photoUrl },
+      sections: [],
+    };
+    try {
+      validateLinksPage(JSON.stringify(page));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  it.each([
+    ["https://oceaniccodermedia.blob.core.windows.net/media/a/b.webp", true],
+    ["HTTPS://x.com/p.png", true],
+    ["http://x.com/p.png", false],
+    ["mailto:a@b.co", false],
+    ["/images/me.png", false],
+    ["//x.com/p.png", false],
+    ["https://", false],
+    ["javascript:alert(1)", false],
+    ["data:image/png;base64,AAAA", false],
+  ])("%j is %s, as on the server", (url, allowed) => {
+    expect(isHttpsUrl(url)).toBe(allowed);
+    expect(serverAllowsPhoto(url)).toBe(allowed);
   });
 });
 

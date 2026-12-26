@@ -149,10 +149,12 @@ export function stringsIn(value: unknown, out: string[] = [], depth = 0): string
   return out;
 }
 
-// Settings rows hold JSON text under a key; name the two the dashboard edits.
+// Settings rows hold JSON text under a key; name the ones the dashboard edits.
+// The links page's header photo and item pictures live in links_page.
 const SETTING_SOURCE: Record<string, string> = {
   platform_logos: "Platform logos",
   hero_images: "Hero images",
+  links_page: "Links page",
 };
 
 export interface ScanResult {
@@ -238,6 +240,7 @@ export function markFiles(
     ...SCANNED_COLLECTIONS.map((c) => c.label),
     SOURCE.logos,
     SOURCE.hero,
+    SETTING_SOURCE.links_page,
     SOURCE.drafts,
     SOURCE.code,
   ];
