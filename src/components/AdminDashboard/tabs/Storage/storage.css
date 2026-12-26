@@ -138,8 +138,3 @@
   padding: 64px 96px 32px;
   object-fit: contain;
 }
-
-/* ---------- settings ---------- */
-.rd .sto-set .ov-panel {
-  max-width: 640px;
-}
