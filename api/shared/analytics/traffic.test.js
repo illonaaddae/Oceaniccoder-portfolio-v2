@@ -137,6 +137,37 @@ describe("summarise", () => {
     expect(r.totals.bounceRate).toBe(0);
   });
 
+  it("keeps every link tap, without crowding out the other events", () => {
+    const session = [pv("2026-12-12", "s1", "/links", { entry: true })];
+    // 25 other keys, each counted twice, so they all outrank a single tap.
+    const clicks = Array.from({ length: 25 }, (_, i) =>
+      ev("2026-12-12", "s1", "cta_click", `cta-${i}`),
+    );
+    const taps = ["instagram", "github", "x"].map((id) => ev("2026-12-12", "s1", "link_tap", id));
+    const r = summarise(
+      [...session, ...clicks, ...clicks, ...taps, taps[1]],
+      R("2026-12-12", "2026-12-12"),
+    );
+    expect(r.events.filter((e) => e.key.startsWith("link_tap:"))).toEqual([
+      { key: "link_tap:github", count: 2 },
+      { key: "link_tap:instagram", count: 1 },
+      { key: "link_tap:x", count: 1 },
+    ]);
+    expect(r.events.filter((e) => e.key.startsWith("cta_click:"))).toHaveLength(20);
+    expect(r.events).toHaveLength(23);
+  });
+
+  it("caps link taps at 200, since anyone can post a made-up id", () => {
+    const taps = Array.from({ length: 201 }, (_, i) =>
+      ev("2026-12-12", "s1", "link_tap", `id-${i}`),
+    );
+    const r = summarise(
+      [pv("2026-12-12", "s1", "/links", { entry: true }), ...taps],
+      R("2026-12-12", "2026-12-12"),
+    );
+    expect(r.events).toHaveLength(200);
+  });
+
   it("leaves out bot-like sessions and caps time per page at 30 minutes", () => {
     const flood = Array.from({ length: BOT_PAGEVIEWS + 1 }, (_, i) =>
       pv("2026-12-12", "bot", `/blog/p${i % 3}`, { sec: i % 60 }),

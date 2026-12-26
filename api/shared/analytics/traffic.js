@@ -27,6 +27,10 @@ const INTERACTIONS = new Set([
   "link_tap",
 ]);
 const TOP = 20;
+// Link taps are counted per item, so they are listed apart from the other
+// events. Capped because anyone can post a made-up id.
+const LINK_TAP_TOP = 200;
+const LINK_TAP_PREFIX = "link_tap:";
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -72,11 +76,21 @@ function weekOf(day) {
   return isoDay(t - back * DAY_MS);
 }
 
-function top(map, valueKey = "sessions") {
+function top(map, valueKey = "sessions", limit = TOP) {
   return [...map.entries()]
     .map(([key, v]) => (typeof v === "number" ? { key, [valueKey]: v } : { key, ...v }))
     .sort((a, b) => b[valueKey] - a[valueKey] || String(a.key).localeCompare(String(b.key)))
-    .slice(0, TOP);
+    .slice(0, limit);
+}
+
+/** The top events, then every link tap, so neither pushes the other out. */
+function topEvents(counts) {
+  const taps = new Map();
+  const others = new Map();
+  for (const [key, count] of counts) {
+    (key.startsWith(LINK_TAP_PREFIX) ? taps : others).set(key, count);
+  }
+  return [...top(others, "count"), ...top(taps, "count", LINK_TAP_TOP)];
 }
 
 const bump = (map, key, by = 1) => map.set(key, (map.get(key) || 0) + by);
@@ -216,7 +230,7 @@ function summarise(events, range) {
       os: top(os),
       countries: top(countries),
     },
-    events: top(eventCounts, "count"),
+    events: topEvents(eventCounts),
   };
 }
 

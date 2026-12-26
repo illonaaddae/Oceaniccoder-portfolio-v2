@@ -252,6 +252,7 @@ function validatePayload(body) {
 
 module.exports = {
   MAX_BODY_BYTES,
+  SLUG,
   TRACKED_ROUTES,
   allowedHosts,
   allowedOrigin,

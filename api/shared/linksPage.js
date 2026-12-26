@@ -3,6 +3,8 @@
 // /api/data strips what's hidden before a visitor sees it.
 
 const { Invalid } = require("./adminData");
+// An item's id is the prop of its link_tap event, so it must pass that check.
+const { SLUG } = require("./analytics/validate");
 
 const LINKS_PAGE_KEY = "links_page";
 
@@ -51,6 +53,7 @@ function flag(value, name) {
 
 function id(value, name) {
   need(typeof value === "string" && value, `${name} is missing its id`);
+  need(SLUG.test(value), `${name}'s id must be 1 to 40 of a-z, 0-9, - or _`);
   return value;
 }
 

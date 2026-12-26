@@ -87,6 +87,16 @@ describe("validateLinksPage", () => {
     expect(() => check(over)).toThrow(Invalid);
   });
 
+  it.each(["Insta gram", "UPPER", "a".repeat(41)])("refuses the id %j", (id) => {
+    expect(() => check({ featuredId: null, ...withItem({ id }) })).toThrow(Invalid);
+    expect(() => check({ featuredId: null, sections: [socials({ id })] })).toThrow(Invalid);
+  });
+
+  it("accepts a 40-character id with digits, - and _", () => {
+    const id = `a-1_${"b".repeat(36)}`;
+    expect(() => check({ featuredId: id, ...withItem({ id }) })).not.toThrow();
+  });
+
   it.each(["{nope", "null", "[]", undefined])("refuses the value %j", (value) => {
     expect(() => validateLinksPage(value)).toThrow(Invalid);
   });
