@@ -1,14 +1,31 @@
 /* Links (Links/LinksTab.tsx): panels from overview.css, fields from
    listPage.css, the save bar as About's. Only redesign tokens, so light and
    dark both follow the dashboard. */
-.rd .lt-panels {
+/* The tab fills the main area up to the dashboard's widest page (1600px, as
+   --dash-max where the shell sets it) and sits centred past it. */
+.rd .cw.lt-page {
+  max-width: var(--dash-max, 1600px);
+  margin-inline: auto;
+  container: lt / inline-size;
+}
+.rd .lt-panels,
+.rd .lt-col {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+  align-content: start;
 }
-@media (min-width: 900px) {
+/* Once the tab is 1150px wide (sidebar open or not), the panels sit in two
+   columns: Header, Bio and Featured on the left, Sections and the
+   per-platform links on the right. The banner and save bar span both. */
+@container lt (min-width: 1150px) {
   .rd .lt-panels {
-    max-width: 880px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .rd .lt-banner,
+  .rd .lt-bar {
+    grid-column: 1 / -1;
   }
 }
 .rd .lt-skel {

@@ -116,7 +116,7 @@ export default function LinksTab({ theme }: { theme: "light" | "dark" }) {
     state.update((p) => ({ ...p, header: { ...p.header, ...patch } }));
 
   return (
-    <div className="cw lp lk">
+    <div className="cw lp lk lt-page">
       <header className="cw-head">
         <div className="cw-head-text">
           <h1>Links</h1>
@@ -177,100 +177,105 @@ export default function LinksTab({ theme }: { theme: "light" | "dark" }) {
             </div>
           )}
 
-          <section className="ov-panel" aria-labelledby={`${idp}-head`}>
-            <PanelHead id={`${idp}-head`} icon={LuImage} title="Header" />
-            <div className="lt-header">
-              <div className="lp-form-field lt-style">
-                <span id={`${idp}-style`} className="lp-label">
-                  Header style
-                </span>
-                <CustomSelect
-                  value={page.header.style}
-                  onChange={(v) => setHeader({ style: v as LinkHeader["style"] })}
-                  options={STYLES}
-                  theme={theme}
-                  labelId={`${idp}-style`}
-                />
-              </div>
-              <div className="lt-photo">
-                <img
-                  className="lt-photo-now"
-                  data-style={page.header.style}
-                  src={photoUrl && !photoBad ? photoUrl.trim() : PERSON.photos.headshot}
-                  alt={photoUrl ? "Header photo" : "Header photo: your site headshot"}
-                />
-                <div className="lt-photo-edit">
-                  <ImageUpload
-                    value={photoUrl}
-                    onChange={(url) => setHeader({ photoUrl: url })}
-                    label="Header photo"
+          {/* Two columns on a wide tab (links.css): the page's words and look
+              on the left, its sections and share links on the right. */}
+          <div className="lt-col">
+            <section className="ov-panel" aria-labelledby={`${idp}-head`}>
+              <PanelHead id={`${idp}-head`} icon={LuImage} title="Header" />
+              <div className="lt-header">
+                <div className="lp-form-field lt-style">
+                  <span id={`${idp}-style`} className="lp-label">
+                    Header style
+                  </span>
+                  <CustomSelect
+                    value={page.header.style}
+                    onChange={(v) => setHeader({ style: v as LinkHeader["style"] })}
+                    options={STYLES}
                     theme={theme}
-                    maxSizeMB={10}
+                    labelId={`${idp}-style`}
                   />
-                  {photoBad && <p className="lp-field-error">{PHOTO_RULE}</p>}
-                  {photoUrl && (
-                    <button
-                      type="button"
-                      className="rd-btn rd-btn-secondary cw-btn"
-                      onClick={() => setHeader({ photoUrl: "" })}
-                    >
-                      Use my site headshot
-                    </button>
-                  )}
+                </div>
+                <div className="lt-photo">
+                  <img
+                    className="lt-photo-now"
+                    data-style={page.header.style}
+                    src={photoUrl && !photoBad ? photoUrl.trim() : PERSON.photos.headshot}
+                    alt={photoUrl ? "Header photo" : "Header photo: your site headshot"}
+                  />
+                  <div className="lt-photo-edit">
+                    <ImageUpload
+                      value={photoUrl}
+                      onChange={(url) => setHeader({ photoUrl: url })}
+                      label="Header photo"
+                      theme={theme}
+                      maxSizeMB={10}
+                    />
+                    {photoBad && <p className="lp-field-error">{PHOTO_RULE}</p>}
+                    {photoUrl && (
+                      <button
+                        type="button"
+                        className="rd-btn rd-btn-secondary cw-btn"
+                        onClick={() => setHeader({ photoUrl: "" })}
+                      >
+                        Use my site headshot
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          </section>
+            </section>
 
-          <section className="ov-panel" aria-labelledby={`${idp}-bio-h`}>
-            <PanelHead id={`${idp}-bio-h`} icon={LuPenLine} title="Bio" />
-            <div className="lp-form-field">
-              <div className="lp-label-row">
-                <label htmlFor={`${idp}-bio`} className="lp-label">
-                  Bio
-                </label>
-                <Counter id={`${idp}-bio-n`} n={page.bio.length} max={LIMITS.bio} />
+            <section className="ov-panel" aria-labelledby={`${idp}-bio-h`}>
+              <PanelHead id={`${idp}-bio-h`} icon={LuPenLine} title="Bio" />
+              <div className="lp-form-field">
+                <div className="lp-label-row">
+                  <label htmlFor={`${idp}-bio`} className="lp-label">
+                    Bio
+                  </label>
+                  <Counter id={`${idp}-bio-n`} n={page.bio.length} max={LIMITS.bio} />
+                </div>
+                <textarea
+                  id={`${idp}-bio`}
+                  className="dash-field lp-textarea"
+                  rows={4}
+                  value={page.bio}
+                  maxLength={LIMITS.bio}
+                  aria-describedby={`${idp}-bio-n`}
+                  onChange={(e) => {
+                    const bio = e.target.value;
+                    state.update((p) => ({ ...p, bio }));
+                  }}
+                />
               </div>
-              <textarea
-                id={`${idp}-bio`}
-                className="dash-field lp-textarea"
-                rows={4}
-                value={page.bio}
-                maxLength={LIMITS.bio}
-                aria-describedby={`${idp}-bio-n`}
-                onChange={(e) => {
-                  const bio = e.target.value;
-                  state.update((p) => ({ ...p, bio }));
-                }}
-              />
-            </div>
-          </section>
+            </section>
 
-          <section className="ov-panel" aria-labelledby={`${idp}-sec-h`}>
-            <PanelHead id={`${idp}-sec-h`} icon={LuLayoutList} title="Sections" />
-            <SectionList state={state} page={page} theme={theme} taps={taps} />
-          </section>
+            <section className="ov-panel" aria-labelledby={`${idp}-feat-h`}>
+              <PanelHead id={`${idp}-feat-h`} icon={LuStar} title="Featured" />
+              <div className="lp-form-field lt-style">
+                <span id={`${idp}-feat`} className="lp-label">
+                  Big dark card
+                </span>
+                <CustomSelect
+                  value={page.featuredId ?? ""}
+                  onChange={(v) => state.update((p) => ({ ...p, featuredId: v || null }))}
+                  options={featuredOptions}
+                  theme={theme}
+                  labelId={`${idp}-feat`}
+                />
+              </div>
+            </section>
+          </div>
+          <div className="lt-col">
+            <section className="ov-panel" aria-labelledby={`${idp}-sec-h`}>
+              <PanelHead id={`${idp}-sec-h`} icon={LuLayoutList} title="Sections" />
+              <SectionList state={state} page={page} theme={theme} taps={taps} />
+            </section>
 
-          <section className="ov-panel" aria-labelledby={`${idp}-feat-h`}>
-            <PanelHead id={`${idp}-feat-h`} icon={LuStar} title="Featured" />
-            <div className="lp-form-field lt-style">
-              <span id={`${idp}-feat`} className="lp-label">
-                Big dark card
-              </span>
-              <CustomSelect
-                value={page.featuredId ?? ""}
-                onChange={(v) => state.update((p) => ({ ...p, featuredId: v || null }))}
-                options={featuredOptions}
-                theme={theme}
-                labelId={`${idp}-feat`}
-              />
-            </div>
-          </section>
-
-          <section className="ov-panel" aria-labelledby={`${idp}-src-h`}>
-            <PanelHead id={`${idp}-src-h`} icon={LuShare2} title="Per-platform links" />
-            <SourceLinks />
-          </section>
+            <section className="ov-panel" aria-labelledby={`${idp}-src-h`}>
+              <PanelHead id={`${idp}-src-h`} icon={LuShare2} title="Per-platform links" />
+              <SourceLinks />
+            </section>
+          </div>
 
           <div className="lt-bar">
             <p className="lt-bar-note" role="status">

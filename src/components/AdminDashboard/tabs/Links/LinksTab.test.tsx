@@ -91,6 +91,20 @@ beforeEach(() => {
 });
 
 describe("LinksTab", () => {
+  it("groups the panels for two columns, the save bar outside both", async () => {
+    withRow();
+    renderTab();
+    const form = await screen.findByRole("form", { name: "Links page" });
+    const cols = Array.from(form.querySelectorAll(":scope > .lt-col"));
+    const titles = (col: Element) =>
+      Array.from(col.querySelectorAll(":scope > section h2")).map((h) => h.textContent);
+    expect(cols.map(titles)).toEqual([
+      ["Header", "Bio", "Featured"],
+      ["Sections", "Per-platform links"],
+    ]);
+    expect(form.querySelector(":scope > .lt-bar")).not.toBeNull();
+  });
+
   it("saves an item turned off", async () => {
     withRow();
     const user = renderTab();
