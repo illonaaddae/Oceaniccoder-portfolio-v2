@@ -16,6 +16,8 @@ export const PERSON = {
   linkedin: "https://www.linkedin.com/in/illonaaddae/",
   x: "https://x.com/illonaaddae",
   instagram: "https://www.instagram.com/illonaaddae/",
+  youtube: "https://www.youtube.com/@iam_illona",
+  tiktok: "https://www.tiktok.com/@illonaaddae",
   photos: {
     headshot: IMAGES.headshot,
     profile: IMAGES.profile,

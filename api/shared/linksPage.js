@@ -1,5 +1,5 @@
 // The /links page is one settings row whose `value` is a JSON string: the bio,
-// the featured item and the sections. /api/manage checks it before saving, and
+// the featured item, the header style and the sections. /api/manage checks it before saving, and
 // /api/data strips what's hidden before a visitor sees it.
 
 const { Invalid } = require("./adminData");
@@ -15,7 +15,8 @@ const LINK = /^(https:\/\/[^\s]+|mailto:[^\s]+|\/(?![/\\])[^\s]*)$/i;
 const BLOCKS = ["message", "blog", "website"];
 // What a visitor may be sent. A new field stays private until it is listed here.
 const PUBLIC_FIELDS = {
-  page: ["version", "bio", "featuredId", "sections"],
+  page: ["version", "bio", "featuredId", "header", "sections"],
+  header: ["style", "photoUrl"],
   section: ["id", "kind", "block", "title", "visible", "layout", "items"],
   item: ["id", "title", "url", "subtitle", "icon", "imageUrl", "size", "visible"],
 };
@@ -84,6 +85,16 @@ function imageUrl(value, title) {
   return value;
 }
 
+/** A page saved before header styles existed has the round photo. */
+function checkHeader(raw) {
+  if (raw === undefined) return { style: "round", photoUrl: "" };
+  const header = object(raw, "The header");
+  const style = oneOf(header.style, "The header style", ["round", "hero"]);
+  const photoUrl = text(header.photoUrl, "The header photo").trim();
+  need(photoUrl === "" || isHttps(photoUrl), "The header photo must be an https:// address");
+  return { style, photoUrl };
+}
+
 function checkItem(raw) {
   const item = object(raw, "An item");
   const title = text(item.title, "An item title", MAX.title);
@@ -137,7 +148,7 @@ function validateLinksPage(value) {
     featuredId === null || sections.some((s) => s.items?.some((i) => i.id === featuredId)),
     "The featured link doesn't match any item",
   );
-  return { version: 1, bio, featuredId, sections };
+  return { version: 1, bio, featuredId, header: checkHeader(page.header), sections };
 }
 
 const shown = (entry) => entry && entry.visible !== false;
@@ -171,6 +182,7 @@ function publicLinksPage(value) {
   const featured = sections.some((s) => s.items?.some((i) => i.id === page.featuredId));
   return JSON.stringify({
     ...pick(page, PUBLIC_FIELDS.page),
+    ...(page.header && { header: pick(page.header, PUBLIC_FIELDS.header) }),
     featuredId: featured ? page.featuredId : null,
     sections,
   });

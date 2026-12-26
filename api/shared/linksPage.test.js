@@ -29,6 +29,7 @@ const page = (over = {}) => ({
   version: 1,
   bio: "Software engineer.",
   featuredId: "instagram",
+  header: { style: "round", photoUrl: "" },
   sections: [socials(), blog],
   ...over,
 });
@@ -106,6 +107,27 @@ describe("validateLinksPage", () => {
     expect(() => check(withItem({ imageUrl: "https://x.com/a.png" }))).not.toThrow();
   });
 
+  it("saves a missing header as the round photo", () => {
+    expect(check({ header: undefined }).header).toEqual({ style: "round", photoUrl: "" });
+  });
+
+  it("keeps a hero header and trims its photo address", () => {
+    const header = { style: "hero", photoUrl: "  https://x.test/p.webp  " };
+    expect(check({ header }).header).toEqual({ style: "hero", photoUrl: "https://x.test/p.webp" });
+  });
+
+  it.each([
+    ["an unknown style", { style: "banner", photoUrl: "" }],
+    ["no style", { photoUrl: "" }],
+    ["an http photo", { style: "hero", photoUrl: "http://x" }],
+    ["a javascript photo", { style: "hero", photoUrl: "javascript:x" }],
+    ["a photo that isn't text", { style: "hero", photoUrl: null }],
+    ["a header that isn't an object", "hero"],
+    ["a null header", null],
+  ])("refuses %s in the header", (_, header) => {
+    expect(() => check({ header })).toThrow(Invalid);
+  });
+
   it("drops unknown keys", () => {
     const result = check({ ...withItem({ note: "x" }), extra: true });
     expect(result).not.toHaveProperty("extra");
@@ -144,6 +166,11 @@ describe("publicLinksPage", () => {
       sections: [socials({ note, items: [item({ note })] }), { ...blog, note }],
     });
     expect(result).toEqual(page());
+  });
+
+  it("sends the header without unknown keys", () => {
+    const header = { style: "hero", photoUrl: "https://x.test/p.webp" };
+    expect(visible({ header: { ...header, note: "private" } }).header).toEqual(header);
   });
 
   it("never sends items on a block", () => {
