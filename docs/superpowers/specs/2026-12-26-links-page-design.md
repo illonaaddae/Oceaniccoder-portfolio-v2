@@ -42,7 +42,7 @@ booking already live on oceaniccoder.dev; this page points there once.
 - Something looks tappable but isn't. Every card and row is a real link or action.
 - It looks like a template: a wall of identical pills, emoji labels, gradient
   backgrounds, "Made with …" footers, a fake verified tick.
-- It repeats the same destination twice (e.g. a social icon row *and* social cards).
+- It repeats the same destination twice (e.g. a social icon row _and_ social cards).
 - It goes against the site's design rules: AA contrast, 44px targets, one h1,
   visible focus, reduced motion respected, no all-caps eyebrow labels.
 
@@ -113,14 +113,14 @@ Two looks were mocked: A, a card stack, and B, bento tiles. She picked the
 
 Starting content:
 
-| Card | Link | Line under it |
-|---|---|---|
-| Instagram (featured) | https://www.instagram.com/illonaaddae/ | @illonaaddae |
-| LinkedIn | https://www.linkedin.com/in/illonaaddae/ | in/illonaaddae |
-| YouTube | https://www.youtube.com/@iam_illona | @iam_illona |
-| TikTok | https://www.tiktok.com/@illonaaddae | @illonaaddae |
-| GitHub (half) | https://github.com/illonaaddae | illonaaddae |
-| X (half) | https://x.com/illonaaddae | @illonaaddae |
+| Card                 | Link                                     | Line under it  |
+| -------------------- | ---------------------------------------- | -------------- |
+| Instagram (featured) | https://www.instagram.com/illonaaddae/   | @illonaaddae   |
+| LinkedIn             | https://www.linkedin.com/in/illonaaddae/ | in/illonaaddae |
+| YouTube              | https://www.youtube.com/@iam_illona      | @iam_illona    |
+| TikTok               | https://www.tiktok.com/@illonaaddae      | @illonaaddae   |
+| GitHub (half)        | https://github.com/illonaaddae           | illonaaddae    |
+| X (half)             | https://x.com/illonaaddae                | @illonaaddae   |
 
 Next comes **Send me a message**, then the newest published blog post (cover,
 category, read time, title, date) with an "All posts" link. After those, the
@@ -130,6 +130,7 @@ has `/about`, `/brief` and `/kind-words`. The message form replaces a plain
 
 **Send me a message:** a bottom sheet with Your name, Your email and Message, plus
 a Send button.
+
 - It posts to the existing `/api/submit/messages` with a fixed subject, "From my
   links page". The server's field rules, Turnstile check and rate limits apply
   unchanged.
@@ -142,6 +143,7 @@ top right, beside Share. Tapping it opens a bottom sheet. The sheet has the titl
 "Get my new posts by email", the line "One email when I publish. Unsubscribe from
 any email.", a Your email field and a Subscribe button. There's no newsletter box
 in the page itself. (Round 5 mockup.)
+
 - It posts to the existing `/api/newsletter-signup`. That endpoint already runs
   Turnstile, the per-IP and daily caps, the Resend audience and the welcome email.
 - Success replaces the form in the sheet with "You're in. Check your inbox for a
@@ -180,7 +182,7 @@ Look and feel (from the approved mockup):
   - Dark uses the navy tokens.
   - The featured card inverts to light.
   - Project screenshots switch to their dark versions.
-  (Approved from the round 4 mockup.)
+    (Approved from the round 4 mockup.)
 - The page keeps the site
   header and footer out: it's a standalone single column (max ~440px, centred on
   wider screens) with only the small brand link at the top.
@@ -210,6 +212,33 @@ the dashboard's shared controls (drawers, Select, toasts at the top, rd-btn pill
 - **Preview:** a "View page" link opens `/links` in a new tab. No live in-tab
   preview in the first version.
 
+## Header styles (added 2026-12-26)
+
+Illona saw both and wants both, switchable from the dashboard. Light and dark
+apply to each, so the page has four looks.
+
+- **Round photo** (`round`, the default): the approved v12 header. A 104px round
+  photo, then the name, role and bio, centred.
+- **Photo hero** (`hero`): the photo fills the top of the page edge to edge
+  (about 440px tall on a phone; on wider screens it stays inside the 440px page
+  column), cropped from the top (`object-position: 50% 18%`). It fades into the
+  page background. The name sits on the fade; the role and bio sit on the plain
+  page background below it. The top bar floats over the photo: the theme and
+  Share buttons get a frosted `--surface`-based background so they stay
+  visible on any photo.
+- **Readable text on the hero (her ask):** in light mode the first mockup looked
+  washed out. The fade must reach the solid page colour before the name's
+  baseline, the name uses `--text`, and the role and bio use `--text` (not
+  `--text-2`) on the hero style. All text must meet AA contrast against what is
+  actually behind it, checked with axe in both themes.
+- **Photo:** `header.photoUrl` when set, else the site headshot
+  (`PERSON.photos.headshot`). The same photo is used for both styles. Its `alt`
+  is "Illona Addae".
+- **Dashboard:** a Header block above the bio: a "Header style" select (Round
+  photo / Photo hero), an upload for the header photo, and "Use my site
+  headshot" to clear it.
+- Mockup: `links-look-v13-photo-hero.html` (brainstorm scratchpad).
+
 ## Playlists
 
 She can add Spotify or Apple Music playlists as ordinary link cards. The icon list
@@ -228,6 +257,8 @@ row in `settings`, with key `links_page`. Its `value` is a JSON string:
 { version: 1,
   bio: string,
   featuredId: string | null,          // the one item shown as the big dark card
+  header: { style: "round" | "hero",  // see "Header styles"; missing = round
+            photoUrl: string },       // "" = the site headshot
   sections: [{
     id, kind: "section" | "block",
     block?: "message" | "blog" | "website",   // when kind = "block"
@@ -250,7 +281,9 @@ row in `settings`, with key `links_page`. Its `value` is a JSON string:
   - the shape above;
   - each `url` is `https:`, `mailto:` or a site path starting with `/` (never
     `//`); anything else, including `javascript:` and `data:`, is rejected;
-  - `imageUrl` is `https:` or empty;
+  - `imageUrl` and `header.photoUrl` are `https:` or empty;
+  - `header.style` is `"round"` or `"hero"` (a missing `header` is saved as
+    `{ style: "round", photoUrl: "" }`);
   - lengths are capped (titles 80, subtitles 120, bio 400, 30 sections, 50 items
     a section);
   - `featuredId` names an existing item.

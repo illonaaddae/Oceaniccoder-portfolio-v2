@@ -5,6 +5,7 @@
 **Goal:** Build a public link-in-bio page at `/links`, plus a Links tab in the admin dashboard where Illona edits it.
 
 **Architecture:**
+
 - The page content is one JSON value in the `settings` row with key `links_page`.
 - The server validates every write to that row in `/api/manage`. It strips hidden sections and items before `/api/data` serves the row.
 - The page is a standalone route in `RedesignApp`, outside `CodeLayout`, styled like `QuoteShell`. It reuses the existing message, newsletter, blog and analytics endpoints.
@@ -63,6 +64,7 @@
 ### Task 1: Server: store, validate and filter the `links_page` setting
 
 **Files:**
+
 - Create: `api/shared/linksPage.js`, `api/shared/linksPage.test.js`
 - Modify:
   - `api/shared/cosmos.js` (`MIGRATED_SETTINGS_KEYS`, line ~86)
@@ -71,6 +73,7 @@
   - `api/manage/manage.test.js` (or the existing manage test file)
 
 **Interfaces:**
+
 - Produces:
   - `LINKS_PAGE_KEY = "links_page"`
   - `validateLinksPage(value: string): object`. Throws `Invalid` (from `api/shared/adminData.js`) with a plain message.
@@ -118,13 +121,14 @@
 - [ ] **Step 6: Run** `npx vitest run api/`. Expected: PASS.
 
 - [ ] **Step 7: Commit:**
-  `git commit -m "feat(OC-0): store the links page as one checked settings row"`
+      `git commit -m "feat(OC-0): store the links page as one checked settings row"`
 
 ---
 
 ### Task 2: Analytics: the `/links` route and the `link_tap` event
 
 **Files:**
+
 - Modify:
   - `api/shared/analytics/validate.js` (`TRACKED_ROUTES`, `EVENTS`)
   - `src/utils/analytics/routes.ts` (`TRACKED_ROUTES`)
@@ -133,6 +137,7 @@
 - Test: the existing `analytics.test.ts` and `api/shared/analytics/*.test.js`
 
 **Interfaces:**
+
 - Produces: event `link_tap` whose prop matches `SLUG` (`/^[a-z0-9_-]{1,40}$/`). The prop is the item id. Counts come back from `/api/insights` as `events[]` entries named `link_tap:<itemId>`.
 
 - [ ] **Step 1: Write failing tests:**
@@ -143,30 +148,35 @@
 - [ ] **Step 3: Implement.** Add `"/links"` to both route lists and `link_tap: (prop) => typeof prop === "string" && SLUG.test(prop)` to `EVENTS`. In `trafficView.ts`, label it "Links page tap".
 - [ ] **Step 4: Run** the analytics tests. Expected: PASS.
 - [ ] **Step 5: Commit:**
-  `git commit -m "feat(OC-0): count links page views and taps"`
+      `git commit -m "feat(OC-0): count links page views and taps"`
 
 ---
 
 ### Task 3: Client model, starting content and reading the row
 
 **Files:**
+
 - Create:
   - `src/redesign/links/model.ts`, `src/redesign/links/model.test.ts`
   - `src/services/api/linksPage.ts`, `src/services/api/linksPage.test.ts`
+- Modify (server, header styles added 2026-12-26): `api/shared/linksPage.js`, `api/shared/linksPage.test.js`. `validateLinksPage` keeps `header: { style, photoUrl }` (`style` is `"round"` or `"hero"`; `photoUrl` is `https:` or empty, trimmed; a missing `header` becomes `{ style: "round", photoUrl: "" }`; anything else is `Invalid`). `publicLinksPage` emits `header`.
 - Modify: `src/redesign/data.ts`. Add `youtube: "https://www.youtube.com/@iam_illona"` and `tiktok: "https://www.tiktok.com/@illonaaddae"` to `PERSON`.
 
 **Interfaces:**
+
 - Produces, from `model.ts`:
   - `type LinkItem = { id: string; title: string; url: string; subtitle: string; icon?: LinkIcon; imageUrl?: string; size: "full" | "half"; visible: boolean }`
   - `type LinkSection = { id: string; kind: "section"; title: string; visible: boolean; layout: "cards" | "list"; items: LinkItem[] } | { id: string; kind: "block"; block: "message" | "blog" | "website"; title: string; visible: boolean }`
-  - `type LinksPage = { version: 1; bio: string; featuredId: string | null; sections: LinkSection[] }`
+  - `type LinkHeader = { style: "round" | "hero"; photoUrl: string }`
+  - `type LinksPage = { version: 1; bio: string; featuredId: string | null; header: LinkHeader; sections: LinkSection[] }`
   - `type LinkIcon` = `"instagram" | "linkedin" | "youtube" | "tiktok" | "github" | "x" | "spotify" | "applemusic" | "mail" | "user" | "pen" | "quote" | "globe" | "link" | "tool"`
   - `DEFAULT_LINKS_PAGE: LinksPage`. The values and order come from the spec's starting content:
     - Socials: Instagram (featured), LinkedIn, YouTube, TikTok, GitHub (half), X (half).
     - Then the `message` block, the `blog` block (title "Latest on my blog"), the `website` block (title "My website"), and More (list: About me `/about`, Write me a brief `/brief`, Kind words `/kind-words`).
     - Item ids are slugs, e.g. `instagram`, `about`.
     - The bio is the approved text: "I build web products end to end, from booking and payments to dashboards. Applied AI student, founder of SLINT Tech."
-  - `parseLinksPage(value: string | null | undefined): LinksPage`. Returns `DEFAULT_LINKS_PAGE` when the value is empty, not JSON, or the wrong version.
+  - `parseLinksPage(value: string | null | undefined): LinksPage`. Returns `DEFAULT_LINKS_PAGE` when the value is empty, not JSON, or the wrong version. A page with no `header` (or a bad `style`) gets `{ style: "round", photoUrl: "" }`.
+  - `DEFAULT_LINKS_PAGE.header` is `{ style: "round", photoUrl: "" }`.
   - `isAllowedLink(url: string): boolean`. Mirrors the server rule, for the dashboard's inline errors.
   - `newId(title: string, taken: Set<string>): string`. Builds a slug of at most 40 characters and appends `-2`, `-3` and so on when the slug is taken.
 - Produces, from `linksPage.ts`:
@@ -179,18 +189,21 @@
   - The `DEFAULT_LINKS_PAGE` socials ids, in order, are `["instagram","linkedin","youtube","tiktok","github","x"]`, and `featuredId === "instagram"`.
   - `isAllowedLink` matches the cases in Task 1, step 1.
   - `newId("Instagram", new Set(["instagram"])) === "instagram-2"`.
+  - `parseLinksPage` of a valid page without `header` gives `header` `{style:"round",photoUrl:""}`; with `{style:"hero",photoUrl:"https://x.test/p.webp"}` it keeps both.
+  - Server (`api/shared/linksPage.test.js`): a missing header is saved as round; `style:"banner"` and `photoUrl:"http://x"` / `"javascript:x"` are rejected; a padded `https:` photoUrl is trimmed; `publicLinksPage` output includes `header`.
   - `getPublicLinksPage` resolves to the default when `listRows` rejects.
-- [ ] **Step 2: Run** `npx vitest run src/redesign/links src/services/api/linksPage.test.ts`. Expected: FAIL.
+- [ ] **Step 2: Run** `npx vitest run src/redesign/links src/services/api/linksPage.test.ts api/shared/linksPage.test.js`. Expected: FAIL.
 - [ ] **Step 3: Implement both files.**
 - [ ] **Step 4: Run** the same command. Expected: PASS.
 - [ ] **Step 5: Commit:**
-  `git commit -m "feat(OC-0): links page model, starting content and data calls"`
+      `git commit -m "feat(OC-0): links page model, starting content and data calls"`
 
 ---
 
 ### Task 4: The public page: frame, sections, blocks and tap tracking
 
 **Files:**
+
 - Create:
   - `src/redesign/links/LinksPage.tsx`, `LinksPage.test.tsx`
   - `src/redesign/links/LinkCards.tsx`
@@ -204,6 +217,7 @@
   - `public/sitemap.xml` (`<loc>https://oceaniccoder.dev/links</loc>`)
 
 **Interfaces:**
+
 - Consumes:
   - `getPublicLinksPage`, `LinksPage`, `LinkItem` (Task 3)
   - `trackEvent(name, prop)` (`src/utils/analytics/tracker.ts`)
@@ -227,6 +241,7 @@
     - When `listRows` rejects, the "Latest on my blog" heading is absent and the rest still renders.
   - The website block links to `/` and renders 3 images.
   - No text matching `/taking client|available for/i` appears anywhere.
+  - Header styles: with `header.style:"round"` the photo has class `lk-avatar`; with `"hero"` it has class `lk-hero-photo`. Both have `alt="Illona Addae"`. With `photoUrl:""` the `src` is `PERSON.photos.headshot`; with a `photoUrl` set, the `src` is that URL.
 - [ ] **Step 2: Run** `npx vitest run src/redesign/links`. Expected: FAIL.
 - [ ] **Step 3: Implement the page.**
   - Mirror the `QuoteShell` wrapper: `rd code` class, `data-niche="code"`, `data-mode={resolved}`, `RdModeContext`.
@@ -237,16 +252,18 @@
     - If they do, exclude their slugs in a `SAMPLE_POST_SLUGS` constant and add a test for it.
   - Brand icons come from `react-icons/si`; general icons from `react-icons/lu`.
   - In `@media (prefers-reduced-motion: reduce)`, remove the transforms.
+  - Header styles follow the spec's "Header styles" section: the hero photo is edge to edge within the 440px column, the fade reaches the solid page colour before the name's baseline, and role and bio use `--text` on the hero. The floating top-bar buttons get a frosted background from tokens (`color-mix` on `--surface`), no raw hex.
 - [ ] **Step 4: Register the route, the SEO page, the sitemap entry and the `RedesignApp.test` mock.**
 - [ ] **Step 5: Run** `npx vitest run src/redesign`. Expected: PASS, including the sitemap test.
 - [ ] **Step 6: Commit:**
-  `git commit -m "feat(OC-0): public links page with socials, blog and website blocks"`
+      `git commit -m "feat(OC-0): public links page with socials, blog and website blocks"`
 
 ---
 
 ### Task 5: Page actions: Subscribe, Send me a message, Share/QR, Save contact
 
 **Files:**
+
 - Create:
   - `src/redesign/links/Sheet.tsx` (bottom sheet: `role="dialog"`, `aria-modal`, focus trap, Escape closes, focus returns to the opener)
   - `src/redesign/links/SubscribeSheet.tsx`
@@ -259,6 +276,7 @@
   - `package.json` and `package-lock.json` (QR library)
 
 **Interfaces:**
+
 - Consumes:
   - `useTurnstile()` → `{ref, token, error, reset}`
   - `TurnstileSlot({turnstile})`
@@ -292,13 +310,14 @@
 - [ ] **Step 4: Implement** the sheets and the vCard download (Blob, `illona-addae.vcf`). Turnstile mounts only when a sheet with a form opens, so nothing third-party loads with the page.
 - [ ] **Step 5: Run** `npx vitest run src/redesign/links`. Expected: PASS.
 - [ ] **Step 6: Commit:**
-  `git commit -m "feat(OC-0): subscribe, message, share and save contact on the links page"`
+      `git commit -m "feat(OC-0): subscribe, message, share and save contact on the links page"`
 
 ---
 
 ### Task 6: Dashboard: the Links tab
 
 **Files:**
+
 - Create in `src/components/AdminDashboard/tabs/Links/`:
   - `LinksTab.tsx`, `LinksTab.test.tsx`
   - `useLinksPage.ts`
@@ -315,22 +334,25 @@
   - Any count asserted in `nav.test.ts`, `shell/DashShell.tsx` or `shell/commands.ts`
 
 **Interfaces:**
+
 - Consumes:
   - `getAdminLinksPage`, `saveLinksPage`, `parseLinksPage`, `isAllowedLink`, `newId`, `DEFAULT_LINKS_PAGE` (Task 3)
   - `DetailDrawer`, `DrawerSection`, `SelectField`/`CustomSelect`, `ImageUpload`, `useDash().toast`, `useConfirmOrNative`
 - Produces: `useLinksPage(): { page: LinksPage | null; rowId: string | null; dirty: boolean; saving: boolean; error: string | null; update(fn: (p: LinksPage) => LinksPage): void; save(): Promise<void>; useStarting(): Promise<void> }`
 
 What the tab shows:
+
+1. **Header:** a "Header style" `SelectField` ("Round photo" / "Photo hero"), an `ImageUpload` for the header photo with a small preview, and a "Use my site headshot" button that clears `photoUrl`.
 1. **Bio:** a textarea with a 400-character counter.
-2. **Sections, in page order:**
+1. **Sections, in page order:**
    - Each row has the title, a Visible toggle and Up/Down buttons.
    - Block rows say what they show ("Your newest blog post", "Your website, with 3 project pictures", "A form that sends to Messages") and have no item editor.
    - Ordinary sections list their items. Each item row has the title, the destination host, a Visible toggle, Up/Down, Edit, Delete (with confirm) and its 30-day tap count.
    - "Add a link" opens the item drawer.
    - "Add a section" asks for a title and a layout ("Cards" or "List").
-3. **Featured:** a `SelectField` "Big dark card" listing all visible items.
-4. **Per-platform links:** the six `?utm_source=` links from the spec, each with a Copy button.
-5. **Actions:**
+1. **Featured:** a `SelectField` "Big dark card" listing all visible items.
+1. **Per-platform links:** the six `?utm_source=` links from the spec, each with a Copy button.
+1. **Actions:**
    - A sticky Save button (disabled when nothing has changed).
    - "View page", which opens `/links` in a new tab.
    - When there's no row yet, a banner that says "Your page shows the starting links." with a "Use the starting links" button.
@@ -347,6 +369,7 @@ What the tab shows:
     - When `saveLinksPage` rejects with a 409-style error, a toast says "This changed meanwhile. Reload and try again." and the unsaved toggle is still shown.
     - With no row, the "Use the starting links" button calls `saveLinksPage(null, DEFAULT_LINKS_PAGE)`.
     - Each per-platform Copy button writes its exact URL (e.g. `https://oceaniccoder.dev/links?utm_source=tiktok`).
+  - Choosing "Photo hero" and saving calls `saveLinksPage` with `header.style:"hero"`; "Use my site headshot" saves `photoUrl:""`.
   - `useLinkTaps` maps insights `events` entries `link_tap:<id>` to `{[id]: count}`.
 - [ ] **Step 2: Run** `npx vitest run src/components/AdminDashboard/tabs/Links`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
@@ -355,13 +378,14 @@ What the tab shows:
 - [ ] **Step 4: Register the tab.** Fix any count assertions in the nav tests.
 - [ ] **Step 5: Run** `npx vitest run src/components/AdminDashboard`. Expected: PASS.
 - [ ] **Step 6: Commit:**
-  `git commit -m "feat(OC-0): Links tab to edit the links page"`
+      `git commit -m "feat(OC-0): Links tab to edit the links page"`
 
 ---
 
 ### Task 7: Docs and full verification
 
 **Files:**
+
 - Modify:
   - `CLAUDE.md`: a short "Links page" note in Key Rules. It covers the `links_page` settings row, that it's validated in `/api/manage` and filtered in `/api/data`, and that the database is at 25 containers.
   - `docs/superpowers/specs/2026-12-26-links-page-design.md`: mark it as built.
@@ -373,5 +397,5 @@ What the tab shows:
   - Run axe in both themes and fix any serious issues.
   - Save screenshots for the PR.
 - [ ] **Step 3: Commit:**
-  `git commit -m "docs(OC-0): note how the links page is stored"`
+      `git commit -m "docs(OC-0): note how the links page is stored"`
 - [ ] **Step 4:** Run the pre-pr-gate skill, then open the PR with the template.
