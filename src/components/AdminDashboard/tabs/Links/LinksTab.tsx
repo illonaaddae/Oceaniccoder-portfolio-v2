@@ -136,7 +136,7 @@ export default function LinksTab({ theme }: { theme: "light" | "dark" }) {
       </header>
 
       {state.error ? (
-        <div className="lk-error" role="alert">
+        <div className="lt-error" role="alert">
           <LuTriangleAlert aria-hidden="true" />
           <p>{state.error}</p>
           <button
@@ -148,13 +148,13 @@ export default function LinksTab({ theme }: { theme: "light" | "dark" }) {
           </button>
         </div>
       ) : !page ? (
-        <div className="lk-panels" aria-hidden="true" data-busy>
-          <span className="cw-skel lk-skel" />
-          <span className="cw-skel lk-skel" />
+        <div className="lt-panels" aria-hidden="true" data-busy>
+          <span className="cw-skel lt-skel" />
+          <span className="cw-skel lt-skel" />
         </div>
       ) : (
         <form
-          className="lk-panels"
+          className="lt-panels"
           noValidate
           aria-label="Links page"
           onSubmit={(e) => {
@@ -163,7 +163,7 @@ export default function LinksTab({ theme }: { theme: "light" | "dark" }) {
           }}
         >
           {!state.rowId && (
-            <div className="lp-banner lk-banner" role="status">
+            <div className="lp-banner lt-banner" role="status">
               <LuTriangleAlert aria-hidden="true" />
               <p>Your page shows the starting links.</p>
               <button
@@ -179,8 +179,8 @@ export default function LinksTab({ theme }: { theme: "light" | "dark" }) {
 
           <section className="ov-panel" aria-labelledby={`${idp}-head`}>
             <PanelHead id={`${idp}-head`} icon={LuImage} title="Header" />
-            <div className="lk-header">
-              <div className="lp-form-field lk-style">
+            <div className="lt-header">
+              <div className="lp-form-field lt-style">
                 <span id={`${idp}-style`} className="lp-label">
                   Header style
                 </span>
@@ -192,14 +192,14 @@ export default function LinksTab({ theme }: { theme: "light" | "dark" }) {
                   labelId={`${idp}-style`}
                 />
               </div>
-              <div className="lk-photo">
+              <div className="lt-photo">
                 <img
-                  className="lk-photo-now"
+                  className="lt-photo-now"
                   data-style={page.header.style}
                   src={photoUrl && !photoBad ? photoUrl.trim() : PERSON.photos.headshot}
                   alt={photoUrl ? "Header photo" : "Header photo: your site headshot"}
                 />
-                <div className="lk-photo-edit">
+                <div className="lt-photo-edit">
                   <ImageUpload
                     value={photoUrl}
                     onChange={(url) => setHeader({ photoUrl: url })}
@@ -253,7 +253,7 @@ export default function LinksTab({ theme }: { theme: "light" | "dark" }) {
 
           <section className="ov-panel" aria-labelledby={`${idp}-feat-h`}>
             <PanelHead id={`${idp}-feat-h`} icon={LuStar} title="Featured" />
-            <div className="lp-form-field lk-style">
+            <div className="lp-form-field lt-style">
               <span id={`${idp}-feat`} className="lp-label">
                 Big dark card
               </span>
@@ -272,8 +272,8 @@ export default function LinksTab({ theme }: { theme: "light" | "dark" }) {
             <SourceLinks />
           </section>
 
-          <div className="lk-bar">
-            <p className="lk-bar-note" role="status">
+          <div className="lt-bar">
+            <p className="lt-bar-note" role="status">
               {state.saving ? "Saving…" : state.dirty ? "Unsaved changes" : ""}
             </p>
             <button

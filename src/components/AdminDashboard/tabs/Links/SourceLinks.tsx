@@ -15,12 +15,12 @@ export function SourceLinks() {
   };
   return (
     // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none
-    <ul role="list" className="lk-sources">
+    <ul role="list" className="lt-sources">
       {PLATFORM_LINKS.map((p) => (
-        <li key={p.label} className="lk-source">
-          <span className="lk-row-text">
-            <span className="lk-row-title">{p.label}</span>
-            <span className="cw-meta lk-url">{p.url}</span>
+        <li key={p.label} className="lt-source">
+          <span className="lt-row-text">
+            <span className="lt-row-title">{p.label}</span>
+            <span className="cw-meta lt-url">{p.url}</span>
           </span>
           <button
             type="button"

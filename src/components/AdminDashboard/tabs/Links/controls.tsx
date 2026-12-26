@@ -20,11 +20,11 @@ export function Switch({
       role="switch"
       aria-checked={checked}
       aria-label={text === label ? undefined : label}
-      className="lk-switch"
+      className="lt-switch"
       onClick={() => onChange(!checked)}
     >
-      <span className="lk-switch-track" aria-hidden="true" />
-      {text && <span className="lk-switch-text">{text}</span>}
+      <span className="lt-switch-track" aria-hidden="true" />
+      {text && <span className="lt-switch-text">{text}</span>}
     </button>
   );
 }
@@ -32,7 +32,7 @@ export function Switch({
 /** "12/80" beside a capped field; referenced by its aria-describedby. */
 export function Counter({ id, n, max }: { id: string; n: number; max: number }) {
   return (
-    <span id={id} className="lk-count" data-full={n >= max || undefined}>
+    <span id={id} className="lt-count" data-full={n >= max || undefined}>
       {n}/{max}
       <span className="sr-only"> characters</span>
     </span>
@@ -58,10 +58,10 @@ export function MoveButtons({
   onMove: (dir: -1 | 1) => void;
 }) {
   return (
-    <span className="lk-move">
+    <span className="lt-move">
       <button
         type="button"
-        className="lk-icon-btn"
+        className="lt-icon-btn"
         aria-label={`Move ${name} up`}
         aria-disabled={first || undefined}
         data-move={`${moveKey}:up`}
@@ -73,7 +73,7 @@ export function MoveButtons({
       </button>
       <button
         type="button"
-        className="lk-icon-btn"
+        className="lt-icon-btn"
         aria-label={`Move ${name} down`}
         aria-disabled={last || undefined}
         data-move={`${moveKey}:down`}

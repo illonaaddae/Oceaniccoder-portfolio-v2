@@ -95,9 +95,9 @@ export function SectionList({ state, page, theme, taps }: Props) {
   return (
     <>
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
-      <ol role="list" className="lk-sections" aria-label="Sections, in page order">
+      <ol role="list" className="lt-sections" aria-label="Sections, in page order">
         {page.sections.map((s, i) => (
-          <li key={s.id} className="lk-section" data-hidden={!s.visible || undefined}>
+          <li key={s.id} className="lt-section" data-hidden={!s.visible || undefined}>
             {s.kind === "block" ? (
               <BlockRow section={s} first={i === 0} last={i === last} onMove={move} state={state} />
             ) : (
@@ -122,7 +122,7 @@ export function SectionList({ state, page, theme, taps }: Props) {
       {page.sections.length < LIMITS.sections && (
         <button
           type="button"
-          className="rd-btn rd-btn-secondary cw-btn lk-add-section"
+          className="rd-btn rd-btn-secondary cw-btn lt-add-section"
           data-add-section
           aria-haspopup="dialog"
           onClick={() => setSectionEdit({ section: null })}
@@ -175,9 +175,9 @@ function BlockRow({
 }) {
   const id = useId();
   return (
-    <div className="lk-row lk-block" role="group" aria-labelledby={id}>
-      <span className="lk-row-text">
-        <span id={id} className="lk-row-title">
+    <div className="lt-row lt-block" role="group" aria-labelledby={id}>
+      <span className="lt-row-text">
+        <span id={id} className="lt-row-title">
           {section.title}
         </span>
         <span className="cw-meta">
@@ -185,7 +185,7 @@ function BlockRow({
           {BLOCKS[section.block]}
         </span>
       </span>
-      <span className="lk-row-actions">
+      <span className="lt-row-actions">
         <Switch
           label={`Show ${section.title}`}
           checked={section.visible}
@@ -234,10 +234,10 @@ function ItemsSection({
   const headId = useId();
   const items = section.items;
   return (
-    <section className="lk-group" aria-labelledby={headId}>
-      <div className="lk-row lk-group-head">
-        <span className="lk-row-text">
-          <h3 id={headId} className="lk-row-title">
+    <section className="lt-group" aria-labelledby={headId}>
+      <div className="lt-row lt-group-head">
+        <span className="lt-row-text">
+          <h3 id={headId} className="lt-row-title">
             {section.title}
           </h3>
           <span className="cw-meta">
@@ -246,7 +246,7 @@ function ItemsSection({
             {items.length === 1 ? "link" : "links"}
           </span>
         </span>
-        <span className="lk-row-actions">
+        <span className="lt-row-actions">
           <Switch
             label={`Show ${section.title}`}
             checked={section.visible}
@@ -261,7 +261,7 @@ function ItemsSection({
           />
           <button
             type="button"
-            className="lk-icon-btn"
+            className="lt-icon-btn"
             aria-label={`Edit section ${section.title}`}
             aria-haspopup="dialog"
             onClick={onEdit}
@@ -271,7 +271,7 @@ function ItemsSection({
           {onDelete && (
             <button
               type="button"
-              className="lk-icon-btn lk-danger"
+              className="lt-icon-btn lt-danger"
               aria-label={`Delete section ${section.title}`}
               onClick={onDelete}
             >
@@ -283,7 +283,7 @@ function ItemsSection({
 
       {items.length > 0 && (
         // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none
-        <ul role="list" className="lk-items" aria-label={`Links in ${section.title}`}>
+        <ul role="list" className="lt-items" aria-label={`Links in ${section.title}`}>
           {items.map((item, i) => (
             <ItemRow
               key={item.id}
@@ -306,7 +306,7 @@ function ItemsSection({
       {items.length < LIMITS.items && (
         <button
           type="button"
-          className="lk-add-link"
+          className="lt-add-link"
           data-add-link={section.id}
           aria-haspopup="dialog"
           onClick={onAdd}
@@ -341,12 +341,12 @@ function ItemRow({
 }) {
   const id = useId();
   return (
-    <li className="lk-row lk-item" aria-labelledby={id} data-hidden={!item.visible || undefined}>
-      <span className="lk-item-icon" aria-hidden="true">
+    <li className="lt-row lt-item" aria-labelledby={id} data-hidden={!item.visible || undefined}>
+      <span className="lt-item-icon" aria-hidden="true">
         {item.imageUrl ? <img src={item.imageUrl} alt="" /> : <LinkGlyph name={item.icon} />}
       </span>
-      <span className="lk-row-text">
-        <span id={id} className="lk-row-title">
+      <span className="lt-row-text">
+        <span id={id} className="lt-row-title">
           {item.title}
         </span>
         <span className="cw-meta">
@@ -356,7 +356,7 @@ function ItemRow({
           {tapsLine(taps)}
         </span>
       </span>
-      <span className="lk-row-actions">
+      <span className="lt-row-actions">
         <Switch label={`Show ${item.title}`} checked={item.visible} onChange={onVisible} />
         <MoveButtons
           name={item.title}
@@ -367,7 +367,7 @@ function ItemRow({
         />
         <button
           type="button"
-          className="lk-icon-btn"
+          className="lt-icon-btn"
           aria-label={`Edit ${item.title}`}
           aria-haspopup="dialog"
           onClick={onEdit}
@@ -376,7 +376,7 @@ function ItemRow({
         </button>
         <button
           type="button"
-          className="lk-icon-btn lk-danger"
+          className="lt-icon-btn lt-danger"
           aria-label={`Delete ${item.title}`}
           onClick={onDelete}
         >
