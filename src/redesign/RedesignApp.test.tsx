@@ -121,6 +121,12 @@ describe("RedesignApp at the site root", () => {
     },
   );
 
+  it("loads the links page only on /links, not with every page", () => {
+    const source = readFileSync(resolve(process.cwd(), "src/redesign/RedesignApp.tsx"), "utf8");
+    expect(source).not.toMatch(/^import\s+\w+\s+from\s+"\.\/links\/LinksPage";?$/m);
+    expect(source).toMatch(/import\("\.\/links\/LinksPage"\)/);
+  });
+
   // Page views on any other address are recorded as the 404.
   it.each(TRACKED_ROUTES)("opens a page, not the 404, at the tracked route %s", async (route) => {
     await openAt(route.replace(":slug", "a-slug"));
