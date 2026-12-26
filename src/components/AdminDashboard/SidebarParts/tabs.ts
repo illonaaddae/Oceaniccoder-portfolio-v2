@@ -12,6 +12,7 @@ import {
   FaGraduationCap,
   FaRoad,
   FaImage,
+  FaLink,
   FaCog,
   FaBriefcase,
   FaFileInvoiceDollar,
@@ -86,6 +87,7 @@ export const TAB_GROUPS: TabGroup[] = [
       { id: "testimonials", label: "Testimonials", icon: FaQuoteRight },
       { id: "comments", label: "Comments", icon: FaComments },
       { id: "gallery", label: "Gallery", icon: FaImage },
+      { id: "links", label: "Links", icon: FaLink },
     ],
   },
   {

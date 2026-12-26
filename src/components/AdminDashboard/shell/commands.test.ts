@@ -7,7 +7,7 @@ const admin = buildCommands({ isReadOnly: false, theme: "light", canSignOut: tru
 describe("buildCommands", () => {
   it("lists all 25 tabs, then the theme switch and Sign out", () => {
     const tabs = admin.filter((c) => c.kind === "tab");
-    expect(tabs).toHaveLength(25);
+    expect(tabs).toHaveLength(26);
     expect(admin.slice(-2).map((c) => c.label)).toEqual(["Switch to dark theme", "Sign out"]);
   });
 
