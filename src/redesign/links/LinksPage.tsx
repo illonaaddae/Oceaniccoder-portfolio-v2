@@ -198,8 +198,13 @@ export default function LinksPage() {
   };
   const closeSheet = useCallback(() => setSheet(null), []);
 
-  const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
-  const showToast = useCallback((text: string) => setToast({ text, key: Date.now() }), []);
+  // A quiet toast is only seen: the sheet that raised it has already said it.
+  const [toast, setToast] = useState<{ text: string; key: number; quiet: boolean } | null>(null);
+  const showToast = useCallback(
+    (text: string, quiet = false) => setToast({ text, key: Date.now(), quiet }),
+    [],
+  );
+  const showQuietToast = useCallback((text: string) => showToast(text, true), [showToast]);
   useEffect(() => {
     if (!toast) return undefined;
     const t = window.setTimeout(() => setToast(null), TOAST_MS);
@@ -271,11 +276,11 @@ export default function LinksPage() {
           />
         )}
         {sheet === "share" && (
-          <ShareSheet opener={opener.current} onClose={closeSheet} onToast={showToast} />
+          <ShareSheet opener={opener.current} onClose={closeSheet} onToast={showQuietToast} />
         )}
         <div className="lk-toast-region" role="status" aria-live="polite" aria-atomic="true">
           {toast && (
-            <p key={toast.key} className="lk-toast">
+            <p key={toast.key} className="lk-toast" aria-hidden={toast.quiet || undefined}>
               {toast.text}
             </p>
           )}

@@ -77,9 +77,9 @@ describe("Subscribe", () => {
       within(sheet).getByText("One email when I publish. Unsubscribe from any email."),
     ).toBeInTheDocument();
     const field = within(sheet).getByLabelText("Your email");
-    // The error and status regions exist before anything is said in them.
+    // The field's error is tied to it, not a live region: focus reads it.
     const error = document.getElementById(field.getAttribute("aria-describedby") ?? "");
-    expect(error).toHaveAttribute("aria-live", "assertive");
+    expect(error).not.toHaveAttribute("aria-live");
     expect(error).toBeEmptyDOMElement();
     expect(within(sheet).getByRole("status")).toBeEmptyDOMElement();
     expect(document.documentElement.style.overflow).toBe("hidden");
@@ -117,9 +117,10 @@ describe("Subscribe", () => {
     const sheet = screen.getByRole("dialog", { name: "Get my new posts by email" });
     await user.type(within(sheet).getByLabelText("Your email"), "a@b.co");
     await user.click(within(sheet).getByRole("button", { name: "Subscribe" }));
-    expect(
-      await within(sheet).findByText("Too many sign-ups. Please try again later."),
-    ).toBeInTheDocument();
+    const failed = await within(sheet).findByText("Too many sign-ups. Please try again later.");
+    // Not about the field: said politely, and the field isn't marked invalid.
+    expect(failed.closest('[aria-live="polite"]')).not.toBeNull();
+    expect(within(sheet).getByLabelText("Your email")).not.toHaveAttribute("aria-invalid");
     expect(within(sheet).getByLabelText("Your email")).toHaveValue("a@b.co");
     expect(resetTurnstile).toHaveBeenCalled();
   });
@@ -131,6 +132,11 @@ describe("Subscribe", () => {
     const sheet = screen.getByRole("dialog", { name: "Get my new posts by email" });
     await user.click(within(sheet).getByRole("button", { name: "Subscribe" }));
     expect(within(sheet).getByText("Enter your email address.")).toBeInTheDocument();
+    // Focus goes to the field, which reads its error through aria-describedby.
+    const field = within(sheet).getByLabelText("Your email");
+    expect(field).toHaveFocus();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription("Enter your email address.");
     expect(postJson).not.toHaveBeenCalled();
   });
 });
@@ -224,7 +230,7 @@ describe("Share", () => {
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
     open();
     await user.click(within(topBar()).getByRole("button", { name: "Share my links" }));
-    expect(share).toHaveBeenCalled();
+    expect(share).toHaveBeenCalledWith({ url: LINKS_URL });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -252,7 +258,27 @@ describe("Share", () => {
     expect(qr.querySelector("path")?.getAttribute("d")).toMatch(/^M/);
     await user.click(within(sheet).getByRole("button", { name: "Copy" }));
     expect(writeText).toHaveBeenCalledWith(LINKS_URL);
-    expect(await screen.findByText("Link copied")).toBeInTheDocument();
+    // Said once, inside the modal sheet; the toast outside it is only seen.
+    const said = await within(sheet).findByRole("status");
+    await waitFor(() => expect(said).toHaveTextContent("Link copied"));
+    const toast = document.querySelector(".lk-toast");
+    expect(toast).toHaveTextContent("Link copied");
+    expect(toast).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("says in the sheet when the link couldn't be copied", async () => {
+    const user = userEvent;
+    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    open();
+    await user.click(screen.getByRole("button", { name: "QR code" }));
+    const sheet = screen.getByRole("dialog", { name: "Share my links" });
+    await user.click(within(sheet).getByRole("button", { name: "Copy" }));
+    const said = within(sheet).getByRole("status");
+    await waitFor(() =>
+      expect(said).toHaveTextContent("Couldn't copy. Select the link and copy it."),
+    );
+    expect(said).toHaveAttribute("aria-live", "polite");
   });
 
   it("opens the QR sheet from the footer even when the phone can share", async () => {

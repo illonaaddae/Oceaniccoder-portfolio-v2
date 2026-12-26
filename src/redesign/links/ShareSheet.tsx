@@ -72,14 +72,24 @@ export function ShareSheet({
 }: {
   opener: HTMLElement | null;
   onClose: () => void;
+  /** Shows the copy result as the page's toast; the sheet reads it out itself. */
   onToast: (text: string) => void;
 }) {
+  // The copy result for screen readers. The toast sits outside this modal
+  // sheet, where a screen reader may not hear it, so the sheet carries its own
+  // polite status and the page keeps that toast silent. The key remounts the
+  // line, so a second copy is read again.
+  const [said, setSaid] = useState<{ text: string; key: number } | null>(null);
+  const report = (text: string) => {
+    setSaid({ text, key: Date.now() });
+    onToast(text);
+  };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(LINKS_URL);
-      onToast("Link copied");
+      report("Link copied");
     } catch {
-      onToast("Couldn't copy. Select the link and copy it.");
+      report("Couldn't copy. Select the link and copy it.");
     }
   };
 
@@ -97,6 +107,9 @@ export function ShareSheet({
         <button type="button" className="rd-btn rd-btn-primary lk-copy" onClick={copy}>
           Copy
         </button>
+      </div>
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {said && <p key={said.key}>{said.text}</p>}
       </div>
     </Sheet>
   );

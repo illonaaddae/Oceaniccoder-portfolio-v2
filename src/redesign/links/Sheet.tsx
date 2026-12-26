@@ -97,10 +97,13 @@ export function Sheet({ title, line, hideLead, opener, closeLabel, onClose, chil
   );
 }
 
-/** A field's error, under it, read out when it appears. */
+/**
+ * A field's error, under it. Not a live region: the form moves focus to the
+ * field, whose aria-describedby points here, so the error is read once.
+ */
 export function FieldError({ id, message }: { id: string; message: string }) {
   return (
-    <p id={id} className="lk-field-error" aria-live="assertive">
+    <p id={id} className="lk-field-error">
       {message}
     </p>
   );

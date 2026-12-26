@@ -32,6 +32,8 @@ export function SubscribeSheet({
   const turnstile = useTurnstile();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
+  // Not about the field (spam check, server): shown in the polite status.
+  const [formError, setFormError] = useState("");
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
   // A ref, not state: two clicks in the same tick both see state as idle.
@@ -50,17 +52,20 @@ export function SubscribeSheet({
     const problem = emailProblem(email);
     if (problem) {
       setError(problem);
+      // As in MessageSheet: focus goes to the field, which reads its error.
+      document.getElementById(ids.email)?.focus();
       return;
     }
     // TurnstileSlot already shows why the spam check failed.
     if (turnstile.error) return;
     if (!turnstile.token) {
-      setError(NO_TOKEN);
+      setFormError(NO_TOKEN);
       return;
     }
     busy.current = true;
     setSending(true);
     setError("");
+    setFormError("");
     try {
       await postJson("/api/newsletter-signup", {
         email: email.trim(),
@@ -69,7 +74,7 @@ export function SubscribeSheet({
       setDone(true);
     } catch (err) {
       turnstile.reset();
-      setError(sendErrorDetail(err) || "You weren't signed up. Please try again.");
+      setFormError(sendErrorDetail(err) || "You weren't signed up. Please try again.");
     } finally {
       busy.current = false;
       setSending(false);
@@ -112,6 +117,7 @@ export function SubscribeSheet({
               onChange={(e) => {
                 setEmail(e.target.value);
                 if (error) setError("");
+                if (formError) setFormError("");
               }}
               aria-invalid={error ? true : undefined}
               aria-describedby={ids.error}
@@ -119,6 +125,9 @@ export function SubscribeSheet({
             <FieldError id={ids.error} message={error} />
           </div>
           <TurnstileSlot turnstile={turnstile} />
+          <div className="lk-form-status" aria-live="polite">
+            {formError && <p className="lk-field-error">{formError}</p>}
+          </div>
           <button
             type="submit"
             className="rd-btn rd-btn-primary lk-send"
