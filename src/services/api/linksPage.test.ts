@@ -11,7 +11,7 @@ vi.mock("./dataApi", () => ({
 }));
 
 const page = { ...DEFAULT_LINKS_PAGE, bio: "Saved bio" };
-const row = { $id: "row1", key: "links_page", value: JSON.stringify(page) };
+const row = { $id: "row1", $etag: "etag-1", key: "links_page", value: JSON.stringify(page) };
 const found = { total: 1, documents: [row] };
 const none = { total: 0, documents: [] };
 const query = { where: { key: "links_page" } };
@@ -39,13 +39,17 @@ describe("getPublicLinksPage", () => {
 describe("getAdminLinksPage", () => {
   it("returns the row id and page", async () => {
     vi.mocked(manageList).mockResolvedValue(found);
-    await expect(getAdminLinksPage()).resolves.toEqual({ rowId: "row1", page });
+    await expect(getAdminLinksPage()).resolves.toEqual({ rowId: "row1", etag: "etag-1", page });
     expect(manageList).toHaveBeenCalledWith("settings", query);
   });
 
   it("returns no row id when nothing is saved", async () => {
     vi.mocked(manageList).mockResolvedValue(none);
-    await expect(getAdminLinksPage()).resolves.toEqual({ rowId: null, page: DEFAULT_LINKS_PAGE });
+    await expect(getAdminLinksPage()).resolves.toEqual({
+      rowId: null,
+      etag: null,
+      page: DEFAULT_LINKS_PAGE,
+    });
   });
 
   it.each([
@@ -74,7 +78,7 @@ describe("getAdminLinksPage", () => {
 describe("saveLinksPage", () => {
   it("creates the row the first time", async () => {
     vi.mocked(manageCreate).mockResolvedValue(row);
-    await expect(saveLinksPage(null, page)).resolves.toBe("row1");
+    await expect(saveLinksPage(null, page)).resolves.toEqual({ rowId: "row1", etag: "etag-1" });
     expect(manageCreate).toHaveBeenCalledWith("settings", {
       key: "links_page",
       value: JSON.stringify(page),
@@ -83,10 +87,18 @@ describe("saveLinksPage", () => {
 
   it("updates the row after that", async () => {
     vi.mocked(manageUpdate).mockResolvedValue(row);
-    await expect(saveLinksPage("row1", page)).resolves.toBe("row1");
-    expect(manageUpdate).toHaveBeenCalledWith("settings", "row1", {
-      value: JSON.stringify(page),
+    vi.mocked(manageUpdate).mockResolvedValue({ ...row, $etag: "etag-2" });
+    await expect(saveLinksPage("row1", page, "etag-1")).resolves.toEqual({
+      rowId: "row1",
+      etag: "etag-2",
     });
+    expect(manageUpdate).toHaveBeenCalledWith(
+      "settings",
+      "row1",
+      { value: JSON.stringify(page) },
+      undefined,
+      { ifMatch: "etag-1" },
+    );
     expect(manageCreate).not.toHaveBeenCalled();
   });
 });

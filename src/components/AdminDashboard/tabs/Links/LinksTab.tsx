@@ -20,6 +20,7 @@ import { isHttpsUrl, type LinkHeader } from "@/redesign/links/model";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import ImageUpload from "../../ImageUpload";
 import { DISCARD, useConfirmOrNative } from "../../ConfirmContext";
+import { useLeaveGuard } from "../../shell/leaveGuard";
 import { RefreshButton } from "../shared/listKit";
 import { Counter } from "./controls";
 import { LIMITS } from "./pageEdits";
@@ -78,6 +79,33 @@ export default function LinksTab({ theme }: { theme: "light" | "dark" }) {
     );
     return [{ value: "", label: "None" }, ...items];
   }, [page]);
+
+  // Switching tabs inside the dashboard asks while changes are unsaved.
+  useLeaveGuard(state.dirty, async () =>
+    Boolean(
+      await confirm({
+        message: "Leave without saving?",
+        description: "Your unsaved changes to the links page will be lost.",
+        confirmLabel: "Leave",
+        cancelLabel: "Keep editing",
+      }),
+    ),
+  );
+
+  const startFromDefaults = async () => {
+    if (state.saving) return;
+    if (
+      state.dirty &&
+      !(await confirm({
+        message: "Replace your changes with the starting links?",
+        description: "Your unsaved changes to the links page will be lost.",
+        confirmLabel: "Use the starting links",
+        cancelLabel: "Keep editing",
+      }))
+    )
+      return;
+    await state.useStarting();
+  };
 
   const refresh = async () => {
     if (state.dirty && !(await confirm(DISCARD))) return;
@@ -142,9 +170,7 @@ export default function LinksTab({ theme }: { theme: "light" | "dark" }) {
                 type="button"
                 className="rd-btn rd-btn-primary cw-btn"
                 aria-disabled={state.saving || undefined}
-                onClick={() => {
-                  if (!state.saving) void state.useStarting();
-                }}
+                onClick={() => void startFromDefaults()}
               >
                 Use the starting links
               </button>

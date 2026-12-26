@@ -93,6 +93,19 @@ export function removeItem(page: LinksPage, sectionId: string, itemId: string): 
   return next.featuredId === itemId ? { ...next, featuredId: null } : next;
 }
 
+/** Sections she can delete: her own, never the built-in blocks or Socials. */
+export const canDeleteSection = (s: LinkSection): s is ItemSection =>
+  s.kind === "section" && s.id !== "socials";
+
+/** Takes a section and its items off the page; a featured item among them stops being featured. */
+export function removeSection(page: LinksPage, id: string): LinksPage {
+  const gone = page.sections.find((s) => s.id === id);
+  if (!gone || !canDeleteSection(gone)) return page;
+  const sections = page.sections.filter((s) => s.id !== id);
+  const featuredGone = gone.items.some((i) => i.id === page.featuredId);
+  return { ...page, sections, featuredId: featuredGone ? null : page.featuredId };
+}
+
 /** Replaces the section with the same id (keeping its items), or adds it at the end. */
 export function putSection(
   page: LinksPage,

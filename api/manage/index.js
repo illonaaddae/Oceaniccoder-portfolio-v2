@@ -7,6 +7,7 @@
 //   GET    /api/manage/{collection}/{id}  → document, or 404
 //   POST   /api/manage/{collection}       { fields } → 201 document
 //   PATCH  /api/manage/{collection}/{id}  { fields } → document (merged)
+//          If-Match: <$etag>  saves only if the row is still the one read (409 if not)
 //   DELETE /api/manage/{collection}/{id}  → 204
 //
 // Payments are create-only and invoices can't be deleted (405); neither is
@@ -16,7 +17,8 @@
 //
 // Admin only: the route is limited to the admin role in
 // staticwebapp.config.json, and requireAdmin checks again here. Documents use
-// the Appwrite shape ($id, $createdAt, $updatedAt), like /api/data.
+// the Appwrite shape ($id, $createdAt, $updatedAt), like /api/data, plus
+// $etag: the row's version, which a PATCH can send back as If-Match.
 
 const { getDatabase, newDocument, fromCosmos } = require("../shared/cosmos");
 const { requireAdmin } = require("../shared/adminAuth");
@@ -92,6 +94,22 @@ function reply(context, status, body) {
   };
 }
 
+/** A row as the dashboard gets it: the Appwrite shape and its version. */
+function toRow(doc) {
+  return { ...fromCosmos(doc), $etag: doc._etag };
+}
+
+/** Whether the settings container already holds a links page row (there is only one). */
+async function hasLinksPage(container) {
+  const { resources } = await container.items
+    .query({
+      query: "SELECT * FROM c WHERE c.key = @key",
+      parameters: [{ name: "@key", value: LINKS_PAGE_KEY }],
+    })
+    .fetchAll();
+  return resources.some((r) => r.key === LINKS_PAGE_KEY);
+}
+
 async function findById(container, id) {
   const { resources } = await container.items.query(buildAdminQuery({}, id)).fetchAll();
   return resources[0] || null;
@@ -117,7 +135,7 @@ module.exports = async function (context, req) {
       const options = parseListQuery(req.query);
       const { resources } = await container.items.query(buildAdminQuery(options)).fetchAll();
       const sorted = sortRows(resources, options.orderBy, options.dir);
-      const documents = (options.limit ? sorted.slice(0, options.limit) : sorted).map(fromCosmos);
+      const documents = (options.limit ? sorted.slice(0, options.limit) : sorted).map(toRow);
       return reply(context, 200, { total: resources.length, documents });
     }
 
@@ -126,13 +144,19 @@ module.exports = async function (context, req) {
       // Saved as checked: no unknown keys, links trimmed.
       if (collection === "settings" && doc.key === LINKS_PAGE_KEY) {
         doc.value = JSON.stringify(validateLinksPage(doc.value));
+        // A second row would split the page: the dashboard edits the one it read.
+        if (await hasLinksPage(container)) {
+          return reply(context, 409, {
+            error: "The links page already exists. Reload and try again.",
+          });
+        }
       }
       const resource =
         collection === "invoices"
           ? await createStandaloneInvoice(container, createCosmosLocks(db), doc)
           : (await container.items.create(doc)).resource;
       await refreshCv(context, req, collection, resource);
-      return reply(context, 201, fromCosmos(resource));
+      return reply(context, 201, toRow(resource));
     }
 
     if (!id) return reply(context, 405, { error: "Method not allowed" });
@@ -140,7 +164,7 @@ module.exports = async function (context, req) {
     if (!existing) return reply(context, 404, { error: "Not found" });
     const item = container.item(existing.id, existing[partitionField(collection)]);
 
-    if (req.method === "GET") return reply(context, 200, fromCosmos(existing));
+    if (req.method === "GET") return reply(context, 200, toRow(existing));
 
     if (req.method === "PATCH") {
       const updated = {
@@ -159,12 +183,17 @@ module.exports = async function (context, req) {
         if (updated.key !== existing.key) throw new Invalid("key can't be changed");
         updated.value = JSON.stringify(validateLinksPage(updated.value));
       }
-      // Replace only if nobody else changed the row since we read it.
+      // Replace only if nobody else changed the row since it was read: since
+      // the client's read when it sends If-Match, else since ours above.
+      const ifMatch = req.headers?.["if-match"];
       const { resource } = await item.replace(updated, {
-        accessCondition: { type: "IfMatch", condition: existing._etag },
+        accessCondition: {
+          type: "IfMatch",
+          condition: typeof ifMatch === "string" && ifMatch ? ifMatch : existing._etag,
+        },
       });
       await refreshCv(context, req, collection, resource);
-      return reply(context, 200, fromCosmos(resource));
+      return reply(context, 200, toRow(resource));
     }
 
     if (req.method === "DELETE") {

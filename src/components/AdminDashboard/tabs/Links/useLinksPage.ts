@@ -5,17 +5,21 @@ import { useDash } from "../../shell/DashContext";
 
 export const CONFLICT = "This changed meanwhile. Reload and try again.";
 
+const isConflict = (err: unknown) => (err as { status?: number })?.status === 409;
+
 /** What the error toast says for a refused save: the server's reason, or the conflict. */
 function saveError(err: unknown): string {
-  if ((err as { status?: number })?.status === 409) return CONFLICT;
+  if (isConflict(err)) return CONFLICT;
   const why = err instanceof Error && err.message ? err.message : "try again";
   return `Couldn't save the links page: ${why}`;
 }
 
 /**
  * The Links tab's copy of the page: read once (hidden entries included),
- * edited in memory, saved whole. `update` takes a function that returns a new
- * page (see pageEdits.ts); nothing here changes a page in place.
+ * edited in memory, saved whole by `save`, the one way it reaches the site.
+ * `update` takes a function that returns a new page (see pageEdits.ts);
+ * nothing here changes a page in place. Each save sends the version last read
+ * or saved, so a change made elsewhere meanwhile is refused, not overwritten.
  */
 export function useLinksPage() {
   const { toast } = useDash();
@@ -25,11 +29,13 @@ export function useLinksPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  // Read by save() between renders: the latest page and row, and whether one is running.
+  // Read by save() between renders: the latest page, row and version, and whether one is running.
   const pageRef = useRef(page);
   pageRef.current = page;
-  const rowRef = useRef(rowId);
-  rowRef.current = rowId;
+  const rowRef = useRef<{ rowId: string | null; etag: string | null }>({
+    rowId: null,
+    etag: null,
+  });
   const busy = useRef(false);
 
   const load = useCallback(async () => {
@@ -37,6 +43,7 @@ export function useLinksPage() {
     setError(null);
     try {
       const read = await getAdminLinksPage();
+      rowRef.current = { rowId: read.rowId, etag: read.etag };
       setRowId(read.rowId);
       setPage(read.page);
       setSavedJson(JSON.stringify(read.page));
@@ -71,39 +78,41 @@ export function useLinksPage() {
       if (busy.current) return false;
       busy.current = true;
       setSaving(true);
+      const creating = rowRef.current.rowId === null;
       try {
-        const id = await saveLinksPage(rowRef.current, next);
-        setRowId(id);
+        const saved = await saveLinksPage(rowRef.current.rowId, next, rowRef.current.etag);
+        rowRef.current = saved;
+        setRowId(saved.rowId);
         setSavedJson(JSON.stringify(next));
         toast.success(done);
         return true;
       } catch (err) {
-        // The page keeps every unsaved change, so a retry sends them again.
         toast.error(saveError(err));
+        // A page was saved from elsewhere since this tab read "no page": show that one.
+        if (creating && isConflict(err)) {
+          busy.current = false;
+          await load();
+        }
+        // Otherwise the page keeps every unsaved change, so a retry sends them again.
         return false;
       } finally {
         busy.current = false;
         setSaving(false);
       }
     },
-    [toast],
+    [toast, load],
   );
 
-  /** Saves the page, after applying `fn` to it when given (a drawer's change). */
-  const save = useCallback(
-    async (fn?: (p: LinksPage) => LinksPage): Promise<boolean> => {
-      const current = pageRef.current;
-      if (!current || busy.current) return false;
-      const next = fn ? fn(current) : current;
-      if (next !== current) setPage(next);
-      return persist(next, "Links page saved.");
-    },
-    [persist],
-  );
+  /** Saves the page as it is now. */
+  const save = useCallback(async (): Promise<boolean> => {
+    const current = pageRef.current;
+    if (!current || busy.current) return false;
+    return persist(current, "Links page saved.");
+  }, [persist]);
 
-  /** Saves a copy of the starting content as her page (no row yet). */
+  /** Saves a copy of the starting content as her page. Only while there is no row. */
   const useStarting = useCallback(async (): Promise<boolean> => {
-    if (busy.current) return false;
+    if (busy.current || rowRef.current.rowId !== null) return false;
     const next = window.structuredClone(DEFAULT_LINKS_PAGE);
     setPage(next);
     return persist(next, "Starting links saved.");

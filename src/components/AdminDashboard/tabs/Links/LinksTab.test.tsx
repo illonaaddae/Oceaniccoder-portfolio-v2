@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
+import { Link, MemoryRouter, useLocation } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { DEFAULT_LINKS_PAGE, type LinksPage } from "@/redesign/links/model";
 import { getAdminLinksPage, saveLinksPage, UNREADABLE } from "@/services/api/linksPage";
 import { getTraffic } from "@/services/api/insights";
 import { DashContext } from "../../shell/DashContext";
+import { clearLeaveGuard } from "../../shell/leaveGuard";
 import { clearTrafficCache } from "../Traffic/useTraffic";
 import LinksTab from "./LinksTab";
 
@@ -18,18 +20,57 @@ vi.mock("@/services/api/insights", () => ({ getTraffic: vi.fn() }));
 const toast = { success: vi.fn(), error: vi.fn() };
 const pristine = window.structuredClone(DEFAULT_LINKS_PAGE);
 
+function Where() {
+  return <p data-testid="where">{useLocation().search}</p>;
+}
+
 function renderTab() {
   const user = userEvent;
   render(
-    <DashContext.Provider value={{ toast, refreshWaiting: () => {} }}>
-      <LinksTab theme="light" />
-    </DashContext.Provider>,
+    <MemoryRouter initialEntries={["/admin/dashboard?tab=links"]}>
+      <DashContext.Provider value={{ toast, refreshWaiting: () => {} }}>
+        <Link to={{ search: "?tab=blog" }}>Blog tab</Link>
+        <Where />
+        <LinksTab theme="light" />
+      </DashContext.Provider>
+    </MemoryRouter>,
   );
   return user;
 }
 
 function withRow(page: LinksPage = window.structuredClone(DEFAULT_LINKS_PAGE)) {
-  vi.mocked(getAdminLinksPage).mockResolvedValue({ rowId: "row1", page });
+  vi.mocked(getAdminLinksPage).mockResolvedValue({ rowId: "row1", etag: "etag-1", page });
+}
+
+const noRow = () =>
+  vi.mocked(getAdminLinksPage).mockResolvedValue({
+    rowId: null,
+    etag: null,
+    page: window.structuredClone(DEFAULT_LINKS_PAGE),
+  });
+
+/** A saved page with a section she added, holding the featured item. */
+function withSetup() {
+  const page = window.structuredClone(DEFAULT_LINKS_PAGE);
+  page.sections.push({
+    id: "setup",
+    kind: "section",
+    title: "My tech setup",
+    visible: true,
+    layout: "cards",
+    items: [
+      {
+        id: "desk",
+        title: "Desk",
+        url: "https://x.com/desk",
+        subtitle: "",
+        size: "half",
+        visible: true,
+      },
+    ],
+  });
+  page.featuredId = "desk";
+  withRow(page);
 }
 
 const savedPage = (call = 0) => vi.mocked(saveLinksPage).mock.calls[call][1];
@@ -38,7 +79,8 @@ const saveButton = () => screen.getByRole("button", { name: /^Save/ });
 beforeEach(() => {
   vi.resetAllMocks();
   clearTrafficCache();
-  vi.mocked(saveLinksPage).mockResolvedValue("row1");
+  clearLeaveGuard();
+  vi.mocked(saveLinksPage).mockResolvedValue({ rowId: "row1", etag: "etag-2" });
   vi.mocked(getTraffic).mockResolvedValue({
     events: [
       { key: "link_tap:instagram", count: 7 },
@@ -59,6 +101,7 @@ describe("LinksTab", () => {
     await user.click(saveButton());
     expect(saveLinksPage).toHaveBeenCalledTimes(1);
     expect(vi.mocked(saveLinksPage).mock.calls[0][0]).toBe("row1");
+    expect(vi.mocked(saveLinksPage).mock.calls[0][2]).toBe("etag-1");
     const more = savedPage().sections.find((s) => s.id === "more");
     expect(more?.kind === "section" && more.items.find((i) => i.id === "kind-words")).toMatchObject(
       { visible: false },
@@ -135,14 +178,11 @@ describe("LinksTab", () => {
   });
 
   it("saves a copy of the starting links when there is no row", async () => {
-    vi.mocked(getAdminLinksPage).mockResolvedValue({
-      rowId: null,
-      page: window.structuredClone(DEFAULT_LINKS_PAGE),
-    });
+    noRow();
     const user = renderTab();
     expect(await screen.findByText("Your page shows the starting links.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Use the starting links" }));
-    expect(saveLinksPage).toHaveBeenCalledWith(null, DEFAULT_LINKS_PAGE);
+    expect(saveLinksPage).toHaveBeenCalledWith(null, DEFAULT_LINKS_PAGE, null);
     expect(savedPage()).not.toBe(DEFAULT_LINKS_PAGE);
     await waitFor(() =>
       expect(screen.queryByText("Your page shows the starting links.")).not.toBeInTheDocument(),
@@ -241,15 +281,17 @@ describe("LinksTab", () => {
       within(dialog).getByRole("textbox", { name: "Link" }),
       "https://open.spotify.com/playlist/abc",
     );
-    await user.click(within(dialog).getByRole("button", { name: /Save/ }));
-    await waitFor(() => expect(saveLinksPage).toHaveBeenCalled());
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(saveLinksPage).not.toHaveBeenCalled();
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    await user.click(saveButton());
     const saved = savedPage().sections[0];
     expect(saved.kind === "section" && saved.items[saved.items.length - 1]).toMatchObject({
       id: "my-playlist",
       icon: "spotify",
       url: "https://open.spotify.com/playlist/abc",
     });
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("adds a section with a title and a layout", async () => {
@@ -260,8 +302,9 @@ describe("LinksTab", () => {
     await user.type(within(dialog).getByLabelText(/^Title/), "My tech setup");
     await user.click(within(dialog).getByRole("combobox", { name: /Layout/ }));
     await user.click(screen.getByRole("option", { name: "Cards" }));
-    await user.click(within(dialog).getByRole("button", { name: /Save/ }));
-    await waitFor(() => expect(saveLinksPage).toHaveBeenCalled());
+    await user.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(saveLinksPage).not.toHaveBeenCalled();
+    await user.click(saveButton());
     const sections = savedPage().sections;
     expect(sections[sections.length - 1]).toEqual({
       id: "my-tech-setup",
@@ -282,5 +325,122 @@ describe("LinksTab", () => {
     await user.click(screen.getByRole("option", { name: /LinkedIn/ }));
     await user.click(saveButton());
     expect(savedPage().featuredId).toBe("linkedin");
+  });
+
+  it("deletes a section she added, with its items and the featured card", async () => {
+    withSetup();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = renderTab();
+    await user.click(await screen.findByRole("button", { name: "Delete section My tech setup" }));
+    expect(confirmSpy).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "My tech setup" })).not.toBeInTheDocument(),
+    );
+    await user.click(saveButton());
+    expect(savedPage().sections.map((s) => s.id)).not.toContain("setup");
+    expect(savedPage().featuredId).toBeNull();
+    confirmSpy.mockRestore();
+  });
+
+  it("keeps the section when she cancels", async () => {
+    withSetup();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const user = renderTab();
+    await user.click(await screen.findByRole("button", { name: "Delete section My tech setup" }));
+    expect(screen.getByRole("region", { name: "My tech setup" })).toBeInTheDocument();
+    expect(saveButton()).toHaveAttribute("aria-disabled", "true");
+    confirmSpy.mockRestore();
+  });
+
+  it("offers no delete for Socials or the built-in blocks", async () => {
+    withRow();
+    renderTab();
+    await screen.findByRole("region", { name: "Socials" });
+    for (const name of ["Socials", "Send me a message", "Latest on my blog", "My website"]) {
+      expect(screen.queryByRole("button", { name: `Delete section ${name}` })).toBeNull();
+    }
+    expect(screen.getByRole("button", { name: "Delete section More" })).toBeInTheDocument();
+  });
+
+  it("sends the version from the last save with the next one", async () => {
+    withRow();
+    const user = renderTab();
+    await user.click(await screen.findByRole("switch", { name: "Show Kind words" }));
+    await user.click(saveButton());
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    await user.click(screen.getByRole("switch", { name: "Show Kind words" }));
+    await user.click(saveButton());
+    await waitFor(() => expect(saveLinksPage).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(saveLinksPage).mock.calls[1][2]).toBe("etag-2");
+  });
+
+  it("reloads the saved page when another one was created meanwhile", async () => {
+    noRow();
+    vi.mocked(saveLinksPage).mockRejectedValue(
+      Object.assign(new Error("The links page already exists."), { status: 409 }),
+    );
+    const user = renderTab();
+    await user.click(await screen.findByRole("switch", { name: "Show Kind words" }));
+    const newer = window.structuredClone(DEFAULT_LINKS_PAGE);
+    newer.bio = "Saved elsewhere";
+    withRow(newer);
+    await user.click(saveButton());
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("This changed meanwhile. Reload and try again."),
+    );
+    expect(await screen.findByDisplayValue("Saved elsewhere")).toBeInTheDocument();
+    expect(getAdminLinksPage).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Your page shows the starting links.")).not.toBeInTheDocument();
+  });
+
+  it("asks before the starting links replace unsaved changes", async () => {
+    noRow();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const user = renderTab();
+    await user.click(await screen.findByRole("switch", { name: "Show Kind words" }));
+    await user.click(screen.getByRole("button", { name: "Use the starting links" }));
+    await waitFor(() => expect(confirmSpy).toHaveBeenCalled());
+    expect(saveLinksPage).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
+  });
+
+  it("holds Save and says so while a save is running", async () => {
+    withRow();
+    let finish: (v: { rowId: string; etag: string }) => void = () => {};
+    vi.mocked(saveLinksPage).mockReturnValue(new Promise((r) => (finish = r)));
+    const user = renderTab();
+    await user.click(await screen.findByRole("switch", { name: "Show Kind words" }));
+    await user.click(saveButton());
+    const busy = screen.getByRole("button", { name: /Saving/ });
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    await user.click(busy);
+    expect(saveLinksPage).toHaveBeenCalledTimes(1);
+    finish({ rowId: "row1", etag: "etag-2" });
+    await waitFor(() => expect(saveButton()).toHaveTextContent("Save changes"));
+  });
+
+  it("asks before leaving the tab with unsaved changes", async () => {
+    withRow();
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const user = renderTab();
+    await user.click(await screen.findByRole("switch", { name: "Show Kind words" }));
+    await user.click(screen.getByRole("link", { name: "Blog tab" }));
+    await waitFor(() => expect(confirmSpy).toHaveBeenCalledWith("Leave without saving?"));
+    expect(screen.getByTestId("where")).toHaveTextContent("?tab=links");
+    confirmSpy.mockReturnValue(true);
+    await user.click(screen.getByRole("link", { name: "Blog tab" }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("?tab=blog"));
+    confirmSpy.mockRestore();
+  });
+
+  it("lets her leave freely with nothing unsaved", async () => {
+    withRow();
+    const confirmSpy = vi.spyOn(window, "confirm");
+    const user = renderTab();
+    await screen.findByRole("switch", { name: "Show Kind words" });
+    await user.click(screen.getByRole("link", { name: "Blog tab" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("?tab=blog");
+    expect(confirmSpy).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
   });
 });

@@ -97,6 +97,17 @@ describe("admin writes", () => {
     });
   });
 
+  it("send If-Match when given the row's version", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200, { $id: "s1" }));
+    await manageUpdate("settings", "s1", { value: "x" }, undefined, { ifMatch: '"etag-2"' });
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "If-Match": '"etag-2"' },
+    });
+    await manageUpdate("settings", "s1", { value: "x" });
+    expect(fetchMock.mock.calls[1][1]?.headers).toEqual({ "Content-Type": "application/json" });
+  });
+
   it("reject with the method and status when the server sends no message", async () => {
     fetchMock.mockImplementation(async () => new Response("Bad gateway", { status: 502 }));
 

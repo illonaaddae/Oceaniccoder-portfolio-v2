@@ -7,7 +7,7 @@ import { ItemDrawer } from "./ItemDrawer";
 const LINK_ERROR = "Use a link that starts with https://, mailto: or /";
 
 function setup(item: LinkItem | null = null) {
-  const onSave = vi.fn(async () => true);
+  const onSave = vi.fn();
   const onClose = vi.fn();
   render(
     <ItemDrawer
@@ -23,7 +23,7 @@ function setup(item: LinkItem | null = null) {
   return { onSave, onClose, dialog, user: userEvent };
 }
 
-const saveButton = (dialog: HTMLElement) => within(dialog).getByRole("button", { name: /Save/ });
+const doneButton = (dialog: HTMLElement) => within(dialog).getByRole("button", { name: "Done" });
 
 describe("ItemDrawer", () => {
   it("shows the link rule and holds Save for a javascript: link", async () => {
@@ -35,8 +35,8 @@ describe("ItemDrawer", () => {
       "aria-invalid",
       "true",
     );
-    expect(saveButton(dialog)).toHaveAttribute("aria-disabled", "true");
-    await user.click(saveButton(dialog));
+    expect(doneButton(dialog)).toHaveAttribute("aria-disabled", "true");
+    await user.click(doneButton(dialog));
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -48,8 +48,8 @@ describe("ItemDrawer", () => {
       "https://www.tiktok.com/@illonaaddae",
     );
     expect(within(dialog).queryByText(LINK_ERROR)).not.toBeInTheDocument();
-    expect(saveButton(dialog)).not.toHaveAttribute("aria-disabled");
-    await user.click(saveButton(dialog));
+    expect(doneButton(dialog)).not.toHaveAttribute("aria-disabled");
+    await user.click(doneButton(dialog));
     expect(onSave).toHaveBeenCalledWith({
       id: "tiktok-2",
       title: "TikTok",
@@ -98,7 +98,7 @@ describe("ItemDrawer", () => {
     const { dialog, user, onSave } = setup(item);
     await user.type(within(dialog).getByLabelText(/Or paste a link/), "http://x.com/p.png");
     expect(within(dialog).getByText("Use a picture link that starts with https://")).toBeVisible();
-    await user.click(saveButton(dialog));
+    await user.click(doneButton(dialog));
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -117,7 +117,18 @@ describe("ItemDrawer", () => {
     expect(within(dialog).getByLabelText(/^Subtitle/)).toHaveAttribute("maxLength", "120");
     await user.click(within(dialog).getByRole("button", { name: "Half" }));
     await user.click(within(dialog).getByRole("switch", { name: "Visible" }));
-    await user.click(saveButton(dialog));
+    await user.click(doneButton(dialog));
     expect(onSave).toHaveBeenCalledWith({ ...item, size: "half", visible: false });
+  });
+
+  it("leaves the icon automatic until she picks one", async () => {
+    const { dialog, user, onSave } = setup();
+    const icon = within(dialog).getByRole("combobox", { name: /Icon/ });
+    expect(icon).toHaveTextContent("Automatic");
+    await user.type(within(dialog).getByLabelText(/^Title/), "Shop");
+    await user.type(within(dialog).getByRole("textbox", { name: "Link" }), "https://shop.example");
+    expect(icon).toHaveTextContent("Automatic");
+    await user.click(doneButton(dialog));
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty("icon");
   });
 });

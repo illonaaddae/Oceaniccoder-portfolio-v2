@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { LuLayoutList, LuPencil, LuPlus, LuSave, LuSquareStack, LuTrash2 } from "react-icons/lu";
+import { LuCheck, LuLayoutList, LuPencil, LuPlus, LuSquareStack, LuTrash2 } from "react-icons/lu";
 import { newId, type LinkItem, type LinkSection, type LinksPage } from "@/redesign/links/model";
 import { LinkGlyph } from "@/redesign/links/linkIcons";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -11,12 +11,14 @@ import { ItemDrawer } from "./ItemDrawer";
 import {
   LIMITS,
   allIds,
+  canDeleteSection,
   destinationOf,
   moveItem,
   moveSection,
   putItem,
   putSection,
   removeItem,
+  removeSection,
   setItemVisible,
   setSectionVisible,
   type ItemSection,
@@ -75,6 +77,20 @@ export function SectionList({ state, page, theme, taps }: Props) {
     );
   };
 
+  const removeWhole = async (section: ItemSection) => {
+    const n = section.items.length;
+    const ok = await confirm({
+      message: `Delete the ${section.title} section?`,
+      description: n ? `Its ${n} ${n === 1 ? "link goes" : "links go"} with it.` : undefined,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (!ok) return;
+    state.update((p) => removeSection(p, section.id));
+    toast.success(`Deleted ${section.title}. Save to update your page.`);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-add-section]")?.focus());
+  };
+
   const last = page.sections.length - 1;
   return (
     <>
@@ -97,6 +113,7 @@ export function SectionList({ state, page, theme, taps }: Props) {
                 onAdd={() => setItemEdit({ sectionId: s.id, item: null })}
                 onEditItem={(item) => setItemEdit({ sectionId: s.id, item })}
                 onDeleteItem={(item) => void remove(s, item)}
+                onDelete={canDeleteSection(s) ? () => void removeWhole(s) : undefined}
               />
             )}
           </li>
@@ -106,6 +123,7 @@ export function SectionList({ state, page, theme, taps }: Props) {
         <button
           type="button"
           className="rd-btn rd-btn-secondary cw-btn lk-add-section"
+          data-add-section
           aria-haspopup="dialog"
           onClick={() => setSectionEdit({ section: null })}
         >
@@ -119,11 +137,10 @@ export function SectionList({ state, page, theme, taps }: Props) {
         theme={theme}
         takenIds={allIds(page)}
         onClose={() => setItemEdit(null)}
-        onSave={async (item) => {
+        onSave={(item) => {
           const sectionId = itemEdit!.sectionId;
-          const ok = await state.save((p) => putItem(p, sectionId, item));
-          if (ok) setItemEdit(null);
-          return ok;
+          state.update((p) => putItem(p, sectionId, item));
+          setItemEdit(null);
         }}
       />
       <SectionDrawer
@@ -132,10 +149,9 @@ export function SectionList({ state, page, theme, taps }: Props) {
         theme={theme}
         takenIds={allIds(page)}
         onClose={() => setSectionEdit(null)}
-        onSave={async (section) => {
-          const ok = await state.save((p) => putSection(p, section));
-          if (ok) setSectionEdit(null);
-          return ok;
+        onSave={(section) => {
+          state.update((p) => putSection(p, section));
+          setSectionEdit(null);
         }}
       />
     </>
@@ -199,6 +215,7 @@ function ItemsSection({
   onAdd,
   onEditItem,
   onDeleteItem,
+  onDelete,
 }: {
   section: ItemSection;
   first: boolean;
@@ -211,6 +228,8 @@ function ItemsSection({
   onAdd: () => void;
   onEditItem: (item: LinkItem) => void;
   onDeleteItem: (item: LinkItem) => void;
+  /** Only for sections she added; Socials and the blocks can only be hidden. */
+  onDelete?: () => void;
 }) {
   const headId = useId();
   const items = section.items;
@@ -249,6 +268,16 @@ function ItemsSection({
           >
             <LuPencil aria-hidden="true" />
           </button>
+          {onDelete && (
+            <button
+              type="button"
+              className="lk-icon-btn lk-danger"
+              aria-label={`Delete section ${section.title}`}
+              onClick={onDelete}
+            >
+              <LuTrash2 aria-hidden="true" />
+            </button>
+          )}
         </span>
       </div>
 
@@ -371,7 +400,7 @@ function SectionDrawer({
   section: ItemSection | null;
   theme: "light" | "dark";
   takenIds: Set<string>;
-  onSave: (section: Pick<ItemSection, "id" | "title" | "layout">) => Promise<boolean>;
+  onSave: (section: Pick<ItemSection, "id" | "title" | "layout">) => void;
   onClose: () => void;
 }) {
   const formId = useId();
@@ -388,7 +417,7 @@ function SectionDrawer({
       title={section ? `Edit ${section.title}` : "Add a section"}
       footer={
         <button type="submit" form={formId} className="rd-btn rd-btn-primary cw-btn">
-          <LuSave aria-hidden="true" /> Save section
+          <LuCheck aria-hidden="true" /> Done
         </button>
       }
     >
@@ -417,36 +446,29 @@ function SectionForm({
   section: ItemSection | null;
   theme: "light" | "dark";
   takenIds: Set<string>;
-  onSave: (section: Pick<ItemSection, "id" | "title" | "layout">) => Promise<boolean>;
+  onSave: (section: Pick<ItemSection, "id" | "title" | "layout">) => void;
 }) {
   const idp = useId();
   const [title, setTitle] = useState(section?.title ?? "");
   const [layout, setLayout] = useState<"cards" | "list">(section?.layout ?? "cards");
   const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const showError = tried && !title.trim();
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
     // The drawer is a portal inside the tab's own form: keep this submit to itself.
     e.stopPropagation();
-    if (busy) return;
     if (!title.trim()) {
       setTried(true);
       titleRef.current?.focus();
       return;
     }
-    setBusy(true);
-    try {
-      await onSave({ id: section?.id ?? newId(title, takenIds), title: title.trim(), layout });
-    } finally {
-      setBusy(false);
-    }
+    onSave({ id: section?.id ?? newId(title, takenIds), title: title.trim(), layout });
   };
 
   return (
-    <form id={id} className="lp-dform" noValidate onSubmit={submit} aria-busy={busy || undefined}>
+    <form id={id} className="lp-dform" noValidate onSubmit={submit}>
       <div className="lp-dsec">
         <div className="lp-form-field">
           <div className="lp-label-row">

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { LuLink, LuSave } from "react-icons/lu";
+import { LuCheck, LuLink } from "react-icons/lu";
 import {
   isAllowedLink,
   isHttpsUrl,
@@ -34,7 +34,11 @@ const ICONS: { value: LinkIcon; label: string }[] = [
   { value: "link", label: "Link" },
   { value: "tool", label: "Tool" },
 ];
-const ICON_OPTIONS = ICONS.map((o) => ({ ...o, icon: <LinkGlyph name={o.value} /> }));
+// "Automatic" saves no icon: the page shows the plain link icon for it.
+const ICON_OPTIONS = [
+  { value: "", label: "Automatic" },
+  ...ICONS.map((o) => ({ ...o, icon: <LinkGlyph name={o.value} /> })),
+];
 
 const SIZES: { value: LinkItem["size"]; label: string }[] = [
   { value: "full", label: "Full" },
@@ -48,16 +52,16 @@ interface Props {
   theme: "light" | "dark";
   /** Ids already on the page, so a new item gets one of its own. */
   takenIds: Set<string>;
-  /** Puts the item on the page and saves it; resolves false when the save failed. */
-  onSave: (item: LinkItem) => Promise<boolean>;
+  /** Puts the item on the page in memory; the tab's Save sends it. */
+  onSave: (item: LinkItem) => void;
   onClose: () => void;
 }
 
 /** One link on the page: its words, where it goes, its icon or picture, size and visibility. */
 export function ItemDrawer({ open, item, theme, takenIds, onSave, onClose }: Props) {
   const formId = useId();
-  // The footer's Save sits outside the form (the drawer pins it), so the form
-  // tells it when to read as held: something is wrong, or a save is running.
+  // The footer's Done sits outside the form (the drawer pins it), so the form
+  // tells it when to read as held: while something is wrong.
   const [held, setHeld] = useState(true);
   return (
     <DetailDrawer
@@ -77,7 +81,7 @@ export function ItemDrawer({ open, item, theme, takenIds, onSave, onClose }: Pro
           className="rd-btn rd-btn-primary cw-btn"
           aria-disabled={held || undefined}
         >
-          <LuSave aria-hidden="true" /> Save link
+          <LuCheck aria-hidden="true" /> Done
         </button>
       }
     >
@@ -113,7 +117,6 @@ function ItemForm({
   const [size, setSize] = useState<LinkItem["size"]>(item?.size ?? "full");
   const [visible, setVisible] = useState(item?.visible ?? true);
   const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
 
@@ -123,16 +126,16 @@ function ItemForm({
   const invalid = titleBad || urlBad || imageBad;
   const showTitleError = tried && titleBad;
   const showUrlError = urlBad && (tried || url.trim() !== "");
-  useEffect(() => onHeld(invalid || busy), [invalid, busy, onHeld]);
+  useEffect(() => onHeld(invalid), [invalid, onHeld]);
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
     // The drawer is a portal inside the tab's own form: keep this submit to itself.
     e.stopPropagation();
-    if (busy) return;
     if (invalid) {
       setTried(true);
-      (titleBad ? titleRef : urlRef).current?.focus();
+      if (titleBad) titleRef.current?.focus();
+      else if (urlBad) urlRef.current?.focus();
       return;
     }
     const picture = imageUrl.trim();
@@ -146,16 +149,11 @@ function ItemForm({
       size,
       visible,
     };
-    setBusy(true);
-    try {
-      await onSave(next);
-    } finally {
-      setBusy(false);
-    }
+    onSave(next);
   };
 
   return (
-    <form id={id} className="lp-dform" noValidate onSubmit={submit} aria-busy={busy || undefined}>
+    <form id={id} className="lp-dform" noValidate onSubmit={submit}>
       <div className="lp-dsec">
         <div className="lp-form-field lp-span">
           <div className="lp-label-row">
@@ -232,8 +230,8 @@ function ItemForm({
             Icon
           </span>
           <CustomSelect
-            value={icon ?? "link"}
-            onChange={(v) => setIcon(v as LinkIcon)}
+            value={icon ?? ""}
+            onChange={(v) => setIcon(v ? (v as LinkIcon) : undefined)}
             options={ICON_OPTIONS}
             theme={theme}
             labelId={`${idp}-icon`}
