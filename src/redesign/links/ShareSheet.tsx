@@ -9,7 +9,9 @@ export const LINKS_URL = `${SITE_URL}/links`;
 const QUIET = 4;
 
 /**
- * The QR code for LINKS_URL as one SVG path, drawn in --text on --bg. The
+ * The QR code for LINKS_URL as one SVG path: dark modules on a light tile in
+ * both themes, because some scanners can't read an inverted code. The tile
+ * takes the light theme's tokens through its own data-mode="light". The
  * encoder (qrcode-generator, pinned) loads only when the sheet opens, so the
  * page itself doesn't carry it, and nothing is fetched from a QR service.
  */
@@ -37,17 +39,28 @@ function QrCode() {
   }, []);
 
   if (qr === "failed") return null;
-  if (!qr) return <span className="lk-qr lk-qr-loading" aria-hidden="true" />;
+  return (
+    <div className="rd lk-qr-tile" data-niche="code" data-mode="light">
+      {qr ? (
+        <QrSvg size={qr.size} d={qr.d} />
+      ) : (
+        <span className="lk-qr lk-qr-loading" aria-hidden="true" />
+      )}
+    </div>
+  );
+}
+
+function QrSvg({ size, d }: { size: number; d: string }) {
   return (
     <svg
       className="lk-qr"
-      viewBox={`0 0 ${qr.size} ${qr.size}`}
+      viewBox={`0 0 ${size} ${size}`}
       role="img"
       aria-label="QR code for oceaniccoder.dev/links"
       shapeRendering="crispEdges"
     >
-      <rect width={qr.size} height={qr.size} className="lk-qr-bg" />
-      <path d={qr.d} className="lk-qr-ink" />
+      <rect width={size} height={size} className="lk-qr-bg" />
+      <path d={d} className="lk-qr-ink" />
     </svg>
   );
 }

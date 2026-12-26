@@ -61,7 +61,10 @@ export function Sheet({ title, line, hideLead, opener, closeLabel, onClose, chil
     return () => {
       document.removeEventListener("keydown", onKey);
       html.style.overflow = overflow;
-      opener?.focus({ preventScroll: true });
+      // The opener can be gone (the saved page re-rendered the section):
+      // then focus goes to the page's main, not to <body>.
+      const back = opener?.isConnected ? opener : document.getElementById("rd-main");
+      back?.focus({ preventScroll: true });
     };
   }, [opener]);
 

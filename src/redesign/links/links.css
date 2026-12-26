@@ -663,8 +663,11 @@
 .rd .lk-input[aria-invalid="true"] {
   border-color: var(--danger);
 }
-.lk-field-error:empty {
-  display: none;
+/* Live regions stay in the tree when empty (no display:none), so a message
+   that appears in them is announced. Empty, they take no room: the negative
+   margin cancels the parent's flex gap. */
+.rd .lk-field-error:empty {
+  margin-top: -6px;
 }
 .rd .lk-field-error {
   margin: 0;
@@ -672,8 +675,8 @@
   line-height: 1.4;
   color: var(--danger);
 }
-.lk-form-status:empty {
-  display: none;
+.rd .lk-form-status:empty {
+  margin-top: -10px;
 }
 .rd .lk-form .my-2 {
   margin: 0;
@@ -685,9 +688,6 @@
 }
 
 /* subscribe: done */
-.lk-done-wrap:empty {
-  display: none;
-}
 .rd .lk-done {
   margin: 0;
   padding: 10px 0 4px;
@@ -715,13 +715,21 @@
 }
 
 /* share: QR and link */
-.lk-qr {
-  display: block;
-  width: 168px;
-  height: 168px;
+/* The tile carries the light theme's tokens (data-mode="light"), so the code
+   is dark on light in both themes. */
+.rd.lk-qr-tile {
+  min-height: 0;
+  width: fit-content;
   margin: 0 auto 14px;
+  padding: 8px;
   border-radius: 14px;
   border: 1px solid var(--line);
+  background: var(--bg);
+}
+.lk-qr {
+  display: block;
+  width: 152px;
+  height: 152px;
 }
 .lk-qr-loading {
   background: color-mix(in srgb, var(--line) 60%, var(--bg));

@@ -1,6 +1,6 @@
 /* global DOMException, HTMLAnchorElement */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HelmetProvider } from "react-helmet-async";
 import { MemoryRouter } from "react-router-dom";
@@ -76,7 +76,12 @@ describe("Subscribe", () => {
     expect(
       within(sheet).getByText("One email when I publish. Unsubscribe from any email."),
     ).toBeInTheDocument();
-    expect(within(sheet).getByLabelText("Your email")).toBeInTheDocument();
+    const field = within(sheet).getByLabelText("Your email");
+    // The error and status regions exist before anything is said in them.
+    const error = document.getElementById(field.getAttribute("aria-describedby") ?? "");
+    expect(error).toHaveAttribute("aria-live", "assertive");
+    expect(error).toBeEmptyDOMElement();
+    expect(within(sheet).getByRole("status")).toBeEmptyDOMElement();
     expect(document.documentElement.style.overflow).toBe("hidden");
   });
 
@@ -162,6 +167,31 @@ describe("Send me a message", () => {
     expect(toast.closest("[aria-live]")).not.toBeNull();
   });
 
+  it("sends once after two quick clicks, with Send marked disabled meanwhile", async () => {
+    const user = userEvent;
+    const sent = deferred<{ $id: string }>();
+    createMessage.mockReturnValue(sent.promise);
+    open();
+    const sheet = await fill(user);
+    const send = within(sheet).getByRole("button", { name: "Send" });
+    await user.click(send);
+    await user.click(send);
+    expect(send).toHaveAttribute("aria-disabled", "true");
+    sent.resolve({ $id: "m1" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(createMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("resets the spam check after a failed send, so the retry gets a fresh token", async () => {
+    const user = userEvent;
+    createMessage.mockRejectedValue(new Error("Too many messages. Please try again later."));
+    open();
+    const sheet = await fill(user);
+    await user.click(within(sheet).getByRole("button", { name: "Send" }));
+    await within(sheet).findByText("Too many messages. Please try again later.");
+    expect(resetTurnstile).toHaveBeenCalledTimes(1);
+  });
+
   it("stays open with the typed text when sending fails", async () => {
     const user = userEvent;
     createMessage.mockRejectedValue(new Error("Too many messages. Please try again later."));
@@ -217,6 +247,8 @@ describe("Share", () => {
     expect(within(sheet).getByText("Scan, or copy the link")).toBeInTheDocument();
     const qr = await within(sheet).findByRole("img", { name: /QR code/ });
     expect(qr.tagName.toLowerCase()).toBe("svg");
+    // Dark on light in both themes: the tile takes the light theme's tokens.
+    expect(qr.closest('[data-mode="light"]')).toHaveClass("lk-qr-tile");
     expect(qr.querySelector("path")?.getAttribute("d")).toMatch(/^M/);
     await user.click(within(sheet).getByRole("button", { name: "Copy" }));
     expect(writeText).toHaveBeenCalledWith(LINKS_URL);
@@ -274,6 +306,46 @@ describe("every sheet", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
     expect(document.documentElement.style.overflow).toBe("");
+  });
+
+  it("keeps Tab inside a form sheet", async () => {
+    const user = userEvent;
+    open();
+    await user.click(within(topBar()).getByRole("button", { name: "Subscribe" }));
+    const sheet = screen.getByRole("dialog", { name: "Get my new posts by email" });
+    const field = within(sheet).getByLabelText("Your email");
+    const close = within(sheet).getByRole("button", { name: "Close" });
+    await user.tab();
+    expect(field).toHaveFocus();
+    await user.tab();
+    expect(within(sheet).getByRole("button", { name: "Subscribe" })).toHaveFocus();
+    await user.tab();
+    expect(close).toHaveFocus();
+    await user.tab();
+    expect(field).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(close).toHaveFocus();
+  });
+
+  it("sends focus to main when the opener is gone by the time it closes", async () => {
+    const user = userEvent;
+    const saved = deferred<LinksPage>();
+    getPublicLinksPage.mockReturnValue(saved.promise);
+    open();
+    await user.click(screen.getByRole("button", { name: /Send me a message/ }));
+    expect(screen.getByRole("dialog", { name: "Send me a message" })).toBeInTheDocument();
+    // The saved page names the message block differently, so React replaces its button.
+    await act(async () => {
+      saved.resolve({
+        ...DEFAULT_LINKS_PAGE,
+        sections: DEFAULT_LINKS_PAGE.sections.map((s) =>
+          s.id === "message" ? { ...s, id: "say-hi" } : s,
+        ),
+      });
+    });
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.getElementById("rd-main")).toHaveFocus();
   });
 
   it("keeps Tab inside the open sheet", async () => {
