@@ -85,7 +85,12 @@ describe("buildQuery", () => {
   it("limits settings to the public keys", () => {
     const { query, parameters } = buildQuery("settings", {});
     expect(query).toContain("ARRAY_CONTAINS(@publicKeys, c.key)");
-    expect(parameters[0].value.sort()).toEqual(["hero_images", "hero_roles", "platform_logos"]);
+    expect(parameters[0].value.sort()).toEqual([
+      "hero_images",
+      "hero_roles",
+      "links_page",
+      "platform_logos",
+    ]);
   });
 
   it("filters by id for single reads, alongside the visibility rule", () => {
@@ -118,6 +123,27 @@ describe("sortRows", () => {
 });
 
 describe("stripPrivate", () => {
+  it("removes hidden links before the links page reaches a visitor", () => {
+    const link = (id, visible) => ({ id, url: `https://x.com/${id}`, visible });
+    const value = JSON.stringify({
+      version: 1,
+      featuredId: "secret",
+      sections: [
+        {
+          id: "a",
+          kind: "section",
+          visible: true,
+          items: [link("shown", true), link("secret", false)],
+        },
+        { id: "b", kind: "section", visible: false, items: [link("tucked-away", true)] },
+      ],
+    });
+    const row = stripPrivate("settings", { $id: "s1", key: "links_page", value });
+    expect(row.value).toContain("shown");
+    expect(row.value).not.toContain("secret");
+    expect(row.value).not.toContain("tucked-away");
+  });
+
   it("hides the request a testimonial answered", () => {
     const row = { $id: "t1", name: "Kofi", requestId: "0123456789abcdef0123" };
     expect(stripPrivate("testimonials", row)).toEqual({ $id: "t1", name: "Kofi" });

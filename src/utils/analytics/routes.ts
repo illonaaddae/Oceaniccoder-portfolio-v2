@@ -29,6 +29,7 @@ export const TRACKED_ROUTES = [
   "/kind-words",
   "/privacy",
   "/maintenance-terms",
+  "/links",
 ];
 
 const SPLIT_ROUTES = TRACKED_ROUTES.map((route) => route.split("/"));

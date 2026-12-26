@@ -23,7 +23,8 @@ export type TabType =
   | "maintenance"
   | "emails"
   | "finance"
-  | "cv";
+  | "cv"
+  | "links";
 
 export interface AdminDashboardProps {
   onLogout?: () => void;

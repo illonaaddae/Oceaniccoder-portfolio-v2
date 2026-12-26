@@ -224,6 +224,7 @@ api/                  # Azure Functions (bookings, invoices, quotes, payments, e
 - API calls go through `src/utils/apiUrl.ts` — never hardcode URLs (uses relative paths → Azure Functions)
 - Admin routes are protected by Appwrite session — do not add client-side-only guards
 - The public `/dashboard` route is intentionally read-only — keep `isReadOnly` prop respected
+- **Links page (`/links`):** the whole page is one `settings` row with key `links_page`; its `value` is a JSON string with `version: 1` (shape in `docs/superpowers/specs/2026-12-26-links-page-design.md`). It's a row, not a container, because the Cosmos `portfolio` database is at its 25-container limit (`api/shared/cosmos.js`). `/api/manage` validates and cleans it (`api/shared/linksPage.js`): POST refuses a second `links_page` row (409) and PATCH accepts `If-Match` (409 if the row changed). `/api/data` filters it, so hidden sections and items never leave the server. Item ids are slugs because taps are counted as `link_tap:<id>` events
 
 ---
 

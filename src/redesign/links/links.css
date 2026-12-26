@@ -1,0 +1,847 @@
+/* oceaniccoder.dev/links: one centred column, at most 440px wide, built
+   from the approved v12 (round photo) and v13 (photo hero) mockups. Colours
+   come from the redesign tokens only. */
+
+.lk {
+  position: relative;
+  max-width: 440px;
+  margin-inline: auto;
+  padding: 18px 18px 30px;
+}
+.lk svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+/* ---------- top bar ---------- */
+:where(.lk-page) .lk-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 22px;
+}
+:where(.lk-page) .lk-top-end {
+  display: flex;
+  gap: 8px;
+}
+.rd:where(.lk-page) .lk-top .c-theme,
+:where(.lk-page) .lk-iconbtn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease-emph),
+    background-color var(--dur) var(--ease-emph);
+}
+.rd:where(.lk-page) .lk-top .c-theme:hover,
+:where(.lk-page) .lk-iconbtn:hover {
+  border-color: var(--text);
+  background: var(--raised);
+  color: var(--text);
+}
+.rd:where(.lk-page) .lk-top .c-theme:focus-visible,
+.rd:where(.lk-page) .lk-iconbtn:focus-visible {
+  border-radius: 50%;
+}
+.rd:where(.lk-page) .lk-sub {
+  min-height: 44px;
+  padding: 0 14px;
+  gap: 6px;
+  font-size: 14px;
+}
+.lk .lk-sub svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- profile: round photo ---------- */
+:where(.lk-page) .lk-profile {
+  text-align: center;
+  margin-bottom: 26px;
+}
+.rd:where(.lk-page) .lk-avatar {
+  width: 104px;
+  height: 104px;
+  margin-inline: auto;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow:
+    0 0 0 4px var(--bg),
+    0 0 0 5px var(--line);
+}
+.rd:where(.lk-page) .lk-name {
+  font-size: 28px;
+  line-height: 1.1;
+  margin: 16px 0 4px;
+}
+:where(.lk-page) .lk-role {
+  font-size: 15px;
+  color: var(--text-2);
+}
+.rd:where(.lk-page) .lk-bio {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-2);
+  max-width: 310px;
+  margin: 12px auto 0;
+}
+
+/* ---------- profile: photo hero ---------- */
+/* The photo runs edge to edge across the column with the top bar floating
+   on it. It fades to the solid page colour above the name, so the name,
+   role and bio always sit on plain --bg (her ask: readable in light mode). */
+.lk[data-header="hero"] {
+  padding-top: 0;
+}
+.lk[data-header="hero"] .lk-top {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  right: 18px;
+  z-index: 3;
+  margin: 0;
+}
+.rd:where(.lk-page) .lk[data-header="hero"] .lk-top .c-theme,
+.lk[data-header="hero"] .lk-iconbtn {
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  border-color: transparent;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+:where(.lk-page) .lk-hero-media {
+  position: relative;
+  height: 440px;
+  margin-inline: -18px;
+  overflow: hidden;
+}
+.rd:where(.lk-page) .lk-hero-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+:where(.lk-page) .lk-hero-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 42%,
+    color-mix(in srgb, var(--bg) 70%, transparent) 66%,
+    var(--bg) 84%
+  );
+}
+.rd:where(.lk-page) .lk-profile-hero .lk-name {
+  position: relative;
+  z-index: 2;
+  margin: -62px 0 4px;
+  font-size: 36px;
+}
+/* Above the photo box, whose solid foot they overlap. */
+:where(.lk-page) .lk-profile-hero .lk-role,
+.rd:where(.lk-page) .lk-profile-hero .lk-bio {
+  position: relative;
+  z-index: 2;
+  color: var(--text);
+}
+.rd:where(.lk-page) .lk-profile-hero .lk-bio {
+  max-width: none;
+}
+
+/* ---------- cards ---------- */
+:where(.lk-page) .lk-block + .lk-block,
+:where(.lk-page) .lk-block + .lk-card,
+:where(.lk-page) .lk-card + .lk-block {
+  margin-top: 10px;
+}
+:where(.lk-page) .lk-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+/* A full card spans both columns; half cards take one each, side by side. */
+:where(.lk-page) .lk-cell {
+  display: grid;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+:where(.lk-page) .lk-cell-half {
+  grid-column: auto;
+}
+:where(.lk-page) .lk-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 12px 16px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    transform 200ms var(--ease-emph),
+    box-shadow 200ms var(--ease-emph),
+    background-color 200ms var(--ease-emph),
+    border-color 200ms var(--ease-emph);
+}
+.rd:where(.lk-page) .lk-card:focus-visible {
+  border-radius: 20px;
+}
+:where(.lk-page) .lk-card-button {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+:where(.lk-page) .lk-card:hover {
+  border-color: var(--text);
+  box-shadow: var(--raised-shadow-hover);
+  transform: translateY(-1px);
+}
+:where(.lk-page) .lk-card:active {
+  transform: scale(0.97);
+}
+:where(.lk-page) .lk-tile {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  background: var(--btn);
+  color: var(--btn-text);
+}
+.lk .lk-tile svg {
+  width: 22px;
+  height: 22px;
+}
+.rd:where(.lk-page) .lk-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:where(.lk-page) .lk-card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+:where(.lk-page) .lk-card-title {
+  font: 500 16px/1.3 var(--font-body);
+  overflow-wrap: anywhere;
+}
+:where(.lk-page) .lk-card-sub {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-2);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+:where(.lk-page) .lk-go {
+  margin-left: auto;
+  color: var(--text-2);
+}
+
+/* The featured card: the dark pill colours, light on a dark page. */
+.rd:where(.lk-page) .lk-card-featured {
+  min-height: 84px;
+  background: var(--btn);
+  color: var(--btn-text);
+  border-color: var(--btn);
+  box-shadow: var(--btn-shadow);
+}
+:where(.lk-page) .lk-card-featured:hover {
+  background: color-mix(in srgb, var(--btn) 86%, var(--bg));
+  border-color: color-mix(in srgb, var(--btn) 86%, var(--bg));
+  box-shadow: var(--btn-shadow-hover);
+}
+:where(.lk-page) .lk-card-featured .lk-tile {
+  background: color-mix(in srgb, var(--btn-text) 12%, transparent);
+  color: var(--btn-text);
+}
+:where(.lk-page) .lk-card-featured .lk-card-sub,
+:where(.lk-page) .lk-card-featured .lk-go {
+  color: color-mix(in srgb, var(--btn-text) 78%, var(--btn));
+}
+
+/* Half-width cards stack the icon over the label. */
+:where(.lk-page) .lk-card-half {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px;
+  min-height: 118px;
+  min-width: 0;
+}
+:where(.lk-page) .lk-card-half .lk-tile {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+/* Dark: icon tiles go navy with the light accent; the featured card is light. */
+.lk-page[data-mode="dark"] .lk-tile {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.lk-page[data-mode="dark"] .lk-card-featured .lk-tile {
+  background: var(--btn-text);
+  color: var(--accent);
+}
+.lk-page[data-mode="dark"] .lk-card:not(.lk-card-featured):hover,
+.lk-page[data-mode="dark"] .lk-post:hover,
+.lk-page[data-mode="dark"] .lk-site:hover {
+  border-color: var(--accent);
+}
+
+/* ---------- section headings ---------- */
+.rd:where(.lk-page) .lk-h2 {
+  font-size: 16px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  margin: 26px 0 12px;
+}
+:where(.lk-page) .lk-h2row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 16px 0 2px;
+}
+.rd:where(.lk-page) .lk-h2row .lk-h2 {
+  margin: 0;
+}
+.rd:where(.lk-page) .lk-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 500 14px var(--font-body);
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- blog post ---------- */
+:where(.lk-page) .lk-post {
+  display: block;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    box-shadow 200ms var(--ease-emph),
+    border-color 200ms var(--ease-emph);
+}
+:where(.lk-page) .lk-post:hover {
+  border-color: var(--text);
+  box-shadow: var(--raised-shadow-hover);
+}
+.rd:where(.lk-page) .lk-post:focus-visible,
+.rd:where(.lk-page) .lk-site:focus-visible {
+  border-radius: 22px;
+}
+.rd:where(.lk-page) .lk-post-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+:where(.lk-page) .lk-post-body {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+}
+:where(.lk-page) .lk-post-meta {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+}
+:where(.lk-page) .lk-post-title {
+  font: 600 17px/1.3 var(--font-display);
+  letter-spacing: -0.01em;
+  margin-top: 6px;
+}
+:where(.lk-page) .lk-post-date {
+  font-size: 13px;
+  color: var(--text-2);
+  margin-top: 6px;
+}
+:where(.lk-page) .lk-post-skeleton .lk-post-cover {
+  background: color-mix(in srgb, var(--line) 60%, var(--raised));
+}
+:where(.lk-page) .lk-bar {
+  display: block;
+  width: 40%;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--line);
+}
+:where(.lk-page) .lk-bar-wide {
+  width: 85%;
+  margin-top: 10px;
+}
+
+/* ---------- website ---------- */
+:where(.lk-page) .lk-site {
+  display: block;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    box-shadow 200ms var(--ease-emph),
+    border-color 200ms var(--ease-emph);
+}
+.lk-page[data-mode="dark"] .lk-site {
+  background: var(--sunken);
+}
+:where(.lk-page) .lk-site:hover {
+  border-color: var(--text);
+  box-shadow: var(--raised-shadow-hover);
+}
+:where(.lk-page) .lk-site-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 12px 12px 0;
+}
+.rd:where(.lk-page) .lk-site-strip img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 8px 8px 0 0;
+}
+:where(.lk-page) .lk-site-cap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--raised);
+  border-top: 1px solid var(--line);
+}
+:where(.lk-page) .lk-site-title {
+  font: 600 16px/1.3 var(--font-display);
+}
+
+/* ---------- hairline list ---------- */
+:where(.lk-page) .lk-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+:where(.lk-page) .lk-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: 15px;
+  text-decoration: none;
+  transition: color var(--dur) var(--ease-emph);
+}
+:where(.lk-page) .lk-row:hover {
+  color: var(--accent);
+}
+:where(.lk-page) .lk-row-icon {
+  display: flex;
+  color: var(--accent);
+}
+:where(.lk-page) .lk-row-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- footer ---------- */
+:where(.lk-page) .lk-foot {
+  margin-top: 26px;
+}
+:where(.lk-page) .lk-foot-actions {
+  display: flex;
+  gap: 10px;
+}
+.rd:where(.lk-page) .lk-foot-actions .rd-btn {
+  flex: 1;
+  min-height: 52px;
+  padding: 0 12px;
+  gap: 8px;
+}
+.rd:where(.lk-page) .lk-tiny {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.rd:where(.lk-page) .lk-tiny a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 4px;
+  color: var(--text-2);
+  text-underline-offset: 3px;
+}
+
+/* ---------- header skeleton (while the saved page loads) ---------- */
+/* The round layout's shape in quiet bars, so a saved hero header never
+   jumps in over a round photo. */
+:where(.lk-page) .lk-profile-skeleton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+:where(.lk-page) .lk-skel {
+  display: block;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 70%, var(--bg));
+  animation: lk-skel-pulse 1.6s var(--ease-out) infinite alternate;
+}
+:where(.lk-page) .lk-skel-avatar {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+}
+:where(.lk-page) .lk-skel-name {
+  width: 180px;
+  height: 26px;
+  margin: 18px 0 8px;
+}
+:where(.lk-page) .lk-skel-role {
+  width: 150px;
+  height: 14px;
+}
+:where(.lk-page) .lk-skel-bio {
+  width: 290px;
+  max-width: 100%;
+  height: 12px;
+  margin-top: 16px;
+}
+:where(.lk-page) .lk-skel-bio-short {
+  width: 200px;
+  margin-top: 8px;
+}
+@keyframes lk-skel-pulse {
+  to {
+    opacity: 0.55;
+  }
+}
+
+/* ---------- sheets (v12 mockup: .sheet, .msheet, .ssheet) ---------- */
+:where(.lk-page) .lk-sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+:where(.lk-page) .lk-sheet-bg {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--btn) 45%, transparent);
+  animation: lk-fade 200ms var(--ease-out);
+}
+.lk-page[data-mode="dark"] .lk-sheet-bg {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+}
+:where(.lk-page) .lk-sheet {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  max-width: 420px;
+  max-height: calc(100dvh - 20px);
+  margin-inline: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 18px 20px;
+  border-radius: 30px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--raised-shadow-hover);
+  font-family: var(--font-body);
+  animation: lk-rise 300ms var(--ease-emph);
+}
+.rd:where(.lk-page) .lk-sheet:focus-visible {
+  border-radius: 30px;
+}
+:where(.lk-page) .lk-sheet-grab {
+  display: block;
+  width: 40px;
+  height: 5px;
+  border-radius: 9px;
+  background: var(--line);
+  margin: 0 auto 14px;
+}
+.rd:where(.lk-page) .lk-sheet-title {
+  font: 600 17px/1.3 var(--font-display);
+  margin: 0 0 4px;
+  text-align: center;
+}
+.rd:where(.lk-page) .lk-sheet-line {
+  margin: 0 0 14px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.rd:where(.lk-page) .lk-sheet .lk-sheet-close {
+  display: flex;
+  margin: 12px auto 0;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 14px;
+}
+@keyframes lk-rise {
+  from {
+    transform: translateY(110%);
+  }
+}
+@keyframes lk-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* forms */
+:where(.lk-page) .lk-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+:where(.lk-page) .lk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+:where(.lk-page) .lk-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.rd:where(.lk-page) .lk-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--control-line);
+  background: var(--raised);
+  color: var(--text);
+  font: 400 16px/1.4 var(--font-body);
+  transition:
+    border-color var(--dur) var(--ease-emph),
+    box-shadow var(--dur) var(--ease-emph);
+}
+.rd:where(.lk-page) .lk-input-pill {
+  border-radius: 999px;
+  padding: 0 16px;
+}
+.rd:where(.lk-page) .lk-textarea {
+  min-height: 96px;
+  resize: none;
+}
+.rd:where(.lk-page) .lk-input::placeholder {
+  color: var(--text-2);
+}
+.rd:where(.lk-page) .lk-input:hover {
+  border-color: var(--text);
+}
+.rd:where(.lk-page) .lk-input:focus,
+.rd:where(.lk-page) .lk-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.rd:where(.lk-page) .lk-input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+/* Live regions stay in the tree when empty (no display:none), so a message
+   that appears in them is announced. Empty, they take no room: the negative
+   margin cancels the parent's flex gap. */
+.rd:where(.lk-page) .lk-field-error:empty {
+  margin-top: -6px;
+}
+.rd:where(.lk-page) .lk-field-error {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--danger);
+}
+.rd:where(.lk-page) .lk-form-status:empty {
+  margin-top: -10px;
+}
+.rd:where(.lk-page) .lk-form .my-2 {
+  margin: 0;
+}
+.rd:where(.lk-page) .lk-sheet .lk-send {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 4px;
+}
+
+/* subscribe: done */
+.rd:where(.lk-page) .lk-done {
+  margin: 0;
+  padding: 10px 0 4px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-2);
+  outline: none;
+}
+.lk .lk-done-icon,
+:where(.lk-page) .lk-sheet .lk-done-icon {
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin: 0 auto 8px;
+  color: var(--ok);
+}
+:where(.lk-page) .lk-done b {
+  display: block;
+  font: 600 17px/1.3 var(--font-display);
+  color: var(--text);
+}
+:where(.lk-page) .lk-done span {
+  display: block;
+  margin-top: 4px;
+}
+
+/* share: QR and link */
+/* The tile carries the light theme's tokens (data-mode="light"), so the code
+   is dark on light in both themes. */
+:where(.lk-page) .rd.lk-qr-tile {
+  min-height: 0;
+  width: fit-content;
+  margin: 0 auto 14px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+:where(.lk-page) .lk-qr {
+  display: block;
+  width: 152px;
+  height: 152px;
+}
+:where(.lk-page) .lk-qr-loading {
+  background: color-mix(in srgb, var(--line) 60%, var(--bg));
+}
+:where(.lk-page) .lk-qr-bg {
+  fill: var(--bg);
+}
+:where(.lk-page) .lk-qr-ink {
+  fill: var(--text);
+}
+:where(.lk-page) .lk-urlbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--control-line);
+}
+:where(.lk-page) .lk-url {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 400 14px var(--font-mono);
+}
+.rd:where(.lk-page) .lk-urlbox .lk-copy {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+/* ---------- toast (top of the page) ---------- */
+:where(.lk-page) .lk-toast-region {
+  position: fixed;
+  top: 18px;
+  left: 0;
+  right: 0;
+  z-index: 70;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.rd:where(.lk-page) .lk-toast {
+  margin: 0 16px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--btn);
+  color: var(--btn-text);
+  box-shadow: var(--btn-shadow);
+  font: 500 14px/1.3 var(--font-body);
+  text-align: center;
+  animation: lk-drop 300ms var(--ease-emph);
+}
+@keyframes lk-drop {
+  from {
+    transform: translateY(-80px);
+  }
+}
+
+/* ---------- wider screens ---------- */
+/* The column stays 440px; it gets air above and below, and the hero photo
+   rounds its corners inside the column. */
+@media (min-width: 600px) {
+  .lk {
+    padding-block: 40px 56px;
+  }
+  .lk[data-header="hero"] {
+    padding-top: 24px;
+  }
+  .lk[data-header="hero"] .lk-top {
+    top: 42px;
+    left: 36px;
+    right: 36px;
+  }
+  :where(.lk-page) .lk-hero-media {
+    margin-inline: 0;
+    border-radius: 28px 28px 0 0;
+  }
+}
+
+/* ---------- reduced motion: no lift, no scale ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :where(.lk-page) .lk-card,
+  :where(.lk-page) .lk-post,
+  :where(.lk-page) .lk-site,
+  :where(.lk-page) .lk-row,
+  .rd:where(.lk-page) .lk-top .c-theme,
+  :where(.lk-page) .lk-iconbtn,
+  .rd:where(.lk-page) .lk .rd-btn {
+    transition: none;
+  }
+  :where(.lk-page) .lk-card:hover,
+  :where(.lk-page) .lk-card:active,
+  .rd:where(.lk-page) .lk .rd-btn:active,
+  .rd:where(.lk-page) .lk-sheet .rd-btn:active {
+    transform: none;
+  }
+  :where(.lk-page) .lk-skel,
+  :where(.lk-page) .lk-sheet,
+  :where(.lk-page) .lk-sheet-bg,
+  .rd:where(.lk-page) .lk-toast {
+    animation: none;
+  }
+  .rd:where(.lk-page) .lk-input,
+  .rd:where(.lk-page) .lk-sheet .rd-btn {
+    transition: none;
+  }
+}

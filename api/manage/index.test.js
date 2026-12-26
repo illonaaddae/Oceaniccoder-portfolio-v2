@@ -243,6 +243,7 @@ describe("/api/manage", () => {
         $id: "p1",
         $createdAt: project.createdAt,
         $updatedAt: project.updatedAt,
+        $etag: "etag-1",
         title: "Shop",
       });
     });
@@ -533,6 +534,225 @@ describe("/api/manage", () => {
       });
       expect(r.status).toBe(201);
       expect(r.body.invoiceNumber).toBeUndefined();
+    });
+  });
+
+  describe("links page", () => {
+    const json = { "x-ms-client-principal": ADMIN, ...JSON_TYPE };
+    const value = (url) =>
+      JSON.stringify({
+        version: 1,
+        bio: "",
+        featuredId: null,
+        sections: [
+          {
+            id: "s1",
+            kind: "section",
+            title: "Socials",
+            visible: true,
+            items: [{ id: "i1", title: "A", url, subtitle: "", size: "full", visible: true }],
+          },
+        ],
+      });
+    const row = { id: "s1", key: "links_page", value: value("/about"), _etag: "e" };
+    const patch = (body) =>
+      call("PATCH", { collection: "settings", id: "s1", headers: json, body });
+    const post = (body) => call("POST", { collection: "settings", headers: json, body });
+
+    it("refuses to save a hostile link", async () => {
+      const writes = useContainer([row]);
+      const r = await patch({ value: value("javascript:alert(1)") });
+      expect(r).toMatchObject({ status: 400, body: { error: expect.stringMatching(/link/) } });
+      expect(writes.replaced).toEqual([]);
+    });
+
+    it("saves a valid page", async () => {
+      const writes = useContainer([row]);
+      expect((await patch({ value: value("https://x.com") })).status).toBe(200);
+      expect(writes.replaced).toHaveLength(1);
+    });
+
+    it("saves only the checked fields, with links trimmed", async () => {
+      const writes = useContainer([row]);
+      const page = JSON.parse(value("  https://x.com  "));
+      page.sections.push({
+        id: "b1",
+        kind: "block",
+        block: "blog",
+        title: "Latest post",
+        visible: true,
+        items: [{ url: "javascript:alert(1)", visible: true }],
+      });
+      expect((await patch({ value: JSON.stringify(page) })).status).toBe(200);
+      const saved = JSON.parse(writes.replaced[0].doc.value);
+      expect(saved.sections[0].items[0].url).toBe("https://x.com");
+      expect(saved.sections[1]).not.toHaveProperty("items");
+    });
+
+    it("checks a new row too", async () => {
+      const writes = useContainer([]);
+      const bad = await post({ key: "links_page", value: value("data:text/html,x") });
+      expect(bad.status).toBe(400);
+      expect(writes.created).toEqual([]);
+      expect((await post({ key: "links_page", value: value("/about") })).status).toBe(201);
+    });
+
+    it.each([
+      ["away from links_page", row, "other"],
+      ["to links_page", { ...row, key: "other" }, "links_page"],
+    ])("refuses to change a key %s", async (_, existing, key) => {
+      const writes = useContainer([existing]);
+      const r = await patch({ key });
+      expect(r).toMatchObject({ status: 400, body: { error: "key can't be changed" } });
+      expect(writes.replaced).toEqual([]);
+    });
+
+    it("refuses a second links page row", async () => {
+      const writes = useContainer([{ id: "h1", key: "hero_roles", value: "[]" }, row]);
+      const r = await post({ key: "links_page", value: value("/about") });
+      expect(r).toMatchObject({ status: 409, body: { error: expect.stringMatching(/already/) } });
+      expect(writes.created).toEqual([]);
+    });
+
+    it("creates the first links page row next to other settings", async () => {
+      const writes = useContainer([{ id: "h1", key: "hero_roles", value: "[]" }]);
+      const r = await post({ key: "links_page", value: value("/about") });
+      expect(r).toMatchObject({ status: 201, body: { $etag: "etag-new" } });
+      expect(writes.created).toHaveLength(1);
+    });
+
+    it("replaces against the version the client read when it sends If-Match", async () => {
+      const writes = useContainer([row]);
+      const r = await call("PATCH", {
+        collection: "settings",
+        id: "s1",
+        headers: { ...json, "if-match": '"client-etag"' },
+        body: { value: value("/about") },
+      });
+      expect(r.status).toBe(200);
+      expect(writes.replaced[0].options).toEqual({
+        accessCondition: { type: "IfMatch", condition: '"client-etag"' },
+      });
+    });
+
+    // "*" matches any version, so it would switch the conflict check off.
+    it.each(["*", "client-etag", '"a b"', '""', `"${"x".repeat(65)}"`, 'W/"weak"'])(
+      "checks against the row it read when If-Match is %j",
+      async (ifMatch) => {
+        const writes = useContainer([row]);
+        const r = await call("PATCH", {
+          collection: "settings",
+          id: "s1",
+          headers: { ...json, "if-match": ifMatch },
+          body: { value: value("/about") },
+        });
+        expect(r.status).toBe(200);
+        expect(writes.replaced[0].options).toEqual({
+          accessCondition: { type: "IfMatch", condition: "e" },
+        });
+      },
+    );
+
+    it("creates the links page under the fixed id links_page", async () => {
+      const writes = useContainer([]);
+      const r = await post({ key: "links_page", value: value("/about") });
+      expect(r).toMatchObject({ status: 201, body: { $id: "links_page" } });
+      expect(writes.created[0].id).toBe("links_page");
+    });
+
+    it("answers 409 when Cosmos refuses a racing second create", async () => {
+      const taken = Object.assign(new Error("Entity with the specified id already exists"), {
+        code: 409,
+      });
+      useContainer([], { createError: taken });
+      const r = await post({ key: "links_page", value: value("/about") });
+      expect(r).toMatchObject({ status: 409, body: { error: expect.stringMatching(/already/) } });
+    });
+
+    describe("with a stored row", () => {
+      let settings;
+      const seeded = () => settings.seed({ id: "s1", key: "links_page", value: value("/about") });
+      beforeEach(() => {
+        database = createFakeCosmos();
+        settings = database.container("settings");
+      });
+
+      it("answers 409 when the row changed after the client read it, and keeps the newer one", async () => {
+        seeded();
+        const read = await call("GET", { collection: "settings", id: "s1" });
+        const first = await call("PATCH", {
+          collection: "settings",
+          id: "s1",
+          headers: { ...json, "if-match": read.body.$etag },
+          body: { value: value("/brief") },
+        });
+        expect(first.status).toBe(200);
+        expect(first.body.$etag).not.toBe(read.body.$etag);
+
+        const stale = await call("PATCH", {
+          collection: "settings",
+          id: "s1",
+          headers: { ...json, "if-match": read.body.$etag },
+          body: { value: value("/kind-words") },
+        });
+        expect(stale).toMatchObject({
+          status: 409,
+          body: { error: expect.stringMatching(/changed meanwhile/) },
+        });
+        const now = await call("GET", { collection: "settings", id: "s1" });
+        expect(JSON.parse(now.body.value).sections[0].items[0].url).toBe("/brief");
+
+        const fresh = await call("PATCH", {
+          collection: "settings",
+          id: "s1",
+          headers: { ...json, "if-match": first.body.$etag },
+          body: { value: value("/kind-words") },
+        });
+        expect(fresh.status).toBe(200);
+      });
+
+      it("keeps saving without If-Match, as other tabs do", async () => {
+        seeded();
+        const r = await call("PATCH", {
+          collection: "settings",
+          id: "s1",
+          headers: json,
+          body: { value: value("/brief") },
+        });
+        expect(r.status).toBe(200);
+      });
+
+      it("refuses a second links page row in a real container", async () => {
+        seeded();
+        const r = await post({ key: "links_page", value: value("/about") });
+        expect(r.status).toBe(409);
+      });
+
+      it("keeps editing a row made earlier with a generated id", async () => {
+        seeded();
+        const read = await call("GET", { collection: "settings", id: "s1" });
+        const r = await call("PATCH", {
+          collection: "settings",
+          id: "s1",
+          headers: { ...json, "if-match": read.body.$etag },
+          body: { value: value("/brief") },
+        });
+        expect(r.status).toBe(200);
+        expect(r.body.$id).toBe("s1");
+      });
+
+      it("refuses a second create that slips past the lookup", async () => {
+        // Two creates race: both looked before either wrote. Cosmos refuses the
+        // second because both use the fixed id.
+        settings.seed({ id: "links_page", key: "links_page-elsewhere", value: "{}" });
+        const r = await post({ key: "links_page", value: value("/about") });
+        expect(r).toMatchObject({ status: 409, body: { error: expect.stringMatching(/already/) } });
+      });
+    });
+
+    it("leaves other settings unchecked", async () => {
+      useContainer([{ id: "s1", key: "hero_roles", value: "[]", _etag: "e" }]);
+      expect((await patch({ value: "anything" })).status).toBe(200);
     });
   });
 });

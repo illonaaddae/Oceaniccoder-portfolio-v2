@@ -27,6 +27,9 @@ import { CodeMaintenanceTerms, CodePrivacy } from "./code/legal/CodeLegal";
    only when a post is opened, not with every page of the site. */
 const CodeBlogPost = lazyWithReload("CodeBlogPost", () => import("./code/CodeBlogPost"));
 
+/* The links page and its styles load only on /links, not with every page. */
+const LinksPage = lazyWithReload("LinksPage", () => import("./links/LinksPage"));
+
 /* Design previews with sample data, for development only: in a production
    build these are null and their code is left out. */
 const DevPreviews = import.meta.env.DEV ? lazy(() => import("./DevPreviews")) : null;
@@ -77,6 +80,15 @@ export default function RedesignApp() {
         />
       )}
       <Route path="/new/code/*" element={<FromPreviewAddress />} />
+      {/* Her link-in-bio page stands alone, outside the site's header and footer. */}
+      <Route
+        path="links"
+        element={
+          <Suspense fallback={null}>
+            <LinksPage />
+          </Suspense>
+        }
+      />
       <Route path="/" element={<CodeLayout />}>
         <Route index element={<CodeHome />} />
         <Route path="projects" element={<CodeWork />} />

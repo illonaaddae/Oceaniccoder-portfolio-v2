@@ -1,13 +1,21 @@
 import { createRequire } from "node:module";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { manageList } from "@/services/api/dataApi";
 import type { MediaFile } from "@/services/api/storage";
 import {
   RECENT_MS,
   SCANNED_COLLECTIONS,
   SKIPPED_COLLECTIONS,
+  collectAllUrls,
   markFiles,
   stringsIn,
 } from "./storageScan";
+
+vi.mock("@/services/api/dataApi", () => ({ manageList: vi.fn() }));
+vi.mock("@/services/api/settings", () => ({
+  readHeroImages: vi.fn(async () => ({})),
+  readPlatformLogoOverrides: vi.fn(async () => ({})),
+}));
 
 const require = createRequire(import.meta.url);
 const { isCollection } = require("../../../../../api/shared/adminData.js") as {
@@ -80,5 +88,52 @@ describe("markFiles", () => {
       new: true,
       unknown: true,
     });
+  });
+});
+
+describe("collectAllUrls", () => {
+  it("counts the links page's header photo and item pictures as in use", async () => {
+    const media = "https://oceaniccodermedia.blob.core.windows.net/media";
+    const page = {
+      version: 1,
+      bio: "",
+      featuredId: null,
+      header: { style: "hero", photoUrl: `${media}/hdr111/me.webp` },
+      sections: [
+        {
+          id: "setup",
+          kind: "section",
+          title: "My tech setup",
+          visible: false,
+          layout: "cards",
+          items: [
+            {
+              id: "desk",
+              title: "Desk",
+              url: "https://x.com/desk",
+              subtitle: "",
+              imageUrl: `${media}/itm222/desk.webp`,
+              size: "half",
+              visible: false,
+            },
+          ],
+        },
+      ],
+    };
+    vi.mocked(manageList).mockImplementation(async (collection: string) => ({
+      total: 1,
+      documents:
+        collection === "settings"
+          ? [{ $id: "r1", key: "links_page", value: JSON.stringify(page) }]
+          : [],
+    }));
+    const { refs, errors } = await collectAllUrls();
+    expect(errors).toEqual([]);
+    const out = markFiles([file("hdr111"), file("itm222"), file("gone333")], refs, NOW);
+    expect(out.map((f) => [f.$id, f.isOrphan, f.usedIn])).toEqual([
+      ["gone333", true, []],
+      ["hdr111", false, ["Links page"]],
+      ["itm222", false, ["Links page"]],
+    ]);
   });
 });

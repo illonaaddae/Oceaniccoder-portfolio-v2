@@ -4,6 +4,7 @@
  * 2026-12-11); her job title comes from PERSON.role, so it changes in one place.
  */
 import { PERSON } from "./data";
+import { DEFAULT_LINKS_PAGE } from "./links/model";
 
 export const SITE_URL = "https://oceaniccoder.dev";
 /** The 1200 × 630 share card in public/. */
@@ -72,6 +73,12 @@ export const PAGES = {
     "/privacy",
     "What oceaniccoder.dev collects, why, who processes it, how long it is kept and how to ask for a copy or deletion. No tracking or advertising cookies.",
   ),
+  links: {
+    title: `${PERSON.name} · Links`,
+    path: "/links",
+    // Her bio on the page; the page swaps in the saved one when it loads.
+    description: DEFAULT_LINKS_PAGE.bio,
+  },
   maintenanceTerms: page(
     "Maintenance plan terms",
     "/maintenance-terms",

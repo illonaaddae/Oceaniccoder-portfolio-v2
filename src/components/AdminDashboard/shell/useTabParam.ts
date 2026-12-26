@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { TabType } from "../SidebarParts/types";
 import { PRIVATE_TABS, isTabType } from "./nav";
+import { hasLeaveGuard, mayLeave } from "./leaveGuard";
 
 /**
  * The search string that opens a tab, keeping any other params. Overview is
@@ -27,9 +28,14 @@ export function useTabParam(isReadOnly: boolean): [TabType, (tab: TabType) => vo
 
   const setTab = useCallback(
     (next: TabType) => {
-      setParams((prev) => new URLSearchParams(tabSearch(prev, next)));
+      const go = () => setParams((prev) => new URLSearchParams(tabSearch(prev, next)));
+      if (next === tab || !hasLeaveGuard()) return go();
+      // A tab with unsaved work asks first (leaveGuard.ts).
+      void mayLeave().then((ok) => {
+        if (ok) go();
+      });
     },
-    [setParams],
+    [setParams, tab],
   );
 
   return [tab, setTab];

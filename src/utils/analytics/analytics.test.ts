@@ -156,6 +156,7 @@ describe("normalisePath", () => {
         "/kind-words",
         "/privacy",
         "/maintenance-terms",
+        "/links",
       ].sort(),
     );
   });

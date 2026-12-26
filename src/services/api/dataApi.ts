@@ -135,10 +135,19 @@ function withQuery(path: string, query?: Record<string, string>): string {
   return query ? `${path}?${new URLSearchParams(query)}` : path;
 }
 
-async function manage<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function manage<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  extraHeaders: Record<string, string> = {},
+): Promise<T> {
+  const headers = {
+    ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    ...extraHeaders,
+  };
   const res = await fetch(apiUrl(`/api/manage/${path}`), {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: Object.keys(headers).length ? headers : undefined,
     body: body === undefined ? undefined : JSON.stringify(body),
     // Reads give up rather than hang (a whole collection can be large).
     // Writes are left alone: aborting one doesn't undo it on the server.
@@ -146,7 +155,12 @@ async function manage<T>(method: string, path: string, body?: unknown): Promise<
   });
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error || `${method} ${path} failed (${res.status})`);
+  if (!res.ok) {
+    // The status rides along: a 409 (changed meanwhile) reads differently from a 400.
+    throw Object.assign(new Error(data.error || `${method} ${path} failed (${res.status})`), {
+      status: res.status,
+    });
+  }
   return data;
 }
 
@@ -175,14 +189,24 @@ export function manageCreate<T>(
   return manage("POST", withQuery(collection, query), fields);
 }
 
-/** Merges `fields` into a row and returns the updated row. */
+/**
+ * Merges `fields` into a row and returns the updated row. With `ifMatch` (the
+ * row's `$etag` from its last read or save), the server saves only if nobody
+ * changed the row since, and answers 409 otherwise.
+ */
 export function manageUpdate<T>(
   collection: string,
   id: string,
   fields: object,
   query?: Record<string, string>,
+  { ifMatch }: { ifMatch?: string } = {},
 ): Promise<T> {
-  return manage("PATCH", withQuery(`${collection}/${encodeURIComponent(id)}`, query), fields);
+  return manage(
+    "PATCH",
+    withQuery(`${collection}/${encodeURIComponent(id)}`, query),
+    fields,
+    ifMatch ? { "If-Match": ifMatch } : {},
+  );
 }
 
 export function manageDelete(collection: string, id: string): Promise<void> {

@@ -22,9 +22,9 @@ describe("dashboard navigation", () => {
     ]);
   });
 
-  it("lists 21 items, with the five About tabs folded into one", () => {
+  it("lists 22 items, with the five About tabs folded into one", () => {
     const items = NAV_GROUPS.flatMap((g) => g.items);
-    expect(items).toHaveLength(21);
+    expect(items).toHaveLength(22);
     expect(items.find((i) => i.id === "about-page")?.tabs).toEqual(ABOUT_PAGE_TABS);
   });
 

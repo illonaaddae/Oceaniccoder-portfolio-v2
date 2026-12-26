@@ -12,6 +12,7 @@ import {
   LuIdCard,
   LuImage,
   LuInbox,
+  LuLink,
   LuLayoutDashboard,
   LuMail,
   LuMessageSquare,
@@ -31,7 +32,8 @@ import { allTabs } from "../SidebarParts/tabs";
 
 /**
  * The dashboard's navigation, as agreed on 2026-12-13 (plan.html, "A clearer
- * sidebar"): six groups in the order Illona works, 20 items. About page is one
+ * sidebar"): six groups in the order Illona works, 22 items since Traffic and
+ * Links joined Site. About page is one
  * item holding the five tabs that feed the site's About page.
  */
 
@@ -114,6 +116,7 @@ export const NAV_GROUPS: NavGroup[] = [
       one("gallery", "Gallery", LuImage, "Photos on the site"),
       one("testimonials", "Testimonials", LuQuote, "Kind words"),
       one("comments", "Comments", LuMessageSquare, "On your posts"),
+      one("links", "Links", LuLink, "Your link in bio page"),
       one("traffic", "Traffic", LuChartLine, "Who came, and from where"),
     ],
   },
@@ -169,6 +172,7 @@ export const PRIVATE_TABS: TabType[] = [
   "storage",
   "finance",
   "cv",
+  "links",
 ];
 
 /** Tabs whose lists still read the top bar's filter field. */

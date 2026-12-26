@@ -31,6 +31,7 @@ vi.mock("./code/legal/CodeLegal", () => ({
   CodeMaintenanceTerms: page("Maintenance terms"),
 }));
 vi.mock("./code/CodeNotFound", () => ({ default: page("Not found") }));
+vi.mock("./links/LinksPage", () => ({ default: page("Links") }));
 vi.mock("./DevPreviews", () => ({ default: page("Design preview") }));
 
 function Where() {
@@ -68,6 +69,7 @@ describe("RedesignApp at the site root", () => {
     ["/kind-words", "Kind words"],
     ["/privacy", "Privacy"],
     ["/maintenance-terms", "Maintenance terms"],
+    ["/links", "Links"],
     ["/nothing-here", "Not found"],
   ])("%s opens %s", async (path, name) => {
     await openAt(path);
@@ -118,6 +120,12 @@ describe("RedesignApp at the site root", () => {
       expect(await screen.findByRole("heading", { name: "Not found" })).toBeInTheDocument();
     },
   );
+
+  it("loads the links page only on /links, not with every page", () => {
+    const source = readFileSync(resolve(process.cwd(), "src/redesign/RedesignApp.tsx"), "utf8");
+    expect(source).not.toMatch(/^import\s+\w+\s+from\s+"\.\/links\/LinksPage";?$/m);
+    expect(source).toMatch(/import\("\.\/links\/LinksPage"\)/);
+  });
 
   // Page views on any other address are recorded as the 404.
   it.each(TRACKED_ROUTES)("opens a page, not the 404, at the tracked route %s", async (route) => {
