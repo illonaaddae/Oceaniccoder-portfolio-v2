@@ -179,7 +179,13 @@ describe("publicLinksPage", () => {
     expect(result.sections).toEqual([blog]);
   });
 
-  it("returns invalid JSON unchanged", () => {
-    expect(publicLinksPage("{nope")).toBe("{nope");
+  it("sends null for invalid JSON", () => {
+    expect(publicLinksPage("{nope")).toBe("null");
+  });
+
+  it("sends null, not its fields, when the value isn't a links page", () => {
+    expect(publicLinksPage(JSON.stringify({ secret: "x", sections: "nope" }))).toBe("null");
+    expect(publicLinksPage(JSON.stringify({ secret: "x" }))).toBe("null");
+    expect(publicLinksPage("null")).toBe("null");
   });
 });

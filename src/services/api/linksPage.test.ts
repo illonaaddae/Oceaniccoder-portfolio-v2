@@ -30,6 +30,11 @@ describe("getPublicLinksPage", () => {
     await expect(getPublicLinksPage()).resolves.toEqual(DEFAULT_LINKS_PAGE);
   });
 
+  it("gives the starting content when the server sends null", async () => {
+    vi.mocked(listRows).mockResolvedValue({ total: 1, documents: [{ ...row, value: "null" }] });
+    await expect(getPublicLinksPage()).resolves.toEqual(DEFAULT_LINKS_PAGE);
+  });
+
   it("gives the starting content when the read fails", async () => {
     vi.mocked(listRows).mockRejectedValue(new Error("down"));
     await expect(getPublicLinksPage()).resolves.toEqual(DEFAULT_LINKS_PAGE);

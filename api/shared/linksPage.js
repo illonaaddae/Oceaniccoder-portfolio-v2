@@ -168,16 +168,17 @@ function publicSection(section) {
 
 /**
  * `value` without hidden sections, hidden items and unknown keys, so they never
- * reach a visitor. Returned unchanged if it isn't a links page.
+ * reach a visitor. Anything that isn't a links page becomes "null", so none of
+ * it reaches a visitor; the page then shows its starting content.
  */
 function publicLinksPage(value) {
   let page;
   try {
     page = JSON.parse(value);
   } catch {
-    return value;
+    return "null";
   }
-  if (!Array.isArray(page?.sections)) return value;
+  if (!Array.isArray(page?.sections)) return "null";
   const sections = page.sections.filter(shown).map(publicSection);
   const featured = sections.some((s) => s.items?.some((i) => i.id === page.featuredId));
   return JSON.stringify({
