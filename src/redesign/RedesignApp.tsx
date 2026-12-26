@@ -22,6 +22,7 @@ import { KindWordsPage } from "./code/KindWords";
 import BriefPage from "./BriefPage";
 import CodeNotFound from "./code/CodeNotFound";
 import { CodeMaintenanceTerms, CodePrivacy } from "./code/legal/CodeLegal";
+import LinksPage from "./links/LinksPage";
 
 /* The article page brings the markdown renderer (about 150 KB), so it loads
    only when a post is opened, not with every page of the site. */
@@ -77,6 +78,8 @@ export default function RedesignApp() {
         />
       )}
       <Route path="/new/code/*" element={<FromPreviewAddress />} />
+      {/* Her link-in-bio page stands alone, outside the site's header and footer. */}
+      <Route path="links" element={<LinksPage />} />
       <Route path="/" element={<CodeLayout />}>
         <Route index element={<CodeHome />} />
         <Route path="projects" element={<CodeWork />} />

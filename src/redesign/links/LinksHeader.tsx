@@ -1,0 +1,45 @@
+import { mediaImageProps } from "@/utils/imageOptimizer";
+import { PERSON } from "../data";
+import type { LinkHeader } from "./model";
+
+/**
+ * Her photo, name, role and bio, in one of two styles: a round photo above
+ * the name ("round"), or the photo across the top of the page fading into it
+ * ("hero"). Both use her uploaded photo, else the site headshot.
+ */
+export function LinksProfile({ header, bio }: { header: LinkHeader; bio: string }) {
+  const src = header.photoUrl || PERSON.photos.headshot;
+  const hero = header.style === "hero";
+  return (
+    <div className={hero ? "lk-profile lk-profile-hero" : "lk-profile"}>
+      {hero ? (
+        <div className="lk-hero-media">
+          <img
+            className="lk-hero-photo"
+            src={src}
+            {...mediaImageProps(src, "(max-width: 440px) 100vw, 440px")}
+            alt={PERSON.name}
+            width={440}
+            height={440}
+            fetchPriority="high"
+            decoding="async"
+          />
+        </div>
+      ) : (
+        <img
+          className="lk-avatar"
+          src={src}
+          {...mediaImageProps(src, "104px")}
+          alt={PERSON.name}
+          width={104}
+          height={104}
+          fetchPriority="high"
+          decoding="async"
+        />
+      )}
+      <h1 className="lk-name">{PERSON.name}</h1>
+      <p className="lk-role">{`${PERSON.role} · ${PERSON.city}`}</p>
+      {bio && <p className="lk-bio">{bio}</p>}
+    </div>
+  );
+}

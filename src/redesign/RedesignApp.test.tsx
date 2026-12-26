@@ -31,6 +31,7 @@ vi.mock("./code/legal/CodeLegal", () => ({
   CodeMaintenanceTerms: page("Maintenance terms"),
 }));
 vi.mock("./code/CodeNotFound", () => ({ default: page("Not found") }));
+vi.mock("./links/LinksPage", () => ({ default: page("Links") }));
 vi.mock("./DevPreviews", () => ({ default: page("Design preview") }));
 
 function Where() {
@@ -68,6 +69,7 @@ describe("RedesignApp at the site root", () => {
     ["/kind-words", "Kind words"],
     ["/privacy", "Privacy"],
     ["/maintenance-terms", "Maintenance terms"],
+    ["/links", "Links"],
     ["/nothing-here", "Not found"],
   ])("%s opens %s", async (path, name) => {
     await openAt(path);
