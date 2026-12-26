@@ -11,6 +11,12 @@ const MAX = { title: 80, subtitle: 120, bio: 400, sections: 30, items: 50 };
 // site, so neither counts as a path.
 const LINK = /^(https:\/\/[^\s]+|mailto:[^\s]+|\/(?![/\\])[^\s]*)$/i;
 const BLOCKS = ["message", "blog", "website"];
+// What a visitor may be sent. A new field stays private until it is listed here.
+const PUBLIC_FIELDS = {
+  page: ["version", "bio", "featuredId", "sections"],
+  section: ["id", "kind", "block", "title", "visible", "layout", "items"],
+  item: ["id", "title", "url", "subtitle", "icon", "imageUrl", "size", "visible"],
+};
 
 function need(ok, message) {
   if (!ok) throw new Invalid(message);
@@ -133,9 +139,20 @@ function validateLinksPage(value) {
 
 const shown = (entry) => entry && entry.visible !== false;
 
+const pick = (entry, fields) =>
+  Object.fromEntries(fields.filter((f) => Object.hasOwn(entry, f)).map((f) => [f, entry[f]]));
+
+function publicSection(section) {
+  const copy = pick(section, PUBLIC_FIELDS.section);
+  if (Array.isArray(copy.items)) {
+    copy.items = copy.items.filter(shown).map((i) => pick(i, PUBLIC_FIELDS.item));
+  }
+  return copy;
+}
+
 /**
- * `value` without hidden sections and items, so they never reach a visitor.
- * Returned unchanged if it isn't a links page.
+ * `value` without hidden sections, hidden items and unknown keys, so they never
+ * reach a visitor. Returned unchanged if it isn't a links page.
  */
 function publicLinksPage(value) {
   let page;
@@ -145,11 +162,13 @@ function publicLinksPage(value) {
     return value;
   }
   if (!Array.isArray(page?.sections)) return value;
-  const sections = page.sections
-    .filter(shown)
-    .map((s) => (Array.isArray(s.items) ? { ...s, items: s.items.filter(shown) } : s));
+  const sections = page.sections.filter(shown).map(publicSection);
   const featured = sections.some((s) => s.items?.some((i) => i.id === page.featuredId));
-  return JSON.stringify({ ...page, featuredId: featured ? page.featuredId : null, sections });
+  return JSON.stringify({
+    ...pick(page, PUBLIC_FIELDS.page),
+    featuredId: featured ? page.featuredId : null,
+    sections,
+  });
 }
 
 module.exports = { LINKS_PAGE_KEY, validateLinksPage, publicLinksPage };

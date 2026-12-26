@@ -127,6 +127,15 @@ describe("publicLinksPage", () => {
     expect(visible()).toEqual(page());
   });
 
+  it("sends only the known fields", () => {
+    const note = "private";
+    const result = visible({
+      note,
+      sections: [socials({ note, items: [item({ note })] }), { ...blog, note }],
+    });
+    expect(result).toEqual(page());
+  });
+
   it("returns invalid JSON unchanged", () => {
     expect(publicLinksPage("{nope")).toBe("{nope");
   });
