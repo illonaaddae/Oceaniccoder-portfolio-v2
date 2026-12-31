@@ -269,6 +269,22 @@ describe("paydayChecklist", () => {
     expect(ids(got.move)).toEqual(["rent", "skincare", "tbill"]);
     expect(got.move[2].amountMinor).toBe(150000);
   });
+  it("takes payday's amounts when given, skipping pots it leaves out or zeroes", () => {
+    const amounts = new Map([
+      ["rent", 80000],
+      ["market", 0],
+      ["transport", 25000],
+      ["light", 20000],
+      ["me", 31000],
+      ["emergency", 50000],
+    ]);
+    const got = paydayChecklist(plan(), data(), amounts);
+    expect(ids(got.move)).toEqual(["rent", "emergency"]);
+    expect(got.move[0].amountMinor).toBe(80000);
+    expect(ids(got.withdraw)).toEqual(["transport"]);
+    expect(got.withdraw[0].amountMinor).toBe(25000);
+    expect(ids(got.leave)).toEqual(["light", "me"]);
+  });
 });
 
 describe("raisePreview", () => {

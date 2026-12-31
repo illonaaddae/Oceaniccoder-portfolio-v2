@@ -154,18 +154,28 @@ export interface ChecklistItem {
 
 const LOCATION_ORDER: PotLocation[] = ["achieve", "bank", "momo", "cash"];
 
-/** What to do on payday: move into funds, withdraw in cash, or leave where it lands. */
-export function paydayChecklist(plan: MoneyPlan, data: FinanceData) {
+/**
+ * What to do on payday: move into funds, withdraw in cash, or leave where it
+ * lands. `amounts` (pot id → pesewas) is what payday actually pays each pot,
+ * after the month's changes and any cut to fit the salary; a pot missing from
+ * it gets nothing. Without it, the plan's own amounts are used.
+ */
+export function paydayChecklist(
+  plan: MoneyPlan,
+  data: FinanceData,
+  amounts?: ReadonlyMap<string, number>,
+) {
   const move: ChecklistItem[] = [];
   const withdraw: ChecklistItem[] = [];
   const leave: ChecklistItem[] = [];
   for (const p of effectivePots(plan, data)) {
-    if (p.monthlyMinor <= 0) continue;
+    const amountMinor = amounts ? (amounts.get(p.id) ?? 0) : p.monthlyMinor;
+    if (amountMinor <= 0) continue;
     const item = {
       potId: p.id,
       name: p.name,
       location: p.location,
-      amountMinor: p.monthlyMinor,
+      amountMinor,
       fundId: p.fundId,
     };
     if (p.location === "cash") withdraw.push(item);

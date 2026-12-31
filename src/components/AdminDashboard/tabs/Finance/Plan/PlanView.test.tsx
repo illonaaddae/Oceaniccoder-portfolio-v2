@@ -251,6 +251,30 @@ describe("Plan view", () => {
     ).toBeInTheDocument();
   });
 
+  it("moves what payday moves after the month's change, as Now does", async () => {
+    list.mockResolvedValue(
+      ledger({
+        plans: [
+          {
+            ...stamp,
+            id: "plan-2026-12",
+            kind: "plan",
+            month: "2026-12",
+            overrides: { rentMinor: 100000 },
+          },
+        ],
+      }),
+    );
+    const view = await openPlan();
+    const move = within(view).getByRole("list", { name: "Move" });
+    const rent = within(move).getByText("Rent").closest("li")!;
+    expect(rent).toHaveTextContent("GH₵ 1,000");
+    expect(rent).not.toHaveTextContent("GH₵ 1,500");
+    // The card still shows the plan's own monthly amount.
+    const card = within(view).getByRole("listitem", { name: "Rent" });
+    expect(within(card).getByText("GH₵ 1,500")).toBeInTheDocument();
+  });
+
   it("offers to set up a plan when there is none", async () => {
     list.mockResolvedValue(ledger({ moneyPlans: [] }));
     const view = await openPlan();

@@ -28,7 +28,7 @@ import {
   potStatus,
   type ChecklistItem,
 } from "@/utils/finance/moneyPlan";
-import { nextPaydayMonth } from "@/utils/finance/plan";
+import { nextPaydayMonth, paydayPlan } from "@/utils/finance/plan";
 import { Kpi, KpiRow } from "../../shared/listKit";
 import { dayLabel } from "../PlanCards";
 import type { FinanceState } from "../useFinance";
@@ -90,6 +90,7 @@ function PotCard({ pot, status }: { pot: MoneyPot; status: ReturnType<typeof pot
   const Icon = ROLE_ICON[pot.role];
   const { balanceMinor, nextDue, targetMinor, shortMinor } = status;
   const saved = balanceMinor ?? 0;
+  const short = shortMinor > 0 && nextDue !== null;
   return (
     <li className="fin-plan-pot" aria-labelledby={nameId}>
       <div className="fin-plan-pot-head">
@@ -127,9 +128,15 @@ function PotCard({ pot, status }: { pot: MoneyPot; status: ReturnType<typeof pot
           <p className="cw-meta">of {whole(targetMinor)}</p>
         </div>
       )}
-      <ul className="fin-plan-chips" aria-label={`${pot.name} status`}>
+      {/* Named only when it holds more than where the pot sits. */}
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+      <ul
+        className="fin-plan-chips"
+        role="list"
+        aria-label={short ? `${pot.name} status` : undefined}
+      >
         <li className="fin-pot-chip">{LOCATION_LABEL[pot.location]}</li>
-        {shortMinor > 0 && nextDue && (
+        {short && nextDue && (
           <li className="fin-pot-chip" data-tone="warn">
             {`Short by ${whole(shortMinor)} by ${dayLabel(nextDue, { year: false })}`}
           </li>
@@ -146,7 +153,8 @@ function ChecklistGroup({ label, items }: { label: string; items: ChecklistItem[
       <h3 id={headId} className="fin-plan-group-title">
         {label}
       </h3>
-      <ul className="fin-plan-check" aria-labelledby={headId}>
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+      <ul className="fin-plan-check" role="list" aria-labelledby={headId}>
         {items.map((item) => (
           <li key={item.potId}>
             <span className="fin-plan-check-name">{item.name}</span>
@@ -174,18 +182,28 @@ export function PlanView({
   onGig?: () => void;
 }) {
   const { data } = state;
+  const profile = data.profile;
   const today = todayOf();
-  const month = data.profile ? nextPaydayMonth(data.profile, today) : currentMonth();
+  const month = profile ? nextPaydayMonth(profile, today) : currentMonth();
   const plan = activeMoneyPlan(data.moneyPlans ?? [], month);
 
   const view = useMemo(() => {
     if (!plan) return null;
+    // What payday pays each pot, after the month's changes and any cut to fit
+    // the salary, so the checklist agrees with Now.
+    const amounts = profile
+      ? new Map(
+          paydayPlan(data, profile, month, today)
+            .lines.flatMap((l) => l.pots ?? [])
+            .map((p) => [p.potId, p.amountMinor]),
+        )
+      : undefined;
     return {
       summary: planSummary(plan),
       pots: plan.pots.map((pot) => ({ pot, status: potStatus(pot, plan, data, today) })),
-      checklist: paydayChecklist(plan, data),
+      checklist: paydayChecklist(plan, data, amounts),
     };
-  }, [plan, data, today]);
+  }, [plan, data, profile, month, today]);
 
   if (!plan || !view) {
     return (
@@ -253,7 +271,8 @@ export function PlanView({
 
       <section className="fin-plan-section" aria-labelledby="fin-plan-pots-h">
         <PanelHead id="fin-plan-pots-h" icon={LuChartPie} title="Pots" />
-        <ul className="fin-plan-pots" aria-labelledby="fin-plan-pots-h">
+        {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+        <ul className="fin-plan-pots" role="list" aria-labelledby="fin-plan-pots-h">
           {pots.map(({ pot, status }) => (
             <PotCard key={pot.id} pot={pot} status={status} />
           ))}
