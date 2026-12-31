@@ -122,7 +122,7 @@ const moneyPlan = (fields: Partial<MoneyPlan> = {}): MoneyPlan => ({
 
 const ledger = (fields: Partial<FinanceData> = {}): FinanceData => ({
   funds: [
-    fund("rent", "Rent", "rent", { targetMinor: 1080000, targetDate: "2027-02-01" }),
+    fund("rent", "Rent", "rent", { targetMinor: 1000000, targetDate: "2027-02-01" }),
     fund("emergency", "Emergency", "emergency"),
   ],
   txns: [opening],
@@ -214,7 +214,7 @@ describe("Plan view", () => {
     expect(within(rent).getByText("1 Feb 2027")).toBeInTheDocument();
     expect(within(rent).getByRole("progressbar", { name: /Rent/ })).toHaveAttribute(
       "aria-valuenow",
-      "74",
+      "80",
     );
     expect(within(rent).queryByText(/Short by/)).not.toBeInTheDocument();
 
