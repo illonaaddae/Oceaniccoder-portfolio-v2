@@ -1157,6 +1157,28 @@ describe("paydayPlan on a monthly money plan", () => {
     expect(onPlan.emergency).toEqual(old.emergency);
   });
 
+  it("uses the latest plan started by the month, on the server too", () => {
+    // Market takes the salary change, so each plan still adds up.
+    const withMarket = (startsOn: string, salaryMinor: number) =>
+      moneyPlan({
+        id: `moneyplan-${startsOn}`,
+        startsOn,
+        salaryMinor,
+        pots: moneyPlan().pots.map((p) =>
+          p.id === "market" ? { ...p, monthlyMinor: 100000 + salaryMinor - 500000 } : p,
+        ),
+      });
+    // Out of order on purpose.
+    const moneyPlans = [
+      withMarket("2027-03", 600000),
+      withMarket("2026-11", 450000),
+      withMarket("2027-01", 520000),
+    ];
+    const plan = paydayPlan(withPlan({ moneyPlans }), profile(), "2027-02", TODAY);
+    expect(plan.salaryMinor).toBe(520000);
+    expect(byKey(plan).upkeep.amountMinor).toBe(160000);
+  });
+
   it("works as before in a month before the plan starts", () => {
     const before = paydayPlan(withPlan(), profile(), "2026-12", TODAY);
     expect(before).toEqual(paydayPlan(withPlan({ moneyPlans: [] }), profile(), "2026-12", TODAY));

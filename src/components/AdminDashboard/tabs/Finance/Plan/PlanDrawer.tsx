@@ -167,6 +167,7 @@ function PlanForm({
   const confirm = useConfirm();
   const formId = useId();
   const limitId = useId();
+  const leftId = useId();
   // The plan as it was when the drawer opened; a reload while it is open
   // doesn't reset what she typed, and the server refuses the save if it changed.
   const [plan] = useState(openedPlan);
@@ -233,8 +234,13 @@ function PlanForm({
       : null;
   const potName = (row: Row, i: number) => row.name.trim() || `Pot ${i + 1}`;
 
-  const update = (key: number, change: Partial<Row>) =>
+  const update = (key: number, change: Partial<Row>) => {
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...change } : r)));
+    // A refused field's message goes once that pot changes, and so does a
+    // refusal of the whole plan, which may no longer hold.
+    if (fieldError?.field.startsWith(`pot-${key}-`)) setFieldError(null);
+    setError(null);
+  };
 
   const inRow = (key: number, act: string) => () =>
     formRef.current?.querySelector<HTMLElement>(`[data-pot="${key}"] [data-act="${act}"]`);
@@ -275,25 +281,53 @@ function PlanForm({
     focusField(formRef.current, field);
   };
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (saving) return;
+  /** Shows the first thing stopping a save, and says whether there was one. */
+  function refused(): boolean {
     const parsedSalary = inputToMinor(salary);
-    if (parsedSalary === null)
-      return refuse("Amounts must be numbers like 300 or 1,250.50.", "salary");
-    if (!parsedSalary) return refuse("Enter the salary, more than zero.", "salary");
+    if (parsedSalary === null) {
+      refuse("Amounts must be numbers like 300 or 1,250.50.", "salary");
+      return true;
+    }
+    if (!parsedSalary) {
+      refuse("Enter the salary, more than zero.", "salary");
+      return true;
+    }
     for (const r of rows) {
-      if (!r.name.trim()) return refuse("Name the pot.", `pot-${r.key}-name`);
-      if (inputToMinor(r.amount) === null)
-        return refuse("Amounts must be numbers like 300 or 1,250.50.", `pot-${r.key}-amount`);
-      if (inputToMinor(r.target) === null)
-        return refuse("Amounts must be numbers like 300 or 1,250.50.", `pot-${r.key}-target`);
+      const field = !r.name.trim()
+        ? { message: "Name the pot.", name: `pot-${r.key}-name` }
+        : inputToMinor(r.amount) === null
+          ? {
+              message: "Amounts must be numbers like 300 or 1,250.50.",
+              name: `pot-${r.key}-amount`,
+            }
+          : inputToMinor(r.target) === null
+            ? {
+                message: "Amounts must be numbers like 300 or 1,250.50.",
+                name: `pot-${r.key}-target`,
+              }
+            : null;
+      if (field) {
+        refuse(field.message, field.name);
+        return true;
+      }
     }
     setFieldError(null);
-    if (leftMinor !== 0) return setError("The pots must add up to the salary to save.");
-    if (tooManyFunds) return setError(`A plan can pay into at most ${MAX_PLAN_FUNDS} funds.`);
-    if (asNew && (state.data.moneyPlans ?? []).some((p) => p.startsOn === startsOn))
-      return setError(`There is already a plan from ${longMonth(startsOn)}.`);
+    const why =
+      leftMinor !== 0
+        ? "The pots must add up to the salary to save."
+        : tooManyFunds
+          ? `A plan can pay into at most ${MAX_PLAN_FUNDS} funds.`
+          : asNew && (state.data.moneyPlans ?? []).some((p) => p.startsOn === startsOn)
+            ? `There is already a plan from ${longMonth(startsOn)}.`
+            : null;
+    setError(why);
+    return why !== null;
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (saving || refused()) return;
+    const parsedSalary = inputToMinor(salary) ?? 0;
 
     const ids = potIds(
       rows,
@@ -368,7 +402,11 @@ function PlanForm({
           label="Salary (GH₵)"
           name="salary"
           value={salary}
-          onChange={setSalary}
+          onChange={(value) => {
+            setSalary(value);
+            setError(null);
+            if (fieldError?.field === "salary") setFieldError(null);
+          }}
           error={errorFor("salary")}
           required
         />
@@ -491,7 +529,7 @@ function PlanForm({
       </div>
 
       <div className="fin-plan-form-foot">
-        <p className="fin-plan-left" aria-live="polite">
+        <p id={leftId} className="fin-plan-left" aria-live="polite">
           {leftMinor === 0
             ? "All placed"
             : leftMinor > 0
@@ -515,10 +553,12 @@ function PlanForm({
             type="submit"
             className="rd-btn rd-btn-primary cw-btn"
             aria-disabled={unavailable || undefined}
-            aria-describedby={tooManyFunds ? limitId : undefined}
+            aria-describedby={[leftId, tooManyFunds ? limitId : ""].filter(Boolean).join(" ")}
             onClick={(e) => {
-              // Stays focusable while unavailable; a press does nothing.
-              if (unavailable) e.preventDefault();
+              // Stays focusable while unavailable; a press says what's in the way.
+              if (!unavailable) return;
+              e.preventDefault();
+              if (!saving) refused();
             }}
           >
             <LuCheck aria-hidden="true" />

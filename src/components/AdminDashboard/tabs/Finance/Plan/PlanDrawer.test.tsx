@@ -177,6 +177,11 @@ describe("Plan drawer", () => {
     expect(saveButton(drawer)).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(saveButton(drawer));
     expect(saveMoneyPlan).not.toHaveBeenCalled();
+    // A press says why, and Save points at the line that says what's left.
+    expect(
+      within(drawer).getByText("The pots must add up to the salary to save."),
+    ).toBeInTheDocument();
+    expect(saveButton(drawer)).toHaveAccessibleDescription(/Left to place GH₵ 100\.00/);
 
     await userEvent.type(market, "0");
     expect(within(drawer).getByText("GH₵ 6,200.00 more than the salary")).toBeInTheDocument();
@@ -186,6 +191,22 @@ describe("Plan drawer", () => {
     await userEvent.type(market, "800");
     expect(within(drawer).getByText("All placed")).toBeInTheDocument();
     expect(saveButton(drawer)).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("names a bad amount before the sum when Save is pressed, and clears it once fixed", async () => {
+    const drawer = await openDrawer("Edit plan");
+    const market = within(drawer).getByRole("textbox", { name: "Market amount (GH₵)" });
+    await userEvent.clear(market);
+    await userEvent.type(market, "abc");
+    await userEvent.click(saveButton(drawer));
+    expect(saveMoneyPlan).not.toHaveBeenCalled();
+    expect(market).toHaveAttribute("aria-invalid", "true");
+    expect(market).toHaveAccessibleDescription(/Amounts must be numbers/);
+    expect(market).toHaveFocus();
+
+    await userEvent.clear(market);
+    await userEvent.type(market, "800");
+    expect(market).not.toHaveAttribute("aria-invalid");
   });
 
   it("saves the plan in place with when it was opened, then closes with a toast", async () => {
@@ -401,7 +422,9 @@ describe("Plan drawer", () => {
     const drawer = await openDrawer("Edit plan");
     const reason = within(drawer).getByText("A plan can pay into at most 12 funds.");
     expect(saveButton(drawer)).toHaveAttribute("aria-disabled", "true");
-    expect(saveButton(drawer)).toHaveAccessibleDescription(reason.textContent!);
+    expect(saveButton(drawer)).toHaveAccessibleDescription(
+      expect.stringContaining(reason.textContent!),
+    );
     await userEvent.click(saveButton(drawer));
     expect(saveMoneyPlan).not.toHaveBeenCalled();
 

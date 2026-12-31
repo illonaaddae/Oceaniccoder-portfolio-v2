@@ -2072,6 +2072,11 @@
   border-top: 1px solid var(--line);
   background: var(--bg);
 }
+/* The plan's pinned foot is taller than the drawers' row, and taller
+   still when its buttons wrap on a phone. */
+.rd .dd-body:has(.fin-plan-form-foot) {
+  scroll-padding-bottom: 220px;
+}
 .rd .fin-plan-left {
   margin: 0;
   color: var(--text);

@@ -5,6 +5,7 @@ import { billsThisMonth } from "@/utils/finance/bills";
 import { addMonths, fundBalances, monthOf } from "@/utils/finance/ledger";
 import { cedisFor, paydayOn, salaryFor } from "@/utils/finance/plan";
 import { paydayRecord } from "@/utils/finance/payday";
+import { activeMoneyPlan } from "@/utils/finance/moneyPlan";
 import { cedis } from "../ui";
 
 export interface ComingItem {
@@ -61,7 +62,10 @@ export function comingUp(
       date: day,
       title: "Salary",
       sub: day < today ? "Payday · not recorded" : "Payday",
-      amountMinor: salaryFor(profile, paydayMonth),
+      // A money plan saved for a new salary pays that salary.
+      amountMinor:
+        activeMoneyPlan(data.moneyPlans ?? [], paydayMonth)?.salaryMinor ??
+        salaryFor(profile, paydayMonth),
       incoming: true,
       late: day < today,
     });

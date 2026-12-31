@@ -74,6 +74,28 @@ describe("comingUp", () => {
     expect(items[1]).toMatchObject({ amountMinor: 600000, incoming: true, late: false });
   });
 
+  it("takes the payday amount from the money plan in force", () => {
+    const plan = (startsOn: string, salaryMinor: number) => ({
+      ...stamp,
+      id: `moneyplan-${startsOn}`,
+      kind: "moneyplan" as const,
+      startsOn,
+      salaryMinor,
+      pots: [],
+      raiseRule: { savingsPct: 50, livingPct: 30, personalPct: 20 },
+      gigRule: { investPct: 50 },
+    });
+    const items = comingUp(
+      data({
+        moneyPlans: [plan("2026-11", 650000), plan("2026-12", 700000), plan("2027-01", 900000)],
+      }),
+      profile,
+      "2026-12",
+      "2026-12-06",
+    );
+    expect(items.find((i) => i.key === "payday")?.amountMinor).toBe(700000);
+  });
+
   it("marks money past its date as late, and leaves out what is too far off or settled", () => {
     const items = comingUp(
       data({
