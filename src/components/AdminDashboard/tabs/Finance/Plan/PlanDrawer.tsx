@@ -249,6 +249,7 @@ function PlanForm({
     if (rows.length >= MAX_POTS) return;
     const row = toRow({ ...STARTER_POTS[0], id: "", name: "", role: "upkeep", location: "bank" });
     setRows((rs) => [...rs, row]);
+    setError(null);
     focusLater(() => {
       const field = formRef.current?.elements.namedItem(`pot-${row.key}-name`);
       return field instanceof HTMLElement ? field : null;
@@ -272,6 +273,7 @@ function PlanForm({
     if (rows.length <= 1) return;
     const after = rows[index + 1] ?? rows[index - 1];
     setRows((rs) => rs.filter((_, i) => i !== index));
+    setError(null);
     focusLater(inRow(after.key, "remove"));
   }
 
@@ -410,7 +412,14 @@ function PlanForm({
           error={errorFor("salary")}
           required
         />
-        <MonthField label="Starts in" value={startsOn} onChange={setStartsOn} />
+        <MonthField
+          label="Starts in"
+          value={startsOn}
+          onChange={(value) => {
+            setStartsOn(value);
+            setError(null);
+          }}
+        />
       </div>
 
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
