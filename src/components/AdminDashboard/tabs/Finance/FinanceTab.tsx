@@ -6,6 +6,7 @@ import { LuArrowLeftRight, LuSplit } from "react-icons/lu";
 import { Alert, RefreshButton, clockTime } from "../shared/listKit";
 import { useFinance } from "./useFinance";
 import { NowView, type GoTo } from "./Now/NowView";
+import { PlanView } from "./Plan/PlanView";
 import { PotsView } from "./PotsView";
 import { ActivityView } from "./ActivityView";
 import { ComingInView } from "./ComingInView";
@@ -19,6 +20,7 @@ import "./finance.css";
 
 const VIEWS = [
   { key: "now", label: "Now" },
+  { key: "plan", label: "Plan" },
   { key: "pots", label: "Pots" },
   { key: "activity", label: "Activity" },
   { key: "comingIn", label: "Coming in" },
@@ -140,6 +142,7 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
             aria-label={`Finance: ${VIEWS.find((v) => v.key === view)?.label ?? ""}`}
           >
             {view === "now" && <NowView state={state} onGo={go} />}
+            {view === "plan" && <PlanView state={state} />}
             {view === "pots" && <PotsView state={state} potPlan={potPlan} onMoney={setMoney} />}
             {view === "activity" && (
               <ActivityView key={recordOpen} state={state} startRecording={recordOpen > 0} />

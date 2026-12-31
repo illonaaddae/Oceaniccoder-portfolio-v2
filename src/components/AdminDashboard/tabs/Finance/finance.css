@@ -27,7 +27,7 @@
 .rd .fin-views {
   flex-wrap: wrap;
 }
-/* On a phone the six areas scroll sideways in one row. */
+/* On a phone the areas scroll sideways in one row. */
 @media (max-width: 699px) {
   .rd .fin-views {
     flex-wrap: nowrap;
@@ -1024,6 +1024,152 @@
   margin: 0;
   color: var(--text);
   font: 600 17px / 1.3 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Plan: the monthly money plan ---------- */
+.rd .fin-plan {
+  display: grid;
+  gap: 24px;
+}
+.rd .fin-plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rd .fin-plan-ph .ov-ph-title {
+  margin: 0;
+  color: var(--text);
+}
+.rd .fin-plan-empty .fin-paid-actions {
+  margin-top: 4px;
+}
+.rd .fin-plan-pots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 700px) {
+  .rd .fin-plan-pots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .rd .fin-plan-pots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.rd .fin-plan-pot {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--raised);
+}
+.rd .fin-plan-pot-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.rd .fin-plan-pot-head .ov-chip {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  font-size: 16px;
+}
+.rd .fin-plan-pot-name {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  font: 600 15px / 1.3 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.rd .fin-plan-figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+}
+.rd .fin-plan-figs div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.rd .fin-plan-figs dt {
+  color: var(--text-2);
+  font: 500 13px / 1.3 var(--font-body);
+}
+.rd .fin-plan-figs dd {
+  margin: 0;
+  color: var(--text);
+  font: 600 17px / 1.25 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.rd .fin-plan-progress {
+  display: grid;
+  gap: 6px;
+}
+.rd .fin-plan-progress .cw-meta {
+  margin: 0;
+}
+.rd .fin-plan-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .fin-plan-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+@media (min-width: 1100px) {
+  .rd .fin-plan-groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.rd .fin-plan-group-title {
+  margin: 0 0 6px;
+  color: var(--text);
+  font: 600 15px / 1.3 var(--font-display);
+}
+.rd .fin-plan-check {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .fin-plan-check li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: var(--tap);
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.rd .fin-plan-check li:first-child {
+  border-top: 0;
+}
+.rd .fin-plan-check-name {
+  flex: 1 1 8rem;
+  min-width: 0;
+  color: var(--text);
+  font: 500 15px / 1.3 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.rd .fin-plan-check-amount {
+  margin-left: auto;
+  color: var(--text);
+  font: 600 15px / 1.3 var(--font-body);
   font-variant-numeric: tabular-nums;
 }
 
