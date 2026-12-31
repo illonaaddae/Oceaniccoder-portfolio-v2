@@ -62,7 +62,7 @@ same ledger checks as deleting (no fund below zero, no archived fund). Both carr
 Done state: a success strip in the panel ("Salary recorded · GH₵ X moved into N pots") with
 Undo, announced through the tab's status region. The split figures update from the reload.
 
-The client payment offer shown in the mock ("add Prince's GH₵ 8,000 to this payday") is
+The client payment offer shown in the mock ("add a client's GH₵ 7,500 to this payday") is
 not built: receiving client money keeps its own flow under Coming in, reachable from Coming up.
 
 ## Quick record

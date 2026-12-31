@@ -14,7 +14,7 @@ export interface FlowLine {
    * the salary can't cover them; pots ask for what the plan gives them.
    */
   needMinor: number;
-  /** A line about where it stands, such as "now 9,000 of 10,800". */
+  /** A line about where it stands, such as "now 9,000 of 12,000". */
   sub: string;
   /** Saved into a pot, or kept as cash to spend. */
   kind: "pot" | "spend";

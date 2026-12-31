@@ -10,7 +10,7 @@ const rent: Fund = {
   kind: "fund",
   name: "Rent",
   group: "rent",
-  targetMinor: 1080000,
+  targetMinor: 1200000,
   targetDate: "2027-02-01",
   monthlyMinor: 0,
   institution: "",
@@ -69,7 +69,7 @@ describe("comingUp", () => {
     expect(items.map((i) => [i.date, i.title, i.sub])).toEqual([
       ["2026-12-10", "Client balance", "expected"],
       ["2026-12-25", "Salary", "Payday"],
-      ["2027-02-01", "Rent renews", "GH₵ 10,800.00 still to save"],
+      ["2027-02-01", "Rent renews", "GH₵ 12,000.00 still to save"],
     ]);
     expect(items[1]).toMatchObject({ amountMinor: 600000, incoming: true, late: false });
   });

@@ -75,17 +75,17 @@ const txn = (id: string, fields: Partial<Txn>): Txn => ({
   ...fields,
 });
 
-// GH₵ 8,000 already saved for rent, so each payday tops it up by GH₵ 1,400.
+// GH₵ 9,200 already saved for rent, so each payday tops it up by GH₵ 1,400.
 const rentSaved = txn("o", {
   type: "opening",
   date: "2026-11-01",
-  amountMinor: 800000,
+  amountMinor: 920000,
   fundId: "rent",
 });
 
 const ledger = (fields: Partial<FinanceData> = {}): FinanceData => ({
   funds: [
-    fund("rent", "Rent", "rent", { targetMinor: 1080000, targetDate: "2027-02-01" }),
+    fund("rent", "Rent", "rent", { targetMinor: 1200000, targetDate: "2027-02-01" }),
     fund("emergency", "Emergency", "emergency"),
     fund("short", "Treasury bills", "wealth"),
     fund("long", "Unit trust", "wealth"),

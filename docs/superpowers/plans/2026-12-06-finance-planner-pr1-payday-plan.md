@@ -56,7 +56,7 @@ Each later PR gets its own detailed plan once the one before it merges.
   settings."
 - Transport and upkeep "are the average of her recorded spending in those categories over recent
   months. Until about two months of records exist, they start from a rough figure she gives once."
-- Rent: GH₵ 10,800 a year, renewing in February. This is the owner's data, entered in the app,
+- Rent: GH₵ 12,000 a year, renewing in February. This is the owner's data, entered in the app,
   not hard-coded.
 - "A late payment never leaves a goal silently short": expected money counts only up to its
   expected date.
@@ -83,7 +83,7 @@ Each later PR gets its own detailed plan once the one before it merges.
 6. **Rent "still needed"** = target − rent fund balance − expected income pointed at the rent
    fund (status `expected`) with an expected date on or before the renewal.
    - Expected income whose date has passed unpaid **still counts** (the spec's builder's call:
-     West Africa Wander's balance, due since 29 Nov, counts), but it is listed as "late", rent is
+     Harbour Tours' balance, due since 29 Nov, counts), but it is listed as "late", rent is
      marked at risk, and the card shows what each payday would need without it
      (`perPaydayWithoutLateMinor`). That is how a late payment is never silently short.
    - Expected income with no date is not counted (spec builder's call).
@@ -225,7 +225,7 @@ null }` and `PlanLine = { key: "rent" | "transport" | "upkeep" | "savings" | "sh
 fundId: string }`.
 
 - [ ] **Step 1: Failing tests** in `plan.test.ts`. The fixture:
-  - a rent fund with target 1,080,000 and `targetDate` "2027-02-01";
+  - a rent fund with target 1,200,000 and `targetDate` "2027-02-01";
   - an emergency fund;
   - profile payday 25, salary 600,000 from "2026-12".
 
@@ -239,32 +239,32 @@ fundId: string }`.
       `{ transportMinor: 40000, upkeepMinor: 120000, basedOnMonths: 2 }`.
     - With only one month of records →
       `{ transportMinor: startTransportMinor, upkeepMinor: startUpkeepMinor, basedOnMonths: 1 }`.
-  - `"rent: the West Africa Wander example"`:
-    - Rent fund balance 0, and expected income 800,000 pointed at it, due "2026-12-20".
-    - Today "2026-12-06" → `stillNeededMinor: 280000, paydaysLeft: 2, perPaydayMinor: 140000,
+  - `"rent: the Harbour Tours example"`:
+    - Rent fund balance 0, and expected income 750,000 pointed at it, due "2026-12-20".
+    - Today "2026-12-06" → `stillNeededMinor: 450000, paydaysLeft: 2, perPaydayMinor: 225000,
 atRisk: false`.
   - `"rent: a late expected payment still counts but puts rent at risk"`:
-    - Same as above with today "2026-12-21" → `countedExpectedMinor: 800000`, `late` has the
-      one entry, `stillNeededMinor: 280000`, `paydaysLeft: 2` (25 Dec, 25 Jan),
-      `perPaydayMinor: 140000`, `perPaydayWithoutLateMinor: 540000`, `atRisk: true`.
+    - Same as above with today "2026-12-21" → `countedExpectedMinor: 750000`, `late` has the
+      one entry, `stillNeededMinor: 450000`, `paydaysLeft: 2` (25 Dec, 25 Jan),
+      `perPaydayMinor: 225000`, `perPaydayWithoutLateMinor: 600000`, `atRisk: true`.
     - `atRisk` = late is non-empty, or `perPaydayMinor` > salary − transport − upkeep.
   - `"rent: renewal past or today with money still needed"`: today "2027-02-01" →
     `paydaysLeft: 0`, `perPaydayMinor === stillNeededMinor`, `atRisk: true`.
   - `"rent: no rent fund or no target date asks for setup"`: `rentFundId` "" → null; a fund with
     `targetDate` "" → `needsSetup: true`, and `paydayPlan` has no rent line.
   - `"paydayPlan splits in order"`:
-    - Salary 600,000; rent 140,000; transport 40,000; upkeep 120,000.
-    - Savings = 20% = 120,000. The emergency target is 3 × (90,000 + 40,000 + 120,000) = 750,000,
+    - Salary 600,000; rent 225,000; transport 40,000; upkeep 120,000.
+    - Savings = 20% = 120,000. The emergency target is 3 × (100,000 + 40,000 + 120,000) = 780,000,
       and the balance is 0, so the full 120,000 is saved.
-    - That leaves 180,000 for investments → shortTerm 90,000 and longTerm 90,000.
+    - That leaves 95,000 for investments → shortTerm 47,500 and longTerm 47,500.
     - `shortfallMinor` 0. The line keys are in the order rent, transport, upkeep, savings,
       shortTerm, longTerm.
   - `"savings stops at the emergency target and the rest goes to investing"`: emergency balance
-    700,000 → savings 50,000; investments 250,000.
+    700,000 → savings 80,000; investments 135,000.
   - `"an owner override is kept and later lines share what's left"`: override `upkeepMinor`
-    200,000 → upkeep 200,000 with `overridden: true`, savings 120,000, investments 100,000.
+    200,000 → upkeep 200,000 with `overridden: true`, savings 120,000, investments 15,000.
   - `"a salary too small shrinks investments, then savings, and shows the shortfall"`: salary
-    250,000 → investments 0, savings 0, upkeep 70,000, `shortfallMinor` 50,000.
+    330,000 → investments 0, savings 0, upkeep 65,000, `shortfallMinor` 55,000.
 
 - [ ] **Step 2: Run; they fail** — `npx vitest run src/utils/finance/plan.test.ts`.
 - [ ] **Step 3: Implement `plan.ts`** to the signatures above and the decisions list (2–8).
@@ -312,11 +312,11 @@ atRisk: false`.
   - `"asks to set up the plan when there is no profile"`: heading "Set up your payday plan";
     saving posts `saveProfile`.
   - `"shows the split and the rent top-up per payday"`: with the Task 3 fixture, the list shows
-    Rent top-up GH₵ 1,400.00, Transport GH₵ 400.00, Upkeep GH₵ 1,200.00, Savings GH₵ 1,200.00,
-    Short-term GH₵ 900.00 and Long-term GH₵ 900.00. The rent card reads "GH₵ 1,400.00 from each
+    Rent top-up GH₵ 2,250.00, Transport GH₵ 400.00, Upkeep GH₵ 1,200.00, Savings GH₵ 1,200.00,
+    Short-term GH₵ 475.00 and Long-term GH₵ 475.00. The rent card reads "GH₵ 2,250.00 from each
     of the next 2 paydays".
   - `"warns when an expected payment is late"`: an alert names the source, says "Rent is at
-    risk", and gives "GH₵ 5,400.00 from each payday if it doesn't come".
+    risk", and gives "GH₵ 6,000.00 from each payday if it doesn't come".
   - `"changing a line saves that month's override, and Back to suggested clears it"`: posts
     `savePlanMonth` with `{ month: "2026-12", overrides: { upkeepMinor: 200000 } }`, then with
     `{}`; focus returns to the Change button.

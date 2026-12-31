@@ -11,11 +11,11 @@ const NOW = new Date("2026-12-07T10:00:00Z");
 function quote(overrides = {}) {
   return {
     id: "q1",
-    quoteNumber: "Q-2026-0003",
-    clientName: "West Africa Wander",
+    quoteNumber: "Q-2026-0042",
+    clientName: "Harbour Tours",
     status: "accepted",
     currency: "GHS",
-    totalMinor: 2_000_000,
+    totalMinor: 1_875_000,
     respondedAt: "2026-11-22T10:00:00Z",
     schedule: [
       { id: "deposit", label: "Deposit", percent: 60 },
@@ -31,7 +31,7 @@ function stagePayment(stageId, paidAt, overrides = {}) {
     id: `p-${stageId}`,
     kind: "quote",
     status: "success",
-    quoteNumber: "Q-2026-0003",
+    quoteNumber: "Q-2026-0042",
     stageId,
     paidAt,
     ...overrides,
@@ -60,10 +60,10 @@ describe("clientPaymentsFrom: quote stages", () => {
     expect(items.filter((i) => !i.paidOn)).toEqual([
       {
         linkKey: "stage:q1:balance",
-        link: { type: "stage", quoteId: "q1", stageId: "balance", quoteNumber: "Q-2026-0003" },
-        source: "West Africa Wander · Q-2026-0003 Balance",
+        link: { type: "stage", quoteId: "q1", stageId: "balance", quoteNumber: "Q-2026-0042" },
+        source: "Harbour Tours · Q-2026-0042 Balance",
         currency: "GHS",
-        amountMinor: 800_000,
+        amountMinor: 750_000,
         dueOn: "2026-11-29",
         paidOn: "",
         cancelled: false,
@@ -84,8 +84,8 @@ describe("clientPaymentsFrom: quote stages", () => {
   it("dates the first stage from when the quote was accepted", () => {
     const items = clientPaymentsFrom({ quotes: [quote()], payments: [], invoices: [] }, NOW);
     expect(items.map((i) => [i.linkKey, i.dueOn, i.amountMinor])).toEqual([
-      ["stage:q1:deposit", "2026-11-22", 1_200_000],
-      ["stage:q1:balance", "2026-11-29", 800_000],
+      ["stage:q1:deposit", "2026-11-22", 1_125_000],
+      ["stage:q1:balance", "2026-11-29", 750_000],
     ]);
   });
 
@@ -197,7 +197,7 @@ describe("clientPaymentsFrom: invoices", () => {
 
   it("skips quote-stage invoices, drafts and other currencies", () => {
     const invoices = [
-      invoice({ id: "i2", invoiceNumber: "Q-2026-0003-INV-2" }),
+      invoice({ id: "i2", invoiceNumber: "Q-2026-0042-INV-2" }),
       invoice({ id: "i3", status: "draft" }),
       invoice({ id: "i5", currency: "EUR" }),
     ];
