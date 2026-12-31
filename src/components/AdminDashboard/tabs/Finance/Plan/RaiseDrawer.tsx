@@ -20,6 +20,7 @@ import {
   useFocusFirstField,
   useTheme,
 } from "../ui";
+import { MAX_POTS } from "./PlanDrawer";
 import { longMonth, planMonthOf } from "./planMonth";
 
 const NOT_A_NUMBER = "Amounts must be numbers like 300 or 1,250.50.";
@@ -84,12 +85,19 @@ function RaiseForm({
   const formRef = useFocusFirstField<HTMLFormElement>();
   const errorFor = (field: string) => (fieldError?.field === field ? fieldError.message : null);
 
+  // Text that isn't an amount is said at once, under its field.
+  const salaryBad = inputToMinor(salary) === null;
+  const rentRiseBad = inputToMinor(rentRise) === null;
   const salaryMinor = inputToMinor(salary) ?? 0;
   const rentRiseMinor = inputToMinor(rentRise) ?? 0;
   const preview =
-    salaryMinor > 0 ? raisePreview(plan, state.data, salaryMinor, rentRiseMinor) : null;
+    salaryMinor > 0 && !rentRiseBad
+      ? raisePreview(plan, state.data, salaryMinor, rentRiseMinor)
+      : null;
   const gapMinor = preview?.gapMinor ?? 0;
-  const unavailable = saving || !preview || gapMinor > 0;
+  const tooManyPots = (preview?.pots.length ?? 0) > MAX_POTS;
+  // Each reason Save does nothing is on screen: a field error, the gap or the pot limit.
+  const unavailable = saving || salaryBad || rentRiseBad || gapMinor > 0 || tooManyPots;
   const nowById = new Map(plan.pots.map((p) => [p.id, p.monthlyMinor]));
 
   const refuse = (message: string, field: string) => {
@@ -113,6 +121,7 @@ function RaiseForm({
       return setError(`There is already a plan from ${longMonth(startsOn)}.`);
     const { pots, gapMinor: gap } = raisePreview(plan, state.data, parsedSalary, parsedRise);
     if (gap > 0) return setError("The pots must add up to the new salary to save.");
+    if (pots.length > MAX_POTS) return setError(`A plan holds at most ${MAX_POTS} pots.`);
 
     setSaving(true);
     setError(null);
@@ -147,7 +156,7 @@ function RaiseForm({
           name="salary"
           value={salary}
           onChange={setSalary}
-          error={errorFor("salary")}
+          error={errorFor("salary") ?? (salaryBad ? NOT_A_NUMBER : null)}
           required
         />
         <MoneyField
@@ -155,7 +164,7 @@ function RaiseForm({
           name="rentRise"
           value={rentRise}
           onChange={setRentRise}
-          error={errorFor("rentRise")}
+          error={errorFor("rentRise") ?? (rentRiseBad ? NOT_A_NUMBER : null)}
         />
         <MonthField label="Starts in" value={startsOn} onChange={setStartsOn} />
       </div>
@@ -229,7 +238,9 @@ function RaiseForm({
         <p className="fin-plan-left" aria-live="polite">
           {gapMinor > 0
             ? `The new salary is ${cedis(gapMinor)} less than the pots. Edit the plan to cut them.`
-            : ""}
+            : tooManyPots
+              ? `A plan holds at most ${MAX_POTS} pots, and this adds a For you pot. Edit the plan to make room.`
+              : ""}
         </p>
         <FormError message={error} />
         <div className="fin-money-actions">

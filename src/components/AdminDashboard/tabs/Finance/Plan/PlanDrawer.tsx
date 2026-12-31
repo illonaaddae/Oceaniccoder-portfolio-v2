@@ -31,7 +31,8 @@ import {
 import { LOCATION_LABEL } from "./PlanView";
 import { longMonth, planMonthOf } from "./planMonth";
 
-const MAX_POTS = 30;
+/** The most pots a plan holds; the server refuses more. */
+export const MAX_POTS = 30;
 
 /** What the server falls back to as well, for a plan saved for the first time. */
 const DEFAULT_RAISE: MoneyPlan["raiseRule"] = { savingsPct: 50, livingPct: 30, personalPct: 20 };

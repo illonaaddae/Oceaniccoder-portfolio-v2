@@ -233,7 +233,8 @@ describe("New salary drawer", () => {
     );
     // The January plan is the later one, so it is not the active one in December.
     const drawer = await openDrawer("New salary");
-    expect(saveButton(drawer)).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(saveButton(drawer));
+    expect(within(drawer).getByText("Enter the new salary, more than zero.")).toBeInTheDocument();
     await typeInto(drawer, /^New salary/, "3500");
     await userEvent.click(saveButton(drawer));
     expect(await within(drawer).findByRole("alert")).toHaveTextContent(
@@ -242,12 +243,40 @@ describe("New salary drawer", () => {
     expect(saveMoneyPlan).not.toHaveBeenCalled();
   });
 
-  it("refuses an amount that isn't a number", async () => {
+  it("says at once when the salary isn't a number, and Save does nothing", async () => {
+    const drawer = await openDrawer("New salary");
+    await typeInto(drawer, /^New salary/, "abc");
+    const salary = within(drawer).getByRole("textbox", { name: /^New salary/ });
+    expect(salary).toHaveAccessibleDescription(/Amounts must be numbers/);
+    expect(salary).toHaveAttribute("aria-invalid", "true");
+    expect(saveButton(drawer)).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(saveButton(drawer));
+    expect(saveMoneyPlan).not.toHaveBeenCalled();
+  });
+
+  it("says when the rent rise isn't a number instead of previewing it as nothing", async () => {
     const drawer = await openDrawer("New salary");
     await typeInto(drawer, /^New salary/, "3500");
-    await typeInto(drawer, /^Yearly rent rise/, "abc");
+    await typeInto(drawer, /^Yearly rent rise/, "3,50");
+    expect(
+      within(drawer).getByRole("textbox", { name: /^Yearly rent rise/ }),
+    ).toHaveAccessibleDescription(/Amounts must be numbers/);
+    expect(within(drawer).queryByRole("table")).toBeNull();
+    expect(saveButton(drawer)).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("says so when the raise would add a pot to a full plan", async () => {
+    const full = Array.from({ length: 30 }, (_, i) =>
+      pot(`p${i}`, `Pot ${i}`, i === 0 ? "rent" : "upkeep", "bank", 10000),
+    );
+    list.mockResolvedValue(
+      ledger({ moneyPlans: [{ ...moneyPlan, salaryMinor: 300000, pots: full }] }),
+    );
+    const drawer = await openDrawer("New salary");
+    await typeInto(drawer, /^New salary/, "3500");
+    expect(within(drawer).getByText(/A plan holds at most 30 pots/)).toBeInTheDocument();
+    expect(saveButton(drawer)).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(saveButton(drawer));
-    expect(within(drawer).getByRole("textbox", { name: /^Yearly rent rise/ })).toHaveFocus();
     expect(saveMoneyPlan).not.toHaveBeenCalled();
   });
 });
