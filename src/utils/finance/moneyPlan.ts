@@ -293,7 +293,10 @@ export function gigSplit(
 
   const emergency = potFor("emergency");
   const emergencyFundId = fundOf(emergency);
-  const investFundId = fundOf(potFor("invest"));
+  // With no invest pot, the profile's short-term fund takes the invested share.
+  const investFundId =
+    fundOf(potFor("invest")) ||
+    (data.funds.find((f) => f.id === data.profile?.shortTermFundId && !f.archived)?.id ?? "");
   const rentFundId = fundOf(potFor("rent"));
 
   const emergencyTarget =
@@ -308,7 +311,8 @@ export function gigSplit(
   const rest = amountMinor - emergencyMinor;
   const share = Math.floor((rest * investPct) / 100);
   const rentMinor = rentFundId ? Math.ceil((rest - share) / 2) : 0;
-  const investMinor = investFundId ? share : 0;
+  // The invested share stays "invest" even with no fund to put it in yet.
+  const investMinor = share;
 
   return {
     emergencyMinor,

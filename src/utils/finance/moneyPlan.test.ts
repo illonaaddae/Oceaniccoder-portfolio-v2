@@ -427,17 +427,27 @@ describe("gigSplit", () => {
     // The pot's own target wins over the one given.
     expect(gigSplit(plan(), short(), 800000, undefined, 250000).emergencyMinor).toBe(100000);
   });
-  it("loses nothing with no emergency or invest fund", () => {
+  it("keeps the invested share as invest with no invest fund, and loses nothing", () => {
     const p = plan(basePots().filter((x) => x.role !== "emergency" && x.role !== "invest"));
     expect(gigSplit(p, data(), 1000)).toEqual({
       emergencyMinor: 0,
-      investMinor: 0,
+      investMinor: 500,
       rentMinor: 250,
-      personalMinor: 750,
+      personalMinor: 250,
       emergencyFundId: "",
       investFundId: "",
       rentFundId: "f-rent",
     });
-    expect(gigSplit(plan([]), data(), 1000).personalMinor).toBe(1000);
+    expect(gigSplit(plan([]), data(), 1000)).toMatchObject({ investMinor: 500, personalMinor: 500 });
+  });
+  it("invests into the profile's short-term fund when the plan has no invest pot", () => {
+    const p = plan(basePots().filter((x) => x.role !== "invest" && x.role !== "emergency"));
+    const d = data();
+    const withFund: FinanceData = {
+      ...d,
+      funds: [...d.funds, { ...d.funds[0], id: "f-tbill", name: "T-bills", group: "wealth" }],
+      profile: { shortTermFundId: "f-tbill" } as FinanceData["profile"],
+    };
+    expect(gigSplit(p, withFund, 1000)).toMatchObject({ investFundId: "f-tbill", investMinor: 500 });
   });
 });
