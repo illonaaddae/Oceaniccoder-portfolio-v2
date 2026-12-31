@@ -3,8 +3,20 @@
 // for goals, then the two investment pots), and whether rent is on track
 // for its renewal. Pure functions over the
 // ledger, worked out on every render like the rest of the Finance tab.
-import type { Bill, ExpectedIncome, FinanceData, Fund, Profile, Rate, Txn } from "@/types/finance";
+import type {
+  Bill,
+  ExpectedIncome,
+  FinanceData,
+  Fund,
+  MoneyPlan,
+  MoneyPot,
+  PlanOverrides,
+  Profile,
+  Rate,
+  Txn,
+} from "@/types/finance";
 import { addMonths, fundBalances, monthOf } from "./ledger";
+import { activeMoneyPlan, effectivePots, gigSplit, ROLE_LINE } from "./moneyPlan";
 
 /** Months with spending that the averages use, and the fewest that replace the starting figures. */
 const AVERAGE_MONTHS = 3;
@@ -24,6 +36,14 @@ export interface SetAsidePart {
   wantedMinor: number;
 }
 
+/** One monthly plan pot's part of a line. */
+export interface PlanLinePot {
+  potId: string;
+  name: string;
+  amountMinor: number;
+  fundId: string;
+}
+
 export interface PlanLine {
   key: PlanLineKey;
   label: string;
@@ -37,6 +57,8 @@ export interface PlanLine {
   fundId: string;
   /** Set aside only: each goal fund's part, soonest date first. */
   parts?: SetAsidePart[];
+  /** With a monthly money plan: the pots the line is made of. */
+  pots?: PlanLinePot[];
 }
 
 export interface RentStatus {
@@ -338,7 +360,8 @@ export function rentStatus(data: FinanceData, profile: Profile, today: string): 
  * the month start from her amount; investing gets whatever is left. When the
  * salary doesn't cover the lines, savings, then upkeep, then transport shrink
  * (changed or not, marked with `reducedFromMinor`), and rent never does: what
- * rent, transport and upkeep lack is the shortfall.
+ * rent, transport and upkeep lack is the shortfall. In a month a monthly
+ * money plan covers, the salary and lines come from its pots instead.
  */
 export function paydayPlan(
   data: FinanceData,
@@ -361,8 +384,11 @@ export function paydayPlan(
     living.transportMinor +
     living.upkeepMinor;
   const emergencyBalance = emergencyFunds.reduce((acc, f) => acc + (balances.get(f.id) ?? 0), 0);
+  const moneyPlan = activeMoneyPlan(data.moneyPlans ?? [], month);
+  const emergencyPotTarget =
+    moneyPlan?.pots.find((p) => p.role === "emergency" && p.targetMinor > 0)?.targetMinor ?? 0;
   const emergency = {
-    targetMinor: profile.emergencyMonths * monthlyCostsMinor,
+    targetMinor: emergencyPotTarget || profile.emergencyMonths * monthlyCostsMinor,
     balanceMinor: emergencyBalance,
     monthlyCostsMinor,
     monthsCovered:
@@ -384,6 +410,12 @@ export function paydayPlan(
     reducedFromMinor: null,
     fundId,
   });
+
+  if (moneyPlan) {
+    const lines = potLines(moneyPlan, data, overrides, line);
+    lines.push(line("longTerm", "Long-term", 0, profile.longTermFundId));
+    return finish(moneyPlan.salaryMinor, lines, 0, rent, emergency, living.basedOnMonths);
+  }
 
   const fixed: PlanLine[] = [];
   // Only a payday before the renewal can pay toward it; after the last one,
@@ -443,6 +475,18 @@ export function paydayPlan(
     line("longTerm", "Long-term", invest - shortTerm, profile.longTermFundId),
   ];
 
+  return finish(salaryMinor, lines, shortfallMinor, rent, emergency, living.basedOnMonths);
+}
+
+/** The plan with its rent warning: a rent line below what rent needs puts it at risk. */
+function finish(
+  salaryMinor: number,
+  lines: PlanLine[],
+  shortfallMinor: number,
+  rent: RentStatus | null,
+  emergency: PaydayPlan["emergency"],
+  basedOnMonths: number,
+): PaydayPlan {
   const rentLine = lines.find((l) => l.key === "rent");
   const rentLineShortMinor =
     rent && rentLine ? Math.max(0, rent.perPaydayMinor - rentLine.amountMinor) : 0;
@@ -454,9 +498,81 @@ export function paydayPlan(
     rent: rent && rentLineShortMinor > 0 ? { ...rent, atRisk: true } : rent,
     rentLineShortMinor,
     emergency,
-    basedOnMonths: living.basedOnMonths,
+    basedOnMonths,
   };
 }
+
+/** A monthly plan's lines, in this order, and what each is called. */
+const POT_LINES: [PlanLineKey, string][] = [
+  ["rent", "Rent"],
+  ["bills", "Bills and utilities"],
+  ["transport", "Transport"],
+  ["upkeep", "Upkeep"],
+  ["savings", "Savings"],
+  ["setAside", "Set aside"],
+  ["shortTerm", "Investing"],
+];
+
+/** The month's changes a monthly plan still takes. */
+const OVERRIDE_OF: Partial<Record<PlanLineKey, keyof PlanOverrides>> = {
+  rent: "rentMinor",
+  transport: "transportMinor",
+  upkeep: "upkeepMinor",
+  savings: "savingsMinor",
+};
+
+/**
+ * A monthly plan's pots as payday lines, grouped by role. The pots already
+ * add up to the salary, so nothing is cut. A line whose pots come to nothing
+ * is left out, but investing is always there. Bills come from the bills pots
+ * only: the bill records are for reminders, not added again.
+ */
+function potLines(
+  moneyPlan: MoneyPlan,
+  data: FinanceData,
+  overrides: PlanOverrides,
+  line: (
+    key: PlanLineKey,
+    label: string,
+    suggestedMinor: number,
+    fundId: string,
+    override?: number,
+  ) => PlanLine,
+): PlanLine[] {
+  const pots = effectivePots(moneyPlan, data);
+  const lines: PlanLine[] = [];
+  for (const [key, label] of POT_LINES) {
+    const mine = pots.filter((p) => ROLE_LINE[p.role] === key);
+    const field = OVERRIDE_OF[key];
+    const override = field ? overrides[field] : undefined;
+    const total = mine.reduce((acc, p) => acc + p.monthlyMinor, 0);
+    if (total <= 0 && override === undefined && key !== "shortTerm") continue;
+    const l: PlanLine = {
+      ...line(key, label, total, sharedFund(mine), override),
+      pots: mine.map((p) => ({
+        potId: p.id,
+        name: p.name,
+        amountMinor: p.monthlyMinor,
+        fundId: p.fundId,
+      })),
+    };
+    if (key === "setAside")
+      l.parts = mine
+        .filter((p) => p.fundId && p.monthlyMinor > 0)
+        .map((p) => ({
+          fundId: p.fundId,
+          label: p.name,
+          amountMinor: p.monthlyMinor,
+          wantedMinor: p.monthlyMinor,
+        }));
+    lines.push(l);
+  }
+  return lines;
+}
+
+/** The fund all the pots go into, or "" when they don't share one. */
+const sharedFund = (pots: MoneyPot[]) =>
+  pots.length > 0 && pots.every((p) => p.fundId === pots[0].fundId) ? pots[0].fundId : "";
 
 export interface SplitLine {
   fundId: string;
@@ -473,7 +589,9 @@ export const DEFAULT_CLIENT_EMERGENCY_SHARE_PCT = 50;
  * of the rest to the Emergency fund, no more than it lacks of its target;
  * then each goal up to what it asks of a payday, highest priority first;
  * then the rest to investing by the short-term share (the odd pesewa to
- * long-term). A pot with no fund (or an archived one) is left out, so its
+ * long-term). On a monthly money plan, the plan's gig rule instead:
+ * emergency to its target, then investing, then rent. A pot with no fund
+ * (or an archived one) is left out, so its
  * part stays as cash; two pots on one fund make one line; and
  * lines of 0 are dropped.
  */
@@ -483,7 +601,7 @@ export function suggestClientSplit(
   amountMinor: number,
   today: string,
 ): SplitLine[] {
-  const plan = paydayPlan(data, profile, nextPaydayMonth(profile, today), today);
+  const month = nextPaydayMonth(profile, today);
   const lines: SplitLine[] = [];
   // An archived or missing fund can't take money, so its part stays as cash;
   // two pots on the same fund make one line.
@@ -495,6 +613,17 @@ export function suggestClientSplit(
     else lines.push({ fundId, label: fund.name, amountMinor: minor });
   };
 
+  // On a monthly money plan, client money follows its gig rule.
+  const moneyPlan = activeMoneyPlan(data.moneyPlans ?? [], month);
+  if (moneyPlan) {
+    const gig = gigSplit(moneyPlan, data, amountMinor);
+    add(gig.emergencyFundId, gig.emergencyMinor);
+    add(gig.investFundId, gig.investMinor);
+    add(gig.rentFundId, gig.rentMinor);
+    return lines;
+  }
+
+  const plan = paydayPlan(data, profile, month, today);
   const rent = plan.rent;
   const toRent = rent && !rent.needsSetup ? Math.min(amountMinor, rent.stillNeededMinor) : 0;
   add(rent?.fundId ?? "", toRent);

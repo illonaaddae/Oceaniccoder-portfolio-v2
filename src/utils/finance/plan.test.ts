@@ -5,6 +5,8 @@ import type {
   FinanceData,
   Fund,
   FundGroup,
+  MoneyPlan,
+  MoneyPot,
   PlanMonth,
   Profile,
   Txn,
@@ -1032,5 +1034,176 @@ describe("inflatedTarget on the server", () => {
       inflationPct: 10,
     });
     expect(inflatedTarget(f, "2026-12-06")).toBeLessThanOrEqual(110000);
+  });
+});
+
+describe("paydayPlan on a monthly money plan", () => {
+  const TODAY = "2026-12-10";
+  const pot = (
+    id: string,
+    role: MoneyPot["role"],
+    monthlyMinor: number,
+    fields: Partial<MoneyPot> = {},
+  ): MoneyPot => ({
+    id,
+    name: id[0].toUpperCase() + id.slice(1),
+    role,
+    monthlyMinor,
+    location: "bank",
+    fundId: "",
+    targetMinor: 0,
+    dueDate: "",
+    everyMonths: 0,
+    ...fields,
+  });
+  // Made-up figures that add up to the salary, 500_000.
+  const moneyPlan = (fields: Partial<MoneyPlan> = {}): MoneyPlan => ({
+    ...stamp,
+    id: "moneyplan-2027-01",
+    kind: "moneyplan",
+    startsOn: "2027-01",
+    salaryMinor: 500000,
+    pots: [
+      pot("rent", "rent", 120000, { fundId: "rent", location: "achieve" }),
+      pot("emergency", "emergency", 50000, { fundId: "emergency", targetMinor: 300000 }),
+      pot("light", "bills", 20000, { location: "momo" }),
+      pot("internet", "bills", 30000),
+      pot("transport", "transport", 40000, { location: "cash" }),
+      pot("market", "upkeep", 100000, { location: "cash" }),
+      pot("fun", "personal", 40000),
+      pot("skincare", "goal", 30000, { fundId: "skin", location: "achieve", everyMonths: 3 }),
+      pot("gas", "goal", 20000, { location: "achieve", everyMonths: 3 }),
+      pot("invest", "invest", 50000, { fundId: "short", location: "achieve" }),
+    ],
+    raiseRule: { savingsPct: 50, livingPct: 30, personalPct: 20 },
+    gigRule: { investPct: 70 },
+    ...fields,
+  });
+  const withPlan = (fields: Partial<FinanceData> = {}) =>
+    data({
+      funds: [...data().funds, fund("skin", "goal")],
+      // A bill outside the pots isn't paid twice.
+      bills: [
+        {
+          ...stamp,
+          id: "bill-water",
+          kind: "bill",
+          name: "Water",
+          category: "Water",
+          type: "fixed",
+          amountMinor: 9900,
+          dueDay: 5,
+          archived: false,
+        },
+      ],
+      moneyPlans: [moneyPlan()],
+      ...fields,
+    });
+  const byKey = (p: ReturnType<typeof clientPaydayPlan>) =>
+    Object.fromEntries(p.lines.map((l) => [l.key, l]));
+
+  it("builds the lines from the plan's pots, in order, with what they came from", () => {
+    const plan = paydayPlan(withPlan(), profile(), "2027-01", TODAY);
+    expect(plan.salaryMinor).toBe(500000);
+    expect(plan.shortfallMinor).toBe(0);
+    expect(plan.lines.map((l) => [l.key, l.label, l.amountMinor, l.fundId])).toEqual([
+      ["rent", "Rent", 120000, "rent"],
+      ["bills", "Bills and utilities", 50000, ""],
+      ["transport", "Transport", 40000, ""],
+      ["upkeep", "Upkeep", 140000, ""],
+      ["savings", "Savings", 50000, "emergency"],
+      ["setAside", "Set aside", 50000, ""],
+      ["shortTerm", "Investing", 50000, "short"],
+      ["longTerm", "Long-term", 0, "long"],
+    ]);
+    const lines = byKey(plan);
+    expect(lines.upkeep.pots).toEqual([
+      { potId: "market", name: "Market", amountMinor: 100000, fundId: "" },
+      { potId: "fun", name: "Fun", amountMinor: 40000, fundId: "" },
+    ]);
+    // Only goal pots with a fund become parts.
+    expect(lines.setAside.parts).toEqual([
+      { fundId: "skin", label: "Skincare", amountMinor: 30000, wantedMinor: 30000 },
+    ]);
+    expect(lines.rent).toMatchObject({ suggestedMinor: 120000, overridden: false });
+    expect(plan.lines.every((l) => l.reducedFromMinor === null)).toBe(true);
+    // The emergency goal is the pot's target.
+    expect(plan.emergency.targetMinor).toBe(300000);
+    // Rent needs 140_000 a payday; the pot gives 120_000.
+    expect(plan.rentLineShortMinor).toBe(20000);
+    expect(plan.rent?.atRisk).toBe(true);
+  });
+
+  it("sends a full emergency pot's money to investing", () => {
+    const d = withPlan({ txns: [txn("opening", "2026-11-01", 300000, { fundId: "emergency" })] });
+    const plan = paydayPlan(d, profile(), "2027-01", TODAY);
+    const lines = byKey(plan);
+    expect(lines.savings).toBeUndefined();
+    expect(lines.shortTerm.amountMinor).toBe(100000);
+    expect(plan.emergency).toMatchObject({ targetMinor: 300000, balanceMinor: 300000 });
+  });
+
+  it("keeps the months-based emergency goal when the pot has no target", () => {
+    const pots = moneyPlan().pots.map((p) =>
+      p.role === "emergency" ? { ...p, targetMinor: 0 } : p,
+    );
+    const onPlan = paydayPlan(
+      withPlan({ moneyPlans: [moneyPlan({ pots })] }),
+      profile(),
+      "2027-01",
+      TODAY,
+    );
+    const old = paydayPlan(withPlan({ moneyPlans: [] }), profile(), "2027-01", TODAY);
+    expect(onPlan.emergency).toEqual(old.emergency);
+  });
+
+  it("works as before in a month before the plan starts", () => {
+    const before = paydayPlan(withPlan(), profile(), "2026-12", TODAY);
+    expect(before).toEqual(paydayPlan(withPlan({ moneyPlans: [] }), profile(), "2026-12", TODAY));
+    expect(before.lines.find((l) => l.key === "rent")?.label).toBe("Rent top-up");
+  });
+
+  it("still applies the month's changes to rent, transport, upkeep and savings", () => {
+    const plans: PlanMonth[] = [
+      {
+        ...stamp,
+        id: "plan-2027-01",
+        kind: "plan",
+        month: "2027-01",
+        overrides: { rentMinor: 140000, transportMinor: 60000 },
+      },
+    ];
+    const lines = byKey(paydayPlan(withPlan({ plans }), profile(), "2027-01", TODAY));
+    expect(lines.transport).toMatchObject({
+      amountMinor: 60000,
+      suggestedMinor: 40000,
+      overridden: true,
+    });
+    expect(lines.rent).toMatchObject({ amountMinor: 140000, overridden: true });
+  });
+
+  it("leaves out a line whose pots come to nothing", () => {
+    const pots = moneyPlan().pots.filter((p) => p.role !== "bills");
+    const lines = byKey(
+      paydayPlan(withPlan({ moneyPlans: [moneyPlan({ pots })] }), profile(), "2027-01", TODAY),
+    );
+    expect(lines.bills).toBeUndefined();
+  });
+
+  it("splits client money by the plan's gig rule", () => {
+    const d = withPlan({ txns: [txn("opening", "2026-11-01", 280000, { fundId: "emergency" })] });
+    // Emergency lacks 20_000; 70% of the 80_000 left is invested; rent gets half the rest.
+    expect(suggestClientSplit(d, profile(), 100000, "2027-01-05")).toEqual([
+      { fundId: "emergency", label: "emergency", amountMinor: 20000 },
+      { fundId: "short", label: "short", amountMinor: 56000 },
+      { fundId: "rent", label: "rent", amountMinor: 12000 },
+    ]);
+  });
+
+  it("works the same as before the plan for client money in an earlier month", () => {
+    const d = withPlan();
+    expect(suggestClientSplit(d, profile(), 100000, TODAY)).toEqual(
+      suggestClientSplit(withPlan({ moneyPlans: [] }), profile(), 100000, TODAY),
+    );
   });
 });

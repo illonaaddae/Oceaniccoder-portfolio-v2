@@ -186,6 +186,49 @@ describe("briefFacts", () => {
     ])
       expect(sent).not.toContain(secret);
   });
+
+  it("follows a monthly money plan, still without its pot names", () => {
+    const pot = (id, name, role, monthlyMinor, fundId = "") => ({
+      id,
+      name,
+      role,
+      monthlyMinor,
+      location: "bank",
+      fundId,
+      targetMinor: 0,
+      dueDate: "",
+      everyMonths: 0,
+    });
+    const moneyPlan = {
+      ...stamp,
+      id: "moneyplan-2026-11",
+      kind: "moneyplan",
+      startsOn: "2026-11",
+      salaryMinor: 700000,
+      pots: [
+        pot("rent", "Madam Esi top-up", "rent", 200000, "rent"),
+        pot("market", "Makola market", "upkeep", 300000),
+        pot("invest", "Kojo's T-bills", "invest", 200000, "st"),
+      ],
+      raiseRule: { savingsPct: 50, livingPct: 30, personalPct: 20 },
+      gigRule: { investPct: 70 },
+    };
+    const onPlan = briefFacts({
+      data: { ...data, moneyPlans: [moneyPlan] },
+      profile,
+      today: "2026-11-25",
+    });
+    expect(onPlan.salaryCedis).toBe(7000);
+    expect(onPlan.split).toEqual([
+      { line: "rent", cedis: 2000 },
+      { line: "upkeep", cedis: 3000 },
+      { line: "shortTerm", cedis: 2000 },
+      { line: "longTerm", cedis: 0 },
+    ]);
+    expect(onPlan.pots.shortTerm.thisPaydayCedis).toBe(2000);
+    const sent = JSON.stringify(onPlan);
+    for (const secret of ["Madam Esi", "Makola", "Kojo"]) expect(sent).not.toContain(secret);
+  });
 });
 
 describe("buildBriefRequest", () => {

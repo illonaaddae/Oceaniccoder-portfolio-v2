@@ -138,6 +138,37 @@ describe("paydaySplit", () => {
     );
     expect(split.pots.map((p) => [p.fundId, p.amountMinor])).toEqual([["short", 75000]]);
   });
+  it("on a monthly plan, sends each pot to its own fund and keeps pots with none as cash", () => {
+    const split = paydaySplit(
+      plan([
+        {
+          ...line("setAside", 50000, "", "Set aside"),
+          parts: [{ fundId: "laptop", label: "Laptop", amountMinor: 30000, wantedMinor: 30000 }],
+          pots: [
+            { potId: "laptop", name: "Laptop", amountMinor: 30000, fundId: "laptop" },
+            { potId: "gas", name: "Gas", amountMinor: 20000, fundId: "" },
+          ],
+        },
+        {
+          ...line("shortTerm", 70000, "", "Investing"),
+          pots: [
+            { potId: "tbills", name: "T-bills", amountMinor: 40000, fundId: "short" },
+            { potId: "shares", name: "Shares", amountMinor: 30000, fundId: "long" },
+          ],
+        },
+      ]),
+      funds,
+      txns,
+    );
+    expect(split.pots.map((p) => [p.fundId, p.amountMinor])).toEqual([
+      ["laptop", 30000],
+      ["short", 40000],
+      ["long", 30000],
+    ]);
+    expect(split.kept.map((k) => [k.key, k.label, k.amountMinor])).toEqual([
+      ["setAside", "Set aside", 20000],
+    ]);
+  });
 });
 
 describe("paydayRecord", () => {

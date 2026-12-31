@@ -1,8 +1,11 @@
-/* global module */
+/* global module, require */
 // The payday plan on the server, for the payday brief (which the daily job
 // writes with no browser open). A line-for-line copy of paydayPlan and
 // rentStatus in src/utils/finance/plan.ts. Every plan in plan.test.ts is worked
 // out both ways and must match, so a change made to only one of them fails.
+
+const { fundBalances } = require("./ledger");
+const { activeMoneyPlan, effectivePots, ROLE_LINE } = require("./moneyPlan");
 
 const AVERAGE_MONTHS = 3;
 const MIN_RECORDED_MONTHS = 2;
@@ -14,31 +17,6 @@ function addMonths(month, n) {
   const [y, m] = month.split("-").map(Number);
   const total = y * 12 + (m - 1) + n;
   return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
-}
-
-function fundDeltas(t) {
-  switch (t.type) {
-    case "deposit":
-    case "opening":
-      return [[t.fundId, t.amountMinor]];
-    case "withdrawal":
-    case "fund_spend":
-      return [[t.fundId, -t.amountMinor]];
-    case "transfer":
-      return [
-        [t.fundId, -t.amountMinor],
-        [t.toFundId, t.amountMinor],
-      ];
-    default:
-      return [];
-  }
-}
-
-function fundBalances(txns) {
-  const out = new Map();
-  for (const t of txns)
-    for (const [fundId, delta] of fundDeltas(t)) out.set(fundId, (out.get(fundId) ?? 0) + delta);
-  return out;
 }
 
 function salaryFor(profile, month) {
@@ -242,8 +220,11 @@ function paydayPlan(data, profile, month, today) {
     living.transportMinor +
     living.upkeepMinor;
   const emergencyBalance = emergencyFunds.reduce((acc, f) => acc + (balances.get(f.id) ?? 0), 0);
+  const moneyPlan = activeMoneyPlan(data.moneyPlans ?? [], month);
+  const emergencyPotTarget =
+    moneyPlan?.pots.find((p) => p.role === "emergency" && p.targetMinor > 0)?.targetMinor ?? 0;
   const emergency = {
-    targetMinor: profile.emergencyMonths * monthlyCostsMinor,
+    targetMinor: emergencyPotTarget || profile.emergencyMonths * monthlyCostsMinor,
     balanceMinor: emergencyBalance,
     monthlyCostsMinor,
     monthsCovered:
@@ -259,6 +240,12 @@ function paydayPlan(data, profile, month, today) {
     reducedFromMinor: null,
     fundId,
   });
+
+  if (moneyPlan) {
+    const lines = potLines(moneyPlan, data, overrides, line);
+    lines.push(line("longTerm", "Long-term", 0, profile.longTermFundId));
+    return finish(moneyPlan.salaryMinor, lines, 0, rent, emergency, living.basedOnMonths);
+  }
 
   const fixed = [];
   if (rent && !rent.needsSetup && rent.paydaysLeft > 0)
@@ -313,6 +300,10 @@ function paydayPlan(data, profile, month, today) {
     line("longTerm", "Long-term", invest - shortTerm, profile.longTermFundId),
   ];
 
+  return finish(salaryMinor, lines, shortfallMinor, rent, emergency, living.basedOnMonths);
+}
+
+function finish(salaryMinor, lines, shortfallMinor, rent, emergency, basedOnMonths) {
   const rentLine = lines.find((l) => l.key === "rent");
   const rentLineShortMinor =
     rent && rentLine ? Math.max(0, rent.perPaydayMinor - rentLine.amountMinor) : 0;
@@ -324,9 +315,61 @@ function paydayPlan(data, profile, month, today) {
     rent: rent && rentLineShortMinor > 0 ? { ...rent, atRisk: true } : rent,
     rentLineShortMinor,
     emergency,
-    basedOnMonths: living.basedOnMonths,
+    basedOnMonths,
   };
 }
+
+const POT_LINES = [
+  ["rent", "Rent"],
+  ["bills", "Bills and utilities"],
+  ["transport", "Transport"],
+  ["upkeep", "Upkeep"],
+  ["savings", "Savings"],
+  ["setAside", "Set aside"],
+  ["shortTerm", "Investing"],
+];
+
+const OVERRIDE_OF = {
+  rent: "rentMinor",
+  transport: "transportMinor",
+  upkeep: "upkeepMinor",
+  savings: "savingsMinor",
+};
+
+function potLines(moneyPlan, data, overrides, line) {
+  const pots = effectivePots(moneyPlan, data);
+  const lines = [];
+  for (const [key, label] of POT_LINES) {
+    const mine = pots.filter((p) => ROLE_LINE[p.role] === key);
+    const field = OVERRIDE_OF[key];
+    const override = field ? overrides[field] : undefined;
+    const total = mine.reduce((acc, p) => acc + p.monthlyMinor, 0);
+    if (total <= 0 && override === undefined && key !== "shortTerm") continue;
+    const l = {
+      ...line(key, label, total, sharedFund(mine), override),
+      pots: mine.map((p) => ({
+        potId: p.id,
+        name: p.name,
+        amountMinor: p.monthlyMinor,
+        fundId: p.fundId,
+      })),
+    };
+    if (key === "setAside")
+      l.parts = mine
+        .filter((p) => p.fundId && p.monthlyMinor > 0)
+        .map((p) => ({
+          fundId: p.fundId,
+          label: p.name,
+          amountMinor: p.monthlyMinor,
+          wantedMinor: p.monthlyMinor,
+        }));
+    lines.push(l);
+  }
+  return lines;
+}
+
+const sharedFund = (pots) =>
+  pots.length > 0 && pots.every((p) => p.fundId === pots[0].fundId) ? pots[0].fundId : "";
 
 module.exports = {
   paydayPlan,

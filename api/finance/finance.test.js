@@ -1914,6 +1914,45 @@ describe("the payday brief", () => {
     expect(sent).toBe(bodyOf(plainFetch));
   });
 
+  it("tells the AI the split from the monthly money plan when one is in force", async () => {
+    const fetch = ai();
+    const moneyPlan = {
+      ...base,
+      id: "moneyplan-2026-11",
+      kind: "moneyplan",
+      startsOn: "2026-11",
+      salaryMinor: 500000,
+      pots: [
+        {
+          id: "market",
+          name: "Market",
+          role: "upkeep",
+          monthlyMinor: 500000,
+          location: "cash",
+          fundId: "",
+          targetMinor: 0,
+          dueDate: "",
+          everyMonths: 0,
+        },
+      ],
+      raiseRule: { savingsPct: 50, livingPct: 30, personalPct: 20 },
+      gigRule: { investPct: 70 },
+    };
+    const { call } = setup({ docs: [...ledger(), moneyPlan], fetch, brief: ON });
+    expect((await call({ action: "writeBrief" })).status).toBe(200);
+    const sent = fetch.mock.calls.find(([url]) => String(url).includes("api.openai.com"))[1].body;
+    const text = JSON.parse(sent).input[0].content;
+    const facts = text.match(/facts \(amounts in GH₵\): (.*)\n/)[1];
+    expect(JSON.parse(facts)).toMatchObject({
+      salaryCedis: 5000,
+      split: [
+        { line: "upkeep", cedis: 5000 },
+        { line: "shortTerm", cedis: 0 },
+        { line: "longTerm", cedis: 0 },
+      ],
+    });
+  });
+
   it("names a brief written after payday for the payday its split is for", async () => {
     // 26 Nov, the day after a 25th payday: the split shown is December's.
     const { call } = setup({
