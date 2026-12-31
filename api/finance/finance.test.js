@@ -2718,6 +2718,21 @@ describe("money plans", () => {
     expect(res.body.error).toBe("A pot points at a fund that doesn't exist.");
   });
 
+  it("pays into at most 12 funds, as a payday takes at most 12 deposits", async () => {
+    const { call } = setup();
+    const thirteen = Array.from({ length: 13 }, (_, i) =>
+      pot(`p${i}`, i === 0 ? 500000 : 0, { role: "goal", fundId: `fund-${i}` }),
+    );
+    const res = await call(plan({ pots: thirteen }));
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("A plan can pay into at most 12 funds.");
+
+    // Pots sharing a fund count it once.
+    const fund = await makeFund(call, { name: "Gas", group: "goal" });
+    const shared = thirteen.map((p) => ({ ...p, fundId: fund.id }));
+    expect((await call(plan({ pots: shared }))).status).toBe(200);
+  });
+
   it("refuses two pots with the same id", async () => {
     const { call } = setup();
     const res = await call(plan({ pots: [pot("gas", 200000), pot("gas", 300000)] }));
@@ -2762,7 +2777,11 @@ describe("money plans", () => {
     const { call } = setup();
     const fund = await makeFund(call, { name: "Gas", group: "goal" });
     await call(plan({ pots: [pot("gas", 500000, { role: "goal", fundId: fund.id })] }));
-    expect((await call({ action: "deleteFund", id: fund.id })).status).toBe(409);
+    const res = await call({ action: "deleteFund", id: fund.id });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe(
+      "This fund has history or is used in a budget, money plan or your plan settings. Archive it instead.",
+    );
   });
 
   it("deletes a plan", async () => {

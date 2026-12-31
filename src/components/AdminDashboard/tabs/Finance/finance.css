@@ -2057,6 +2057,10 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
   gap: 12px;
 }
+/* Says when the rent pot and the rent goal use different funds. */
+.rd .fin-plan-row-note {
+  margin: 0;
+}
 /* Kept in view at the bottom of the drawer while the pots scroll past. */
 .rd .fin-plan-form-foot {
   position: sticky;

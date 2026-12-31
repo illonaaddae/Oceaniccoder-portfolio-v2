@@ -6,7 +6,14 @@
 // and keeps the old one.
 import { useId, useRef, useState } from "react";
 import { LuArrowDown, LuArrowUp, LuCheck, LuPlus, LuTrash2 } from "react-icons/lu";
-import type { MoneyPlan, MoneyPlanInput, MoneyPot, PotLocation, PotRole } from "@/types/finance";
+import type {
+  FinanceData,
+  MoneyPlan,
+  MoneyPlanInput,
+  MoneyPot,
+  PotLocation,
+  PotRole,
+} from "@/types/finance";
 import { today as todayOf } from "@/utils/finance/ledger";
 import { STARTER_POTS, activeMoneyPlan } from "@/utils/finance/moneyPlan";
 import { salaryFor } from "@/utils/finance/plan";
@@ -33,6 +40,9 @@ import { longMonth, planMonthOf } from "./planMonth";
 
 /** The most pots a plan holds; the server refuses more. */
 export const MAX_POTS = 30;
+
+/** The most funds a plan pays into: a payday takes at most 12 deposits. The server refuses more. */
+export const MAX_PLAN_FUNDS = 12;
 
 /** What the server falls back to as well, for a plan saved for the first time. */
 const DEFAULT_RAISE: MoneyPlan["raiseRule"] = { savingsPct: 50, livingPct: 30, personalPct: 20 };
@@ -82,9 +92,12 @@ const slug = (name: string) =>
     .slice(0, 40)
     .replace(/-+$/, "") || "pot";
 
-/** Saved pots keep their ids; a new one gets its name's, made unique in the plan. */
-function potIds(rows: Row[]): string[] {
-  const taken = new Set(rows.filter((r) => r.id).map((r) => r.id));
+/**
+ * Saved pots keep their ids; a new one gets its name's, made unique in the
+ * plan and never one a pot the plan opened with had (`openedIds`).
+ */
+function potIds(rows: Row[], openedIds: string[]): string[] {
+  const taken = new Set([...openedIds, ...rows.filter((r) => r.id).map((r) => r.id)]);
   return rows.map((r) => {
     if (r.id) return r.id;
     const base = slug(r.name);
@@ -96,6 +109,22 @@ function potIds(rows: Row[]): string[] {
     taken.add(id);
     return id;
   });
+}
+
+/**
+ * The starter pots for a new plan, with Rent paying into the profile's rent
+ * fund and Emergency money into the one emergency fund, when there is one.
+ */
+function starterPots(data: FinanceData): MoneyPot[] {
+  const active = data.funds.filter((f) => !f.archived);
+  const rentFundId = data.profile?.rentFundId ?? "";
+  const rent = active.some((f) => f.id === rentFundId) ? rentFundId : "";
+  const emergency = active.filter((f) => f.group === "emergency");
+  const fundFor: Partial<Record<PotRole, string>> = {
+    rent,
+    emergency: emergency.length === 1 ? emergency[0].id : "",
+  };
+  return STARTER_POTS.map((p) => ({ ...p, fundId: fundFor[p.role] ?? p.fundId }));
 }
 
 export function PlanDrawer({
@@ -134,6 +163,7 @@ function PlanForm({
 }) {
   const { toast } = useDash();
   const formId = useId();
+  const limitId = useId();
   // The plan as it was when the drawer opened; a reload while it is open
   // doesn't reset what she typed, and the server refuses the save if it changed.
   const [plan] = useState(openedPlan);
@@ -153,12 +183,13 @@ function PlanForm({
     amount: minorToInput(pot.monthlyMinor),
     role: pot.role,
     location: pot.location,
-    fundId: state.selectableFundId(pot.fundId),
+    // An archived fund stays linked (it is offered as archived); a missing one doesn't.
+    fundId: state.data.funds.some((f) => f.id === pot.fundId) ? pot.fundId : "",
     target: minorToInput(pot.targetMinor),
     dueDate: pot.dueDate,
     everyMonths: pot.everyMonths,
   });
-  const [rows, setRows] = useState<Row[]>(() => (plan?.pots ?? STARTER_POTS).map(toRow));
+  const [rows, setRows] = useState<Row[]>(() => (plan?.pots ?? starterPots(state.data)).map(toRow));
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -173,12 +204,30 @@ function PlanForm({
   const asNew = !plan || startsOn !== plan.startsOn;
   const submitLabel =
     plan && asNew ? `Save as a new plan from ${longMonth(startsOn)}` : "Save plan";
-  const unavailable = saving || leftMinor !== 0;
+  const fundCount = new Set(rows.map((r) => r.fundId).filter(Boolean)).size;
+  const tooManyFunds = fundCount > MAX_PLAN_FUNDS;
+  const unavailable = saving || leftMinor !== 0 || tooManyFunds;
 
-  const fundOptions = [
+  const fundName = (id: string) => state.data.funds.find((f) => f.id === id)?.name ?? "";
+  const activeOptions = [
     { value: "", label: "No fund" },
     ...state.activeFunds.map((f) => ({ value: f.id, label: f.name })),
   ];
+  // A pot already paying into an archived fund keeps it as a choice.
+  const fundOptions = (row: Row) => {
+    const archived = state.data.funds.find((f) => f.id === row.fundId && f.archived);
+    return archived
+      ? [...activeOptions, { value: archived.id, label: `${archived.name} (archived)` }]
+      : activeOptions;
+  };
+  // The rent goal (Pots and the rent card) follows the profile's rent fund.
+  const profileRentFundId = state.data.profile?.rentFundId ?? "";
+  const rentNote = (row: Row) =>
+    row.role === "rent" && profileRentFundId && row.fundId !== profileRentFundId
+      ? `Rent pays into ${fundName(row.fundId) || "no fund"}, but the rent goal uses ${
+          fundName(profileRentFundId) || "a fund that no longer exists"
+        }.`
+      : null;
   const potName = (row: Row, i: number) => row.name.trim() || `Pot ${i + 1}`;
 
   const update = (key: number, change: Partial<Row>) =>
@@ -239,10 +288,14 @@ function PlanForm({
     }
     setFieldError(null);
     if (leftMinor !== 0) return setError("The pots must add up to the salary to save.");
+    if (tooManyFunds) return setError(`A plan can pay into at most ${MAX_PLAN_FUNDS} funds.`);
     if (asNew && (state.data.moneyPlans ?? []).some((p) => p.startsOn === startsOn))
       return setError(`There is already a plan from ${longMonth(startsOn)}.`);
 
-    const ids = potIds(rows);
+    const ids = potIds(
+      rows,
+      (plan?.pots ?? []).map((p) => p.id),
+    );
     const pots: MoneyPot[] = rows.map((r, i) => ({
       id: ids[i],
       name: r.name.trim(),
@@ -366,7 +419,7 @@ function PlanForm({
                   label="Fund"
                   srLabel={`${name} fund`}
                   value={row.fundId}
-                  options={fundOptions}
+                  options={fundOptions(row)}
                   onChange={(v) => update(row.key, { fundId: v })}
                 />
                 <MoneyField
@@ -391,6 +444,11 @@ function PlanForm({
                   onChange={(v) => update(row.key, { everyMonths: Number(v) })}
                 />
               </div>
+              {row.role === "rent" && profileRentFundId && (
+                <p className="cw-meta fin-plan-row-note" aria-live="polite">
+                  {rentNote(row)}
+                </p>
+              )}
             </li>
           );
         })}
@@ -415,6 +473,9 @@ function PlanForm({
               ? `Left to place ${cedis(leftMinor)}`
               : `${cedis(-leftMinor)} more than the salary`}
         </p>
+        <p id={limitId} className="fin-plan-left" aria-live="polite">
+          {tooManyFunds ? `A plan can pay into at most ${MAX_PLAN_FUNDS} funds.` : ""}
+        </p>
         <FormError message={error} />
         <div className="fin-money-actions">
           <button type="button" className="rd-btn rd-btn-secondary cw-btn" onClick={onDone}>
@@ -424,6 +485,7 @@ function PlanForm({
             type="submit"
             className="rd-btn rd-btn-primary cw-btn"
             aria-disabled={unavailable || undefined}
+            aria-describedby={tooManyFunds ? limitId : undefined}
             onClick={(e) => {
               // Stays focusable while unavailable; a press does nothing.
               if (unavailable) e.preventDefault();

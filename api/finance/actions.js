@@ -246,7 +246,7 @@ async function deleteFund(repo, input) {
   if (used)
     throw new HttpError(
       409,
-      "This fund has history or is used in a budget or your plan settings. Archive it instead.",
+      "This fund has history or is used in a budget, money plan or your plan settings. Archive it instead.",
     );
   await repo.write({ remove: [fundId] }, version);
   return { deleted: fundId };

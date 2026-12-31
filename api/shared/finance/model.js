@@ -229,6 +229,8 @@ const POT_ROLES = [
 ];
 const POT_LOCATIONS = ["achieve", "bank", "cash", "momo"];
 const DEFAULT_RAISE = { savingsPct: 50, livingPct: 30, personalPct: 20 };
+/** The most funds a plan's pots pay into: a payday's deposit limit. */
+const MAX_PLAN_FUNDS = 12;
 
 function parsePot(raw, index) {
   const label = `Pot ${index + 1}`;
@@ -272,6 +274,10 @@ function parseMoneyPlan(input) {
     if (seen.has(pot.id)) throw invalid(`Two pots have the id "${pot.id}".`);
     seen.add(pot.id);
   }
+  // A payday takes at most 12 deposits (parsePaydayDeposits), one per fund.
+  const funds = new Set(pots.map((pot) => pot.fundId).filter(Boolean));
+  if (funds.size > MAX_PLAN_FUNDS)
+    throw invalid(`A plan can pay into at most ${MAX_PLAN_FUNDS} funds.`);
   const total = pots.reduce((sum, pot) => sum + pot.monthlyMinor, 0);
   if (total !== salaryMinor)
     throw invalid(`The pots add up to ${cedis(total)} but the salary is ${cedis(salaryMinor)}.`);

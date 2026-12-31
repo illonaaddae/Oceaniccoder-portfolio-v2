@@ -315,6 +315,135 @@ describe("Plan drawer", () => {
     });
   });
 
+  it("links a new plan's rent and emergency pots to the profile's funds", async () => {
+    list.mockResolvedValue(
+      ledger({
+        moneyPlans: [],
+        profile: { ...profile, rentFundId: "rent" },
+        funds: [
+          fund("rent", "Rent fund", "rent"),
+          fund("rainy", "Rainy day fund", "emergency"),
+          fund("old-em", "Old emergency", "emergency", true),
+        ],
+      }),
+    );
+    const drawer = await openDrawer("Set up your monthly plan");
+    expect(within(drawer).getByRole("combobox", { name: /^Rent fund/ })).toHaveTextContent(
+      "Rent fund",
+    );
+    expect(
+      within(drawer).getByRole("combobox", { name: /^Emergency money fund/ }),
+    ).toHaveTextContent("Rainy day fund");
+    await userEvent.type(
+      within(drawer).getByRole("textbox", { name: "Rent amount (GH₵)" }),
+      "4000",
+    );
+    await userEvent.click(saveButton(drawer, "Save plan"));
+    await waitFor(() => expect(saveMoneyPlan).toHaveBeenCalledTimes(1));
+    const sent = saveMoneyPlan.mock.calls[0][0];
+    expect(sent.pots.map((p: MoneyPot) => [p.id, p.fundId])).toEqual(
+      STARTER_POTS.map((p) => [
+        p.id,
+        p.id === "rent" ? "rent" : p.id === "emergency-money" ? "rainy" : "",
+      ]),
+    );
+  });
+
+  it("leaves the starter funds empty with an archived rent fund or two emergency funds", async () => {
+    list.mockResolvedValue(
+      ledger({
+        moneyPlans: [],
+        profile: { ...profile, rentFundId: "rent" },
+        funds: [
+          fund("rent", "Rent fund", "rent", true),
+          fund("rainy", "Rainy day fund", "emergency"),
+          fund("spare", "Spare fund", "emergency"),
+        ],
+      }),
+    );
+    const drawer = await openDrawer("Set up your monthly plan");
+    expect(within(drawer).getByRole("combobox", { name: /^Rent fund/ })).toHaveTextContent(
+      "No fund",
+    );
+    expect(
+      within(drawer).getByRole("combobox", { name: /^Emergency money fund/ }),
+    ).toHaveTextContent("No fund");
+  });
+
+  it("says when the rent pot pays into another fund than the rent goal's", async () => {
+    list.mockResolvedValue(
+      ledger({
+        profile: { ...profile, rentFundId: "rent" },
+        funds: [fund("rent", "Rent fund", "rent"), fund("other", "Other fund", "goal")],
+      }),
+    );
+    const drawer = await openDrawer("Edit plan");
+    const note = "Rent pays into Other fund, but the rent goal uses Rent fund.";
+    expect(within(drawer).queryByText(note)).toBeNull();
+    await userEvent.click(within(drawer).getByRole("combobox", { name: /^Rent fund/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Other fund" }));
+    expect(within(drawer).getByText(note)).toBeInTheDocument();
+    // A warning only: Save still works.
+    expect(saveButton(drawer)).not.toHaveAttribute("aria-disabled");
+    await userEvent.click(saveButton(drawer, "Save plan"));
+    await waitFor(() => expect(saveMoneyPlan).toHaveBeenCalledTimes(1));
+  });
+
+  it("refuses more than 12 funds, saying why next to Save", async () => {
+    const funds = Array.from({ length: 13 }, (_, i) => fund(`f${i}`, `Fund ${i}`, "goal"));
+    const pots = funds.map((f, i) =>
+      pot(`p${i}`, `P${i}`, "goal", "achieve", i === 0 ? 300000 : 0, { fundId: f.id }),
+    );
+    list.mockResolvedValue(ledger({ funds, moneyPlans: [{ ...moneyPlan, pots }] }));
+    const drawer = await openDrawer("Edit plan");
+    const reason = within(drawer).getByText("A plan can pay into at most 12 funds.");
+    expect(saveButton(drawer)).toHaveAttribute("aria-disabled", "true");
+    expect(saveButton(drawer)).toHaveAccessibleDescription(reason.textContent!);
+    await userEvent.click(saveButton(drawer));
+    expect(saveMoneyPlan).not.toHaveBeenCalled();
+
+    await userEvent.click(within(drawer).getByRole("combobox", { name: /^P12 fund/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Fund 0" }));
+    expect(within(drawer).queryByText("A plan can pay into at most 12 funds.")).toBeNull();
+    expect(saveButton(drawer)).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("keeps a pot's archived fund as a choice, so saving keeps the link", async () => {
+    const pots = [POTS[0], { ...POTS[1], fundId: "old" }, POTS[2]];
+    list.mockResolvedValue(ledger({ moneyPlans: [{ ...moneyPlan, pots }] }));
+    const drawer = await openDrawer("Edit plan");
+    const market = within(drawer).getByRole("combobox", { name: /^Market fund/ });
+    expect(market).toHaveTextContent("Old fund (archived)");
+    // Only the pot that holds it offers it.
+    await userEvent.click(within(drawer).getByRole("combobox", { name: /^Savings fund/ }));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "No fund",
+      "Rent fund",
+    ]);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(saveButton(drawer, "Save plan"));
+    await waitFor(() => expect(saveMoneyPlan).toHaveBeenCalledTimes(1));
+    expect(saveMoneyPlan.mock.calls[0][0].pots[1].fundId).toBe("old");
+  });
+
+  it("never gives a new pot the id of a pot the plan opened with", async () => {
+    const drawer = await openDrawer("Edit plan");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Remove Market" }));
+    await userEvent.click(within(drawer).getByRole("button", { name: "Add pot" }));
+    await userEvent.type(within(drawer).getByRole("textbox", { name: "Pot 3 name" }), "Market");
+    await userEvent.type(
+      within(drawer).getByRole("textbox", { name: "Market amount (GH₵)" }),
+      "800",
+    );
+    await userEvent.click(saveButton(drawer, "Save plan"));
+    await waitFor(() => expect(saveMoneyPlan).toHaveBeenCalledTimes(1));
+    expect(saveMoneyPlan.mock.calls[0][0].pots.map((p: MoneyPot) => p.id)).toEqual([
+      "rent",
+      "savings",
+      "market-2",
+    ]);
+  });
+
   it("shows a pot's bad amount and the server's refusal inline", async () => {
     const drawer = await openDrawer("Edit plan");
     const name = within(drawer).getByRole("textbox", { name: "Pot 2 name" });
