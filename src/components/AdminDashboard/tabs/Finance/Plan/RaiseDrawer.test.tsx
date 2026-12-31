@@ -243,6 +243,18 @@ describe("New salary drawer", () => {
     expect(saveMoneyPlan).not.toHaveBeenCalled();
   });
 
+  it("clears a field's refusal once she types in it again", async () => {
+    const drawer = await openDrawer("New salary");
+    await userEvent.click(saveButton(drawer));
+    expect(within(drawer).getByText("Enter the new salary, more than zero.")).toBeInTheDocument();
+    await typeInto(drawer, /^New salary/, "3");
+    expect(within(drawer).queryByText("Enter the new salary, more than zero.")).toBeNull();
+    expect(within(drawer).getByRole("textbox", { name: /^New salary/ })).not.toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+  });
+
   it("says at once when the salary isn't a number, and Save does nothing", async () => {
     const drawer = await openDrawer("New salary");
     await typeInto(drawer, /^New salary/, "abc");

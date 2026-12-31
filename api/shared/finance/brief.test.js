@@ -228,6 +228,29 @@ describe("briefFacts", () => {
     expect(onPlan.pots.shortTerm.thisPaydayCedis).toBe(2000);
     const sent = JSON.stringify(onPlan);
     for (const secret of ["Madam Esi", "Makola", "Kojo"]) expect(sent).not.toContain(secret);
+
+    // Invest pots on other funds: their balances, not the profile's short-term fund.
+    const elsewhere = briefFacts({
+      data: {
+        ...data,
+        txns: [...data.txns, txn("t4", "deposit", "2026-11-25", 50000, { fundId: "lt" })],
+        moneyPlans: [
+          {
+            ...moneyPlan,
+            pots: [
+              moneyPlan.pots[0],
+              moneyPlan.pots[1],
+              pot("bonds", "Bonds", "invest", 100000, "lt"),
+              pot("more", "More bonds", "invest", 100000, "lt"),
+            ],
+          },
+        ],
+      },
+      profile,
+      today: "2026-11-25",
+    });
+    expect(elsewhere.pots.shortTerm).toEqual({ thisPaydayCedis: 2000, balanceCedis: 500 });
+    expect(elsewhere.pots.longTerm.balanceCedis).toBe(500);
   });
 });
 

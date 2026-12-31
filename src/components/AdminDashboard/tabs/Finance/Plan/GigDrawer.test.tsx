@@ -193,6 +193,24 @@ describe("Gig money drawer", () => {
     expect(saveMoneyPlan).not.toHaveBeenCalled();
   });
 
+  it("fills an emergency pot with no target up to the payday plan's", async () => {
+    const d = gigLedger();
+    const plan = d.moneyPlans![0];
+    d.moneyPlans = [
+      { ...plan, pots: plan.pots.map((p) => (p.id === "savings" ? { ...p, targetMinor: 0 } : p)) },
+    ];
+    list.mockResolvedValue(d);
+    const drawer = await openDrawer("Gig money");
+    await userEvent.type(within(drawer).getByRole("textbox", { name: /^Amount/ }), "5000");
+    // Three months of 300.00 transport and 900.00 upkeep: 3,600.00 to emergency.
+    expect(lines(drawer)).toEqual({
+      "Emergency money": "GH₵ 3,600.00 to Rainy day fund",
+      Invest: "GH₵ 840.00 to Bonds fund",
+      Rent: "GH₵ 280.00 to Rent fund",
+      "For you": "GH₵ 280.00",
+    });
+  });
+
   it("moves the split when the invested share changes", async () => {
     const drawer = await openDrawer("Gig money");
     await userEvent.type(within(drawer).getByRole("textbox", { name: /^Amount/ }), "10000");

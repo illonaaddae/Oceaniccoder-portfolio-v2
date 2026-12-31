@@ -1317,6 +1317,59 @@ describe("paydayPlan on a monthly money plan", () => {
     ]);
   });
 
+  it("fills an emergency pot with no target up to the payday plan's months-based target", () => {
+    const pots = moneyPlan().pots.map((p) =>
+      p.role === "emergency" ? { ...p, targetMinor: 0 } : p,
+    );
+    const d = withPlan({
+      moneyPlans: [moneyPlan({ pots })],
+      txns: [txn("opening", "2026-11-01", 280000, { fundId: "emergency" })],
+    });
+    // Three months of 90_000 rent, 9_900 bills, 40_000 transport and 120_000
+    // upkeep is 779_700, so the fund lacks 499_700: all of it goes there.
+    expect(suggestClientSplit(d, profile(), 100000, "2027-01-05")).toEqual([
+      { fundId: "emergency", label: "emergency", amountMinor: 100000 },
+    ]);
+  });
+
+  it("pays a changed or freed line with no pots into the profile's fund for it", () => {
+    const pots = moneyPlan().pots.filter((p) => !["rent", "emergency", "invest"].includes(p.role));
+    pots.push(pot("spare", "upkeep", 220000));
+    const plan = paydayPlan(
+      withPlan({
+        moneyPlans: [moneyPlan({ pots })],
+        plans: month({ rentMinor: 100000, savingsMinor: 30000, upkeepMinor: 200000 }),
+      }),
+      profile(),
+      "2027-01",
+      TODAY,
+    );
+    const lines = byKey(plan);
+    expect(lines.rent).toMatchObject({ amountMinor: 100000, fundId: "rent", pots: [] });
+    expect(lines.savings).toMatchObject({ amountMinor: 30000, fundId: "emergency", pots: [] });
+    // Upkeep lowered from 360_000 to 200_000: 160_000 freed, less the 130_000 taken.
+    expect(lines.shortTerm).toMatchObject({ amountMinor: 30000, fundId: "short", pots: [] });
+    expect(total(plan)).toBe(500000);
+  });
+
+  it("leaves a line with no pots as cash when the profile has no fund for it", () => {
+    const pots = moneyPlan().pots.filter((p) => p.role !== "invest");
+    pots.push(pot("spare", "upkeep", 50000));
+    const lines = byKey(
+      paydayPlan(
+        withPlan({
+          moneyPlans: [moneyPlan({ pots })],
+          plans: month({ transportMinor: 10000 }),
+          funds: [...data().funds, fund("skin", "goal"), fund("rainy", "emergency")],
+        }),
+        profile({ shortTermFundId: "" }),
+        "2027-01",
+        TODAY,
+      ),
+    );
+    expect(lines.shortTerm).toMatchObject({ amountMinor: 30000, fundId: "" });
+  });
+
   it("works the same as before the plan for client money in an earlier month", () => {
     const d = withPlan();
     expect(suggestClientSplit(d, profile(), 100000, TODAY)).toEqual(

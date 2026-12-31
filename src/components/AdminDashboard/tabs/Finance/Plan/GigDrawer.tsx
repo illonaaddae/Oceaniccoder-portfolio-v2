@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import type { MoneyPlan } from "@/types/finance";
 import { today as todayOf } from "@/utils/finance/ledger";
 import { activeMoneyPlan, gigSplit } from "@/utils/finance/moneyPlan";
+import { paydayPlan } from "@/utils/finance/plan";
 import { DetailDrawer } from "../../../shell/DetailDrawer";
 import type { FinanceState } from "../useFinance";
 import { MoneyField, cedis, inputToMinor, useFocusFirstField, useTheme } from "../ui";
@@ -48,7 +49,13 @@ function GigForm({ state, plan: openedPlan }: { state: FinanceState; plan: Money
   const formRef = useFocusFirstField<HTMLFormElement>();
 
   const amountMinor = inputToMinor(amount);
-  const split = gigSplit(plan, state.data, amountMinor ?? 0, share);
+  // An emergency pot with no target fills to the payday plan's.
+  const today = todayOf();
+  const profile = state.data.profile;
+  const emergencyTargetMinor = profile
+    ? paydayPlan(state.data, profile, planMonthOf(state.data, today), today).emergency.targetMinor
+    : 0;
+  const split = gigSplit(plan, state.data, amountMinor ?? 0, share, emergencyTargetMinor);
   const fundName = (id: string) => state.data.funds.find((f) => f.id === id)?.name ?? "";
   const lines = [
     {

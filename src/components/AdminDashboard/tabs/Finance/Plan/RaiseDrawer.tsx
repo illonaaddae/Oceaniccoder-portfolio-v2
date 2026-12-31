@@ -84,6 +84,11 @@ function RaiseForm({
   const [saving, setSaving] = useState(false);
   const formRef = useFocusFirstField<HTMLFormElement>();
   const errorFor = (field: string) => (fieldError?.field === field ? fieldError.message : null);
+  // Typing in a field clears the refusal Save gave it.
+  const typed = (field: string, set: (value: string) => void) => (value: string) => {
+    if (fieldError?.field === field) setFieldError(null);
+    set(value);
+  };
 
   // Text that isn't an amount is said at once, under its field.
   const salaryBad = inputToMinor(salary) === null;
@@ -155,7 +160,7 @@ function RaiseForm({
           label="New salary (GH₵)"
           name="salary"
           value={salary}
-          onChange={setSalary}
+          onChange={typed("salary", setSalary)}
           error={errorFor("salary") ?? (salaryBad ? NOT_A_NUMBER : null)}
           required
         />
@@ -163,7 +168,7 @@ function RaiseForm({
           label="Yearly rent rise (GH₵)"
           name="rentRise"
           value={rentRise}
-          onChange={setRentRise}
+          onChange={typed("rentRise", setRentRise)}
           error={errorFor("rentRise") ?? (rentRiseBad ? NOT_A_NUMBER : null)}
         />
         <MonthField label="Starts in" value={startsOn} onChange={setStartsOn} />

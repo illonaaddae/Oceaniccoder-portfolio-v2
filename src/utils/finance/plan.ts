@@ -412,7 +412,13 @@ export function paydayPlan(
   });
 
   if (moneyPlan) {
-    const lines = potLines(moneyPlan, data, overrides, line);
+    // A line with no pots pays into the profile's fund for it, as before the plan.
+    const profileFund = {
+      rent: profile.rentFundId,
+      savings: emergencyFunds.length === 1 ? emergencyFunds[0].id : "",
+      shortTerm: profile.shortTermFundId,
+    };
+    const lines = potLines(moneyPlan, data, overrides, profileFund, line);
     lines.push(line("longTerm", "Long-term", 0, profile.longTermFundId));
     const shortfallMinor = fitToSalary(lines, moneyPlan.salaryMinor);
     // Judged on the plan's rent pot: late money rent still counts on, or no
@@ -544,12 +550,14 @@ const OVERRIDE_OF: Partial<Record<PlanLineKey, keyof PlanOverrides>> = {
  * A monthly plan's pots as payday lines, grouped by role. The pots already
  * add up to the salary, so nothing is cut. A line whose pots come to nothing
  * is left out, but investing is always there. Bills come from the bills pots
- * only: the bill records are for reminders, not added again.
+ * only: the bill records are for reminders, not added again. A line with no
+ * pots (a change for the month, or investing) pays into `profileFund`'s fund.
  */
 function potLines(
   moneyPlan: MoneyPlan,
   data: FinanceData,
   overrides: PlanOverrides,
+  profileFund: Partial<Record<PlanLineKey, string>>,
   line: (
     key: PlanLineKey,
     label: string,
@@ -567,7 +575,13 @@ function potLines(
     const total = mine.reduce((acc, p) => acc + p.monthlyMinor, 0);
     if (total <= 0 && override === undefined && key !== "shortTerm") continue;
     const l: PlanLine = {
-      ...line(key, label, total, sharedFund(mine), override),
+      ...line(
+        key,
+        label,
+        total,
+        mine.length > 0 ? sharedFund(mine) : (profileFund[key] ?? ""),
+        override,
+      ),
       pots: mine.map((p) => ({
         potId: p.id,
         name: p.name,
@@ -699,7 +713,9 @@ export function suggestClientSplit(
   // On a monthly money plan, client money follows its gig rule.
   const moneyPlan = activeMoneyPlan(data.moneyPlans ?? [], month);
   if (moneyPlan) {
-    const gig = gigSplit(moneyPlan, data, amountMinor);
+    // An emergency pot with no target fills to the payday plan's.
+    const { emergency } = paydayPlan(data, profile, month, today);
+    const gig = gigSplit(moneyPlan, data, amountMinor, undefined, emergency.targetMinor);
     add(gig.emergencyFundId, gig.emergencyMinor);
     add(gig.investFundId, gig.investMinor);
     add(gig.rentFundId, gig.rentMinor);

@@ -216,6 +216,18 @@ describe("potStatus", () => {
       shortMinor: 0,
     });
   });
+  it("stops counting a one-off pot short once its date has passed", () => {
+    const once = pot("laptop", "goal", 10000, { targetMinor: 500000, dueDate: "2027-03-15" });
+    expect(potStatus(once, p, data(), "2027-03-01")).toMatchObject({
+      onTrack: false,
+      shortMinor: 490000,
+    });
+    expect(potStatus(once, p, data(), "2027-03-16")).toMatchObject({
+      nextDue: "2027-03-15",
+      onTrack: true,
+      shortMinor: 0,
+    });
+  });
   it("is not short when a target has no date", () => {
     expect(potStatus(by("emergency"), p, data(), "2027-02-01")).toMatchObject({
       targetMinor: 300000,
@@ -402,6 +414,18 @@ describe("gigSplit", () => {
     const p = { ...plan(), gigRule: { investPct: 70 } };
     expect(gigSplit(p, full, 1000, Number.NaN).investMinor).toBe(700);
     expect(gigSplit(p, full, 1000, Number.POSITIVE_INFINITY).investMinor).toBe(700);
+  });
+  it("fills emergency up to the target given when the pot has none", () => {
+    const pots = basePots().map((x) => (x.role === "emergency" ? { ...x, targetMinor: 0 } : x));
+    // No target anywhere: nothing goes to emergency.
+    expect(gigSplit(plan(pots), short(), 1000).emergencyMinor).toBe(0);
+    // The months-based target the payday plan uses: 2,500.00, so 500.00 short.
+    expect(gigSplit(plan(pots), short(), 80000, undefined, 250000)).toMatchObject({
+      emergencyMinor: 50000,
+      investMinor: 15000,
+    });
+    // The pot's own target wins over the one given.
+    expect(gigSplit(plan(), short(), 800000, undefined, 250000).emergencyMinor).toBe(100000);
   });
   it("loses nothing with no emergency or invest fund", () => {
     const p = plan(basePots().filter((x) => x.role !== "emergency" && x.role !== "invest"));

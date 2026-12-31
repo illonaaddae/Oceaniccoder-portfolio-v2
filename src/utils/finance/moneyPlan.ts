@@ -112,9 +112,11 @@ export function potStatus(pot: MoneyPot, plan: MoneyPlan, data: FinanceData, tod
   let targetMinor = pot.targetMinor;
   if (targetMinor <= 0 && pot.role === "goal") targetMinor = pot.monthlyMinor * pot.everyMonths;
   if (targetMinor <= 0) targetMinor = rentFund?.targetMinor ?? 0;
-  // With no date there is nothing to be late for.
+  // With no date there is nothing to be late for, and a one-off date already
+  // past is over: nothing more can be done in time.
+  const over = nextDue !== null && nextDue < today && pot.everyMonths === 0;
   const shortMinor =
-    targetMinor > 0 && nextDue
+    targetMinor > 0 && nextDue && !over
       ? Math.max(
           0,
           targetMinor - (balanceMinor ?? 0) - pot.monthlyMinor * paydaysUntil(data, today, nextDue),
@@ -269,13 +271,16 @@ export function raisePreview(
 /**
  * How to split gig money: fill emergency to its target, invest `investPct`
  * (50 to 100) of what is left, then halve the rest between rent and her. A
- * part with no fund to go to stays with her.
+ * part with no fund to go to stays with her. The emergency target is the
+ * pot's own, else `emergencyTargetMinor` (the payday plan's, from the
+ * profile's months of costs).
  */
 export function gigSplit(
   plan: MoneyPlan,
   data: FinanceData,
   amountMinor: number,
   investPct: number = plan.gigRule.investPct,
+  emergencyTargetMinor = 0,
 ) {
   // An amount that isn't a number, or is below zero, splits as nothing; a share
   // that isn't a number falls back to the plan's, and stays between 50 and 100.
@@ -291,9 +296,13 @@ export function gigSplit(
   const investFundId = fundOf(potFor("invest"));
   const rentFundId = fundOf(potFor("rent"));
 
+  const emergencyTarget =
+    emergency && emergency.targetMinor > 0
+      ? emergency.targetMinor
+      : amountOrZero(emergencyTargetMinor);
   const gap =
     emergency && emergencyFundId
-      ? Math.max(0, emergency.targetMinor - (fundBalances(data.txns).get(emergencyFundId) ?? 0))
+      ? Math.max(0, emergencyTarget - (fundBalances(data.txns).get(emergencyFundId) ?? 0))
       : 0;
   const emergencyMinor = Math.min(amountMinor, gap);
   const rest = amountMinor - emergencyMinor;

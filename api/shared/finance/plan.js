@@ -242,7 +242,13 @@ function paydayPlan(data, profile, month, today) {
   });
 
   if (moneyPlan) {
-    const lines = potLines(moneyPlan, data, overrides, line);
+    // A line with no pots pays into the profile's fund for it, as before the plan.
+    const profileFund = {
+      rent: profile.rentFundId,
+      savings: emergencyFunds.length === 1 ? emergencyFunds[0].id : "",
+      shortTerm: profile.shortTermFundId,
+    };
+    const lines = potLines(moneyPlan, data, overrides, profileFund, line);
     lines.push(line("longTerm", "Long-term", 0, profile.longTermFundId));
     const shortfallMinor = fitToSalary(lines, moneyPlan.salaryMinor);
     const planRent =
@@ -353,7 +359,7 @@ const OVERRIDE_OF = {
   savings: "savingsMinor",
 };
 
-function potLines(moneyPlan, data, overrides, line) {
+function potLines(moneyPlan, data, overrides, profileFund, line) {
   const pots = effectivePots(moneyPlan, data);
   const lines = [];
   for (const [key, label] of POT_LINES) {
@@ -363,7 +369,13 @@ function potLines(moneyPlan, data, overrides, line) {
     const total = mine.reduce((acc, p) => acc + p.monthlyMinor, 0);
     if (total <= 0 && override === undefined && key !== "shortTerm") continue;
     const l = {
-      ...line(key, label, total, sharedFund(mine), override),
+      ...line(
+        key,
+        label,
+        total,
+        mine.length > 0 ? sharedFund(mine) : (profileFund[key] ?? ""),
+        override,
+      ),
       pots: mine.map((p) => ({
         potId: p.id,
         name: p.name,
