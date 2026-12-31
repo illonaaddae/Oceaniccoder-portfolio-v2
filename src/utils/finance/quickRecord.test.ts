@@ -79,11 +79,11 @@ describe("readQuick", () => {
   });
 
   it("reads money in, who it came from, and its category", () => {
-    expect(read("got 8000 from Prince").txn).toMatchObject({
+    expect(read("got 7500 from Kojo").txn).toMatchObject({
       type: "income",
-      amountMinor: 800000,
+      amountMinor: 750000,
       category: "Other",
-      note: "Prince",
+      note: "Kojo",
     });
     expect(read("received 6500 salary").txn).toMatchObject({ type: "income", category: "Salary" });
   });
@@ -161,7 +161,7 @@ describe("quickExamples", () => {
     expect(examples).toEqual([
       "spent 45 trotro",
       "spent 120 food",
-      "got 8000 from Prince",
+      "got 7500 from Kojo",
       "500 into emergency",
       "moved 300 from emergency to rent",
       "took 200 out of emergency",
@@ -173,7 +173,7 @@ describe("quickExamples", () => {
     expect(quickExamples({ ...ctx, funds: [] })).toEqual([
       "spent 45 trotro",
       "spent 120 food",
-      "got 8000 from Prince",
+      "got 7500 from Kojo",
     ]);
   });
 

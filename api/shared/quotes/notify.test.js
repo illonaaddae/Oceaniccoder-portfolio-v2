@@ -10,7 +10,7 @@ const quote = (status) => ({
   quoteNumber: "Q-2026-0001",
   status,
   revision: 1,
-  clientName: "Prince Ofori",
+  clientName: "Esi Owusu",
   clientEmail: "kofi@example.com",
   currency: "GHS",
   title: "Tour site",
@@ -29,11 +29,11 @@ describe("notify.quoteEmailAgain", () => {
   it("sends the quote email to the given address, not the client's", async () => {
     const send = vi.fn().mockResolvedValue({ ok: true });
     const n = createNotifier({ send, base: "https://oceaniccoder.dev" });
-    const r = await n.quoteEmailAgain(quote("sent"), "tok", [], "prince_ofori@hotmail.com");
+    const r = await n.quoteEmailAgain(quote("sent"), "tok", [], "esi_owusu@example.org");
     expect(r.ok).toBe(true);
     expect(send).toHaveBeenCalledTimes(1);
     const mail = send.mock.calls[0][0];
-    expect(mail.to).toBe("prince_ofori@hotmail.com");
+    expect(mail.to).toBe("esi_owusu@example.org");
     expect(mail.subject).toMatch(/quote from OceanicCoder: Tour site/i);
     expect(mail.html).toContain("https://oceaniccoder.dev/q/tok");
   });
@@ -43,10 +43,10 @@ describe("notify.quoteEmailAgain", () => {
     const n = createNotifier({ send, base: "https://oceaniccoder.dev" });
     const q = quote("accepted");
     const stages = M.stageStates(q, [], Date.parse("2026-10-11T09:00:00.000Z"));
-    await n.quoteEmailAgain(q, "tok", stages, "prince_ofori@hotmail.com");
+    await n.quoteEmailAgain(q, "tok", stages, "esi_owusu@example.org");
     const expected = vi.fn().mockResolvedValue({ ok: true });
     await createNotifier({ send: expected, base: "https://oceaniccoder.dev" }).quoteAccepted(
-      { ...q, clientEmail: "prince_ofori@hotmail.com" },
+      { ...q, clientEmail: "esi_owusu@example.org" },
       "tok",
       stages,
     );
@@ -66,7 +66,7 @@ describe("notify.quoteEmailAgain", () => {
       q,
       "tok",
       stages,
-      "prince_ofori@hotmail.com",
+      "esi_owusu@example.org",
     );
     const mail = send.mock.calls[0][0];
     expect(mail.subject).toMatch(/^Invoice Q-2026-0001-INV-2: Balance/);
@@ -147,7 +147,7 @@ describe("one-time link codes", () => {
     await n.quoteEmailAgain(quote("sent"), "tok", [], "a@b.co", null, true);
     const { html, text } = send.mock.calls[0][0];
     for (const body of [html, text]) {
-      expect(body).toContain("This link asks for a short code that we email to Prince.");
+      expect(body).toContain("This link asks for a short code that we email to Esi.");
       expect(body).not.toContain("usually opens straight away");
       expect(body).not.toContain("kofi@example.com");
     }

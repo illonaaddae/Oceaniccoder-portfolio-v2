@@ -1,5 +1,5 @@
 // The quick record box on Finance's Now: a line she types, such as
-// "spent 45 trotro", "got 8000 from Prince", "500 into emergency", "took 200
+// "spent 45 trotro", "got 7500 from Kojo", "500 into emergency", "took 200
 // out of laptop", "moved 300 from emergency to rent" or "paid 900 from rent",
 // read into one transaction. Pure: the box shows what it understood and
 // records it through addTxn like the full form.
@@ -335,7 +335,7 @@ function countUsed(words: string[], start: number, used: number): number {
  */
 export function quickExamples(ctx: QuickContext): string[] {
   const pots = [...new Set(ctx.funds.map((f) => f.name.trim().toLowerCase()).filter(Boolean))];
-  const candidates = ["spent 45 trotro", "spent 120 food", "got 8000 from Prince"];
+  const candidates = ["spent 45 trotro", "spent 120 food", "got 7500 from Kojo"];
   if (pots[0]) candidates.push(`500 into ${pots[0]}`);
   if (pots[1]) candidates.push(`moved 300 from ${pots[0]} to ${pots[1]}`);
   if (pots[0]) candidates.push(`took 200 out of ${pots[0]}`);
