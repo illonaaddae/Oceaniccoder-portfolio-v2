@@ -1065,7 +1065,7 @@ describe("paydayPlan on a monthly money plan", () => {
     salaryMinor: 500000,
     pots: [
       pot("rent", "rent", 120000, { fundId: "rent", location: "achieve" }),
-      pot("emergency", "emergency", 50000, { fundId: "emergency", targetMinor: 300000 }),
+      pot("emergency", "emergency", 50000, { fundId: "emergency", targetMinor: 250000 }),
       pot("light", "bills", 20000, { location: "momo" }),
       pot("internet", "bills", 30000),
       pot("transport", "transport", 40000, { location: "cash" }),
@@ -1128,19 +1128,19 @@ describe("paydayPlan on a monthly money plan", () => {
     expect(lines.rent).toMatchObject({ suggestedMinor: 120000, overridden: false });
     expect(plan.lines.every((l) => l.reducedFromMinor === null)).toBe(true);
     // The emergency goal is the pot's target.
-    expect(plan.emergency.targetMinor).toBe(300000);
+    expect(plan.emergency.targetMinor).toBe(250000);
     // Rent needs 140_000 a payday; the pot gives 120_000.
     expect(plan.rentLineShortMinor).toBe(20000);
     expect(plan.rent?.atRisk).toBe(true);
   });
 
   it("sends a full emergency pot's money to investing", () => {
-    const d = withPlan({ txns: [txn("opening", "2026-11-01", 300000, { fundId: "emergency" })] });
+    const d = withPlan({ txns: [txn("opening", "2026-11-01", 250000, { fundId: "emergency" })] });
     const plan = paydayPlan(d, profile(), "2027-01", TODAY);
     const lines = byKey(plan);
     expect(lines.savings).toBeUndefined();
     expect(lines.shortTerm.amountMinor).toBe(100000);
-    expect(plan.emergency).toMatchObject({ targetMinor: 300000, balanceMinor: 300000 });
+    expect(plan.emergency).toMatchObject({ targetMinor: 250000, balanceMinor: 250000 });
   });
 
   it("keeps the months-based emergency goal when the pot has no target", () => {
@@ -1272,7 +1272,7 @@ describe("paydayPlan on a monthly money plan", () => {
 
   it("spreads a changed line over its pots, so each fund still gets its part", () => {
     const pots = moneyPlan().pots.map((p) =>
-      p.id === "market" ? { ...p, monthlyMinor: 70000 } : p,
+      p.id === "market" ? { ...p, monthlyMinor: 60000 } : p,
     );
     pots.push(pot("buffer", "emergency", 30000, { fundId: "long" }));
     const plan = paydayPlan(
@@ -1330,7 +1330,7 @@ describe("paydayPlan on a monthly money plan", () => {
   });
 
   it("splits client money by the plan's gig rule", () => {
-    const d = withPlan({ txns: [txn("opening", "2026-11-01", 280000, { fundId: "emergency" })] });
+    const d = withPlan({ txns: [txn("opening", "2026-11-01", 230000, { fundId: "emergency" })] });
     // Emergency lacks 20_000; 70% of the 80_000 left is invested; rent gets half the rest.
     expect(suggestClientSplit(d, profile(), 100000, "2027-01-05")).toEqual([
       { fundId: "emergency", label: "emergency", amountMinor: 20000 },
