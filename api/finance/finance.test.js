@@ -905,7 +905,7 @@ describe("payday plan records", () => {
         action: "payRent",
         amountMinor: 1200000,
         date: "2027-01-29",
-        nextTargetMinor: 1200000,
+        nextTargetMinor: 1320000,
         expectedUpdatedAt: rent.updatedAt,
         ...fields,
       });
@@ -925,9 +925,9 @@ describe("payday plan records", () => {
       date: "2027-01-29",
       category: "Rent",
     });
-    expect(res.body.fund).toMatchObject({ targetDate: "2028-01-29", targetMinor: 1200000 });
+    expect(res.body.fund).toMatchObject({ targetDate: "2028-01-29", targetMinor: 1320000 });
     const { funds } = (await call({ action: "list" })).body;
-    expect(funds[0]).toMatchObject({ targetDate: "2028-01-29", targetMinor: 1200000 });
+    expect(funds[0]).toMatchObject({ targetDate: "2028-01-29", targetMinor: 1320000 });
   });
 
   it("deleting a rent payment puts the renewal and target back", async () => {

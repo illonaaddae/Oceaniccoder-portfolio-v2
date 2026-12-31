@@ -28,7 +28,7 @@ separate phone app may come later, once this works end to end.
   when the salary changes; the plan uses the latest value from the month it applies to.
 - **Money in = salary + expected client payments.** Client payments she is expecting count in
   the plan. They are her quote payment stages still due and her sent, unpaid invoices. Each
-  expected payment can be pointed at a goal. Example: Harbour Tours's GH₵ 7,500 balance goes
+  expected payment can be pointed at a goal. Example: Harbour Tours' GH₵ 7,500 balance goes
   entirely to rent.
 - **Rent goal with a renewal date.** Rent is paid yearly in advance: GH₵ 12,000, renewing in
   February (GH₵ 1,000 a month). The plan works out what rent still needs after the money pointed at
@@ -133,7 +133,7 @@ These would make it a failure even if it worked:
 | Decision                              | Choice                                                                                                                                                                                   |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Money the plan is built from          | Salary plus expected client payments                                                                                                                                                     |
-| Harbour Tours's GH₵ 7,500 balance     | Goes entirely to rent (renewal in February, GH₵ 12,000)                                                                                                                                  |
+| Harbour Tours' GH₵ 7,500 balance      | Goes entirely to rent (renewal in February, GH₵ 12,000)                                                                                                                                  |
 | Client payments not pointed at a goal | The app suggests a split                                                                                                                                                                 |
 | Transport and upkeep amounts          | Suggested from the spending she records                                                                                                                                                  |
 | Investing horizon                     | A mix: a short-term pot and a long-term pot                                                                                                                                              |
@@ -173,7 +173,7 @@ These would make it a failure even if it worked:
   - A stage that is due takes its due date.
   - A stage with no date yet (a later stage not yet due) is listed but doesn't count in the plan
     until she gives it an expected date or it falls due.
-  - Harbour Tours's balance is already due (since 29 Nov 2026), so it counts, and it shows
+  - Harbour Tours' balance is already due (since 29 Nov 2026), so it counts, and it shows
     as at risk if still unpaid as the renewal nears.
 - **USD quotes.** Planned in cedis at the day's cached rate, marked as converted. When received,
   she records the cedis that actually arrived.
@@ -188,7 +188,7 @@ These would make it a failure even if it worked:
 
 ## Decided while building PR 1 (for her review)
 
-- **Late client money still counts toward rent.** Harbour Tours's balance (due since 29 Nov)
+- **Late client money still counts toward rent.** Harbour Tours' balance (due since 29 Nov)
   stays in the rent plan, but the rent card says "Rent is at risk", names the late payment, and
   shows what each payday would need if it never comes.
 - **The plan shows the next payday:** this month's until it has passed, then next month's.

@@ -897,7 +897,7 @@ describe("the payday plan", () => {
       list.mockResolvedValue(withRent());
       payRent.mockResolvedValue({
         txn: {},
-        fund: { ...rentFund, targetDate: "2028-01-29", targetMinor: 1200000 },
+        fund: { ...rentFund, targetDate: "2028-01-29", targetMinor: 1320000 },
       });
     });
 
@@ -921,13 +921,13 @@ describe("the payday plan", () => {
       const form = await openForm();
       const next = within(form).getByLabelText(/^Next year's rent/);
       await userEvent.clear(next);
-      await userEvent.type(next, "12000");
+      await userEvent.type(next, "13200");
       await userEvent.click(within(form).getByRole("button", { name: "Record it" }));
       await waitFor(() => expect(payRent).toHaveBeenCalled());
       expect(payRent.mock.calls[0][0]).toEqual({
         amountMinor: 1200000,
         date: "2026-12-06",
-        nextTargetMinor: 1200000,
+        nextTargetMinor: 1320000,
         expectedUpdatedAt: "2026-11-01",
       });
       await waitFor(() =>

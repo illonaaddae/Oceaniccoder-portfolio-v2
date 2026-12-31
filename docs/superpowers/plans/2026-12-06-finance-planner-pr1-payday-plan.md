@@ -83,7 +83,7 @@ Each later PR gets its own detailed plan once the one before it merges.
 6. **Rent "still needed"** = target − rent fund balance − expected income pointed at the rent
    fund (status `expected`) with an expected date on or before the renewal.
    - Expected income whose date has passed unpaid **still counts** (the spec's builder's call:
-     Harbour Tours's balance, due since 29 Nov, counts), but it is listed as "late", rent is
+     Harbour Tours' balance, due since 29 Nov, counts), but it is listed as "late", rent is
      marked at risk, and the card shows what each payday would need without it
      (`perPaydayWithoutLateMinor`). That is how a late payment is never silently short.
    - Expected income with no date is not counted (spec builder's call).
