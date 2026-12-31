@@ -74,6 +74,7 @@ const data = {
     txn("t3", "deposit", "2026-11-25", 20000, { fundId: "st", note: "payday" }),
   ],
   budgets: [],
+  moneyPlans: [],
   expected: [
     {
       ...stamp,

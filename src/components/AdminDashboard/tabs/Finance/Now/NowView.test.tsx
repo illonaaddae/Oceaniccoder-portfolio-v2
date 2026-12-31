@@ -92,6 +92,7 @@ const ledger = (fields: Partial<FinanceData> = {}): FinanceData => ({
   ],
   txns: [rentSaved],
   budgets: [],
+  moneyPlans: [],
   expected: [],
   profile,
   plans: [],

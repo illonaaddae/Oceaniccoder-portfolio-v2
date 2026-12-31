@@ -46,6 +46,7 @@ function byKind(docs) {
     plans: [],
     rates: [],
     bills: [],
+    moneyPlans: [],
   };
   for (const d of docs) {
     if (d.kind === "fund") out.funds.push(d);
@@ -56,6 +57,7 @@ function byKind(docs) {
     else if (d.kind === "plan") out.plans.push(d);
     else if (d.kind === "rate") out.rates.push(d);
     else if (d.kind === "bill") out.bills.push(d);
+    else if (d.kind === "moneyplan") out.moneyPlans.push(d);
   }
   return out;
 }
@@ -236,6 +238,7 @@ async function deleteFund(repo, input) {
     (d) =>
       (d.kind === "txn" && (d.fundId === fundId || d.toFundId === fundId)) ||
       (d.kind === "budget" && d.lines.some((l) => l.fundId === fundId)) ||
+      (d.kind === "moneyplan" && d.pots.some((p) => p.fundId === fundId)) ||
       (d.kind === "expected" && d.depositFundId === fundId) ||
       (d.kind === "profile" &&
         [d.rentFundId, d.shortTermFundId, d.longTermFundId].includes(fundId)),
@@ -315,6 +318,40 @@ async function deleteBudget(repo, input) {
   findOrThrow(docs, "budget", budgetId);
   await repo.write({ remove: [budgetId] }, version);
   return { deleted: budgetId };
+}
+
+/** One money plan per starting month; saving the same month again replaces it. */
+async function saveMoneyPlan(repo, input, now) {
+  const fields = M.parseMoneyPlan(input);
+  const opened = M.openedAt(input.expectedUpdatedAt);
+  const expectNew = M.expectsNew(input.expectNew);
+  const { docs, version } = await readForWrite(repo, input);
+  const { funds, moneyPlans } = byKind(docs);
+  const fundIds = new Set(funds.map((f) => f.id));
+  if (fields.pots.some((p) => p.fundId && !fundIds.has(p.fundId)))
+    throw new HttpError(400, "A pot points at a fund that doesn't exist.");
+  const planId = `moneyplan-${fields.startsOn}`;
+  const existing = moneyPlans.find((p) => p.id === planId);
+  checkUnchanged(existing, opened);
+  if (expectNew && existing)
+    throw new HttpError(409, "This changed since you opened it. Cancel and open it again.");
+  const moneyPlan = await saveSingle(
+    repo,
+    docs,
+    version,
+    existing,
+    { id: planId, kind: "moneyplan", ...fields },
+    now,
+  );
+  return { moneyPlan };
+}
+
+async function deleteMoneyPlan(repo, input) {
+  const planId = M.id(input.id, "Money plan");
+  const { docs, version } = await readForWrite(repo, input);
+  findOrThrow(docs, "moneyplan", planId);
+  await repo.write({ remove: [planId] }, version);
+  return { deleted: planId };
 }
 
 async function saveExpected(repo, input, now) {
@@ -939,6 +976,8 @@ module.exports = {
   deleteTxn,
   saveBudget,
   deleteBudget,
+  saveMoneyPlan,
+  deleteMoneyPlan,
   saveExpected,
   setExpectedStatus,
   receiveExpected,

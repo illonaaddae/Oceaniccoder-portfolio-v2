@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { financeApi } from "@/services/api/finance";
-import type { FinanceData } from "@/types/finance";
+import type { FinanceData, MoneyPlanInput } from "@/types/finance";
 import { cashBalance, fundBalances } from "@/utils/finance/ledger";
 
 const EMPTY: FinanceData = {
@@ -10,6 +10,7 @@ const EMPTY: FinanceData = {
   expected: [],
   profile: null,
   plans: [],
+  moneyPlans: [],
   version: null,
 };
 
@@ -175,6 +176,15 @@ export function useFinance() {
     [reload, version],
   );
 
+  const saveMoneyPlan = useCallback(
+    (plan: MoneyPlanInput) => mutate((v) => financeApi.saveMoneyPlan(plan, v)),
+    [mutate],
+  );
+  const deleteMoneyPlan = useCallback(
+    (id: string) => mutate((v) => financeApi.deleteMoneyPlan(id, v)),
+    [mutate],
+  );
+
   const balances = useMemo(() => fundBalances(data.txns), [data.txns]);
   const cash = useMemo(() => cashBalance(data.txns), [data.txns]);
   const activeFunds = useMemo(
@@ -217,6 +227,8 @@ export function useFinance() {
     refresh,
     clientSyncError,
     mutate,
+    saveMoneyPlan,
+    deleteMoneyPlan,
     balances,
     cash,
     activeFunds,

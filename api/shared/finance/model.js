@@ -217,6 +217,75 @@ function parseBudget(input) {
   };
 }
 
+const POT_ROLES = [
+  "rent",
+  "emergency",
+  "bills",
+  "transport",
+  "upkeep",
+  "personal",
+  "goal",
+  "invest",
+];
+const POT_LOCATIONS = ["achieve", "bank", "cash", "momo"];
+const DEFAULT_RAISE = { savingsPct: 50, livingPct: 30, personalPct: 20 };
+
+function parsePot(raw, index) {
+  const label = `Pot ${index + 1}`;
+  if (!raw || typeof raw !== "object") throw invalid(`${label} is not valid.`);
+  if (typeof raw.id !== "string" || !/^[a-z0-9-]{1,40}$/.test(raw.id))
+    throw invalid(`${label} id is not valid.`);
+  return {
+    id: raw.id,
+    name: text(raw.name, `${label} name`, 60, { required: true }),
+    role: oneOf(raw.role, POT_ROLES, `${label} role`),
+    monthlyMinor: minor(raw.monthlyMinor, `${label} amount`),
+    location: oneOf(raw.location, POT_LOCATIONS, `${label} location`),
+    fundId: raw.fundId ? id(raw.fundId, `${label} fund`) : "",
+    targetMinor: minor(raw.targetMinor, `${label} target`),
+    dueDate: date(raw.dueDate, `${label} due date`, { required: false }),
+    everyMonths: wholeNumber(raw.everyMonths, `${label} repeat`, 0, 24),
+  };
+}
+
+/** How a raise is shared out: three whole percentages that make 100. */
+function parseRaiseRule(raw) {
+  const rule = raw ?? DEFAULT_RAISE;
+  const parsed = {
+    savingsPct: wholeNumber(rule.savingsPct, "Savings share of a raise", 0, 100),
+    livingPct: wholeNumber(rule.livingPct, "Living share of a raise", 0, 100),
+    personalPct: wholeNumber(rule.personalPct, "Personal share of a raise", 0, 100),
+  };
+  if (parsed.savingsPct + parsed.livingPct + parsed.personalPct !== 100)
+    throw invalid("The raise shares must add up to 100.");
+  return parsed;
+}
+
+/** A monthly money plan: fixed pots that add up to the salary exactly. */
+function parseMoneyPlan(input) {
+  const startsOn = month(input.startsOn, "Starts in");
+  const salaryMinor = minor(input.salaryMinor, "Salary", { positive: true });
+  const pots = list(input.pots, "Pots", 30).map(parsePot);
+  if (pots.length === 0) throw invalid("Add at least one pot.");
+  const seen = new Set();
+  for (const pot of pots) {
+    if (seen.has(pot.id)) throw invalid(`Two pots have the id "${pot.id}".`);
+    seen.add(pot.id);
+  }
+  const total = pots.reduce((sum, pot) => sum + pot.monthlyMinor, 0);
+  if (total !== salaryMinor)
+    throw invalid(`The pots add up to ${cedis(total)} but the salary is ${cedis(salaryMinor)}.`);
+  return {
+    startsOn,
+    salaryMinor,
+    pots,
+    raiseRule: parseRaiseRule(input.raiseRule),
+    gigRule: {
+      investPct: wholeNumber(input.gigRule?.investPct ?? 50, "Invest share of gig money", 50, 100),
+    },
+  };
+}
+
 /**
  * The fields the owner edits on expected income. A USD client payment may
  * keep 0 cedis (`allowZero`) until she enters what it will be in cedis.
@@ -535,6 +604,7 @@ module.exports = {
   parseBill,
   parseTxn,
   parseBudget,
+  parseMoneyPlan,
   parseExpected,
   parseSplits,
   parsePaydayDeposits,

@@ -37,6 +37,7 @@ const ledger = (funds: Fund[]): FinanceData => ({
   funds,
   txns: [],
   budgets: [],
+  moneyPlans: [],
   expected: [],
   profile: null,
   plans: [],

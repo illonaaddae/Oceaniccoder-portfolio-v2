@@ -13,6 +13,7 @@ const { useFinance } = await import("./useFinance");
 const ledger = (budgets: number, version: string | null = null): FinanceData => ({
   profile: null,
   plans: [],
+  moneyPlans: [],
   version,
   funds: [],
   txns: [],

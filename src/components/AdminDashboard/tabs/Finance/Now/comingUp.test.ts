@@ -55,6 +55,7 @@ const data = (fields: Partial<FinanceData> = {}): FinanceData => ({
   funds: [rent],
   txns: [],
   budgets: [],
+  moneyPlans: [],
   expected: [],
   profile,
   plans: [],

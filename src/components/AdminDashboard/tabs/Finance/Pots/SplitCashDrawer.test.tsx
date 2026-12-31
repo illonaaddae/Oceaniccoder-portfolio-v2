@@ -48,6 +48,7 @@ const ledger = (fields: Partial<FinanceData> = {}): FinanceData => ({
   funds: [fund("rent", "Rent", "rent"), fund("em", "Emergency fund", "emergency")],
   txns: [income],
   budgets: [],
+  moneyPlans: [],
   expected: [],
   profile: null,
   plans: [],
