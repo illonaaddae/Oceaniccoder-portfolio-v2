@@ -8,11 +8,13 @@ import { DashContext } from "../../../shell/DashContext";
 
 const list = vi.fn();
 const saveMoneyPlan = vi.fn();
+const deleteMoneyPlan = vi.fn();
 vi.mock("@/services/api/finance", () => ({
   financeApi: {
     list: () => list(),
     syncClientPayments: async () => ({ created: 0, updated: 0 }),
     saveMoneyPlan: (plan: unknown) => saveMoneyPlan(plan),
+    deleteMoneyPlan: (id: string, version: unknown) => deleteMoneyPlan(id, version),
   },
 }));
 
@@ -139,6 +141,7 @@ describe("Plan drawer", () => {
     vi.setSystemTime(new Date("2026-12-06T10:00:00"));
     list.mockReset().mockResolvedValue(ledger());
     saveMoneyPlan.mockReset().mockResolvedValue({ moneyPlan });
+    deleteMoneyPlan.mockReset().mockResolvedValue({ deleted: moneyPlan.id });
     toast.success.mockReset();
     toast.error.mockReset();
     localStorage.clear();
@@ -442,6 +445,43 @@ describe("Plan drawer", () => {
       "savings",
       "market-2",
     ]);
+  });
+
+  it("deletes the plan after a confirm, then closes with a toast", async () => {
+    const drawer = await openDrawer("Edit plan");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Delete this plan" }));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm).toHaveTextContent("Delete the plan from December 2026?");
+    await userEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    expect(deleteMoneyPlan).not.toHaveBeenCalled();
+
+    await userEvent.click(within(drawer).getByRole("button", { name: "Delete this plan" }));
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+    await waitFor(() => expect(deleteMoneyPlan).toHaveBeenCalledWith(moneyPlan.id, '"v1"'));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(toast.success).toHaveBeenCalledWith("Deleted the plan from December 2026");
+  });
+
+  it("offers no delete for a plan not saved yet", async () => {
+    list.mockResolvedValue(ledger({ moneyPlans: [] }));
+    const drawer = await openDrawer("Set up your monthly plan");
+    expect(within(drawer).queryByRole("button", { name: "Delete this plan" })).toBeNull();
+  });
+
+  it("shows why a delete failed and stays open", async () => {
+    deleteMoneyPlan.mockRejectedValue(new Error("Couldn't reach the server."));
+    const drawer = await openDrawer("Edit plan");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Delete this plan" }));
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+    expect(await within(drawer).findByRole("alert")).toHaveTextContent(
+      "Couldn't reach the server.",
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("shows a pot's bad amount and the server's refusal inline", async () => {

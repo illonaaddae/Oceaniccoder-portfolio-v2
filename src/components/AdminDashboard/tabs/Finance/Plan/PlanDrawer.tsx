@@ -3,7 +3,7 @@
 // sits, a fund, a target, a due date and how often it repeats). Save stays
 // unavailable until the pots add up to the salary exactly. Saving the current
 // plan replaces it; choosing another month saves a new plan from that month
-// and keeps the old one.
+// and keeps the old one. A saved plan can be deleted, after a confirm.
 import { useId, useRef, useState } from "react";
 import { LuArrowDown, LuArrowUp, LuCheck, LuPlus, LuTrash2 } from "react-icons/lu";
 import type {
@@ -17,10 +17,12 @@ import type {
 import { today as todayOf } from "@/utils/finance/ledger";
 import { STARTER_POTS, activeMoneyPlan } from "@/utils/finance/moneyPlan";
 import { salaryFor } from "@/utils/finance/plan";
+import { useConfirm } from "../../../ConfirmContext";
 import { DetailDrawer } from "../../../shell/DetailDrawer";
 import { useDash } from "../../../shell/DashContext";
 import type { FinanceState } from "../useFinance";
 import {
+  Button,
   DateField,
   FormError,
   MoneyField,
@@ -162,6 +164,7 @@ function PlanForm({
   onDone: () => void;
 }) {
   const { toast } = useDash();
+  const confirm = useConfirm();
   const formId = useId();
   const limitId = useId();
   // The plan as it was when the drawer opened; a reload while it is open
@@ -329,6 +332,28 @@ function PlanForm({
     }
   }
 
+  async function removePlan() {
+    if (!plan || saving) return;
+    const from = longMonth(plan.startsOn);
+    const ok = await confirm({
+      message: `Delete the plan from ${from}?`,
+      description: "Payday goes back to how it worked before, unless an earlier plan takes over.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (!ok) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await state.deleteMoneyPlan(plan.id);
+      toast.success(`Deleted the plan from ${from}`);
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't delete the plan.");
+      setSaving(false);
+    }
+  }
+
   return (
     <form
       id={formId}
@@ -478,6 +503,11 @@ function PlanForm({
         </p>
         <FormError message={error} />
         <div className="fin-money-actions">
+          {plan && (
+            <Button variant="quiet" disabled={saving} onClick={() => void removePlan()}>
+              Delete this plan
+            </Button>
+          )}
           <button type="button" className="rd-btn rd-btn-secondary cw-btn" onClick={onDone}>
             Cancel
           </button>
