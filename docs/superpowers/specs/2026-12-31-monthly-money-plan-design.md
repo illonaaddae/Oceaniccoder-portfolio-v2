@@ -23,34 +23,34 @@ start and leaves the old one as it was, so past months stay correct.
 
 ```ts
 type PotRole =
-  | "rent"      // paid into the rent fund (payday line "rent")
+  | "rent" // paid into the rent fund (payday line "rent")
   | "emergency" // into the emergency fund until its target (line "savings")
-  | "bills"     // light, internet, water (line "bills")
+  | "bills" // light, internet, water (line "bills")
   | "transport" // line "transport"
-  | "upkeep"    // market, family, everyday spending (line "upkeep")
-  | "personal"  // money for her (line "upkeep")
-  | "goal"      // a sinking fund such as skincare and gas (line "setAside")
-  | "invest";   // T-bills and the like (lines "shortTerm" / "longTerm")
+  | "upkeep" // market, family, everyday spending (line "upkeep")
+  | "personal" // money for her (line "upkeep")
+  | "goal" // a sinking fund such as skincare and gas (line "setAside")
+  | "invest"; // T-bills and the like (lines "shortTerm" / "longTerm")
 
 type PotLocation = "achieve" | "bank" | "cash" | "momo";
 
 interface MoneyPot {
-  id: string;            // slug, unique in the plan
-  name: string;          // 1–60 chars
+  id: string; // slug, unique in the plan
+  name: string; // 1–60 chars
   role: PotRole;
-  monthlyMinor: number;  // whole pesewas, >= 0
+  monthlyMinor: number; // whole pesewas, >= 0
   location: PotLocation;
-  fundId: string;        // "" or a fund it is paid into (rent, emergency, goal, invest)
-  targetMinor: number;   // 0 = none. Emergency: stop at this balance
-  dueDate: string;       // "" or ISO date: when it is spent or due
-  everyMonths: number;   // 0 = one-off; 3 = spent every 3 months (dueDate rolls on)
+  fundId: string; // "" or a fund it is paid into (rent, emergency, goal, invest)
+  targetMinor: number; // 0 = none. Emergency: stop at this balance
+  dueDate: string; // "" or ISO date: when it is spent or due
+  everyMonths: number; // 0 = one-off; 3 = spent every 3 months (dueDate rolls on)
 }
 
 interface MoneyPlan extends Stamped {
   kind: "moneyplan";
-  startsOn: string;      // "YYYY-MM"
+  startsOn: string; // "YYYY-MM"
   salaryMinor: number;
-  pots: MoneyPot[];      // 1–30; monthly amounts add up to salaryMinor exactly
+  pots: MoneyPot[]; // 1–30; monthly amounts add up to salaryMinor exactly
   raiseRule: { savingsPct: number; livingPct: number; personalPct: number }; // add to 100
   gigRule: { investPct: number }; // 50–100: share of gig money after emergency that is invested
 }

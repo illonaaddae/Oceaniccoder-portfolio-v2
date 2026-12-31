@@ -5,6 +5,7 @@
 **Goal:** A versioned money plan of fixed monthly pots that drives the Finance tab's payday split. A new Plan view adds pot cards, a payday checklist, a new-salary calculator and a gig-money calculator.
 
 **Architecture:**
+
 - New ledger kind `moneyplan` in the private finance container. It is validated in `api/shared/finance/model.js` and saved by `api/finance/actions.js`.
 - A pure engine in `src/utils/finance/moneyPlan.ts`.
 - `paydayPlan` (in both copies) builds its lines from the active plan's pots.
@@ -45,6 +46,7 @@
 ### Task 1: The `moneyplan` record, end to end through the API
 
 **Files:**
+
 - Modify: `src/types/finance.ts`
   - Add `PotRole`, `PotLocation`, `MoneyPot` and `MoneyPlan`, as in the spec.
   - Add `moneyPlans: MoneyPlan[]` to `FinanceData`.
@@ -62,6 +64,7 @@
 - Test: `api/finance/finance.test.js`
 
 **Validation for `parseMoneyPlan`:**
+
 - `startsOn` is a month. `salaryMinor` is a whole number above 0.
 - There are 1 to 30 pots.
 - Each pot:
@@ -91,6 +94,7 @@
   - deleting works.
 
   Use made-up figures, for example a salary of 5,000.00 = 500000 pesewas.
+
 - [ ] **Step 2: Run** `npx vitest run api/finance/finance.test.js` and expect the new cases to fail.
 - [ ] **Step 3: Implement** the types, the parser and the actions, then the service and hook methods.
 - [ ] **Step 4: Run** `npm run type-check && npx vitest run api/finance src/components/AdminDashboard/tabs/Finance` and expect PASS.
@@ -99,6 +103,7 @@
 ### Task 2: The engine (`src/utils/finance/moneyPlan.ts`)
 
 **Interfaces:**
+
 - **Consumes:**
   - the types from Task 1;
   - `fundBalances`, `addMonths` and `monthOf` from `./ledger`;
@@ -127,12 +132,14 @@
   - `STARTER_POTS: MoneyPot[]`: the spec's nine pots with every amount 0, as the starting set for the plan drawer.
 
 Algorithms are as in the spec's Engine section. Rounding:
+
 - the rent step is `Math.round(rise / 12)`;
 - percentage splits use `Math.floor`, and the remainder goes to savings;
 - the living share is spread with `Math.floor`, and the remainder goes to the largest living pot;
 - the gig split floors the invest share, and the odd pesewa goes to rent.
 
 **`potStatus` details:**
+
 - `nextDue`:
   - a rent pot uses the rent fund's `targetDate`;
   - otherwise use `dueDate` and, when `everyMonths > 0`, add `everyMonths` until it is today or later;
@@ -161,11 +168,13 @@ Algorithms are as in the spec's Engine section. Rounding:
 ### Task 3: Payday runs on the plan
 
 **Files:**
+
 - Modify: `src/utils/finance/plan.ts` and `api/shared/finance/plan.js`.
 - Create: `api/shared/finance/moneyPlan.js`, the CommonJS copy of `activeMoneyPlan`, `effectivePots` and `ROLE_LINE`.
 - Test: `src/utils/finance/plan.test.ts`
 
 **Steps inside `paydayPlan(data, profile, month, today)`:**
+
 1. Look up `mp = activeMoneyPlan(data.moneyPlans ?? [], month)`.
 2. If there is one:
    - `salaryMinor = mp.salaryMinor`.
@@ -188,6 +197,7 @@ Algorithms are as in the spec's Engine section. Rounding:
   - the client split follows the gig rule.
 
   Each case runs through both copies, per the existing parity harness.
+
 - [ ] **Step 2:** Run it and expect it to fail.
 - [ ] **Step 3:** Implement in both copies.
 - [ ] **Step 4: Run** `npx vitest run src/utils/finance api/shared/finance api/finance src/components/AdminDashboard/tabs/Finance` and expect PASS. All the old tests must stay green.
@@ -196,11 +206,13 @@ Algorithms are as in the spec's Engine section. Rounding:
 ### Task 4: Plan view
 
 **Files:**
+
 - Create: `src/components/AdminDashboard/tabs/Finance/Plan/PlanView.tsx`, with test `PlanView.test.tsx`.
 - Modify: `FinanceTab.tsx` to add `{ key: "plan", label: "Plan" }` after Now and render `<PlanView state={state} />`.
 - Modify: `finance.css`, adding `fin-plan-*` classes.
 
 **What the view renders**, using `activeMoneyPlan` for the next payday month (`nextPaydayMonth`):
+
 - **Header figures** from `planSummary`. "Without a job" is shown in the danger tone when it isn't 0.
 - **A grid of pot cards.** Each card shows:
   - the name;
@@ -224,10 +236,12 @@ Algorithms are as in the spec's Engine section. Rounding:
 ### Task 5: Plan drawer (create and edit)
 
 **Files:**
+
 - Create `Plan/PlanDrawer.tsx` with its test.
 - Wire it into PlanView with an "Edit plan" button and the empty-state button.
 
 **Fields:**
+
 - salary;
 - start month;
 - the pot rows, where each pot has:
@@ -242,6 +256,7 @@ Algorithms are as in the spec's Engine section. Rounding:
   - remove, and move up or down.
 
 **Behaviour:**
+
 - "Add pot". A new plan starts from `STARTER_POTS`.
 - A live line, "Left to place GH₵X", sits in `aria-live="polite"`. Save is disabled unless it is 0.
 - Editing the current plan saves with `expectedUpdatedAt`.
@@ -258,16 +273,19 @@ Algorithms are as in the spec's Engine section. Rounding:
 ### Task 6: New salary and gig money drawers
 
 **Files:**
+
 - `Plan/RaiseDrawer.tsx`, `Plan/GigDrawer.tsx` and their tests.
 - Buttons for both in PlanView.
 
 **RaiseDrawer:**
+
 - Inputs: the new salary, the yearly rent rise (default 0) and the start month (default next month).
 - It shows `raisePreview` as a two-column table, old and new for each pot, with changed rows marked by text and not by colour alone.
 - It lists the steps and any gap.
 - Save calls `saveMoneyPlan` with `expectNew` and the new `startsOn`. It is disabled when there is a gap.
 
 **GigDrawer:**
+
 - Inputs: the amount and the invest share, a range from 50 to 100 with a visible value.
 - It shows the four lines from `gigSplit`, read only. A note says to record the moves with Move money.
 
