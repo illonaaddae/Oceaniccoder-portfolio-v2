@@ -78,12 +78,13 @@ async function writeBriefFor({ repo, config, fetch, log }, { docs, now, by }) {
   const today = dayOf(now);
   const n = await reserve(repo, config, month, now);
 
-  const data = { funds: [], txns: [], expected: [], plans: [], rates: [] };
+  const data = { funds: [], txns: [], expected: [], plans: [], moneyPlans: [], rates: [] };
   for (const d of docs) {
     if (d.kind === "fund") data.funds.push(d);
     else if (d.kind === "txn") data.txns.push(d);
     else if (d.kind === "expected") data.expected.push(d);
     else if (d.kind === "plan") data.plans.push(d);
+    else if (d.kind === "moneyplan") data.moneyPlans.push(d);
     else if (d.kind === "rate") data.rates.push(d);
   }
   data.rates.sort((a, b) => a.day.localeCompare(b.day));

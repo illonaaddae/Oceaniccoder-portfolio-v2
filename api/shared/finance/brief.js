@@ -56,10 +56,18 @@ function briefFacts({ data, profile, today }) {
   const month = nextPaydayMonth(profile, today);
   const plan = paydayPlan(data, profile, month, today);
   const balances = fundBalances(data.txns);
-  const pot = (key, fundId) => ({
-    thisPaydayCedis: cedis(plan.lines.find((l) => l.key === key)?.amountMinor ?? 0),
-    balanceCedis: cedis(balances.get(fundId) ?? 0),
-  });
+  // A monthly plan's line with pots holds what its pots' funds hold; any
+  // other line, what the profile's fund for it holds.
+  const pot = (key, fundId) => {
+    const line = plan.lines.find((l) => l.key === key);
+    const fundIds = line?.pots?.length
+      ? [...new Set(line.pots.map((p) => p.fundId).filter(Boolean))]
+      : [fundId];
+    return {
+      thisPaydayCedis: cedis(line?.amountMinor ?? 0),
+      balanceCedis: cedis(fundIds.reduce((sum, id) => sum + (balances.get(id) ?? 0), 0)),
+    };
+  };
   return {
     month,
     salaryCedis: cedis(plan.salaryMinor),

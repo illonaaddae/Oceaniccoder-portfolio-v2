@@ -92,6 +92,49 @@ export interface Budget extends Stamped {
   lines: BudgetLine[];
 }
 
+export type PotRole =
+  | "rent" // paid into the rent fund (payday line "rent")
+  | "emergency" // into the emergency fund until its target (line "savings")
+  | "bills" // light, internet, water (line "bills")
+  | "transport" // line "transport"
+  | "upkeep" // market, family, everyday spending (line "upkeep")
+  | "personal" // money for her (line "upkeep")
+  | "goal" // a sinking fund such as skincare and gas (line "setAside")
+  | "invest"; // T-bills and the like (lines "shortTerm" / "longTerm")
+
+export type PotLocation = "achieve" | "bank" | "cash" | "momo";
+
+export interface MoneyPot {
+  /** Slug, unique in the plan. */
+  id: string;
+  name: string;
+  role: PotRole;
+  monthlyMinor: number;
+  location: PotLocation;
+  /** "" or a fund it is paid into (rent, emergency, goal, invest). */
+  fundId: string;
+  /** 0 = none. Emergency: stop at this balance. */
+  targetMinor: number;
+  /** "" or ISO date: when it is spent or due. */
+  dueDate: string;
+  /** 0 = one-off; 3 = spent every 3 months (dueDate rolls on). */
+  everyMonths: number;
+}
+
+/** A monthly money plan, id "moneyplan-YYYY-MM". */
+export interface MoneyPlan extends Stamped {
+  kind: "moneyplan";
+  /** First month it applies to, "YYYY-MM". It runs until a later plan starts. */
+  startsOn: string;
+  salaryMinor: number;
+  /** Monthly amounts add up to salaryMinor exactly. */
+  pots: MoneyPot[];
+  /** Adds up to 100. */
+  raiseRule: { savingsPct: number; livingPct: number; personalPct: number };
+  /** 50 to 100: share of gig money after emergency that is invested. */
+  gigRule: { investPct: number };
+}
+
 export type ExpectedStatus = "expected" | "received" | "cancelled";
 
 export interface ExpectedIncome extends Stamped {
@@ -269,6 +312,7 @@ export interface FinanceData {
   /** Null until the payday plan is set up. */
   profile: Profile | null;
   plans: PlanMonth[];
+  moneyPlans: MoneyPlan[];
   /** Missing from data loaded before bills existed. */
   bills?: Bill[];
   /** Kept days of cedi rates, oldest first; missing from data loaded before rates existed. */
@@ -311,6 +355,14 @@ export type TxnInput = Pick<
   "type" | "date" | "amountMinor" | "fundId" | "toFundId" | "category" | "note"
 >;
 export type BudgetInput = Pick<Budget, "month" | "netIncomeMinor" | "lines"> &
+  OpenedOn & {
+    /** The editor saw no plan for this month when it opened. */
+    expectNew?: true;
+  };
+export type MoneyPlanInput = Pick<
+  MoneyPlan,
+  "startsOn" | "salaryMinor" | "pots" | "raiseRule" | "gigRule"
+> &
   OpenedOn & {
     /** The editor saw no plan for this month when it opened. */
     expectNew?: true;

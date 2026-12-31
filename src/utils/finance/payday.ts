@@ -26,7 +26,8 @@ export interface PaydayKept {
 /**
  * The plan's lines as deposits and cash. A line goes into a pot when it has
  * an active fund; a goal's set-aside goes into each goal; two lines on one
- * fund make one pot. Anything without a fund to take it stays as cash.
+ * fund make one pot; a monthly plan's line goes pot by pot. Anything without
+ * a fund to take it stays as cash.
  * Lines of nothing are left out.
  */
 export function paydaySplit(
@@ -59,7 +60,16 @@ export function paydaySplit(
   };
   for (const line of plan.lines) {
     if (line.amountMinor <= 0) continue;
-    if (line.key === "setAside") {
+    // A monthly plan's line goes pot by pot (its pots share its amount).
+    if (line.pots?.length) {
+      let cashMinor = 0;
+      for (const pot of line.pots) {
+        if (pot.amountMinor <= 0) continue;
+        if (active(pot.fundId)) toPot(pot.fundId, pot.amountMinor, line.key, pot.name);
+        else cashMinor += pot.amountMinor;
+      }
+      if (cashMinor > 0) kept.push({ key: line.key, label: line.label, amountMinor: cashMinor });
+    } else if (line.key === "setAside") {
       for (const part of line.parts ?? [])
         if (part.amountMinor > 0) toPot(part.fundId, part.amountMinor, line.key, part.label);
     } else if (line.fundId) toPot(line.fundId, line.amountMinor, line.key, line.label);

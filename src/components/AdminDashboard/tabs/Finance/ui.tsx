@@ -103,18 +103,29 @@ function FieldLabel({
   id,
   htmlFor,
   label,
+  srLabel,
   required,
 }: {
   id?: string;
   htmlFor?: string;
   label: string;
+  /** A fuller name for screen readers, such as "Market amount" for a row's "Amount". */
+  srLabel?: string;
   required?: boolean;
 }) {
   const asterisk = required && <span aria-hidden="true"> *</span>;
+  const words = srLabel ? (
+    <>
+      <span className="sr-only">{srLabel}</span>
+      <span aria-hidden="true">{label}</span>
+    </>
+  ) : (
+    label
+  );
   if (htmlFor)
     return (
       <label id={id} htmlFor={htmlFor} className="lp-label">
-        {label}
+        {words}
         {asterisk}
       </label>
     );
@@ -123,7 +134,7 @@ function FieldLabel({
   return (
     <span className="lp-label">
       <span id={id}>
-        {label}
+        {words}
         {/* A button can't carry aria-required; the name says it instead. */}
         {required && <span className="sr-only"> (required)</span>}
       </span>
@@ -143,6 +154,7 @@ function Hint({ id, hint }: { id: string; hint?: string }) {
 
 export function TextField({
   label,
+  srLabel,
   name,
   value,
   onChange,
@@ -154,6 +166,8 @@ export function TextField({
   error,
 }: {
   label: string;
+  /** A fuller name for screen readers (see FieldLabel). */
+  srLabel?: string;
   /** The field's name in its form, so a refusal about it can focus it (focusField). */
   name?: string;
   value: string;
@@ -170,7 +184,7 @@ export function TextField({
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <div className="fin-field">
-      <FieldLabel htmlFor={id} label={label} required={required} />
+      <FieldLabel htmlFor={id} label={label} srLabel={srLabel} required={required} />
       <input
         id={id}
         name={name}
@@ -202,6 +216,7 @@ export const usd = (cents: number) =>
 
 export function MoneyField(props: {
   label: string;
+  srLabel?: string;
   name?: string;
   value: string;
   onChange: (value: string) => void;
@@ -215,12 +230,14 @@ export function MoneyField(props: {
 /** A day, "YYYY-MM-DD". A required date can't be cleared back to empty. */
 export function DateField({
   label,
+  srLabel,
   value,
   onChange,
   required,
   hint,
 }: {
   label: string;
+  srLabel?: string;
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
@@ -230,7 +247,7 @@ export function DateField({
   const theme = useTheme();
   return (
     <div className="fin-field">
-      <FieldLabel id={id} label={label} required={required} />
+      <FieldLabel id={id} label={label} srLabel={srLabel} required={required} />
       <DatePicker
         value={value}
         onChange={(v) => {
@@ -279,6 +296,7 @@ export function MonthField({
 
 export function Select<T extends string>({
   label,
+  srLabel,
   value,
   options,
   groups,
@@ -289,6 +307,7 @@ export function Select<T extends string>({
   hint,
 }: {
   label: string;
+  srLabel?: string;
   value: T;
   hint?: string;
   options?: { value: T; label: string }[];
@@ -303,7 +322,7 @@ export function Select<T extends string>({
   const theme = useTheme();
   return (
     <div className="fin-field">
-      <FieldLabel id={id} label={label} required={required} />
+      <FieldLabel id={id} label={label} srLabel={srLabel} required={required} />
       <CustomSelect
         value={value}
         onChange={(v) => onChange(v as T)}

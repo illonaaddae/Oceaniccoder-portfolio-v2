@@ -1914,6 +1914,45 @@ describe("the payday brief", () => {
     expect(sent).toBe(bodyOf(plainFetch));
   });
 
+  it("tells the AI the split from the monthly money plan when one is in force", async () => {
+    const fetch = ai();
+    const moneyPlan = {
+      ...base,
+      id: "moneyplan-2026-11",
+      kind: "moneyplan",
+      startsOn: "2026-11",
+      salaryMinor: 500000,
+      pots: [
+        {
+          id: "market",
+          name: "Market",
+          role: "upkeep",
+          monthlyMinor: 500000,
+          location: "cash",
+          fundId: "",
+          targetMinor: 0,
+          dueDate: "",
+          everyMonths: 0,
+        },
+      ],
+      raiseRule: { savingsPct: 50, livingPct: 30, personalPct: 20 },
+      gigRule: { investPct: 70 },
+    };
+    const { call } = setup({ docs: [...ledger(), moneyPlan], fetch, brief: ON });
+    expect((await call({ action: "writeBrief" })).status).toBe(200);
+    const sent = fetch.mock.calls.find(([url]) => String(url).includes("api.openai.com"))[1].body;
+    const text = JSON.parse(sent).input[0].content;
+    const facts = text.match(/facts \(amounts in GH₵\): (.*)\n/)[1];
+    expect(JSON.parse(facts)).toMatchObject({
+      salaryCedis: 5000,
+      split: [
+        { line: "upkeep", cedis: 5000 },
+        { line: "shortTerm", cedis: 0 },
+        { line: "longTerm", cedis: 0 },
+      ],
+    });
+  });
+
   it("names a brief written after payday for the payday its split is for", async () => {
     // 26 Nov, the day after a 25th payday: the split shown is December's.
     const { call } = setup({
@@ -2577,5 +2616,180 @@ describe("splitting cash on hand into pots", () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/archived/);
     expect(await txnsIn(repo)).toHaveLength(1);
+  });
+});
+
+describe("money plans", () => {
+  const pot = (id, monthlyMinor, fields = {}) => ({
+    id,
+    name: id,
+    role: "upkeep",
+    monthlyMinor,
+    location: "bank",
+    fundId: "",
+    targetMinor: 0,
+    dueDate: "",
+    everyMonths: 0,
+    ...fields,
+  });
+  const plan = (fields = {}) => ({
+    action: "saveMoneyPlan",
+    startsOn: "2027-01",
+    salaryMinor: 500000,
+    pots: [pot("rent", 200000, { role: "rent" }), pot("market", 300000, { location: "cash" })],
+    raiseRule: { savingsPct: 60, livingPct: 20, personalPct: 20 },
+    gigRule: { investPct: 70 },
+    ...fields,
+  });
+  const listed = async (call) => (await call({ action: "list" })).body.moneyPlans;
+
+  it("saves a plan under its starting month and lists it", async () => {
+    const { call } = setup();
+    const fund = await makeFund(call, { name: "Rent", group: "rent" });
+    const pots = [
+      pot("rent", 200000, {
+        role: "rent",
+        location: "achieve",
+        fundId: fund.id,
+        dueDate: "2027-06-30",
+        everyMonths: 12,
+      }),
+      pot("market", 300000, { location: "cash" }),
+    ];
+    const res = await call(plan({ pots }));
+    expect(res.status).toBe(200);
+    const { action, ...fields } = plan({ pots });
+    expect(action).toBe("saveMoneyPlan");
+    expect(res.body.moneyPlan).toMatchObject({
+      id: "moneyplan-2027-01",
+      kind: "moneyplan",
+      scope: "me",
+      ...fields,
+    });
+    expect(await listed(call)).toEqual([res.body.moneyPlan]);
+  });
+
+  it("defaults the raise and gig rules", async () => {
+    const { call } = setup();
+    const res = await call(plan({ raiseRule: undefined, gigRule: undefined }));
+    expect(res.body.moneyPlan).toMatchObject({
+      raiseRule: { savingsPct: 50, livingPct: 30, personalPct: 20 },
+      gigRule: { investPct: 50 },
+    });
+  });
+
+  it("replaces the plan saved again for the same month", async () => {
+    const { call } = setup({ ticking: true });
+    const first = (await call(plan())).body.moneyPlan;
+    const res = await call(
+      plan({
+        salaryMinor: 600000,
+        pots: [pot("market", 600000)],
+        expectedUpdatedAt: first.updatedAt,
+      }),
+    );
+    expect(res.status).toBe(200);
+    const all = await listed(call);
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ id: first.id, salaryMinor: 600000 });
+    expect(all[0].createdAt).toBe(first.createdAt);
+  });
+
+  it("refuses a form that saw no plan, or an older one", async () => {
+    const { call } = setup({ ticking: true });
+    const first = (await call(plan({ expectNew: true }))).body.moneyPlan;
+    expect((await call(plan({ expectNew: true }))).status).toBe(409);
+    expect((await call(plan())).status).toBe(200);
+    expect((await call(plan({ expectedUpdatedAt: first.updatedAt }))).status).toBe(409);
+  });
+
+  it("names both amounts when the pots don't add up to the salary", async () => {
+    const { call } = setup();
+    const res = await call(plan({ pots: [pot("market", 450050)] }));
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("The pots add up to GH₵ 4,500.50 but the salary is GH₵ 5,000.00.");
+    expect(await listed(call)).toEqual([]);
+  });
+
+  it("refuses a pot paid into a fund that doesn't exist", async () => {
+    const { call } = setup();
+    const res = await call(plan({ pots: [pot("gas", 500000, { fundId: "nope" })] }));
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("A pot points at a fund that doesn't exist.");
+  });
+
+  it("pays into at most 12 funds, as a payday takes at most 12 deposits", async () => {
+    const { call } = setup();
+    const thirteen = Array.from({ length: 13 }, (_, i) =>
+      pot(`p${i}`, i === 0 ? 500000 : 0, { role: "goal", fundId: `fund-${i}` }),
+    );
+    const res = await call(plan({ pots: thirteen }));
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("A plan can pay into at most 12 funds.");
+
+    // Pots sharing a fund count it once.
+    const fund = await makeFund(call, { name: "Gas", group: "goal" });
+    const shared = thirteen.map((p) => ({ ...p, fundId: fund.id }));
+    expect((await call(plan({ pots: shared }))).status).toBe(200);
+  });
+
+  it("refuses two pots with the same id", async () => {
+    const { call } = setup();
+    const res = await call(plan({ pots: [pot("gas", 200000), pot("gas", 300000)] }));
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain("gas");
+  });
+
+  it("refuses raise percentages that don't add up to 100", async () => {
+    const { call } = setup();
+    const res = await call(plan({ raiseRule: { savingsPct: 50, livingPct: 30, personalPct: 10 } }));
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain("100");
+  });
+
+  it("keeps the gig invest share between 50 and 100", async () => {
+    const { call } = setup();
+    for (const investPct of [40, 101, 55.5])
+      expect((await call(plan({ gigRule: { investPct } }))).status).toBe(400);
+  });
+
+  it("refuses values outside a plan's limits", async () => {
+    const { call } = setup();
+    const one = (fields) => ({ pots: [pot("market", 500000, fields)] });
+    const bad = [
+      { startsOn: "2027-13" },
+      { salaryMinor: 0, pots: [pot("market", 0)] },
+      { pots: [] },
+      { pots: Array.from({ length: 31 }, (_, i) => pot(`p${i}`, i === 0 ? 500000 : 0)) },
+      one({ id: "Not A Slug" }),
+      one({ name: " " }),
+      one({ name: "x".repeat(61) }),
+      one({ role: "fun" }),
+      one({ location: "mattress" }),
+      one({ targetMinor: -1 }),
+      one({ dueDate: "2027-02-30" }),
+      one({ everyMonths: 25 }),
+    ];
+    for (const fields of bad) expect((await call(plan(fields))).status).toBe(400);
+  });
+
+  it("keeps a fund that a plan pays into", async () => {
+    const { call } = setup();
+    const fund = await makeFund(call, { name: "Gas", group: "goal" });
+    await call(plan({ pots: [pot("gas", 500000, { role: "goal", fundId: fund.id })] }));
+    const res = await call({ action: "deleteFund", id: fund.id });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe(
+      "This fund has history or is used in a budget, money plan or your plan settings. Archive it instead.",
+    );
+  });
+
+  it("deletes a plan", async () => {
+    const { call } = setup();
+    const saved = (await call(plan())).body.moneyPlan;
+    const res = await call({ action: "deleteMoneyPlan", id: saved.id });
+    expect(res.body).toEqual({ deleted: saved.id });
+    expect(await listed(call)).toEqual([]);
+    expect((await call({ action: "deleteMoneyPlan", id: saved.id })).status).toBe(404);
   });
 });

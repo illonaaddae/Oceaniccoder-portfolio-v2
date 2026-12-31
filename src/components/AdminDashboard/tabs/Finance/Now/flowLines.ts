@@ -110,7 +110,7 @@ export function flowLines(
           kind: l.fundId ? "pot" : "spend",
         });
         break;
-      case "setAside":
+      case "setAside": {
         for (const p of l.parts ?? []) {
           if (p.amountMinor <= 0) continue;
           const fund = funds.find((f) => f.id === p.fundId);
@@ -127,7 +127,21 @@ export function flowLines(
             kind: "pot",
           });
         }
+        // A monthly plan's goal pot with no fund yet stays as cash.
+        const unplacedMinor = l.pots
+          ? l.amountMinor - (l.parts ?? []).reduce((acc, p) => acc + p.amountMinor, 0)
+          : 0;
+        if (unplacedMinor > 0)
+          out.push({
+            key: "setAside-cash",
+            label: l.label,
+            amountMinor: unplacedMinor,
+            needMinor: unplacedMinor,
+            sub: "no fund set",
+            kind: "spend",
+          });
         break;
+      }
     }
   }
   // As the payday records it: an investment line with no active pot to take
@@ -135,8 +149,15 @@ export function flowLines(
   const invest = (key: "shortTerm" | "longTerm") => {
     const line = plan.lines.find((l) => l.key === key);
     if (!line || line.amountMinor <= 0) return { pot: 0, cash: 0 };
-    const active = funds.some((f) => f.id === line.fundId && !f.archived);
-    return active ? { pot: line.amountMinor, cash: 0 } : { pot: 0, cash: line.amountMinor };
+    const active = (fundId: string) => funds.some((f) => f.id === fundId && !f.archived);
+    // A monthly plan's investing goes pot by pot, as the payday records it.
+    if (line.pots?.length) {
+      const pot = line.pots.reduce((acc, p) => acc + (active(p.fundId) ? p.amountMinor : 0), 0);
+      return { pot, cash: line.amountMinor - pot };
+    }
+    return active(line.fundId)
+      ? { pot: line.amountMinor, cash: 0 }
+      : { pot: 0, cash: line.amountMinor };
   };
   const shortTerm = invest("shortTerm");
   const longTerm = invest("longTerm");

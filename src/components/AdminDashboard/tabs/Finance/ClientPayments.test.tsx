@@ -83,6 +83,7 @@ function ledger(expected: ExpectedIncome[], rates: FinanceData["rates"] = []): F
     funds: [rent],
     txns: [],
     budgets: [],
+    moneyPlans: [],
     profile: null,
     plans: [],
     expected,

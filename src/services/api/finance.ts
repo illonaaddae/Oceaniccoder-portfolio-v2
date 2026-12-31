@@ -11,6 +11,8 @@ import type {
   FinanceData,
   Fund,
   FundInput,
+  MoneyPlan,
+  MoneyPlanInput,
   PlanMonth,
   PlanMonthInput,
   Profile,
@@ -123,6 +125,10 @@ export const financeApi = {
     call<{ deleted: string[] }>("undoPayday", { month, version }),
   savePlanMonth: (plan: PlanMonthInput, version: Version) =>
     call<{ plan: PlanMonth }>("savePlanMonth", { ...plan, version }),
+  saveMoneyPlan: (plan: MoneyPlanInput, version: Version) =>
+    call<{ moneyPlan: MoneyPlan }>("saveMoneyPlan", { ...plan, version }),
+  deleteMoneyPlan: (id: string, version: Version) =>
+    call<{ deleted: string }>("deleteMoneyPlan", { id, version }),
   /** Brings new client payments from the site's quotes and invoices into Expected. */
   syncClientPayments: () =>
     call<{ created: number; updated: number }>("syncClientPayments", { version: null }),

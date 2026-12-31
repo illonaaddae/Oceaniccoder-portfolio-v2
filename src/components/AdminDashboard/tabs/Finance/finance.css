@@ -27,7 +27,7 @@
 .rd .fin-views {
   flex-wrap: wrap;
 }
-/* On a phone the six areas scroll sideways in one row. */
+/* On a phone the areas scroll sideways in one row. */
 @media (max-width: 699px) {
   .rd .fin-views {
     flex-wrap: nowrap;
@@ -1027,6 +1027,152 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Plan: the monthly money plan ---------- */
+.rd .fin-plan {
+  display: grid;
+  gap: 24px;
+}
+.rd .fin-plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rd .fin-plan-ph .ov-ph-title {
+  margin: 0;
+  color: var(--text);
+}
+.rd .fin-plan-empty .fin-paid-actions {
+  margin-top: 4px;
+}
+.rd .fin-plan-pots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 700px) {
+  .rd .fin-plan-pots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .rd .fin-plan-pots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.rd .fin-plan-pot {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--raised);
+}
+.rd .fin-plan-pot-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.rd .fin-plan-pot-head .ov-chip {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  font-size: 16px;
+}
+.rd .fin-plan-pot-name {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  font: 600 15px / 1.3 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.rd .fin-plan-figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+}
+.rd .fin-plan-figs div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.rd .fin-plan-figs dt {
+  color: var(--text-2);
+  font: 500 13px / 1.3 var(--font-body);
+}
+.rd .fin-plan-figs dd {
+  margin: 0;
+  color: var(--text);
+  font: 600 17px / 1.25 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.rd .fin-plan-progress {
+  display: grid;
+  gap: 6px;
+}
+.rd .fin-plan-progress .cw-meta {
+  margin: 0;
+}
+.rd .fin-plan-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .fin-plan-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+@media (min-width: 1100px) {
+  .rd .fin-plan-groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.rd .fin-plan-group-title {
+  margin: 0 0 6px;
+  color: var(--text);
+  font: 600 15px / 1.3 var(--font-display);
+}
+.rd .fin-plan-check {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .fin-plan-check li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: var(--tap);
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.rd .fin-plan-check li:first-child {
+  border-top: 0;
+}
+.rd .fin-plan-check-name {
+  flex: 1 1 8rem;
+  min-width: 0;
+  color: var(--text);
+  font: 500 15px / 1.3 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.rd .fin-plan-check-amount {
+  margin-left: auto;
+  color: var(--text);
+  font: 600 15px / 1.3 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- Pots: three shelves of tiles ---------- */
 .rd .fin-shelves {
   display: grid;
@@ -1854,4 +2000,209 @@
 }
 .rd .fin-brief[data-compact] .fin-brief-title {
   font-size: 20px;
+}
+
+/* ---------- Plan drawer ---------- */
+.rd .fin-plan-form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.rd .fin-plan-form-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@media (min-width: 520px) {
+  .rd .fin-plan-form-top {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.rd .fin-plan-rows {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rd .fin-plan-row {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.rd .fin-plan-row-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.rd .fin-plan-row-head > .fin-field {
+  flex: 1;
+  min-width: 0;
+}
+.rd .fin-plan-row-tools {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+.rd .fin-plan-row-tools .fin-quiet {
+  padding: 0;
+  font-size: 18px;
+}
+.rd .fin-plan-row-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: 12px;
+}
+/* Says when the rent pot and the rent goal use different funds. */
+.rd .fin-plan-row-note {
+  margin: 0;
+}
+/* Kept in view at the bottom of the drawer while the pots scroll past. */
+.rd .fin-plan-form-foot {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 8px;
+  margin-inline: -4px;
+  padding: 12px 4px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+/* The plan's pinned foot is taller than the drawers' row, and taller
+   still when its buttons wrap on a phone. */
+.rd .dd-body:has(.fin-plan-form-foot) {
+  scroll-padding-bottom: 220px;
+}
+.rd .fin-plan-left {
+  margin: 0;
+  color: var(--text);
+  font: 600 15px / 1.3 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- New salary drawer ---------- */
+.rd .fin-plan-form-top.fin-raise-top {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+}
+/* Scrolls sideways on its own, never the drawer, if a phone is too narrow. */
+.rd .fin-raise-scroll {
+  min-width: 0;
+  overflow-x: auto;
+  border-radius: 12px;
+}
+.rd .fin-raise-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd .fin-raise-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text);
+  font: 400 15px / 1.35 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.rd .fin-raise-caption {
+  margin-bottom: 6px;
+  color: var(--text);
+  font: 600 15px / 1.3 var(--font-display);
+  text-align: left;
+}
+.rd .fin-raise-table th,
+.rd .fin-raise-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  vertical-align: top;
+}
+.rd .fin-raise-table th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.rd .fin-raise-table td:last-child {
+  padding-right: 0;
+}
+.rd .fin-raise-table thead th {
+  color: var(--text-2);
+  font: 500 13px / 1.3 var(--font-body);
+}
+.rd .fin-raise-table tbody th {
+  font-weight: 500;
+}
+.rd .fin-raise-table tfoot th,
+.rd .fin-raise-table tfoot td {
+  border-bottom: 0;
+  font-weight: 600;
+}
+/* The change is written out, so it doesn't rest on its colour. */
+.rd .fin-raise-change {
+  display: block;
+  color: var(--ok);
+  font: 600 13px / 1.3 var(--font-body);
+}
+.rd .fin-raise-steps ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+  font: 400 15px / 1.4 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Gig money drawer ---------- */
+.rd .fin-gig-share-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rd .fin-gig-share-value {
+  color: var(--text);
+  font: 600 15px / 1.3 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.rd .fin-gig-range {
+  width: 100%;
+  min-height: var(--tap);
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.rd .fin-gig-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd .fin-gig-lines {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.rd .fin-gig-lines div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  min-width: 0;
+}
+.rd .fin-gig-lines dt {
+  color: var(--text-2);
+  font: 500 15px / 1.3 var(--font-body);
+}
+.rd .fin-gig-lines dd {
+  margin: 0;
+  color: var(--text);
+  font: 600 17px / 1.25 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.rd .fin-gig-fund {
+  display: block;
+  color: var(--text-2);
+  font: 400 13px / 1.3 var(--font-body);
 }
