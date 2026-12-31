@@ -28,10 +28,10 @@ separate phone app may come later, once this works end to end.
   when the salary changes; the plan uses the latest value from the month it applies to.
 - **Money in = salary + expected client payments.** Client payments she is expecting count in
   the plan. They are her quote payment stages still due and her sent, unpaid invoices. Each
-  expected payment can be pointed at a goal. Example: West Africa Wander's GH₵ 8,000 balance goes
+  expected payment can be pointed at a goal. Example: Harbour Tours's GH₵ 7,500 balance goes
   entirely to rent.
-- **Rent goal with a renewal date.** Rent is paid yearly in advance: GH₵ 10,800, renewing in
-  February (GH₵ 900 a month). The plan works out what rent still needs after the money pointed at
+- **Rent goal with a renewal date.** Rent is paid yearly in advance: GH₵ 12,000, renewing in
+  February (GH₵ 1,000 a month). The plan works out what rent still needs after the money pointed at
   it, and takes that from the paydays left before renewal. Example: GH₵ 2,800 short with two
   paydays left is GH₵ 1,400 from each.
 - **Payday plan.** Each salary is split in this order:
@@ -53,7 +53,7 @@ separate phone app may come later, once this works end to end.
     investment pots, which she accepts or changes.
 - **A late payment never leaves a goal silently short.** Expected money counts only up to its
   expected date. Once that date passes unpaid, the plan shows that goal as at risk (for example
-  "Rent is GH₵ 8,000 short if West Africa Wander doesn't pay by 1 Feb"), and shows what each
+  "Rent is GH₵ 7,500 short if Harbour Tours doesn't pay by 1 Feb"), and shows what each
   payday would need to cover it from salary instead.
 - **The payday brief (AI).** One brief a month, written on payday or when she presses a button.
   It contains:
@@ -130,18 +130,18 @@ These would make it a failure even if it worked:
 
 ## What the owner decided
 
-| Decision                               | Choice                                                                                                                                                                                   |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Money the plan is built from           | Salary plus expected client payments                                                                                                                                                     |
-| West Africa Wander's GH₵ 8,000 balance | Goes entirely to rent (renewal in February, GH₵ 10,800)                                                                                                                                  |
-| Client payments not pointed at a goal  | The app suggests a split                                                                                                                                                                 |
-| Transport and upkeep amounts           | Suggested from the spending she records                                                                                                                                                  |
-| Investing horizon                      | A mix: a short-term pot and a long-term pot                                                                                                                                              |
-| How the AI is used                     | A payday brief, once a month                                                                                                                                                             |
-| Forex                                  | Learning and following the cedi rates; no trading                                                                                                                                        |
-| Approach                               | A, grow the Finance tab                                                                                                                                                                  |
-| Savings before investing               | 20% of salary each payday until the emergency fund holds 3 months of living costs (rent share, transport and upkeep), then that 20% goes to investing. Both figures editable in settings |
-| What the AI may see                    | Amounts only (salary, pot sizes, rent status); never her name, employer, clients or quote details                                                                                        |
+| Decision                              | Choice                                                                                                                                                                                   |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Money the plan is built from          | Salary plus expected client payments                                                                                                                                                     |
+| Harbour Tours's GH₵ 7,500 balance     | Goes entirely to rent (renewal in February, GH₵ 12,000)                                                                                                                                  |
+| Client payments not pointed at a goal | The app suggests a split                                                                                                                                                                 |
+| Transport and upkeep amounts          | Suggested from the spending she records                                                                                                                                                  |
+| Investing horizon                     | A mix: a short-term pot and a long-term pot                                                                                                                                              |
+| How the AI is used                    | A payday brief, once a month                                                                                                                                                             |
+| Forex                                 | Learning and following the cedi rates; no trading                                                                                                                                        |
+| Approach                              | A, grow the Finance tab                                                                                                                                                                  |
+| Savings before investing              | 20% of salary each payday until the emergency fund holds 3 months of living costs (rent share, transport and upkeep), then that 20% goes to investing. Both figures editable in settings |
+| What the AI may see                   | Amounts only (salary, pot sizes, rent status); never her name, employer, clients or quote details                                                                                        |
 
 ## Left to the builder (mark each call as such)
 
@@ -173,7 +173,7 @@ These would make it a failure even if it worked:
   - A stage that is due takes its due date.
   - A stage with no date yet (a later stage not yet due) is listed but doesn't count in the plan
     until she gives it an expected date or it falls due.
-  - West Africa Wander's balance is already due (since 29 Nov 2026), so it counts, and it shows
+  - Harbour Tours's balance is already due (since 29 Nov 2026), so it counts, and it shows
     as at risk if still unpaid as the renewal nears.
 - **USD quotes.** Planned in cedis at the day's cached rate, marked as converted. When received,
   she records the cedis that actually arrived.
@@ -188,7 +188,7 @@ These would make it a failure even if it worked:
 
 ## Decided while building PR 1 (for her review)
 
-- **Late client money still counts toward rent.** West Africa Wander's balance (due since 29 Nov)
+- **Late client money still counts toward rent.** Harbour Tours's balance (due since 29 Nov)
   stays in the rent plan, but the rent card says "Rent is at risk", names the late payment, and
   shows what each payday would need if it never comes.
 - **The plan shows the next payday:** this month's until it has passed, then next month's.
@@ -210,8 +210,8 @@ These would make it a failure even if it worked:
   aren't imported.
 - **They come in by themselves** when Finance opens and on Refresh. If the site can't be read,
   Finance still loads and says so quietly.
-- **Imported entries start pointed at no fund.** She points each one, for example West Africa
-  Wander at the Rent fund.
+- **Imported entries start pointed at no fund.** She points each one, for example Harbour Tours
+  at the Rent fund.
 - **Dates:** an imported stage counts from the day it became due; a later stage has no date until
   it falls due. Sync never changes a date or amount she set.
 - **USD payments** show the dollar amount and count once she enters the cedis. Converting at the

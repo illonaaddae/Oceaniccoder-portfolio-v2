@@ -33,7 +33,7 @@ const rent: Fund = {
   kind: "fund",
   name: "Rent fund",
   group: "rent",
-  targetMinor: 1080000,
+  targetMinor: 1200000,
   targetDate: "2027-01-29",
   monthlyMinor: 0,
   institution: "",
@@ -43,7 +43,7 @@ const rent: Fund = {
   items: [],
 };
 
-const SOURCE = "West Africa Wander · Q-2026-0003 Balance";
+const SOURCE = "Harbour Tours · Q-2026-0042 Balance";
 
 function entry(fields: Partial<ExpectedIncome> = {}): ExpectedIncome {
   return {
@@ -51,26 +51,26 @@ function entry(fields: Partial<ExpectedIncome> = {}): ExpectedIncome {
     id: "cp-stage-q1-balance",
     kind: "expected",
     source: SOURCE,
-    amountMinor: 800000,
+    amountMinor: 750000,
     expectedDate: "2026-11-29",
     note: "",
     depositFundId: "",
     status: "expected",
     receivedTxnIds: [],
     linkKey: "stage:q1:balance",
-    link: { type: "stage", quoteId: "q1", stageId: "balance", quoteNumber: "Q-2026-0003" },
+    link: { type: "stage", quoteId: "q1", stageId: "balance", quoteNumber: "Q-2026-0042" },
     currency: "GHS",
     foreignMinor: null,
     sitePaidOn: "",
-    siteAmountMinor: 800000,
+    siteAmountMinor: 750000,
     ...fields,
   };
 }
 
 const typed = entry({
   id: "e1",
-  source: "West Africa balance",
-  amountMinor: 750000,
+  source: "Harbour Tours balance",
+  amountMinor: 700000,
   expectedDate: "2027-01-10",
   depositFundId: "rent",
   linkKey: "",
@@ -122,7 +122,7 @@ describe("client payments in Expected", () => {
         link: { type: "invoice", invoiceId: "i1", invoiceNumber: "INV-2026-0007" },
       }),
     ]);
-    expect(within(row(SOURCE)).getByText(/From Q-2026-0003/)).toBeInTheDocument();
+    expect(within(row(SOURCE)).getByText(/From Q-2026-0042/)).toBeInTheDocument();
     expect(within(row("Ama · INV-2026-0007")).getByText(/From INV-2026-0007/)).toBeInTheDocument();
   });
 
@@ -136,7 +136,7 @@ describe("client payments in Expected", () => {
     expect(receiveExpected).toHaveBeenCalledWith(
       {
         id: "cp-stage-q1-balance",
-        amountMinor: 800000,
+        amountMinor: 750000,
         date: "2026-12-02",
         depositFundId: "rent",
         category: "Freelance",
@@ -202,7 +202,7 @@ describe("client payments in Expected", () => {
     );
     expect(receiveExpected).not.toHaveBeenCalled();
     const form = screen.getByRole("form", { name: `Mark ${name} as received` });
-    expect(within(form).getByLabelText(/^Amount that arrived/)).toHaveValue("8000");
+    expect(within(form).getByLabelText(/^Amount that arrived/)).toHaveValue("7500");
   });
 
   it("opens the receive form, dated, for a paid entry with no fund", async () => {
@@ -273,15 +273,15 @@ describe("client payments in Expected", () => {
     await openExpected([typed, entry()]);
     expect(within(row(SOURCE)).queryByRole("button", { name: /^Same as/ })).not.toBeInTheDocument();
     await userEvent.click(
-      within(row("West Africa balance")).getByRole("button", {
-        name: "Same as…: West Africa balance",
+      within(row("Harbour Tours balance")).getByRole("button", {
+        name: "Same as…: Harbour Tours balance",
       }),
     );
     await userEvent.click(screen.getByRole("combobox", { name: /^Same as/ }));
-    await userEvent.click(screen.getByRole("option", { name: `${SOURCE} · GH₵ 8,000.00` }));
+    await userEvent.click(screen.getByRole("option", { name: `${SOURCE} · GH₵ 7,500.00` }));
     await userEvent.click(screen.getByRole("button", { name: "Link" }));
     expect(linkExpected).toHaveBeenCalledWith("e1", "cp-stage-q1-balance", '"v1"');
-    expect(await screen.findByText("Linked to Q-2026-0003")).toBeInTheDocument();
+    expect(await screen.findByText("Linked to Q-2026-0042")).toBeInTheDocument();
   });
 
   it("puts focus on the entry after linking it", async () => {
@@ -294,16 +294,18 @@ describe("client payments in Expected", () => {
       </ConfirmProvider>,
     );
     await userEvent.click(await screen.findByRole("button", { name: /^Coming in/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Same as…: West Africa balance" }));
+    await userEvent.click(screen.getByRole("button", { name: "Same as…: Harbour Tours balance" }));
     await userEvent.click(screen.getByRole("combobox", { name: /^Same as/ }));
-    await userEvent.click(screen.getByRole("option", { name: `${SOURCE} · GH₵ 8,000.00` }));
+    await userEvent.click(screen.getByRole("option", { name: `${SOURCE} · GH₵ 7,500.00` }));
     await userEvent.click(screen.getByRole("button", { name: "Link" }));
-    await waitFor(() => expect(document.activeElement).toHaveTextContent(/^West Africa balance$/));
+    await waitFor(() =>
+      expect(document.activeElement).toHaveTextContent(/^Harbour Tours balance$/),
+    );
   });
 
   it("moves focus to the choice when Link is pressed with nothing chosen", async () => {
     await openExpected([typed, entry()]);
-    await userEvent.click(screen.getByRole("button", { name: "Same as…: West Africa balance" }));
+    await userEvent.click(screen.getByRole("button", { name: "Same as…: Harbour Tours balance" }));
     await userEvent.click(screen.getByRole("button", { name: "Link" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Choose the client payment this is.");
     expect(screen.getByRole("combobox", { name: /^Same as/ })).toHaveFocus();
@@ -316,10 +318,10 @@ describe("client payments in Expected", () => {
       entry({ id: "e2", source: "Linked by hand", depositFundId: "rent" }),
       entry(),
     ]);
-    await userEvent.click(screen.getByRole("button", { name: "Same as…: West Africa balance" }));
+    await userEvent.click(screen.getByRole("button", { name: "Same as…: Harbour Tours balance" }));
     await userEvent.click(screen.getByRole("combobox", { name: /^Same as/ }));
     expect(screen.queryByRole("option", { name: /^Linked by hand/ })).toBeNull();
-    expect(screen.getByRole("option", { name: `${SOURCE} · GH₵ 8,000.00` })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: `${SOURCE} · GH₵ 7,500.00` })).toBeInTheDocument();
   });
 
   it("says a failed check out loud, and doesn't then say Updated", async () => {
@@ -407,8 +409,8 @@ describe("suggested split for client money with no fund", () => {
     const form = await openReceive();
     const split = within(form).getByRole("group", { name: "Suggested split" });
     expect(line(split, "Rent fund")).toHaveValue("5000");
-    expect(line(split, "Short-term pot")).toHaveValue("1500");
-    expect(line(split, "Long-term pot")).toHaveValue("1500");
+    expect(line(split, "Short-term pot")).toHaveValue("1250");
+    expect(line(split, "Long-term pot")).toHaveValue("1250");
     expect(split).toHaveTextContent("Kept as cash: GH₵ 0.00");
   });
 
@@ -416,16 +418,16 @@ describe("suggested split for client money with no fund", () => {
     const form = await openReceive();
     await userEvent.clear(line(form, "Short-term pot"));
     await userEvent.type(line(form, "Short-term pot"), "1000");
-    expect(form).toHaveTextContent("Kept as cash: GH₵ 500.00");
+    expect(form).toHaveTextContent("Kept as cash: GH₵ 250.00");
     await userEvent.click(within(form).getByRole("button", { name: "It arrived" }));
     await waitFor(() => expect(receiveExpected).toHaveBeenCalled());
     expect(receiveExpected.mock.calls[0][0]).toMatchObject({
-      amountMinor: 800000,
+      amountMinor: 750000,
       depositFundId: "",
       splits: [
         { fundId: "rent", amountMinor: 500000 },
         { fundId: "short", amountMinor: 100000 },
-        { fundId: "long", amountMinor: 150000 },
+        { fundId: "long", amountMinor: 125000 },
       ],
     });
   });
@@ -448,7 +450,7 @@ describe("suggested split for client money with no fund", () => {
   it("refuses a split over what arrived and sends nothing", async () => {
     const form = await openReceive();
     await userEvent.clear(line(form, "Long-term pot"));
-    await userEvent.type(line(form, "Long-term pot"), "1501");
+    await userEvent.type(line(form, "Long-term pot"), "1251");
     await userEvent.click(within(form).getByRole("button", { name: "It arrived" }));
     expect(within(form).getByRole("alert")).toHaveTextContent(
       "The split adds up to more than what arrived.",
@@ -459,7 +461,7 @@ describe("suggested split for client money with no fund", () => {
   it("ties an over-split to the split and says by how much", async () => {
     const form = await openReceive();
     await userEvent.clear(line(form, "Long-term pot"));
-    await userEvent.type(line(form, "Long-term pot"), "1600");
+    await userEvent.type(line(form, "Long-term pot"), "1350");
     expect(form).toHaveTextContent("Over by GH₵ 100.00");
     await userEvent.click(within(form).getByRole("button", { name: "It arrived" }));
     expect(line(form, "Rent fund")).toHaveAttribute("aria-invalid", "true");

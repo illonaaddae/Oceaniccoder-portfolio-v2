@@ -24,49 +24,49 @@ const src = (
 });
 const salary = (amountMinor: number) => src("salary", amountMinor, "salary");
 
-// Like hers: rent 5,400 and bills 420 are never cut, so a 3,700 salary
+// Rent 6,000 and bills 450 are never cut, so a 4,000 salary
 // leaves rent part-covered and everything after it uncovered.
 const SHORT = [
-  line("rent", 540_000, "pot"),
-  line("bills", 42_000),
+  line("rent", 600_000, "pot"),
+  line("bills", 45_000),
   line("transport", 69_000),
   line("upkeep", 150_000),
 ];
 
 describe("coverPayday", () => {
   it("fills the lines in order from the salary and says what is left uncovered", () => {
-    const c = coverPayday(SHORT, [salary(370_000)]);
+    const c = coverPayday(SHORT, [salary(400_000)]);
     expect(c.lines.map((l) => [l.key, l.parts, l.uncoveredMinor])).toEqual([
-      ["rent", [{ sourceKey: "salary", amountMinor: 370_000 }], 170_000],
-      ["bills", [], 42_000],
+      ["rent", [{ sourceKey: "salary", amountMinor: 400_000 }], 200_000],
+      ["bills", [], 45_000],
       ["transport", [], 69_000],
       ["upkeep", [], 150_000],
     ]);
-    expect(c.needMinor).toBe(801_000);
-    expect(c.shortMinor).toBe(431_000);
+    expect(c.needMinor).toBe(864_000);
+    expect(c.shortMinor).toBe(464_000);
     expect(c.spareMinor).toBe(0);
   });
 
   it("covers the rest from a counted client payment and puts what is over into pots", () => {
-    const c = coverPayday(SHORT, [salary(370_000), src("e1", 800_000)]);
+    const c = coverPayday(SHORT, [salary(400_000), src("e1", 750_000)]);
     expect(c.shortMinor).toBe(0);
     expect(c.lines[0].parts).toEqual([
-      { sourceKey: "salary", amountMinor: 370_000 },
-      { sourceKey: "e1", amountMinor: 170_000 },
+      { sourceKey: "salary", amountMinor: 400_000 },
+      { sourceKey: "e1", amountMinor: 200_000 },
     ]);
     expect(c.lines.every((l) => l.uncoveredMinor === 0)).toBe(true);
     const spare = c.lines[c.lines.length - 1];
     expect(spare).toMatchObject({ key: "spare", label: "Into pots", kind: "pot" });
-    expect(spare.needMinor).toBe(369_000);
-    expect(spare.parts).toEqual([{ sourceKey: "e1", amountMinor: 369_000 }]);
-    expect(c.spareMinor).toBe(369_000);
+    expect(spare.needMinor).toBe(286_000);
+    expect(spare.parts).toEqual([{ sourceKey: "e1", amountMinor: 286_000 }]);
+    expect(c.spareMinor).toBe(286_000);
   });
 
   it("takes only what it needs from emergency", () => {
-    const c = coverPayday(SHORT, [salary(370_000), src("emergency", 1_150_000, "emergency")]);
+    const c = coverPayday(SHORT, [salary(400_000), src("emergency", 1_150_000, "emergency")]);
     expect(c.shortMinor).toBe(0);
     expect(c.spareMinor).toBe(0);
-    expect(c.sourceUse.get("emergency")).toBe(431_000);
+    expect(c.sourceUse.get("emergency")).toBe(464_000);
     expect(c.lines.map((l) => l.key)).not.toContain("spare");
   });
 
@@ -172,7 +172,7 @@ describe("coverChoices", () => {
 describe("monthsLeft", () => {
   it("says how many months of costs the emergency savings keep after a use, rounded down", () => {
     expect(monthsLeft({ balanceMinor: 900_000, monthlyCostsMinor: 600_000 }, 0)).toBe(1.5);
-    expect(monthsLeft({ balanceMinor: 900_000, monthlyCostsMinor: 600_000 }, 431_000)).toBe(0.7);
+    expect(monthsLeft({ balanceMinor: 900_000, monthlyCostsMinor: 600_000 }, 464_000)).toBe(0.7);
     expect(monthsLeft({ balanceMinor: 900_000, monthlyCostsMinor: 0 }, 0)).toBe(0);
   });
 });

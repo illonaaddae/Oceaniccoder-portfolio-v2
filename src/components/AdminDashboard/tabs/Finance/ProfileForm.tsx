@@ -203,9 +203,9 @@ export function ProfileForm({
       return refuse("The client money share is 0 to 100.", "clientPct");
     const rentTargetMinor = rentFundId === NEW ? inputToMinor(rentTarget) : 0;
     if (rentTargetMinor === null)
-      return refuse("Amounts must be numbers like 10800 or 10,800.", "rentTarget");
+      return refuse("Amounts must be numbers like 12000 or 12,000.", "rentTarget");
     if (rentFundId === NEW && !rentTargetMinor)
-      return refuse("Enter the year's rent, like 10800.", "rentTarget");
+      return refuse("Enter the year's rent, like 12000.", "rentTarget");
 
     const newFunds: NewPlanFunds = {};
     if (rentFundId === NEW)

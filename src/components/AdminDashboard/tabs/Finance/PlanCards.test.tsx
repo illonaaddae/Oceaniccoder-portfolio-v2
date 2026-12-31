@@ -44,12 +44,12 @@ const fund = (
   ...fields,
 });
 
-const wander = (fields: Partial<ExpectedIncome> = {}): ExpectedIncome => ({
+const harbour = (fields: Partial<ExpectedIncome> = {}): ExpectedIncome => ({
   ...stamp,
   id: "wa",
   kind: "expected",
-  source: "West Africa Wander",
-  amountMinor: 800000,
+  source: "Harbour Tours",
+  amountMinor: 750000,
   expectedDate: "2026-12-20",
   note: "",
   depositFundId: "rent",
@@ -77,7 +77,7 @@ const profile: Profile = {
 
 const ledger = (fields: Partial<FinanceData> = {}): FinanceData => ({
   funds: [
-    fund("rent", "Rent", "rent", { targetMinor: 1080000, targetDate: "2027-02-01" }),
+    fund("rent", "Rent", "rent", { targetMinor: 1200000, targetDate: "2027-02-01" }),
     fund("emergency", "Emergency", "emergency"),
     fund("short", "Treasury bills", "wealth"),
     fund("long", "Unit trust", "wealth"),
@@ -85,7 +85,7 @@ const ledger = (fields: Partial<FinanceData> = {}): FinanceData => ({
   txns: [],
   budgets: [],
   moneyPlans: [],
-  expected: [wander()],
+  expected: [harbour()],
   profile,
   plans: [],
   version: '"v1"',
@@ -171,7 +171,7 @@ describe("the payday plan", () => {
 
   it("asks to set up the plan when there is no profile", async () => {
     list.mockResolvedValue(
-      ledger({ profile: null, funds: [fund("rent", "Rent", "rent", { targetMinor: 1080000 })] }),
+      ledger({ profile: null, funds: [fund("rent", "Rent", "rent", { targetMinor: 1200000 })] }),
     );
     renderTab();
     expect(
@@ -201,7 +201,7 @@ describe("the payday plan", () => {
     expect(screen.getByText(/creates an Emergency fund/)).toBeInTheDocument();
     expect(screen.getByText(/creates a Short-term pot and a Long-term pot/)).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Take-home salary/), "6000");
-    await userEvent.type(screen.getByLabelText(/Rent for the year/), "10800");
+    await userEvent.type(screen.getByLabelText(/Rent for the year/), "12000");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(saveProfile).toHaveBeenCalled());
     expect(saveProfile.mock.calls[0][0]).toMatchObject({
@@ -209,7 +209,7 @@ describe("the payday plan", () => {
       shortTermFundId: "",
       longTermFundId: "",
       newFunds: {
-        rent: { name: "Rent", targetMinor: 1080000, targetDate: "" },
+        rent: { name: "Rent", targetMinor: 1200000, targetDate: "" },
         emergency: { name: "Emergency fund" },
         shortTerm: { name: "Short-term pot" },
         longTerm: { name: "Long-term pot" },
@@ -355,7 +355,7 @@ describe("the payday plan", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     const field = screen.getByLabelText(/Rent for the year/);
     expect(field).toHaveAttribute("aria-invalid", "true");
-    expect(field).toHaveAccessibleDescription(/Enter the year's rent, like 10800\./);
+    expect(field).toHaveAccessibleDescription(/Enter the year's rent, like 12000\./);
     expect(field).toHaveFocus();
     expect(saveProfile).not.toHaveBeenCalled();
   });
@@ -422,17 +422,17 @@ describe("the payday plan", () => {
 
   it("shows the split and the rent top-up per payday", async () => {
     await openSplit();
-    expect(await amountOf("Rent top-up")).toBe("GH₵ 1,400.00");
+    expect(await amountOf("Rent top-up")).toBe("GH₵ 2,250.00");
     expect(await amountOf("Transport")).toBe("GH₵ 400.00");
     expect(await amountOf("Upkeep")).toBe("GH₵ 1,200.00");
     expect(await amountOf("Savings")).toBe("GH₵ 1,200.00");
-    expect(await amountOf("Short-term")).toBe("GH₵ 900.00");
-    expect(await amountOf("Long-term")).toBe("GH₵ 900.00");
+    expect(await amountOf("Short-term")).toBe("GH₵ 475.00");
+    expect(await amountOf("Long-term")).toBe("GH₵ 475.00");
     expect(screen.getAllByText(/starting figure/)).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "Pots" }));
     await openPot("Rent");
     expect(
-      await screen.findByText("GH₵ 1,400.00 from each of the next 2 paydays"),
+      await screen.findByText("GH₵ 2,250.00 from each of the next 2 paydays"),
     ).toBeInTheDocument();
     expect(screen.queryByText("Rent is at risk.")).toBeNull();
   });
@@ -442,16 +442,16 @@ describe("the payday plan", () => {
     await openRent();
     expect(await screen.findByText("Rent is at risk.")).toBeInTheDocument();
     expect(
-      screen.getByText(/West Africa Wander \(GH₵ 8,000.00\) was due 20 Dec 2026/),
+      screen.getByText(/Harbour Tours \(GH₵ 7,500.00\) was due 20 Dec 2026/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("GH₵ 5,400.00 from each payday if it doesn't come."),
+      screen.getByText("GH₵ 6,000.00 from each payday if it doesn't come."),
     ).toBeInTheDocument();
   });
 
   it("asks for a renewal date when the rent fund has none", async () => {
     list.mockResolvedValue(
-      ledger({ funds: [fund("rent", "Rent", "rent", { targetMinor: 1080000 })] }),
+      ledger({ funds: [fund("rent", "Rent", "rent", { targetMinor: 1200000 })] }),
     );
     await openRent();
     expect(
@@ -492,7 +492,7 @@ describe("the payday plan", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(await amountOf("Upkeep")).toBe("GH₵ 2,000.00");
-    expect(await amountOf("Short-term")).toBe("GH₵ 500.00");
+    expect(await amountOf("Short-term")).toBe("GH₵ 75.00");
 
     await userEvent.click(screen.getByRole("button", { name: "Change Upkeep" }));
     await userEvent.click(screen.getByRole("button", { name: "Back to suggested" }));
@@ -681,7 +681,7 @@ describe("the payday plan", () => {
 
   it("shows how short the salary is, and which line was cut", async () => {
     list.mockResolvedValue(
-      ledger({ profile: { ...profile, salaries: [{ from: "2026-12", amountMinor: 250000 }] } }),
+      ledger({ profile: { ...profile, salaries: [{ from: "2026-12", amountMinor: 335000 }] } }),
     );
     await openSplit();
     expect(
@@ -822,7 +822,7 @@ describe("the payday plan", () => {
     await openRent();
     expect(await screen.findByText("Rent is at risk.")).toBeInTheDocument();
     expect(
-      screen.getByText("This payday's rent top-up is GH₵ 400.00 less than rent needs."),
+      screen.getByText("This payday's rent top-up is GH₵ 1,250.00 less than rent needs."),
     ).toBeInTheDocument();
   });
 
@@ -837,7 +837,7 @@ describe("the payday plan", () => {
             kind: "txn",
             type: "opening",
             date: "2026-11-01",
-            amountMinor: 280000,
+            amountMinor: 450000,
             fundId: "rent",
             toFundId: "",
             category: "",
@@ -854,12 +854,12 @@ describe("the payday plan", () => {
     await openPot("Rent");
     expect(await screen.findByText("Covered if the late money arrives.")).toBeInTheDocument();
     expect(screen.queryByText("Rent is covered.")).toBeNull();
-    expect(screen.getByText("GH₵ 8,000.00 is needed now if it doesn't come.")).toBeInTheDocument();
+    expect(screen.getByText("GH₵ 7,500.00 is needed now if it doesn't come.")).toBeInTheDocument();
   });
 
   describe("Record rent paid", () => {
     const rentFund = fund("rent", "Rent", "rent", {
-      targetMinor: 1080000,
+      targetMinor: 1200000,
       targetDate: "2027-01-29",
     });
     const saved = {
@@ -868,7 +868,7 @@ describe("the payday plan", () => {
       kind: "txn" as const,
       type: "opening" as const,
       date: "2026-11-01",
-      amountMinor: 1080000,
+      amountMinor: 1200000,
       fundId: "rent",
       toFundId: "",
       category: "",
@@ -903,11 +903,11 @@ describe("the payday plan", () => {
 
     it("fills in the payment and next year's rent", async () => {
       const form = await openForm();
-      expect(within(form).getByLabelText(/^Paid from the Rent fund \(GH₵\)/)).toHaveValue("10800");
+      expect(within(form).getByLabelText(/^Paid from the Rent fund \(GH₵\)/)).toHaveValue("12000");
       expect(within(form).getByRole("button", { name: /^Paid on/ })).toHaveAccessibleName(
         "Paid on(required) Dec 6, 2026",
       );
-      expect(within(form).getByLabelText(/^Next year's rent \(GH₵\)/)).toHaveValue("10800");
+      expect(within(form).getByLabelText(/^Next year's rent \(GH₵\)/)).toHaveValue("12000");
       expect(within(form).getByText("Rent can rise. Check the new amount.")).toBeInTheDocument();
     });
 
@@ -925,7 +925,7 @@ describe("the payday plan", () => {
       await userEvent.click(within(form).getByRole("button", { name: "Record it" }));
       await waitFor(() => expect(payRent).toHaveBeenCalled());
       expect(payRent.mock.calls[0][0]).toEqual({
-        amountMinor: 1080000,
+        amountMinor: 1200000,
         date: "2026-12-06",
         nextTargetMinor: 1200000,
         expectedUpdatedAt: "2026-11-01",
@@ -1033,7 +1033,12 @@ describe("the payday plan", () => {
         fund("phone", "Phone", "goal", { targetMinor: 600000, targetDate: "2027-06-01" }),
         fund("house", "House", "goal", { monthlyMinor: 50000 }),
       ];
-      list.mockResolvedValue(ledger({ funds }));
+      list.mockResolvedValue(
+        ledger({
+          funds,
+          profile: { ...profile, salaries: [{ from: "2026-12", amountMinor: 700000 }] },
+        }),
+      );
       await openSplit();
       const row = (await screen.findByText("Set aside", { selector: "p" })).closest("li")!;
       // The line's total comes first, then each goal's part.
@@ -1046,19 +1051,19 @@ describe("the payday plan", () => {
 
     it("shows the emergency fund in months of costs, with the first month as a first step", async () => {
       list.mockResolvedValue(
-        ledger({ bills: [bill("Internet", 50000)], txns: [saved("emergency", 150000)] }),
+        ledger({ bills: [bill("Internet", 50000)], txns: [saved("emergency", 155000)] }),
       );
       await openPots();
       await openPot("Emergency");
       const card = await screen.findByRole("region", { name: "Emergency cover" });
-      // Rent 900 + bills 500 + transport 400 + upkeep 1,200 = GH₵ 3,000 a month.
+      // Rent 1,000 + bills 500 + transport 400 + upkeep 1,200 = GH₵ 3,100 a month.
       expect(within(card).getByText("0.5 months of costs covered")).toBeInTheDocument();
       expect(
-        within(card).getByText("First step: 1 month (GH₵ 3,000.00). GH₵ 1,500.00 to go."),
+        within(card).getByText("First step: 1 month (GH₵ 3,100.00). GH₵ 1,550.00 to go."),
       ).toBeInTheDocument();
       expect(
         within(card).getByText(
-          "Your goal is 3 months: GH₵ 9,000.00. A month of rent, bills, transport and upkeep costs GH₵ 3,000.00.",
+          "Your goal is 3 months: GH₵ 9,300.00. A month of rent, bills, transport and upkeep costs GH₵ 3,100.00.",
         ),
       ).toBeInTheDocument();
       expect(
@@ -1102,7 +1107,7 @@ describe("the payday plan", () => {
       await openSplit();
       expect(
         await screen.findByText(
-          "This salary is GH₵ 1,800.00 short of rent, bills, transport and upkeep.",
+          "This salary is GH₵ 2,650.00 short of rent, bills, transport and upkeep.",
         ),
       ).toBeInTheDocument();
     });

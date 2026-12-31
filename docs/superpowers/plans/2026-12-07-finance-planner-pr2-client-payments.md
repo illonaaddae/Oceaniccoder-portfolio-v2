@@ -31,8 +31,8 @@ Rent after renewal). PR 1's plan: `docs/superpowers/plans/2026-12-06-finance-pla
 
 ## Two PRs
 
-- **PR 2a, client payments in Expected (Tasks 1–4).** The part the owner is waiting for: West
-  Africa Wander's balance shows up pointed at nothing until she points it at rent, then counts.
+- **PR 2a, client payments in Expected (Tasks 1–4).** The part the owner is waiting for: Harbour
+  Tours's balance shows up pointed at nothing until she points it at rent, then counts.
 - **PR 2b, the split and rent rollover (Tasks 5–7).** Built on 2a, raised after 2a merges.
 
 ## Global Constraints
@@ -68,7 +68,7 @@ Rent after renewal). PR 1's plan: `docs/superpowers/plans/2026-12-06-finance-pla
 3. **Which invoices are imported:** rows in `invoices` with status `sent`, not archived, whose
    number doesn't start with `Q-` (quote-stage invoice numbers are `Q-YYYY-NNNN-INV-n`, which are
    the same money as the stage). Drafts are skipped.
-4. **Imported entries start pointed at no fund.** The owner points them (West Africa Wander at the
+4. **Imported entries start pointed at no fund.** The owner points them (Harbour Tours at the
    Rent fund). The import can't know where she wants each payment to go.
 5. **USD payments** are imported with their dollar amount shown and a cedi amount of 0, so they
    don't count until she enters the cedis ("Add the cedi amount to count it"). The automatic
@@ -94,7 +94,7 @@ Rent after renewal). PR 1's plan: `docs/superpowers/plans/2026-12-06-finance-pla
 1. **Sync running twice at once** (two tabs, or Refresh pressed during a sync) must not create two
    entries for one stage. Pinned in Task 2 by a test that runs two syncs against the same fake
    repo and checks one entry.
-2. **A hand-typed entry already exists for West Africa Wander when this ships.** Sync will still
+2. **A hand-typed entry already exists for Harbour Tours when this ships.** Sync will still
    import the stage, so she sees two until she links them. The plan must not count both as rent:
    the imported one starts pointed at no fund (decision 4), so only hers counts. Pinned in Task 3:
    a rent-status test with both present counts her amount once.
@@ -136,11 +136,11 @@ cancelled: boolean }`.
 
 - [ ] **Step 1: Write the failing tests** in `clientPayments.test.js`:
   - `"lists the unpaid stages of an accepted quote"`: quote `{ id: "q1", quoteNumber:
-"Q-2026-0003", clientName: "West Africa Wander", status: "accepted", currency: "GHS",
-totalMinor: 2_000_000, respondedAt: "2026-11-22T10:00:00Z", schedule: deposit 60 / balance 40,
+"Q-2026-0042", clientName: "Harbour Tours", status: "accepted", currency: "GHS",
+totalMinor: 1_875_000, respondedAt: "2026-11-22T10:00:00Z", schedule: deposit 60 / balance 40,
 payState: { due: { balance: "2026-11-29T09:00:00Z" } } }` with a success payment for
-    `deposit` → one item: `linkKey "stage:q1:balance"`, `amountMinor 800_000`,
-    `dueOn "2026-11-29"`, `paidOn ""`, `source "West Africa Wander · Q-2026-0003 Balance"`.
+    `deposit` → one item: `linkKey "stage:q1:balance"`, `amountMinor 750_000`,
+    `dueOn "2026-11-29"`, `paidOn ""`, `source "Harbour Tours · Q-2026-0042 Balance"`.
   - `"gives a later stage no date"`: balance not in `payState.due` → `dueOn ""`.
   - `"reports the paid date of a stage paid after import"` is the same shape with `paidOn`:
     imported stages are returned paid too, so sync can mark them; `paidOn` is the payment's
@@ -213,7 +213,7 @@ git commit -m "feat(OC-0): read client payments from quotes and invoices for Fin
 - [ ] **Step 1: Write the failing tests** in `finance.test.js` (fake repo, fake source returning
       fixed `{ quotes, payments, invoices }`):
   - `"sync adds each unpaid client payment to Expected, pointed at no fund"`: one due stage →
-    an entry with id `cp-stage-q1-balance`, `source`, `amountMinor 800_000`,
+    an entry with id `cp-stage-q1-balance`, `source`, `amountMinor 750_000`,
     `expectedDate "2026-11-29"`, `depositFundId ""`, `linkKey "stage:q1:balance"`,
     `status "expected"`; result `{ created: 1, updated: 0 }`.
   - `"sync twice adds nothing the second time"`: second result `{ created: 0, updated: 0 }` and
@@ -292,8 +292,8 @@ git commit -m "feat(OC-0): sync client payments into Expected and link hand-type
     `sitePaidOn` set → `late` is empty and `atRisk` false when it covers rent.
   - `"a USD entry with no cedi amount counts nothing"`.
   - `"an imported entry pointed at no fund doesn't count toward rent beside her own"` (Review
-    Focus 2): her GH₵ 8,000 entry pointed at rent plus the imported GH₵ 8,000 at no fund →
-    `countedExpectedMinor 800_000`.
+    Focus 2): her GH₵ 7,500 entry pointed at rent plus the imported GH₵ 7,500 at no fund →
+    `countedExpectedMinor 750_000`.
 
 - [ ] **Step 2: Run to verify they fail**
 
@@ -334,15 +334,15 @@ git commit -m "feat(OC-0): client payment fields and paid-on-site handling in th
 clientSyncError"` with the text "Couldn't check your quotes and invoices for client payments.
     Try Refresh." (Review Focus 3); sync runs once per load, never in a loop.
   - `ExpectedView`:
-    - an imported entry shows "From Q-2026-0003" (or the invoice number) under its source;
+    - an imported entry shows "From Q-2026-0042" (or the invoice number) under its source;
     - a paid-on-site cedi entry pointed at a fund shows **Paid. Confirm received**, and one press
       sends `receiveExpected({ id, amountMinor, date: sitePaidOn, depositFundId })`, then
-      announces "Recorded West Africa Wander · Q-2026-0003 Balance as received";
+      announces "Recorded Harbour Tours · Q-2026-0042 Balance as received";
     - a paid-on-site entry with no fund, or USD, opens the receive form filled with the date;
     - a USD entry shows "US$ 500.00. Add the cedi amount to count it." and its Edit form's
       amount field is labelled "Amount in cedis (GH₵)";
     - a hand-typed entry has **Same as…** (a select of imported entries still expected) and
-      **Link**, which calls `linkExpected` and announces "Linked to Q-2026-0003";
+      **Link**, which calls `linkExpected` and announces "Linked to Q-2026-0042";
     - an imported entry has no **Same as…**.
 
 - [ ] **Step 2: Run to verify they fail**
@@ -459,8 +459,8 @@ expectedUpdatedAt }, now) -> { txn, fund }`; `financeApi.payRent(input, version)
 
 - [ ] **Step 1: Write the failing tests:**
   - Server: `"payRent spends from the rent fund and moves the renewal a year ahead"`:
-    fund `targetDate "2027-01-29"`, target 1_080_000, balance 1_080_000 → `fund_spend` of
-    1_080_000, category "Rent", `targetDate "2028-01-29"`, `targetMinor` = `nextTargetMinor`;
+    fund `targetDate "2027-01-29"`, target 1_200_000, balance 1_200_000 → `fund_spend` of
+    1_200_000, category "Rent", `targetDate "2028-01-29"`, `targetMinor` = `nextTargetMinor`;
     one write. `"29 Feb rolls to 28 Feb"`. `"refuses more than the fund holds"` (409, the
     existing "Rent fund only holds GH₵ …" message). `"refuses with no rent fund in Plan
 settings"` (409). `"refuses a rent fund changed since the form opened"` (409).

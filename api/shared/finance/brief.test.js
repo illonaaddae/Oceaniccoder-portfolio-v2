@@ -59,7 +59,7 @@ const profile = {
 const data = {
   funds: [
     fund("rent", "Rent for Madam Esi's flat", "rent", {
-      targetMinor: 1080000,
+      targetMinor: 1200000,
       targetDate: "2027-03-01",
       institution: "Achieve DigiSave",
       notes: "landlord wants cash",
@@ -80,7 +80,7 @@ const data = {
       ...stamp,
       id: "e1",
       kind: "expected",
-      source: "West Africa Wander · Q-2026-0003 Balance",
+      source: "Harbour Tours · Q-2026-0042 Balance",
       amountMinor: 400000,
       expectedDate: "2026-12-20",
       note: "Kojo said Friday",
@@ -91,7 +91,7 @@ const data = {
       foreignMinor: null,
       sitePaidOn: "",
       linkKey: "stage:q3:balance",
-      link: { type: "stage", quoteId: "q3", stageId: "balance", quoteNumber: "Q-2026-0003" },
+      link: { type: "stage", quoteId: "q3", stageId: "balance", quoteNumber: "Q-2026-0042" },
     },
   ],
   plans: [],
@@ -157,7 +157,7 @@ describe("briefFacts", () => {
       thisPaydayCedis: expect.any(Number),
       balanceCedis: 200,
     });
-    expect(facts.rent).toMatchObject({ stillNeededCedis: 3800, atRisk: expect.any(Boolean) });
+    expect(facts.rent).toMatchObject({ stillNeededCedis: 5000, atRisk: expect.any(Boolean) });
     expect(facts.emergency).toEqual({
       balanceCedis: 0,
       goalCedis: expect.any(Number),
@@ -179,8 +179,8 @@ describe("briefFacts", () => {
       "Trotro",
       "Achimota",
       "Kaneshie",
-      "West Africa Wander",
-      "Q-2026-0003",
+      "Harbour Tours",
+      "Q-2026-0042",
       "Kojo",
       "q3",
     ])

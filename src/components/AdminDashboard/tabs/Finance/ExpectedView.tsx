@@ -25,7 +25,7 @@ import {
   usd,
 } from "./ui";
 
-/** "Q-2026-0003" or "INV-2026-0007" for an entry brought in from the site. */
+/** "Q-2026-0042" or "INV-2026-0007" for an entry brought in from the site. */
 function linkLabel(item: ExpectedIncome) {
   if (!item.link) return "";
   return item.link.type === "stage" ? item.link.quoteNumber : item.link.invoiceNumber;

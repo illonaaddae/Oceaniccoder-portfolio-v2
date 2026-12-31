@@ -883,12 +883,12 @@ describe("payday plan records", () => {
     }
   });
 
-  async function rentSetup({ targetDate = "2027-01-29", balance = 1080000, profile = true } = {}) {
+  async function rentSetup({ targetDate = "2027-01-29", balance = 1200000, profile = true } = {}) {
     const { call, repo } = setup();
     const rent = await makeFund(call, {
       name: "Rent",
       group: "rent",
-      targetMinor: 1080000,
+      targetMinor: 1200000,
       targetDate,
     });
     if (balance)
@@ -903,7 +903,7 @@ describe("payday plan records", () => {
     const pay = (fields = {}) =>
       call({
         action: "payRent",
-        amountMinor: 1080000,
+        amountMinor: 1200000,
         date: "2027-01-29",
         nextTargetMinor: 1200000,
         expectedUpdatedAt: rent.updatedAt,
@@ -921,7 +921,7 @@ describe("payday plan records", () => {
     expect(res.body.txn).toMatchObject({
       type: "fund_spend",
       fundId: rent.id,
-      amountMinor: 1080000,
+      amountMinor: 1200000,
       date: "2027-01-29",
       category: "Rent",
     });
@@ -935,7 +935,7 @@ describe("payday plan records", () => {
     const { txn } = (await pay()).body;
     expect((await call({ action: "deleteTxn", id: txn.id })).status).toBe(200);
     const { funds, txns } = (await call({ action: "list" })).body;
-    expect(funds[0]).toMatchObject({ targetDate: "2027-01-29", targetMinor: 1080000 });
+    expect(funds[0]).toMatchObject({ targetDate: "2027-01-29", targetMinor: 1200000 });
     expect(txns.map((t) => t.type)).toEqual(["opening"]);
   });
 
@@ -1008,7 +1008,7 @@ describe("payday plan records", () => {
     const res = await call(
       profileInput("", {
         newFunds: {
-          rent: { name: "Rent", targetMinor: 1080000, targetDate: "2027-02-01" },
+          rent: { name: "Rent", targetMinor: 1200000, targetDate: "2027-02-01" },
           emergency: { name: "Emergency fund" },
           shortTerm: { name: "Short-term pot" },
           longTerm: { name: "Long-term pot" },
@@ -1020,7 +1020,7 @@ describe("payday plan records", () => {
     const byName = Object.fromEntries(listed.funds.map((f) => [f.name, f]));
     expect(byName.Rent).toMatchObject({
       group: "rent",
-      targetMinor: 1080000,
+      targetMinor: 1200000,
       targetDate: "2027-02-01",
     });
     expect(byName["Emergency fund"].group).toBe("emergency");
@@ -1203,11 +1203,11 @@ describe("client payments", () => {
   function quote(overrides = {}) {
     return {
       id: "q1",
-      quoteNumber: "Q-2026-0003",
-      clientName: "West Africa Wander",
+      quoteNumber: "Q-2026-0042",
+      clientName: "Harbour Tours",
       status: "accepted",
       currency: "GHS",
-      totalMinor: 2_000_000,
+      totalMinor: 1_875_000,
       respondedAt: "2026-11-22T10:00:00Z",
       schedule: [
         { id: "deposit", label: "Deposit", percent: 60 },
@@ -1221,7 +1221,7 @@ describe("client payments", () => {
     id: "p1",
     kind: "quote",
     status: "success",
-    quoteNumber: "Q-2026-0003",
+    quoteNumber: "Q-2026-0042",
     stageId: "deposit",
     paidAt: "2026-11-23T12:00:00Z",
   };
@@ -1257,14 +1257,14 @@ describe("client payments", () => {
     expect(entry).toMatchObject({
       id: "cp-stage-q1-balance",
       kind: "expected",
-      source: "West Africa Wander · Q-2026-0003 Balance",
-      amountMinor: 800_000,
+      source: "Harbour Tours · Q-2026-0042 Balance",
+      amountMinor: 750_000,
       expectedDate: "2026-11-29",
       depositFundId: "",
       status: "expected",
       receivedTxnIds: [],
       linkKey: "stage:q1:balance",
-      link: { type: "stage", quoteId: "q1", stageId: "balance", quoteNumber: "Q-2026-0003" },
+      link: { type: "stage", quoteId: "q1", stageId: "balance", quoteNumber: "Q-2026-0042" },
       currency: "GHS",
       foreignMinor: null,
       sitePaidOn: "",
@@ -1428,8 +1428,8 @@ describe("client payments", () => {
   async function handTyped(call, fields = {}) {
     const res = await call({
       action: "saveExpected",
-      source: "West Africa balance",
-      amountMinor: 750_000,
+      source: "Harbour Tours balance",
+      amountMinor: 700_000,
       expectedDate: "2027-01-10",
       note: "chased by phone",
       depositFundId: "",
@@ -1457,7 +1457,7 @@ describe("client payments", () => {
       depositFundId: rent.id,
       expectedDate: "2027-01-10",
       note: "chased by phone",
-      amountMinor: 800_000,
+      amountMinor: 750_000,
       linkKey: "stage:q1:balance",
       currency: "GHS",
     });
@@ -1472,9 +1472,9 @@ describe("client payments", () => {
     await sync();
     await call({ action: "linkExpected", id: hers.id, importedId: "cp-stage-q1-balance" });
     expect((await entries(repo))[0]).toMatchObject({
-      amountMinor: 750_000,
+      amountMinor: 700_000,
       currency: "USD",
-      foreignMinor: 800_000,
+      foreignMinor: 750_000,
     });
   });
 
@@ -1643,7 +1643,7 @@ describe("client payments", () => {
     await call({
       action: "receiveExpected",
       id: "cp-stage-q1-balance",
-      amountMinor: 800_000,
+      amountMinor: 750_000,
       date: "2026-12-02",
       depositFundId: "",
     });

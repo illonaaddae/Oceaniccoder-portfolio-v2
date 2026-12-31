@@ -286,11 +286,11 @@ function RentPaidForm({
     if (saving) return;
     const amountMinor = inputToMinor(amount);
     if (amountMinor === null)
-      return refuse("Amounts must be numbers like 10800 or 10,800.", "paid");
+      return refuse("Amounts must be numbers like 12000 or 12,000.", "paid");
     if (!amountMinor) return refuse("Enter the rent you paid.", "paid");
     const nextTargetMinor = inputToMinor(next);
     if (nextTargetMinor === null)
-      return refuse("Amounts must be numbers like 10800 or 10,800.", "next");
+      return refuse("Amounts must be numbers like 12000 or 12,000.", "next");
     if (!nextTargetMinor) return refuse("Enter next year's rent.", "next");
     setSaving(true);
     setError(null);

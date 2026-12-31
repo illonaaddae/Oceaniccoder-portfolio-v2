@@ -67,7 +67,7 @@ const plan = (lines: PlanLine[]): PaydayPlan => ({
 
 describe("paydaySplit", () => {
   const funds = [
-    fund("rent", "rent", { targetMinor: 1080000 }),
+    fund("rent", "rent", { targetMinor: 1200000 }),
     fund("emergency", "emergency"),
     fund("laptop", "goal", { targetMinor: 600000 }),
     fund("short", "wealth"),
@@ -97,7 +97,7 @@ describe("paydaySplit", () => {
     expect(
       split.pots.map((p) => [p.fundId, p.label, p.amountMinor, p.beforeMinor, p.goalMinor]),
     ).toEqual([
-      ["rent", "Rent", 180000, 720000, 1080000],
+      ["rent", "Rent", 180000, 720000, 1200000],
       ["emergency", "Emergency", 74000, 650000, 900000],
       ["laptop", "Laptop", 60000, 0, 600000],
       ["short", "Short", 45000, 0, 0],
@@ -269,10 +269,10 @@ describe("fitPots", () => {
 
   it("fills pots in the plan's order up to the salary, so the first default always fits", () => {
     expect(
-      fitPots([pot("rent", 540000), pot("em", 10000)], 370000).map((p) => p.amountMinor),
-    ).toEqual([370000, 0]);
+      fitPots([pot("rent", 600000), pot("em", 10000)], 400000).map((p) => p.amountMinor),
+    ).toEqual([400000, 0]);
     expect(
-      fitPots([pot("rent", 100000), pot("em", 10000)], 370000).map((p) => p.amountMinor),
+      fitPots([pot("rent", 100000), pot("em", 10000)], 400000).map((p) => p.amountMinor),
     ).toEqual([100000, 10000]);
   });
 });

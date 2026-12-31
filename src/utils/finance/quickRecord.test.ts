@@ -107,7 +107,7 @@ describe("readQuick", () => {
   });
 
   it("reads paying straight from a fund, filed under the fund's name", () => {
-    expect(read("paid 10800 from rent").txn).toMatchObject({
+    expect(read("paid 12000 from rent").txn).toMatchObject({
       type: "fund_spend",
       fundId: "rent",
       category: "Rent",
