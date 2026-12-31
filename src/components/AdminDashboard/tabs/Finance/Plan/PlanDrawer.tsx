@@ -1,0 +1,477 @@
+// The plan drawer: set up the monthly money plan, or change it. The salary,
+// the month it starts and its pots (each with an amount, a role, where it
+// sits, a fund, a target, a due date and how often it repeats). Save stays
+// unavailable until the pots add up to the salary exactly. Saving the current
+// plan replaces it; choosing another month saves a new plan from that month
+// and keeps the old one.
+import { useId, useRef, useState } from "react";
+import { LuArrowDown, LuArrowUp, LuCheck, LuPlus, LuTrash2 } from "react-icons/lu";
+import type { MoneyPlan, MoneyPlanInput, MoneyPot, PotLocation, PotRole } from "@/types/finance";
+import { today as todayOf } from "@/utils/finance/ledger";
+import { STARTER_POTS, activeMoneyPlan } from "@/utils/finance/moneyPlan";
+import { salaryFor } from "@/utils/finance/plan";
+import { DetailDrawer } from "../../../shell/DetailDrawer";
+import { useDash } from "../../../shell/DashContext";
+import type { FinanceState } from "../useFinance";
+import {
+  DateField,
+  FormError,
+  MoneyField,
+  MonthField,
+  Select,
+  TextField,
+  cedis,
+  focusField,
+  inputToMinor,
+  minorToInput,
+  useFocusAfterRender,
+  useFocusFirstField,
+  useTheme,
+} from "../ui";
+import { LOCATION_LABEL } from "./PlanView";
+import { planMonthOf } from "./planMonth";
+
+const MAX_POTS = 30;
+
+/** What the server falls back to as well, for a plan saved for the first time. */
+const DEFAULT_RAISE: MoneyPlan["raiseRule"] = { savingsPct: 50, livingPct: 30, personalPct: 20 };
+const DEFAULT_GIG: MoneyPlan["gigRule"] = { investPct: 50 };
+
+const ROLE_OPTIONS: { value: PotRole; label: string }[] = [
+  { value: "rent", label: "Rent" },
+  { value: "emergency", label: "Emergency" },
+  { value: "bills", label: "Bills" },
+  { value: "transport", label: "Transport" },
+  { value: "upkeep", label: "Upkeep" },
+  { value: "personal", label: "For you" },
+  { value: "goal", label: "Saving for something" },
+  { value: "invest", label: "Investing" },
+];
+
+const LOCATION_OPTIONS = (Object.keys(LOCATION_LABEL) as PotLocation[]).map((value) => ({
+  value,
+  label: LOCATION_LABEL[value],
+}));
+
+const REPEAT_OPTIONS = Array.from({ length: 25 }, (_, n) => ({
+  value: String(n),
+  label: n === 0 ? "Doesn't repeat" : n === 1 ? "Every month" : `Every ${n} months`,
+}));
+
+/** "2027-01" → "January 2027". */
+const longMonth = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+};
+
+/** A pot as typed: amounts as text, and the saved id ("" for a new pot). */
+interface Row {
+  key: number;
+  id: string;
+  name: string;
+  amount: string;
+  role: PotRole;
+  location: PotLocation;
+  fundId: string;
+  target: string;
+  dueDate: string;
+  everyMonths: number;
+}
+
+/** A pot id from its name, as the server allows: a-z, 0-9 and dashes, up to 40. */
+const slug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+/, "")
+    .slice(0, 40)
+    .replace(/-+$/, "") || "pot";
+
+/** Saved pots keep their ids; a new one gets its name's, made unique in the plan. */
+function potIds(rows: Row[]): string[] {
+  const taken = new Set(rows.filter((r) => r.id).map((r) => r.id));
+  return rows.map((r) => {
+    if (r.id) return r.id;
+    const base = slug(r.name);
+    let id = base;
+    for (let n = 2; taken.has(id); n++) {
+      const suffix = `-${n}`;
+      id = `${base.slice(0, 40 - suffix.length).replace(/-+$/, "")}${suffix}`;
+    }
+    taken.add(id);
+    return id;
+  });
+}
+
+export function PlanDrawer({
+  state,
+  open,
+  onClose,
+}: {
+  state: FinanceState;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const theme = useTheme();
+  const plan = activeMoneyPlan(state.data.moneyPlans ?? [], planMonthOf(state.data, todayOf()));
+  return (
+    <DetailDrawer
+      open={open}
+      onClose={onClose}
+      theme={theme}
+      size="wide"
+      title={plan ? "Edit plan" : "Set up your monthly plan"}
+      subtitle={plan ? `From ${longMonth(plan.startsOn)}` : undefined}
+    >
+      {open && <PlanForm state={state} plan={plan} onDone={onClose} />}
+    </DetailDrawer>
+  );
+}
+
+function PlanForm({
+  state,
+  plan: openedPlan,
+  onDone,
+}: {
+  state: FinanceState;
+  plan: MoneyPlan | null;
+  onDone: () => void;
+}) {
+  const { toast } = useDash();
+  const formId = useId();
+  // The plan as it was when the drawer opened; a reload while it is open
+  // doesn't reset what she typed, and the server refuses the save if it changed.
+  const [plan] = useState(openedPlan);
+  const [startsOn, setStartsOn] = useState(
+    () => plan?.startsOn ?? planMonthOf(state.data, todayOf()),
+  );
+  const [salary, setSalary] = useState(() => {
+    if (plan) return minorToInput(plan.salaryMinor);
+    const profile = state.data.profile;
+    return profile ? minorToInput(salaryFor(profile, startsOn)) : "";
+  });
+  const nextKey = useRef(0);
+  const toRow = (pot: MoneyPot): Row => ({
+    key: nextKey.current++,
+    id: pot.id,
+    name: pot.name,
+    amount: minorToInput(pot.monthlyMinor),
+    role: pot.role,
+    location: pot.location,
+    fundId: state.selectableFundId(pot.fundId),
+    target: minorToInput(pot.targetMinor),
+    dueDate: pot.dueDate,
+    everyMonths: pot.everyMonths,
+  });
+  const [rows, setRows] = useState<Row[]>(() => (plan?.pots ?? STARTER_POTS).map(toRow));
+  const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const formRef = useFocusFirstField<HTMLFormElement>();
+  const focusLater = useFocusAfterRender();
+  const errorFor = (field: string) => (fieldError?.field === field ? fieldError.message : null);
+
+  const salaryMinor = inputToMinor(salary) ?? 0;
+  const placedMinor = rows.reduce((sum, r) => sum + (inputToMinor(r.amount) ?? 0), 0);
+  const leftMinor = salaryMinor - placedMinor;
+  // Another month than the plan's own saves a new plan from it, keeping this one.
+  const asNew = !plan || startsOn !== plan.startsOn;
+  const submitLabel =
+    plan && asNew ? `Save as a new plan from ${longMonth(startsOn)}` : "Save plan";
+  const unavailable = saving || leftMinor !== 0;
+
+  const fundOptions = [
+    { value: "", label: "No fund" },
+    ...state.activeFunds.map((f) => ({ value: f.id, label: f.name })),
+  ];
+  const potName = (row: Row, i: number) => row.name.trim() || `Pot ${i + 1}`;
+
+  const update = (key: number, change: Partial<Row>) =>
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...change } : r)));
+
+  const inRow = (key: number, act: string) => () =>
+    formRef.current?.querySelector<HTMLElement>(`[data-pot="${key}"] [data-act="${act}"]`);
+
+  function addPot() {
+    if (rows.length >= MAX_POTS) return;
+    const row = toRow({ ...STARTER_POTS[0], id: "", name: "", role: "upkeep", location: "bank" });
+    setRows((rs) => [...rs, row]);
+    focusLater(() => {
+      const field = formRef.current?.elements.namedItem(`pot-${row.key}-name`);
+      return field instanceof HTMLElement ? field : null;
+    });
+  }
+
+  function move(index: number, by: -1 | 1, act: "up" | "down") {
+    const to = index + by;
+    if (to < 0 || to >= rows.length) return;
+    const key = rows[index].key;
+    setRows((rs) => {
+      const next = [...rs];
+      [next[index], next[to]] = [next[to], next[index]];
+      return next;
+    });
+    // The row moved in the page; its button keeps focus.
+    focusLater(inRow(key, act));
+  }
+
+  function remove(index: number) {
+    if (rows.length <= 1) return;
+    const after = rows[index + 1] ?? rows[index - 1];
+    setRows((rs) => rs.filter((_, i) => i !== index));
+    focusLater(inRow(after.key, "remove"));
+  }
+
+  const refuse = (message: string, field: string) => {
+    setError(null);
+    setFieldError({ field, message });
+    focusField(formRef.current, field);
+  };
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (saving) return;
+    const parsedSalary = inputToMinor(salary);
+    if (parsedSalary === null)
+      return refuse("Amounts must be numbers like 300 or 1,250.50.", "salary");
+    if (!parsedSalary) return refuse("Enter the salary, more than zero.", "salary");
+    for (const r of rows) {
+      if (!r.name.trim()) return refuse("Name the pot.", `pot-${r.key}-name`);
+      if (inputToMinor(r.amount) === null)
+        return refuse("Amounts must be numbers like 300 or 1,250.50.", `pot-${r.key}-amount`);
+      if (inputToMinor(r.target) === null)
+        return refuse("Amounts must be numbers like 300 or 1,250.50.", `pot-${r.key}-target`);
+    }
+    setFieldError(null);
+    if (leftMinor !== 0) return setError("The pots must add up to the salary to save.");
+    if (asNew && (state.data.moneyPlans ?? []).some((p) => p.startsOn === startsOn))
+      return setError(`There is already a plan from ${longMonth(startsOn)}.`);
+
+    const ids = potIds(rows);
+    const pots: MoneyPot[] = rows.map((r, i) => ({
+      id: ids[i],
+      name: r.name.trim(),
+      role: r.role,
+      monthlyMinor: inputToMinor(r.amount) ?? 0,
+      location: r.location,
+      fundId: r.fundId,
+      targetMinor: inputToMinor(r.target) ?? 0,
+      dueDate: r.dueDate,
+      everyMonths: r.everyMonths,
+    }));
+    const input: MoneyPlanInput = {
+      startsOn,
+      salaryMinor: parsedSalary,
+      pots,
+      raiseRule: plan?.raiseRule ?? DEFAULT_RAISE,
+      gigRule: plan?.gigRule ?? DEFAULT_GIG,
+      ...(asNew ? { expectNew: true as const } : { expectedUpdatedAt: plan?.updatedAt }),
+    };
+    setSaving(true);
+    setError(null);
+    try {
+      await state.saveMoneyPlan(input);
+      toast.success(
+        plan && asNew ? `Saved a new plan from ${longMonth(startsOn)}` : "Saved your monthly plan",
+      );
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save the plan.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form
+      id={formId}
+      ref={formRef}
+      onSubmit={submit}
+      className="fin-plan-form"
+      aria-label={plan ? "Edit plan" : "Set up your monthly plan"}
+      noValidate
+    >
+      <div className="fin-plan-form-top">
+        <MoneyField
+          label="Salary (GH₵)"
+          name="salary"
+          value={salary}
+          onChange={setSalary}
+          error={errorFor("salary")}
+          required
+        />
+        <MonthField label="Starts in" value={startsOn} onChange={setStartsOn} />
+      </div>
+
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics once list-style is none */}
+      <ol className="fin-plan-rows" role="list" aria-label="Pots">
+        {rows.map((row, i) => {
+          const name = potName(row, i);
+          const field = (part: string) => `pot-${row.key}-${part}`;
+          return (
+            <li key={row.key} className="fin-plan-row" data-pot={row.key}>
+              <div className="fin-plan-row-head">
+                <TextField
+                  label="Name"
+                  srLabel={`Pot ${i + 1} name`}
+                  name={field("name")}
+                  value={row.name}
+                  onChange={(v) => update(row.key, { name: v })}
+                  maxLength={60}
+                  error={errorFor(field("name"))}
+                  required
+                />
+                <div className="fin-plan-row-tools">
+                  <IconButton
+                    act="up"
+                    label={`Move ${name} up`}
+                    disabled={i === 0}
+                    onClick={() => move(i, -1, "up")}
+                    icon={<LuArrowUp aria-hidden="true" />}
+                  />
+                  <IconButton
+                    act="down"
+                    label={`Move ${name} down`}
+                    disabled={i === rows.length - 1}
+                    onClick={() => move(i, 1, "down")}
+                    icon={<LuArrowDown aria-hidden="true" />}
+                  />
+                  <IconButton
+                    act="remove"
+                    label={`Remove ${name}`}
+                    disabled={rows.length <= 1}
+                    onClick={() => remove(i)}
+                    icon={<LuTrash2 aria-hidden="true" />}
+                  />
+                </div>
+              </div>
+              <div className="fin-plan-row-fields">
+                <MoneyField
+                  label="Amount (GH₵)"
+                  srLabel={`${name} amount (GH₵)`}
+                  name={field("amount")}
+                  value={row.amount}
+                  onChange={(v) => update(row.key, { amount: v })}
+                  error={errorFor(field("amount"))}
+                />
+                <Select
+                  label="Role"
+                  srLabel={`${name} role`}
+                  value={row.role}
+                  options={ROLE_OPTIONS}
+                  onChange={(v) => update(row.key, { role: v })}
+                />
+                <Select
+                  label="Where it sits"
+                  srLabel={`${name} where it sits`}
+                  value={row.location}
+                  options={LOCATION_OPTIONS}
+                  onChange={(v) => update(row.key, { location: v })}
+                />
+                <Select
+                  label="Fund"
+                  srLabel={`${name} fund`}
+                  value={row.fundId}
+                  options={fundOptions}
+                  onChange={(v) => update(row.key, { fundId: v })}
+                />
+                <MoneyField
+                  label="Target (GH₵)"
+                  srLabel={`${name} target (GH₵)`}
+                  name={field("target")}
+                  value={row.target}
+                  onChange={(v) => update(row.key, { target: v })}
+                  error={errorFor(field("target"))}
+                />
+                <DateField
+                  label="Due date"
+                  srLabel={`${name} due date`}
+                  value={row.dueDate}
+                  onChange={(v) => update(row.key, { dueDate: v })}
+                />
+                <Select
+                  label="Repeats"
+                  srLabel={`${name} repeats`}
+                  value={String(row.everyMonths)}
+                  options={REPEAT_OPTIONS}
+                  onChange={(v) => update(row.key, { everyMonths: Number(v) })}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="fin-paid-actions">
+        <button
+          type="button"
+          className="rd-btn rd-btn-secondary cw-btn"
+          aria-disabled={rows.length >= MAX_POTS || undefined}
+          onClick={addPot}
+        >
+          <LuPlus aria-hidden="true" />
+          Add pot
+        </button>
+      </div>
+
+      <div className="fin-plan-form-foot">
+        <p className="fin-plan-left" aria-live="polite">
+          {leftMinor === 0
+            ? "All placed"
+            : leftMinor > 0
+              ? `Left to place ${cedis(leftMinor)}`
+              : `${cedis(-leftMinor)} more than the salary`}
+        </p>
+        <FormError message={error} />
+        <div className="fin-money-actions">
+          <button type="button" className="rd-btn rd-btn-secondary cw-btn" onClick={onDone}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="rd-btn rd-btn-primary cw-btn"
+            aria-disabled={unavailable || undefined}
+            onClick={(e) => {
+              // Stays focusable while unavailable; a press does nothing.
+              if (unavailable) e.preventDefault();
+            }}
+          >
+            <LuCheck aria-hidden="true" />
+            {saving ? "Saving…" : submitLabel}
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function IconButton({
+  act,
+  label,
+  disabled,
+  onClick,
+  icon,
+}: {
+  act: string;
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="fin-quiet"
+      data-act={act}
+      aria-label={label}
+      aria-disabled={disabled || undefined}
+      onClick={() => {
+        if (!disabled) onClick();
+      }}
+    >
+      {icon}
+    </button>
+  );
+}

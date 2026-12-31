@@ -7,6 +7,7 @@ import { Alert, RefreshButton, clockTime } from "../shared/listKit";
 import { useFinance } from "./useFinance";
 import { NowView, type GoTo } from "./Now/NowView";
 import { PlanView } from "./Plan/PlanView";
+import { PlanDrawer } from "./Plan/PlanDrawer";
 import { PotsView } from "./PotsView";
 import { ActivityView } from "./ActivityView";
 import { ComingInView } from "./ComingInView";
@@ -40,6 +41,7 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
   // Move money in the header, on every view: it asks which pot first.
   const [money, setMoney] = useState<MoneyTarget | null>(null);
   const [splitting, setSplitting] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
 
   function go(to: GoTo) {
     // The Record form takes focus itself as it opens.
@@ -142,7 +144,7 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
             aria-label={`Finance: ${VIEWS.find((v) => v.key === view)?.label ?? ""}`}
           >
             {view === "now" && <NowView state={state} onGo={go} />}
-            {view === "plan" && <PlanView state={state} />}
+            {view === "plan" && <PlanView state={state} onEdit={() => setPlanOpen(true)} />}
             {view === "pots" && <PotsView state={state} potPlan={potPlan} onMoney={setMoney} />}
             {view === "activity" && (
               <ActivityView key={recordOpen} state={state} startRecording={recordOpen > 0} />
@@ -159,6 +161,7 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
           potPlan={potPlan}
         />
         <SplitCashDrawer state={state} open={splitting} onClose={() => setSplitting(false)} />
+        <PlanDrawer state={state} open={planOpen} onClose={() => setPlanOpen(false)} />
       </div>
     </FinanceThemeContext.Provider>
   );

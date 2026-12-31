@@ -20,7 +20,7 @@ import {
   LuChartPie,
 } from "react-icons/lu";
 import type { MoneyPot, PotLocation, PotRole } from "@/types/finance";
-import { currentMonth, today as todayOf } from "@/utils/finance/ledger";
+import { today as todayOf } from "@/utils/finance/ledger";
 import {
   activeMoneyPlan,
   paydayChecklist,
@@ -28,11 +28,12 @@ import {
   potStatus,
   type ChecklistItem,
 } from "@/utils/finance/moneyPlan";
-import { nextPaydayMonth, paydayPlan } from "@/utils/finance/plan";
+import { paydayPlan } from "@/utils/finance/plan";
 import { Kpi, KpiRow } from "../../shared/listKit";
 import { dayLabel } from "../PlanCards";
 import type { FinanceState } from "../useFinance";
 import { ProgressBar, cedis } from "../ui";
+import { planMonthOf } from "./planMonth";
 
 const whole = (minor: number) => cedis(minor).replace(/\.00$/, "");
 
@@ -184,7 +185,7 @@ export function PlanView({
   const { data } = state;
   const profile = data.profile;
   const today = todayOf();
-  const month = profile ? nextPaydayMonth(profile, today) : currentMonth();
+  const month = planMonthOf(data, today);
   const plan = activeMoneyPlan(data.moneyPlans ?? [], month);
 
   const view = useMemo(() => {
