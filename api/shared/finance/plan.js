@@ -244,7 +244,24 @@ function paydayPlan(data, profile, month, today) {
   if (moneyPlan) {
     const lines = potLines(moneyPlan, data, overrides, line);
     lines.push(line("longTerm", "Long-term", 0, profile.longTermFundId));
-    return finish(moneyPlan.salaryMinor, lines, 0, rent, emergency, living.basedOnMonths);
+    const shortfallMinor = fitToSalary(lines, moneyPlan.salaryMinor);
+    const planRent =
+      rent && !rent.needsSetup
+        ? {
+            ...rent,
+            atRisk:
+              (rent.late.length > 0 && rent.perPaydayWithoutLateMinor > 0) ||
+              (rent.paydaysLeft === 0 && rent.stillNeededMinor > 0),
+          }
+        : rent;
+    return finish(
+      moneyPlan.salaryMinor,
+      lines,
+      shortfallMinor,
+      planRent,
+      emergency,
+      living.basedOnMonths,
+    );
   }
 
   const fixed = [];
@@ -354,18 +371,70 @@ function potLines(moneyPlan, data, overrides, line) {
         fundId: p.fundId,
       })),
     };
+    spreadOverPots(l);
     if (key === "setAside")
-      l.parts = mine
-        .filter((p) => p.fundId && p.monthlyMinor > 0)
-        .map((p) => ({
-          fundId: p.fundId,
-          label: p.name,
-          amountMinor: p.monthlyMinor,
-          wantedMinor: p.monthlyMinor,
-        }));
+      l.parts = goalParts(l.pots, new Map(mine.map((p) => [p.id, p.monthlyMinor])));
     lines.push(l);
   }
   return lines;
+}
+
+const goalParts = (pots, wanted) =>
+  pots
+    .filter((p) => p.fundId && (wanted.get(p.potId) ?? 0) > 0)
+    .map((p) => ({
+      fundId: p.fundId,
+      label: p.name,
+      amountMinor: p.amountMinor,
+      wantedMinor: wanted.get(p.potId) ?? 0,
+    }));
+
+function spreadOverPots(l) {
+  const pots = l.pots ?? [];
+  const held = pots.reduce((acc, p) => acc + p.amountMinor, 0);
+  if (pots.length === 0 || held === l.amountMinor) return;
+  const shares = pots.map((p) =>
+    held > 0 ? Math.floor((l.amountMinor * p.amountMinor) / held) : 0,
+  );
+  const largest = pots.reduce(
+    (best, p, i) => (p.amountMinor > pots[best].amountMinor ? i : best),
+    0,
+  );
+  shares[largest] += l.amountMinor - shares.reduce((a, b) => a + b, 0);
+  pots.forEach((p, i) => (p.amountMinor = shares[i]));
+}
+
+function fitToSalary(lines, salaryMinor) {
+  const invest = lines.find((l) => l.key === "shortTerm");
+  let deficit = sumOf(lines) - salaryMinor;
+  if (deficit < 0) {
+    invest.amountMinor -= deficit;
+    spreadOverPots(invest);
+    return 0;
+  }
+  for (const key of ["shortTerm", "setAside", "savings"]) {
+    if (deficit <= 0) break;
+    const l = lines.find((x) => x.key === key);
+    if (!l) continue;
+    const cut = Math.min(l.amountMinor, deficit);
+    if (cut <= 0) continue;
+    l.reducedFromMinor = l.amountMinor;
+    l.amountMinor -= cut;
+    deficit -= cut;
+    if (key !== "setAside") {
+      spreadOverPots(l);
+      continue;
+    }
+    const wanted = new Map((l.pots ?? []).map((p) => [p.potId, p.amountMinor]));
+    let left = cut;
+    for (const p of [...(l.pots ?? [])].reverse()) {
+      const take = Math.min(p.amountMinor, left);
+      p.amountMinor -= take;
+      left -= take;
+    }
+    l.parts = goalParts(l.pots ?? [], wanted);
+  }
+  return Math.max(0, deficit);
 }
 
 const sharedFund = (pots) =>

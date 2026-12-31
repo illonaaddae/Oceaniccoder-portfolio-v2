@@ -1182,6 +1182,123 @@ describe("paydayPlan on a monthly money plan", () => {
     expect(lines.rent).toMatchObject({ amountMinor: 140000, overridden: true });
   });
 
+  const month = (overrides: PlanMonth["overrides"]): PlanMonth[] => [
+    { ...stamp, id: "plan-2027-01", kind: "plan", month: "2027-01", overrides },
+  ];
+  const total = (p: ReturnType<typeof clientPaydayPlan>) =>
+    p.lines.reduce((acc, l) => acc + l.amountMinor, 0);
+
+  it("takes a raised line's extra from investing, so the lines still make the salary", () => {
+    // The January push: rent 20_000 above its pot.
+    const plan = paydayPlan(
+      withPlan({ plans: month({ rentMinor: 140000 }) }),
+      profile(),
+      "2027-01",
+      TODAY,
+    );
+    expect(total(plan)).toBe(500000);
+    expect(plan.shortfallMinor).toBe(0);
+    expect(byKey(plan).shortTerm).toMatchObject({ amountMinor: 30000, reducedFromMinor: 50000 });
+    expect(byKey(plan).shortTerm.pots).toEqual([
+      { potId: "invest", name: "Invest", amountMinor: 30000, fundId: "short" },
+    ]);
+  });
+
+  it("gives what a lowered line frees to investing", () => {
+    const plan = paydayPlan(
+      withPlan({ plans: month({ transportMinor: 10000 }) }),
+      profile(),
+      "2027-01",
+      TODAY,
+    );
+    expect(total(plan)).toBe(500000);
+    expect(byKey(plan).shortTerm).toMatchObject({ amountMinor: 80000, reducedFromMinor: null });
+    expect(byKey(plan).shortTerm.pots?.[0].amountMinor).toBe(80000);
+  });
+
+  it("then cuts set aside (last goal first) and savings, and the rest is a shortfall", () => {
+    const plan = paydayPlan(
+      withPlan({ plans: month({ rentMinor: 300000 }) }),
+      profile(),
+      "2027-01",
+      TODAY,
+    );
+    const lines = byKey(plan);
+    // 180_000 over: investing 50_000, set aside 50_000 and savings 50_000 give way.
+    expect(plan.shortfallMinor).toBe(30000);
+    expect(total(plan)).toBe(530000);
+    expect(lines.shortTerm).toMatchObject({ amountMinor: 0, reducedFromMinor: 50000 });
+    expect(lines.setAside).toMatchObject({ amountMinor: 0, reducedFromMinor: 50000 });
+    expect(lines.setAside.parts).toEqual([
+      { fundId: "skin", label: "Skincare", amountMinor: 0, wantedMinor: 30000 },
+    ]);
+    expect(lines.savings).toMatchObject({ amountMinor: 0, reducedFromMinor: 50000 });
+    expect(lines.rent.amountMinor).toBe(300000);
+  });
+
+  it("cuts the last goal pot first when set aside only partly gives way", () => {
+    // 80_000 over: investing 50_000, then 30_000 of set aside: gas 20_000, skincare 10_000.
+    const lines = byKey(
+      paydayPlan(withPlan({ plans: month({ rentMinor: 200000 }) }), profile(), "2027-01", TODAY),
+    );
+    expect(lines.setAside.pots?.map((p) => p.amountMinor)).toEqual([20000, 0]);
+    expect(lines.setAside.parts).toEqual([
+      { fundId: "skin", label: "Skincare", amountMinor: 20000, wantedMinor: 30000 },
+    ]);
+    expect(lines.savings.amountMinor).toBe(50000);
+  });
+
+  it("spreads a changed line over its pots, so each fund still gets its part", () => {
+    const pots = moneyPlan().pots.map((p) =>
+      p.id === "market" ? { ...p, monthlyMinor: 70000 } : p,
+    );
+    pots.push(pot("buffer", "emergency", 30000, { fundId: "long" }));
+    const plan = paydayPlan(
+      withPlan({ moneyPlans: [moneyPlan({ pots })], plans: month({ savingsMinor: 40000 }) }),
+      profile(),
+      "2027-01",
+      TODAY,
+    );
+    expect(byKey(plan).savings.pots?.map((p) => [p.fundId, p.amountMinor])).toEqual([
+      ["emergency", 25000],
+      ["long", 15000],
+    ]);
+    expect(total(plan)).toBe(500000);
+  });
+
+  it("judges rent on the plan's rent pot, not the profile salary", () => {
+    const pots = moneyPlan().pots.map((p) =>
+      p.role === "rent"
+        ? { ...p, monthlyMinor: 140000 }
+        : p.id === "market"
+          ? { ...p, monthlyMinor: 80000 }
+          : p,
+    );
+    // A profile salary far too small for rent: the plan's pot still covers it.
+    const covered = paydayPlan(
+      withPlan({ moneyPlans: [moneyPlan({ pots })] }),
+      profile({ salaries: [{ from: "2026-01", amountMinor: 100000 }] }),
+      "2027-01",
+      TODAY,
+    );
+    expect(covered.rentLineShortMinor).toBe(0);
+    expect(covered.rent?.atRisk).toBe(false);
+    // Below what rent needs a payday: at risk.
+    const short = paydayPlan(withPlan(), profile(), "2027-01", TODAY);
+    expect(short.rent?.atRisk).toBe(true);
+    // Late money rent still counts on: at risk even with the pot covering it.
+    const late = paydayPlan(
+      withPlan({
+        moneyPlans: [moneyPlan({ pots })],
+        expected: [expected({ expectedDate: "2026-12-05" })],
+      }),
+      profile(),
+      "2027-01",
+      TODAY,
+    );
+    expect(late.rent?.atRisk).toBe(true);
+  });
+
   it("leaves out a line whose pots come to nothing", () => {
     const pots = moneyPlan().pots.filter((p) => p.role !== "bills");
     const lines = byKey(

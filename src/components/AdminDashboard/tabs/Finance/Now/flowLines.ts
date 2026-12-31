@@ -151,7 +151,7 @@ export function flowLines(
     if (!line || line.amountMinor <= 0) return { pot: 0, cash: 0 };
     const active = (fundId: string) => funds.some((f) => f.id === fundId && !f.archived);
     // A monthly plan's investing goes pot by pot, as the payday records it.
-    if (line.pots && !line.overridden) {
+    if (line.pots?.length) {
       const pot = line.pots.reduce((acc, p) => acc + (active(p.fundId) ? p.amountMinor : 0), 0);
       return { pot, cash: line.amountMinor - pot };
     }

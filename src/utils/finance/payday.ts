@@ -60,8 +60,8 @@ export function paydaySplit(
   };
   for (const line of plan.lines) {
     if (line.amountMinor <= 0) continue;
-    // A monthly plan's line goes pot by pot, unless the month changed its amount.
-    if (line.pots && !line.overridden) {
+    // A monthly plan's line goes pot by pot (its pots share its amount).
+    if (line.pots?.length) {
       let cashMinor = 0;
       for (const pot of line.pots) {
         if (pot.amountMinor <= 0) continue;

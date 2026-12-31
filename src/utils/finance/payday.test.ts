@@ -138,6 +138,31 @@ describe("paydaySplit", () => {
     );
     expect(split.pots.map((p) => [p.fundId, p.amountMinor])).toEqual([["short", 75000]]);
   });
+  it("on a monthly plan, sends a changed line's pots to their own funds too", () => {
+    const split = paydaySplit(
+      plan([
+        {
+          ...line("savings", 40000, "", "Savings"),
+          overridden: true,
+          pots: [
+            { potId: "a", name: "A", amountMinor: 25000, fundId: "emergency" },
+            { potId: "b", name: "B", amountMinor: 15000, fundId: "long" },
+          ],
+        },
+        // Investing with no pots keeps its line's fund.
+        { ...line("shortTerm", 10000, "short", "Investing"), pots: [] },
+      ]),
+      funds,
+      txns,
+    );
+    expect(split.pots.map((p) => [p.fundId, p.amountMinor])).toEqual([
+      ["emergency", 25000],
+      ["long", 15000],
+      ["short", 10000],
+    ]);
+    expect(split.kept).toEqual([]);
+  });
+
   it("on a monthly plan, sends each pot to its own fund and keeps pots with none as cash", () => {
     const split = paydaySplit(
       plan([
