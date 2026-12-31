@@ -245,22 +245,22 @@ describe("QuoteSidebar Email again", () => {
       ...detail("sent"),
       link: LINK,
       emailed: true,
-      emailedTo: ["kofi@example.com", "prince_ofori@hotmail.com"],
+      emailedTo: ["kofi@example.com", "esi_owusu@example.org"],
       failedTo: [],
     });
     const onChanged = renderSidebar(detail("sent"));
     await userEvent.click(screen.getByRole("button", { name: "Email again" }));
     expect(screen.getByText(/link they have now stops working/i)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText(/also send to/i), "prince_ofori@hotmail.com");
+    await userEvent.type(screen.getByLabelText(/also send to/i), "esi_owusu@example.org");
     await userEvent.click(screen.getByRole("button", { name: "Send email" }));
 
     expect(quoteAdmin).toHaveBeenCalledWith("emailAgain", {
       id: "q1",
-      to: "prince_ofori@hotmail.com",
+      to: "esi_owusu@example.org",
       saveAddress: false,
     });
     expect(
-      await screen.findByText(/emailed to kofi@example\.com and prince_ofori@hotmail\.com/i),
+      await screen.findByText(/emailed to kofi@example\.com and esi_owusu@example\.org/i),
     ).toBeInTheDocument();
     expect(onChanged).toHaveBeenCalled();
     expect(screen.getByLabelText("Quote link")).toHaveValue(LINK);
@@ -269,27 +269,27 @@ describe("QuoteSidebar Email again", () => {
 
   it("can make the other address the client's email from now on", async () => {
     quoteAdmin.mockResolvedValue({
-      ...detail("accepted", "prince_ofori@hotmail.com"),
+      ...detail("accepted", "esi_owusu@example.org"),
       link: LINK,
       emailed: true,
-      emailedTo: ["kofi@example.com", "prince_ofori@hotmail.com"],
+      emailedTo: ["kofi@example.com", "esi_owusu@example.org"],
       failedTo: [],
     });
     renderSidebar(detail("accepted"));
     await userEvent.click(screen.getByRole("button", { name: "Email again" }));
     const save = screen.getByRole("checkbox", { name: /use this address from now on/i });
     expect(save).toBeDisabled();
-    await userEvent.type(screen.getByLabelText(/also send to/i), "Prince_Ofori@Hotmail.com");
+    await userEvent.type(screen.getByLabelText(/also send to/i), "Esi_Owusu@Example.org");
     await userEvent.click(save);
     await userEvent.click(screen.getByRole("button", { name: "Send email" }));
     expect(quoteAdmin).toHaveBeenCalledWith("emailAgain", {
       id: "q1",
-      to: "Prince_Ofori@Hotmail.com",
+      to: "Esi_Owusu@Example.org",
       saveAddress: true,
     });
     // The message shows the address as saved (lowercased by the server).
     expect(
-      await screen.findByText(/prince_ofori@hotmail\.com is now the client's email/),
+      await screen.findByText(/esi_owusu@example\.org is now the client's email/),
     ).toBeInTheDocument();
   });
 
@@ -313,12 +313,12 @@ describe("QuoteSidebar Email again", () => {
       link: LINK,
       emailed: false,
       emailedTo: ["kofi@example.com"],
-      failedTo: ["prince_ofori@hotmail.com"],
+      failedTo: ["esi_owusu@example.org"],
     });
     renderSidebar(detail("sent"));
     await userEvent.click(screen.getByRole("button", { name: "Email again" }));
-    await userEvent.type(screen.getByLabelText(/also send to/i), "prince_ofori@hotmail.com");
+    await userEvent.type(screen.getByLabelText(/also send to/i), "esi_owusu@example.org");
     await userEvent.click(screen.getByRole("button", { name: "Send email" }));
-    expect(await screen.findByText(/didn't reach prince_ofori@hotmail\.com/i)).toBeInTheDocument();
+    expect(await screen.findByText(/didn't reach esi_owusu@example\.org/i)).toBeInTheDocument();
   });
 });

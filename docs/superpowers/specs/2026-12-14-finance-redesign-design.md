@@ -67,7 +67,7 @@ not built: receiving client money keeps its own flow under Coming in, reachable 
 
 ## Quick record
 
-One labelled text box: "spent 45 trotro", "got 8000 from Prince", "500 into emergency",
+One labelled text box: "spent 45 trotro", "got 7500 from Kojo", "500 into emergency",
 "took 200 out of laptop", "paid 300 from rent". A pure parser
 (`utils/finance/quickRecord.ts`) turns it into a transaction: type, amount, category,
 fund, date (today, or "yesterday"), note. What it understood shows as chips and is

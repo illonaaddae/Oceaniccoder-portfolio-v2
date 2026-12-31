@@ -402,9 +402,9 @@ describe("quote-admin", () => {
     it("also sends to another address, one email each, without saving it", async () => {
       const t = setup();
       const id = (await sentQuote(t)).body.quote.id;
-      const r = await t.call({ action: "emailAgain", id, to: " Prince_Ofori@Hotmail.com " });
+      const r = await t.call({ action: "emailAgain", id, to: " Esi_Owusu@Example.org " });
       expect(r.status).toBe(200);
-      expect(addresses(t)).toEqual(["kofi@example.com", "prince_ofori@hotmail.com"]);
+      expect(addresses(t)).toEqual(["kofi@example.com", "esi_owusu@example.org"]);
       expect(t.repo.quotes.get(id).clientEmail).toBe("kofi@example.com");
       expect(r.body.quote.clientEmail).toBe("kofi@example.com");
     });
@@ -415,12 +415,12 @@ describe("quote-admin", () => {
       const r = await t.call({
         action: "emailAgain",
         id,
-        to: "prince_ofori@hotmail.com",
+        to: "esi_owusu@example.org",
         saveAddress: true,
       });
       expect(r.status).toBe(200);
-      expect(addresses(t)).toEqual(["kofi@example.com", "prince_ofori@hotmail.com"]);
-      expect(t.repo.quotes.get(id).clientEmail).toBe("prince_ofori@hotmail.com");
+      expect(addresses(t)).toEqual(["kofi@example.com", "esi_owusu@example.org"]);
+      expect(t.repo.quotes.get(id).clientEmail).toBe("esi_owusu@example.org");
     });
 
     it("sends once when the other address is the client's own", async () => {
@@ -497,12 +497,12 @@ describe("quote-admin", () => {
       t.notify.quoteEmailAgain.mockImplementation(async (_q, _t, _s, address) =>
         address === "kofi@example.com" ? { ok: true } : { ok: false, error: "bounced" },
       );
-      const r = await t.call({ action: "emailAgain", id, to: "prince_ofori@hotmail.com" });
+      const r = await t.call({ action: "emailAgain", id, to: "esi_owusu@example.org" });
       expect(r.status).toBe(200);
       expect(r.body).toMatchObject({
         emailed: false,
         emailedTo: ["kofi@example.com"],
-        failedTo: ["prince_ofori@hotmail.com"],
+        failedTo: ["esi_owusu@example.org"],
       });
     });
   });

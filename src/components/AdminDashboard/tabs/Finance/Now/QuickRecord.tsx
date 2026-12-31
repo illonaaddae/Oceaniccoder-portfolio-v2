@@ -1,4 +1,4 @@
-// One box to record money: "spent 45 trotro", "got 8000 from Prince",
+// One box to record money: "spent 45 trotro", "got 7500 from Kojo",
 // "500 into emergency". What it understood shows as chips and is read with
 // the box; Record saves it like the full form. More options opens the full
 // form under Activity.
