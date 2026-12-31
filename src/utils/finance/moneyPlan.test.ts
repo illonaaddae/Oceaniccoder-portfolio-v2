@@ -438,7 +438,10 @@ describe("gigSplit", () => {
       investFundId: "",
       rentFundId: "f-rent",
     });
-    expect(gigSplit(plan([]), data(), 1000)).toMatchObject({ investMinor: 500, personalMinor: 500 });
+    expect(gigSplit(plan([]), data(), 1000)).toMatchObject({
+      investMinor: 500,
+      personalMinor: 500,
+    });
   });
   it("invests into the profile's short-term fund when the plan has no invest pot", () => {
     const p = plan(basePots().filter((x) => x.role !== "invest" && x.role !== "emergency"));
@@ -448,6 +451,9 @@ describe("gigSplit", () => {
       funds: [...d.funds, { ...d.funds[0], id: "f-tbill", name: "T-bills", group: "wealth" }],
       profile: { shortTermFundId: "f-tbill" } as FinanceData["profile"],
     };
-    expect(gigSplit(p, withFund, 1000)).toMatchObject({ investFundId: "f-tbill", investMinor: 500 });
+    expect(gigSplit(p, withFund, 1000)).toMatchObject({
+      investFundId: "f-tbill",
+      investMinor: 500,
+    });
   });
 });
