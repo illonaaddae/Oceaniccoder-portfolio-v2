@@ -336,6 +336,17 @@ describe("raisePreview", () => {
     expect(got.steps).toEqual([]);
     expect(got.gapMinor).toBe(10000);
   });
+  it("treats a negative or non-numeric salary or rent rise as nothing", () => {
+    for (const bad of [-5000, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const got = raisePreview(p, data(), bad, 0);
+      expect(got.pots).toEqual(p.pots);
+      expect(got.steps).toEqual([]);
+      expect(got.gapMinor).toBe(p.salaryMinor);
+    }
+    const got = raisePreview(p, data(), 430000, Number.NaN);
+    expect(got.pots.reduce((a, x) => a + x.monthlyMinor, 0)).toBe(430000);
+    expect(amounts(got.pots).rent).toBe(100000);
+  });
   it("shows a gap when the rent rise is more than the raise", () => {
     const got = raisePreview(p, data(), 401000, 24000);
     expect(amounts(got.pots).rent).toBe(102000);
@@ -375,6 +386,22 @@ describe("gigSplit", () => {
     expect(gigSplit(plan(), full, 1000, 80).investMinor).toBe(800);
     expect(gigSplit(plan(), full, 1000, 10).investMinor).toBe(500);
     expect(gigSplit(plan(), full, 1000, 140).investMinor).toBe(1000);
+  });
+  it("treats a negative or non-numeric amount as nothing", () => {
+    for (const bad of [-1000, Number.NaN, Number.NEGATIVE_INFINITY]) {
+      expect(gigSplit(plan(), short(), bad)).toMatchObject({
+        emergencyMinor: 0,
+        investMinor: 0,
+        rentMinor: 0,
+        personalMinor: 0,
+      });
+    }
+  });
+  it("uses the plan's invest share when the one given isn't a number", () => {
+    const full = data({ "f-em": 300000 });
+    const p = { ...plan(), gigRule: { investPct: 70 } };
+    expect(gigSplit(p, full, 1000, Number.NaN).investMinor).toBe(700);
+    expect(gigSplit(p, full, 1000, Number.POSITIVE_INFINITY).investMinor).toBe(700);
   });
   it("loses nothing with no emergency or invest fund", () => {
     const p = plan(basePots().filter((x) => x.role !== "emergency" && x.role !== "invest"));

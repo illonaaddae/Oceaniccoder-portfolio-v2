@@ -8,6 +8,8 @@ import { useFinance } from "./useFinance";
 import { NowView, type GoTo } from "./Now/NowView";
 import { PlanView } from "./Plan/PlanView";
 import { PlanDrawer } from "./Plan/PlanDrawer";
+import { RaiseDrawer } from "./Plan/RaiseDrawer";
+import { GigDrawer } from "./Plan/GigDrawer";
 import { PotsView } from "./PotsView";
 import { ActivityView } from "./ActivityView";
 import { ComingInView } from "./ComingInView";
@@ -42,6 +44,8 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
   const [money, setMoney] = useState<MoneyTarget | null>(null);
   const [splitting, setSplitting] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  const [raiseOpen, setRaiseOpen] = useState(false);
+  const [gigOpen, setGigOpen] = useState(false);
 
   function go(to: GoTo) {
     // The Record form takes focus itself as it opens.
@@ -144,7 +148,14 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
             aria-label={`Finance: ${VIEWS.find((v) => v.key === view)?.label ?? ""}`}
           >
             {view === "now" && <NowView state={state} onGo={go} />}
-            {view === "plan" && <PlanView state={state} onEdit={() => setPlanOpen(true)} />}
+            {view === "plan" && (
+              <PlanView
+                state={state}
+                onEdit={() => setPlanOpen(true)}
+                onRaise={() => setRaiseOpen(true)}
+                onGig={() => setGigOpen(true)}
+              />
+            )}
             {view === "pots" && <PotsView state={state} potPlan={potPlan} onMoney={setMoney} />}
             {view === "activity" && (
               <ActivityView key={recordOpen} state={state} startRecording={recordOpen > 0} />
@@ -162,6 +173,8 @@ export default function FinanceTab({ theme }: { theme: "light" | "dark" }) {
         />
         <SplitCashDrawer state={state} open={splitting} onClose={() => setSplitting(false)} />
         <PlanDrawer state={state} open={planOpen} onClose={() => setPlanOpen(false)} />
+        <RaiseDrawer state={state} open={raiseOpen} onClose={() => setRaiseOpen(false)} />
+        <GigDrawer state={state} open={gigOpen} onClose={() => setGigOpen(false)} />
       </div>
     </FinanceThemeContext.Provider>
   );

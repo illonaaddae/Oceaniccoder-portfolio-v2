@@ -29,7 +29,7 @@ import {
   useTheme,
 } from "../ui";
 import { LOCATION_LABEL } from "./PlanView";
-import { planMonthOf } from "./planMonth";
+import { longMonth, planMonthOf } from "./planMonth";
 
 const MAX_POTS = 30;
 
@@ -57,16 +57,6 @@ const REPEAT_OPTIONS = Array.from({ length: 25 }, (_, n) => ({
   value: String(n),
   label: n === 0 ? "Doesn't repeat" : n === 1 ? "Every month" : `Every ${n} months`,
 }));
-
-/** "2027-01" → "January 2027". */
-const longMonth = (month: string) => {
-  const [y, m] = month.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-};
 
 /** A pot as typed: amounts as text, and the saved id ("" for a new pot). */
 interface Row {

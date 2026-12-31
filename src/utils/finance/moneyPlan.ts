@@ -187,6 +187,9 @@ export function paydayChecklist(
   return { move, withdraw, leave };
 }
 
+/** An amount in pesewas, or 0 for one that isn't a number or is below zero. */
+const amountOrZero = (minor: number) => (Number.isFinite(minor) && minor > 0 ? minor : 0);
+
 export interface RaiseStep {
   label: string;
   amountMinor: number;
@@ -204,6 +207,9 @@ export function raisePreview(
   newSalaryMinor: number,
   yearlyRentRiseMinor: number,
 ) {
+  // A salary or rent rise that isn't a number, or is below zero, counts as none.
+  newSalaryMinor = amountOrZero(newSalaryMinor);
+  yearlyRentRiseMinor = amountOrZero(yearlyRentRiseMinor);
   const pots = plan.pots.map((p) => ({ ...p }));
   const steps: RaiseStep[] = [];
   const add = (pot: MoneyPot, amountMinor: number) => {
@@ -271,6 +277,11 @@ export function gigSplit(
   amountMinor: number,
   investPct: number = plan.gigRule.investPct,
 ) {
+  // An amount that isn't a number, or is below zero, splits as nothing; a share
+  // that isn't a number falls back to the plan's, and stays between 50 and 100.
+  amountMinor = amountOrZero(amountMinor);
+  if (!Number.isFinite(investPct)) investPct = plan.gigRule.investPct;
+  investPct = Number.isFinite(investPct) ? Math.min(100, Math.max(50, investPct)) : 50;
   const potFor = (role: PotRole) => plan.pots.find((p) => p.role === role);
   const fundOf = (pot: MoneyPot | undefined) =>
     data.funds.find((f) => f.id === pot?.fundId && !f.archived)?.id ?? "";
@@ -286,7 +297,7 @@ export function gigSplit(
       : 0;
   const emergencyMinor = Math.min(amountMinor, gap);
   const rest = amountMinor - emergencyMinor;
-  const share = Math.floor((rest * Math.min(100, Math.max(50, investPct))) / 100);
+  const share = Math.floor((rest * investPct) / 100);
   const rentMinor = rentFundId ? Math.ceil((rest - share) / 2) : 0;
   const investMinor = investFundId ? share : 0;
 

@@ -2074,3 +2074,126 @@
   font: 600 15px / 1.3 var(--font-body);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- New salary drawer ---------- */
+.rd .fin-plan-form-top.fin-raise-top {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+}
+/* Scrolls sideways on its own, never the drawer, if a phone is too narrow. */
+.rd .fin-raise-scroll {
+  min-width: 0;
+  overflow-x: auto;
+  border-radius: 12px;
+}
+.rd .fin-raise-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd .fin-raise-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text);
+  font: 400 15px / 1.35 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.rd .fin-raise-caption {
+  margin-bottom: 6px;
+  color: var(--text);
+  font: 600 15px / 1.3 var(--font-display);
+  text-align: left;
+}
+.rd .fin-raise-table th,
+.rd .fin-raise-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  vertical-align: top;
+}
+.rd .fin-raise-table th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.rd .fin-raise-table td:last-child {
+  padding-right: 0;
+}
+.rd .fin-raise-table thead th {
+  color: var(--text-2);
+  font: 500 13px / 1.3 var(--font-body);
+}
+.rd .fin-raise-table tbody th {
+  font-weight: 500;
+}
+.rd .fin-raise-table tfoot th,
+.rd .fin-raise-table tfoot td {
+  border-bottom: 0;
+  font-weight: 600;
+}
+/* The change is written out, so it doesn't rest on its colour. */
+.rd .fin-raise-change {
+  display: block;
+  color: var(--ok);
+  font: 600 13px / 1.3 var(--font-body);
+}
+.rd .fin-raise-steps ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+  font: 400 15px / 1.4 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Gig money drawer ---------- */
+.rd .fin-gig-share-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rd .fin-gig-share-value {
+  color: var(--text);
+  font: 600 15px / 1.3 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.rd .fin-gig-range {
+  width: 100%;
+  min-height: var(--tap);
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.rd .fin-gig-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rd .fin-gig-lines {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.rd .fin-gig-lines div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  min-width: 0;
+}
+.rd .fin-gig-lines dt {
+  color: var(--text-2);
+  font: 500 15px / 1.3 var(--font-body);
+}
+.rd .fin-gig-lines dd {
+  margin: 0;
+  color: var(--text);
+  font: 600 17px / 1.25 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.rd .fin-gig-fund {
+  display: block;
+  color: var(--text-2);
+  font: 400 13px / 1.3 var(--font-body);
+}
