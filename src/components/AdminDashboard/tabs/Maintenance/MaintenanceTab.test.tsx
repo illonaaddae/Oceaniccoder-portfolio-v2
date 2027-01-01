@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PlanDetail, PlanRow } from "@/services/api/maintenanceAdmin";
@@ -111,8 +111,16 @@ const pill = (name: RegExp) =>
   within(screen.getByRole("group", { name: "Show plans" })).getByRole("button", { name });
 
 beforeEach(() => {
+  // Dates in the current year drop the year, so the fixtures' 2027 dates
+  // read the same whatever day the tests run.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-20T10:00:00"));
   quoteAdmin.mockReset();
   confirm.mockReset();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("MaintenanceTab", () => {
