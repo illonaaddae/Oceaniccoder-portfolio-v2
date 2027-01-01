@@ -50,9 +50,11 @@ describe("flowLines on a monthly money plan", () => {
       plan([
         line("setAside", 50000, {
           label: "Set aside",
-          parts: [{ fundId: "skin", label: "Skincare", amountMinor: 30000, wantedMinor: 30000 }],
+          parts: [
+            { fundId: "skin", label: "Personal care", amountMinor: 30000, wantedMinor: 30000 },
+          ],
           pots: [
-            { potId: "skincare", name: "Skincare", amountMinor: 30000, fundId: "skin" },
+            { potId: "personal-care", name: "Personal care", amountMinor: 30000, fundId: "skin" },
             { potId: "gas", name: "Gas", amountMinor: 20000, fundId: "" },
           ],
         }),

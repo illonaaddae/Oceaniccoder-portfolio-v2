@@ -99,7 +99,7 @@ export type PotRole =
   | "transport" // line "transport"
   | "upkeep" // market, family, everyday spending (line "upkeep")
   | "personal" // money for her (line "upkeep")
-  | "goal" // a sinking fund such as skincare and gas (line "setAside")
+  | "goal" // a sinking fund such as personal care and household (line "setAside")
   | "invest"; // T-bills and the like (lines "shortTerm" / "longTerm")
 
 export type PotLocation = "achieve" | "bank" | "cash" | "momo";

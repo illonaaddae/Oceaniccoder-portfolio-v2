@@ -1085,7 +1085,12 @@ describe("paydayPlan on a monthly money plan", () => {
       pot("transport", "transport", 40000, { location: "cash" }),
       pot("market", "upkeep", 100000, { location: "cash" }),
       pot("fun", "personal", 40000),
-      pot("skincare", "goal", 30000, { fundId: "skin", location: "achieve", everyMonths: 3 }),
+      pot("personal-care", "goal", 30000, {
+        name: "Personal care",
+        fundId: "skin",
+        location: "achieve",
+        everyMonths: 3,
+      }),
       pot("gas", "goal", 20000, { location: "achieve", everyMonths: 3 }),
       pot("invest", "invest", 50000, { fundId: "short", location: "achieve" }),
     ],
@@ -1138,7 +1143,7 @@ describe("paydayPlan on a monthly money plan", () => {
     ]);
     // Only goal pots with a fund become parts.
     expect(lines.setAside.parts).toEqual([
-      { fundId: "skin", label: "Skincare", amountMinor: 30000, wantedMinor: 30000 },
+      { fundId: "skin", label: "Personal care", amountMinor: 30000, wantedMinor: 30000 },
     ]);
     expect(lines.rent).toMatchObject({ suggestedMinor: 120000, overridden: false });
     expect(plan.lines.every((l) => l.reducedFromMinor === null)).toBe(true);
@@ -1267,20 +1272,20 @@ describe("paydayPlan on a monthly money plan", () => {
     expect(lines.shortTerm).toMatchObject({ amountMinor: 0, reducedFromMinor: 50000 });
     expect(lines.setAside).toMatchObject({ amountMinor: 0, reducedFromMinor: 50000 });
     expect(lines.setAside.parts).toEqual([
-      { fundId: "skin", label: "Skincare", amountMinor: 0, wantedMinor: 30000 },
+      { fundId: "skin", label: "Personal care", amountMinor: 0, wantedMinor: 30000 },
     ]);
     expect(lines.savings).toMatchObject({ amountMinor: 0, reducedFromMinor: 50000 });
     expect(lines.rent.amountMinor).toBe(300000);
   });
 
   it("cuts the last goal pot first when set aside only partly gives way", () => {
-    // 80_000 over: investing 50_000, then 30_000 of set aside: gas 20_000, skincare 10_000.
+    // 80_000 over: investing 50_000, then 30_000 of set aside: gas 20_000, personal care 10_000.
     const lines = byKey(
       paydayPlan(withPlan({ plans: month({ rentMinor: 200000 }) }), profile(), "2027-01", TODAY),
     );
     expect(lines.setAside.pots?.map((p) => p.amountMinor)).toEqual([20000, 0]);
     expect(lines.setAside.parts).toEqual([
-      { fundId: "skin", label: "Skincare", amountMinor: 20000, wantedMinor: 30000 },
+      { fundId: "skin", label: "Personal care", amountMinor: 20000, wantedMinor: 30000 },
     ]);
     expect(lines.savings.amountMinor).toBe(50000);
   });

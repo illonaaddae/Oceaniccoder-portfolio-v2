@@ -101,11 +101,11 @@ const POTS: MoneyPot[] = [
   pot("transport", "Transport", "transport", "cash", 50000),
   pot("light", "Light", "bills", "momo", 30000),
   pot("internet", "Internet", "bills", "bank", 25000),
-  pot("skincare", "Skincare", "goal", "achieve", 20000, {
+  pot("personal-care", "Personal care", "goal", "achieve", 20000, {
     dueDate: "2027-01-10",
     everyMonths: 3,
   }),
-  pot("family", "Family and surprises", "upkeep", "bank", 105000),
+  pot("family", "Extras", "upkeep", "bank", 105000),
 ];
 
 const moneyPlan = (fields: Partial<MoneyPlan> = {}): MoneyPlan => ({
@@ -185,7 +185,7 @@ describe("Plan view", () => {
     const view = await openPlan();
     const totals = within(view).getByRole("region", { name: "Totals" });
     expect(within(totals).getByRole("group", { name: "Salary" })).toHaveTextContent("GH₵ 6,000.00");
-    // Rent, emergency and skincare are saved: 1,500 + 1,000 + 200.
+    // Rent, emergency and personal care are saved: 1,500 + 1,000 + 200.
     expect(within(totals).getByRole("group", { name: "Saved" })).toHaveTextContent("GH₵ 2,700.00");
     expect(within(totals).getByRole("group", { name: "Costs" })).toHaveTextContent("GH₵ 3,300.00");
     const without = within(totals).getByRole("group", { name: "Without a job" });
@@ -219,10 +219,10 @@ describe("Plan view", () => {
     expect(within(rent).queryByText(/Short by/)).not.toBeInTheDocument();
 
     // A goal pot with nothing saved yet falls behind before it is spent.
-    const skincare = within(pots).getByRole("listitem", { name: "Skincare" });
-    expect(within(skincare).getByText("Short by GH₵ 400 by 10 Jan")).toBeInTheDocument();
-    expect(within(skincare).getByText("10 Jan 2027")).toBeInTheDocument();
-    expect(within(skincare).getByRole("progressbar")).toBeInTheDocument();
+    const personalCare = within(pots).getByRole("listitem", { name: "Personal care" });
+    expect(within(personalCare).getByText("Short by GH₵ 400 by 10 Jan")).toBeInTheDocument();
+    expect(within(personalCare).getByText("10 Jan 2027")).toBeInTheDocument();
+    expect(within(personalCare).getByRole("progressbar")).toBeInTheDocument();
 
     const market = within(pots).getByRole("listitem", { name: "Market" });
     expect(within(market).getByText("Cash")).toBeInTheDocument();
@@ -241,9 +241,9 @@ describe("Plan view", () => {
         within(checklist).getByRole("list", { name }).querySelectorAll("li"),
         (li) => li.querySelector(".fin-plan-check-name")?.textContent,
       );
-    expect(group("Move")).toEqual(["Rent", "Skincare", "Emergency money"]);
+    expect(group("Move")).toEqual(["Rent", "Personal care", "Emergency money"]);
     expect(group("Withdraw in cash")).toEqual(["Market", "Transport"]);
-    expect(group("Leave in bank or MoMo")).toEqual(["Light", "Internet", "Family and surprises"]);
+    expect(group("Leave in bank or MoMo")).toEqual(["Light", "Internet", "Extras"]);
     expect(
       within(within(checklist).getByRole("list", { name: "Withdraw in cash" })).getByText(
         "GH₵ 1,200",
