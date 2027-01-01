@@ -40,7 +40,7 @@ const basePots = (): MoneyPot[] => [
   pot("transport", "transport", 30000, { location: "cash" }),
   pot("market", "upkeep", 60000, { location: "cash" }),
   pot("me", "personal", 25000),
-  pot("skincare", "goal", 15000, {
+  pot("personal-care", "goal", 15000, {
     location: "achieve",
     fundId: "f-skin",
     dueDate: "2027-01-31",
@@ -137,13 +137,13 @@ describe("ROLE_LINE and STARTER_POTS", () => {
     expect(STARTER_POTS.map((p) => [p.name, p.role, p.location, p.everyMonths])).toEqual([
       ["Rent", "rent", "achieve", 0],
       ["Emergency money", "emergency", "bank", 0],
-      ["Market", "upkeep", "cash", 0],
+      ["Food", "upkeep", "cash", 0],
       ["Transport", "transport", "cash", 0],
-      ["Light", "bills", "momo", 0],
+      ["Electricity", "bills", "momo", 0],
       ["Internet", "bills", "bank", 0],
-      ["Skincare", "goal", "achieve", 3],
-      ["Gas", "goal", "achieve", 3],
-      ["Family and surprises", "upkeep", "bank", 0],
+      ["Personal care", "goal", "achieve", 3],
+      ["Household", "goal", "achieve", 3],
+      ["Extras", "upkeep", "bank", 0],
     ]);
     expect(new Set(STARTER_POTS.map((p) => p.id)).size).toBe(9);
     expect(STARTER_POTS.every((p) => p.monthlyMinor === 0 && p.targetMinor === 0)).toBe(true);
@@ -169,7 +169,7 @@ describe("potStatus", () => {
   const by = (id: string) => p.pots.find((x) => x.id === id)!;
 
   it("rolls a three-monthly goal to its next due date", () => {
-    const status = potStatus(by("skincare"), p, data({ "f-skin": 30000 }), "2027-02-10");
+    const status = potStatus(by("personal-care"), p, data({ "f-skin": 30000 }), "2027-02-10");
     // 31 Jan + 3 months clamps to 30 April.
     expect(status.nextDue).toBe("2027-04-30");
     expect(status.targetMinor).toBe(45000);
@@ -177,11 +177,11 @@ describe("potStatus", () => {
     expect(status).toMatchObject({ balanceMinor: 30000, onTrack: true, shortMinor: 0 });
   });
   it("keeps the day of the month after a short month", () => {
-    const status = potStatus(by("skincare"), p, data(), "2027-05-01");
+    const status = potStatus(by("personal-care"), p, data(), "2027-05-01");
     expect(status.nextDue).toBe("2027-07-31");
   });
   it("says how much a goal will be short", () => {
-    const status = potStatus(by("skincare"), p, data(), "2027-04-02");
+    const status = potStatus(by("personal-care"), p, data(), "2027-04-02");
     expect(status).toMatchObject({
       nextDue: "2027-04-30",
       balanceMinor: 0,
@@ -193,8 +193,8 @@ describe("potStatus", () => {
     const d = data();
     d.profile = { payday: 31 } as FinanceData["profile"];
     // 28 February, 31 March and 30 April all count.
-    expect(potStatus(by("skincare"), p, d, "2027-02-10").onTrack).toBe(true);
-    expect(potStatus(by("skincare"), p, d, "2027-02-10").shortMinor).toBe(0);
+    expect(potStatus(by("personal-care"), p, d, "2027-02-10").onTrack).toBe(true);
+    expect(potStatus(by("personal-care"), p, d, "2027-02-10").shortMinor).toBe(0);
   });
   it("uses the rent fund's date and target for rent", () => {
     const status = potStatus(by("rent"), p, data({ "f-rent": 500000 }), "2027-02-01");
@@ -265,7 +265,7 @@ describe("paydayChecklist", () => {
   const ids = (items: { potId: string }[]) => items.map((i) => i.potId);
   it("groups what to move, withdraw and leave", () => {
     const got = paydayChecklist(plan(), data());
-    expect(ids(got.move)).toEqual(["rent", "skincare", "tbill", "emergency"]);
+    expect(ids(got.move)).toEqual(["rent", "personal-care", "tbill", "emergency"]);
     expect(ids(got.withdraw)).toEqual(["transport", "market"]);
     expect(ids(got.leave)).toEqual(["light", "me"]);
     expect(got.move[0]).toEqual({
@@ -278,7 +278,7 @@ describe("paydayChecklist", () => {
   });
   it("follows the redirect and skips zero amounts", () => {
     const got = paydayChecklist(plan(), data({ "f-em": 250000 }));
-    expect(ids(got.move)).toEqual(["rent", "skincare", "tbill"]);
+    expect(ids(got.move)).toEqual(["rent", "personal-care", "tbill"]);
     expect(got.move[2].amountMinor).toBe(150000);
   });
   it("takes payday's amounts when given, skipping pots it leaves out or zeroes", () => {

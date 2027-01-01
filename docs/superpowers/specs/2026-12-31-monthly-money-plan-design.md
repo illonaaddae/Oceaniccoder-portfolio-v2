@@ -29,7 +29,7 @@ type PotRole =
   | "transport" // line "transport"
   | "upkeep" // market, family, everyday spending (line "upkeep")
   | "personal" // money for her (line "upkeep")
-  | "goal" // a sinking fund such as skincare and gas (line "setAside")
+  | "goal" // a sinking fund such as personal care and household (line "setAside")
   | "invest"; // T-bills and the like (lines "shortTerm" / "longTerm")
 
 type PotLocation = "achieve" | "bank" | "cash" | "momo";
@@ -148,13 +148,13 @@ All sums are in pesewas. The AI never computes amounts.
   amount 0:
   - Rent (rent, achieve)
   - Emergency money (emergency, bank)
-  - Market (upkeep, cash)
+  - Food (upkeep, cash)
   - Transport (transport, cash)
-  - Light (bills, momo)
+  - Electricity (bills, momo)
   - Internet (bills, bank)
-  - Skincare (goal, achieve, every 3 months)
-  - Gas (goal, achieve, every 3 months)
-  - Family and surprises (upkeep, bank)
+  - Personal care (goal, achieve, every 3 months)
+  - Household (goal, achieve, every 3 months)
+  - Extras (upkeep, bank)
 - **Plan drawer:** edit the salary, the starting month and the pots (add,
   remove, reorder; amount, role, where it sits, fund, target, due date and
   every N months). The running total shows how much is left to place.

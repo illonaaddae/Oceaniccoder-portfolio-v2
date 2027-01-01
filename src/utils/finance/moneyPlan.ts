@@ -38,13 +38,13 @@ const emptyPot = (
 export const STARTER_POTS: MoneyPot[] = [
   emptyPot("rent", "Rent", "rent", "achieve"),
   emptyPot("emergency-money", "Emergency money", "emergency", "bank"),
-  emptyPot("market", "Market", "upkeep", "cash"),
+  emptyPot("food", "Food", "upkeep", "cash"),
   emptyPot("transport", "Transport", "transport", "cash"),
-  emptyPot("light", "Light", "bills", "momo"),
+  emptyPot("electricity", "Electricity", "bills", "momo"),
   emptyPot("internet", "Internet", "bills", "bank"),
-  emptyPot("skincare", "Skincare", "goal", "achieve", 3),
-  emptyPot("gas", "Gas", "goal", "achieve", 3),
-  emptyPot("family-and-surprises", "Family and surprises", "upkeep", "bank"),
+  emptyPot("personal-care", "Personal care", "goal", "achieve", 3),
+  emptyPot("household", "Household", "goal", "achieve", 3),
+  emptyPot("extras", "Extras", "upkeep", "bank"),
 ];
 
 const SAVED_ROLES: PotRole[] = ["rent", "emergency", "goal", "invest"];

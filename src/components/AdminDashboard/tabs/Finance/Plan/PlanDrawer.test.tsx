@@ -159,7 +159,7 @@ describe("Plan drawer", () => {
       .map((input) => (input as HTMLInputElement).value);
     expect(names).toEqual(STARTER_POTS.map((p) => p.name));
     expect(within(drawer).getByLabelText(/^Salary/)).toHaveValue("4000");
-    expect(within(drawer).getByRole("textbox", { name: "Market amount (GH₵)" })).toHaveValue("");
+    expect(within(drawer).getByRole("textbox", { name: "Food amount (GH₵)" })).toHaveValue("");
     expect(within(drawer).getByText("Left to place GH₵ 4,000.00")).toBeInTheDocument();
     expect(saveButton(drawer)).toHaveAttribute("aria-disabled", "true");
   });
@@ -239,7 +239,7 @@ describe("Plan drawer", () => {
       "2500",
     );
     await userEvent.type(
-      within(drawer).getByRole("textbox", { name: "Market amount (GH₵)" }),
+      within(drawer).getByRole("textbox", { name: "Food amount (GH₵)" }),
       "1,500",
     );
     await userEvent.click(saveButton(drawer, "Save plan"));
@@ -251,7 +251,7 @@ describe("Plan drawer", () => {
       pots: STARTER_POTS.map((p) =>
         p.id === "rent"
           ? { ...p, monthlyMinor: 250000 }
-          : p.id === "market"
+          : p.id === "food"
             ? { ...p, monthlyMinor: 150000 }
             : p,
       ),
